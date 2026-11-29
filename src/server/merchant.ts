@@ -23,7 +23,7 @@ import { AccessDenied, inEntityScope, requireEntity, type TenantContext, withTen
 import { RequestRefused } from "./errors";
 import { dataModeOf } from "./mapping-templates";
 import type { DataLabel } from "@/lib/clearline/data-mode";
-import { orgDataMode, verifyChainForEntity, verifyClientFromEnv } from "./chain-verify";
+import { REORG_EXCEPTION_PREFIX, orgDataMode, verifyChainForEntity, verifyClientFromEnv } from "./chain-verify";
 import { usesUploadPipeline, isDataMode } from "@/lib/clearline/data-mode";
 import { demoNow } from "@/lib/clearline/demo/clock";
 import type { VerifyChainClient } from "@/lib/clearline/merchant/chain";
@@ -267,7 +267,9 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
       status = case when recon_exceptions.status = 'resolved' then 'open' else recon_exceptions.status end, closed_at = null` },
   });
   const stale = openIds.length ? (await tx.select({ id: t.reconExceptions.id }).from(t.reconExceptions)
-    .where(and(eq(t.reconExceptions.orgId, ctx.orgId), anyOf(t.reconExceptions.orderId, openIds), sql`${t.reconExceptions.status} <> 'resolved'`))).filter((x) => !exIds.has(x.id)) : [];
+    .where(and(eq(t.reconExceptions.orgId, ctx.orgId), anyOf(t.reconExceptions.orderId, openIds), sql`${t.reconExceptions.status} <> 'resolved'`)))
+    // ledger-grade: a chain-reorg exception (chain-verify.ts) is not the engine's to close: a person resolves it
+    .filter((x) => !exIds.has(x.id) && !x.id.startsWith(REORG_EXCEPTION_PREFIX)) : [];
   for (let i = 0; i < stale.length; i += 1000) await tx.update(t.reconExceptions).set({ status: "resolved", closedAt: now }).where(and(eq(t.reconExceptions.orgId, ctx.orgId), inArray(t.reconExceptions.id, stale.slice(i, i + 1000).map((x) => x.id))));
   const woRows = writeOffs.map((w) => ({
     orgId: ctx.orgId, id: woIdOf.get(w.id)!, orderId: w.orderId, amountMinor: w.amountMinor, currency: w.currency,
