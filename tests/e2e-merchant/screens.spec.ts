@@ -19,7 +19,7 @@ const FINANCE_PAGES = [...new Set([
   "/control/merchant/ledger", "/control/merchant/posting-rules", "/control/merchant/notifications", "/control/security",
 ])];
 const ADMIN_PAGES = ["/control/merchant/admin", "/control/merchant/setup", "/control/merchant/access-review", "/control/merchant/settings"];
-const PUBLIC_PAGES = ["/control/sign-in"];
+const PUBLIC_PAGES = ["/control/sign-in", "/control/verify"];
 
 const slug = (p: string) => p.replace(/^\/control\/?/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "control";
 

@@ -24,7 +24,7 @@ export const rootStatement = (o: { organisation: string; day: string; root: stri
 /** A signed (or unsigned) statement as stored and shipped: the exact canonical text and its signature. */
 export interface SignedStatement { statement: string; signature: Signature }
 
-/** The disclosure commitment: SHA-256(utf8("clearline-disclosure-v1") || F(kind) || F(id) || F(salt hex) || F(record text)). */
+/** The disclosure commitment: SHA-256(utf8("clearline-disclosure-v1") || F(kind) || F(disclosure id = the leaf ref) || F(salt hex) || F(record text)). */
 export function disclosureCommitment(kind: string, id: string, saltHex: string, recordText: string, alg: string = DISCLOSURE_ALG): string {
   if (alg !== DISCLOSURE_ALG) throw new Error(`unsupported disclosure algorithm: ${alg}`);
   return toHex(sha256(concat(utf8("clearline-disclosure-v1"), field(kind), field(id), field(saltHex), field(recordText))));

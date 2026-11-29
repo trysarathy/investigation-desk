@@ -155,7 +155,7 @@ export function verifyRecordProof(p: RecordProof, o: VerifyOptions): VerifyResul
   if (!knownAlg([DISCLOSURE_ALG], p.hashAlg)) checks.push({ label: "Commitment", ok: null, detail: `algorithm ${p.hashAlg} not supported` });
   else {
     let c: string | null = null;
-    try { c = disclosureCommitment(p.record.kind, p.record.id, p.salt, p.record.text, p.hashAlg); } catch { /* malformed */ }
+    try { c = disclosureCommitment(p.record.kind, p.leaf.ref, p.salt, p.record.text, p.hashAlg); } catch { /* malformed */ }
     checks.push(c === p.commitment && p.leaf?.value === p.commitment && p.leaf?.kind === "disclosure"
       ? { label: "Record and salt give the committed hash", ok: true, detail: `commitment ${p.commitment.slice(0, 16)}…` }
       : { label: "Record and salt give the committed hash", ok: false, detail: "the record (or salt) was changed after it was committed" });
