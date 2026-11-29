@@ -9,6 +9,8 @@
 --                 written before 0092 by their own `at` (ref = the legacy chain index)
 --     file        every imported file (uploads row) created that day (ref = upload id, value = its content SHA-256)
 --     disclosure  every disclosure commitment created that day (ref = disclosure id, value = the salted commitment)
+--     trade_document  every stored trade document version created that day (ref = its id, value = its content_sha256),
+--                 once the trade_documents table exists (part 6, a later migration; checked at call time)
 --   Leaf hash = SHA-256(0x00 || "clearline-leaf-v1" || F(kind) || F(ref) || F(value)), node = SHA-256(0x01 || l || r),
 --   the tree as RFC 6962 (src/lib/clearline/merkle.ts). The statement is the exact canonical JSON that was signed
 --   (Ed25519, CLEARLINE_PACK_SIGNING_KEY) or, without a key, NULL signature and key_id 'unsigned' (never pretended).
@@ -144,41 +146,60 @@ GRANT SELECT, INSERT ON approval_statements TO clearline_app;
 -- The one place the day's leaves are collected (hashes only). An active member of the organisation in context, the
 -- jobs login and the owner may call it; it sees every leaf of the day whatever the caller's own row visibility, so the
 -- root is the same for everyone (a leaf is a hash: it reveals no content).
+-- Trade documents (ledger-grade part 6, a later migration: trade_documents, one row per stored version with its
+-- content_sha256) are a fourth leaf kind, 'trade_document'. The table may not exist yet (it is created after this
+-- migration), so both functions look for it, and for the columns they read, at call time and add it only then.
+CREATE FUNCTION merkle_trade_documents_ready() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT to_regclass('public.trade_documents') IS NOT NULL
+    AND (SELECT count(*) FROM pg_attribute a WHERE a.attrelid = to_regclass('public.trade_documents') AND NOT a.attisdropped
+         AND a.attname IN ('org_id', 'id', 'content_sha256', 'created_at')) = 4
+$$;
+--> statement-breakpoint
 CREATE FUNCTION merkle_daily_leaves(p_org uuid, p_day date) RETURNS TABLE (kind text, ref text, value text, ord_at timestamptz)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE lo timestamptz := (p_day::timestamp AT TIME ZONE 'UTC'); hi timestamptz := ((p_day + 1)::timestamp AT TIME ZONE 'UTC');
+DECLARE lo timestamptz := (p_day::timestamp AT TIME ZONE 'UTC'); hi timestamptz := ((p_day + 1)::timestamp AT TIME ZONE 'UTC'); q text;
 BEGIN
   IF NOT ((p_org = public.app_org_id() AND public.app_is_member(p_org)) OR pg_has_role(session_user, 'clearline_jobs', 'MEMBER')
           OR pg_has_role(session_user, 'clearline_owner', 'MEMBER')) THEN
     RAISE EXCEPTION 'merkle_daily_leaves: not allowed for this organisation' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  RETURN QUERY SELECT q.kind, q.ref, q.value, q.ord_at FROM (
+  q := $q$
     SELECT 'audit'::text AS kind, e.chain_index::text AS ref, e.hash AS value, e.chained_at AS ord_at FROM public.audit_events e
-      WHERE e.org_id = p_org AND e.chain_index IS NOT NULL AND e.chained_at >= lo AND e.chained_at < hi
+      WHERE e.org_id = $1 AND e.chain_index IS NOT NULL AND e.chained_at >= $2 AND e.chained_at < $3
     UNION ALL
     SELECT 'audit', l.chain_index::text, l.hash, e.at FROM public.audit_chain_legacy l JOIN public.audit_events e ON e.org_id = l.org_id AND e.seq = l.seq
-      WHERE l.org_id = p_org AND e.at >= lo AND e.at < hi
+      WHERE l.org_id = $1 AND e.at >= $2 AND e.at < $3
     UNION ALL
-    SELECT 'file', u.id::text, u.content_sha256, u.created_at FROM public.uploads u WHERE u.org_id = p_org AND u.created_at >= lo AND u.created_at < hi
+    SELECT 'file', u.id::text, u.content_sha256, u.created_at FROM public.uploads u WHERE u.org_id = $1 AND u.created_at >= $2 AND u.created_at < $3
     UNION ALL
-    SELECT 'disclosure', d.id::text, d.commitment, d.created_at FROM public.record_disclosures d WHERE d.org_id = p_org AND d.created_at >= lo AND d.created_at < hi
-  ) q ORDER BY q.ord_at, q.kind COLLATE "C", q.ref COLLATE "C";
+    SELECT 'disclosure', d.id::text, d.commitment, d.created_at FROM public.record_disclosures d WHERE d.org_id = $1 AND d.created_at >= $2 AND d.created_at < $3$q$;
+  IF public.merkle_trade_documents_ready() THEN
+    q := q || $q$
+    UNION ALL
+    SELECT 'trade_document', x.id::text, x.content_sha256, x.created_at FROM public.trade_documents x WHERE x.org_id = $1 AND x.created_at >= $2 AND x.created_at < $3$q$;
+  END IF;
+  RETURN QUERY EXECUTE 'SELECT q.kind, q.ref, q.value, q.ord_at FROM (' || q || ') q ORDER BY q.ord_at, q.kind COLLATE "C", q.ref COLLATE "C"' USING p_org, lo, hi;
 END $$;
 --> statement-breakpoint
 -- The worker's list of (organisation, day) in [p_from, p_to] whose leaves no stored root covers yet (jobs login only).
 CREATE FUNCTION merkle_days_pending(p_from date, p_to date) RETURNS TABLE (org_id uuid, day date, leaf_count bigint)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  WITH b AS (SELECT (p_from::timestamp AT TIME ZONE 'UTC') AS lo, ((p_to + 1)::timestamp AT TIME ZONE 'UTC') AS hi),
-  q AS (
-    SELECT e.org_id, (e.chained_at AT TIME ZONE 'UTC')::date AS day FROM public.audit_events e, b WHERE e.chain_index IS NOT NULL AND e.chained_at >= b.lo AND e.chained_at < b.hi
-    UNION ALL SELECT e.org_id, (e.at AT TIME ZONE 'UTC')::date FROM public.audit_chain_legacy l JOIN public.audit_events e ON e.org_id = l.org_id AND e.seq = l.seq, b WHERE e.at >= b.lo AND e.at < b.hi
-    UNION ALL SELECT u.org_id, (u.created_at AT TIME ZONE 'UTC')::date FROM public.uploads u, b WHERE u.created_at >= b.lo AND u.created_at < b.hi
-    UNION ALL SELECT d.org_id, (d.created_at AT TIME ZONE 'UTC')::date FROM public.record_disclosures d, b WHERE d.created_at >= b.lo AND d.created_at < b.hi
-  ), c AS (SELECT q.org_id, q.day, count(*) AS n FROM q GROUP BY q.org_id, q.day)
-  SELECT c.org_id, c.day, c.n FROM c
-  WHERE NOT EXISTS (SELECT 1 FROM public.daily_merkle_roots r WHERE r.org_id = c.org_id AND r.day = c.day AND r.leaf_count = c.n)
-  ORDER BY c.day, c.org_id
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE lo timestamptz := (p_from::timestamp AT TIME ZONE 'UTC'); hi timestamptz := ((p_to + 1)::timestamp AT TIME ZONE 'UTC'); q text;
+BEGIN
+  q := $q$
+    SELECT e.org_id, (e.chained_at AT TIME ZONE 'UTC')::date AS day FROM public.audit_events e WHERE e.chain_index IS NOT NULL AND e.chained_at >= $1 AND e.chained_at < $2
+    UNION ALL SELECT e.org_id, (e.at AT TIME ZONE 'UTC')::date FROM public.audit_chain_legacy l JOIN public.audit_events e ON e.org_id = l.org_id AND e.seq = l.seq WHERE e.at >= $1 AND e.at < $2
+    UNION ALL SELECT u.org_id, (u.created_at AT TIME ZONE 'UTC')::date FROM public.uploads u WHERE u.created_at >= $1 AND u.created_at < $2
+    UNION ALL SELECT d.org_id, (d.created_at AT TIME ZONE 'UTC')::date FROM public.record_disclosures d WHERE d.created_at >= $1 AND d.created_at < $2$q$;
+  IF public.merkle_trade_documents_ready() THEN
+    q := q || $q$
+    UNION ALL SELECT x.org_id, (x.created_at AT TIME ZONE 'UTC')::date FROM public.trade_documents x WHERE x.created_at >= $1 AND x.created_at < $2$q$;
+  END IF;
+  RETURN QUERY EXECUTE 'WITH q AS (' || q || '), c AS (SELECT q.org_id, q.day, count(*) AS n FROM q GROUP BY q.org_id, q.day)
+    SELECT c.org_id, c.day, c.n FROM c
+    WHERE NOT EXISTS (SELECT 1 FROM public.daily_merkle_roots r WHERE r.org_id = c.org_id AND r.day = c.day AND r.leaf_count = c.n)
+    ORDER BY c.day, c.org_id' USING lo, hi;
+END $$;
 --> statement-breakpoint
 -- Store a computed root (or find the identical one already stored) and return the stored row. The one write path for
 -- the app and for the worker: the jobs login has no privilege on the table itself. Same callers as merkle_daily_leaves
@@ -198,7 +219,7 @@ BEGIN
     WHERE r.org_id = p_org AND r.day = p_day AND r.root = p_root AND r.key_id = coalesce(p_key_id, 'unsigned');
 END $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION merkle_daily_leaves(uuid, date), merkle_days_pending(date, date),
+REVOKE ALL ON FUNCTION merkle_trade_documents_ready(), merkle_daily_leaves(uuid, date), merkle_days_pending(date, date),
   merkle_root_record(uuid, date, text, integer, text, text, text, text, text, timestamptz) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION merkle_daily_leaves(uuid, date), merkle_root_record(uuid, date, text, integer, text, text, text, text, text, timestamptz) TO clearline_app, clearline_jobs;

@@ -79,7 +79,7 @@ describe("merchant deletion leaves nothing but the minimal retained records", ()
   });
 
   it("deletes the merchant; the scan of every table and of the storage finds no trace", async () => {
-    const B = e.s.orgs.b, P = e.s.orgs.providerA;
+    const B = e.s.orgs.b;
     bBefore = await rowsOf(() => sql`strpos(x::text, ${B}) > 0`);
     providerOther = await rowsOf(providerOtherRows);
     const plan = await planMerchantDeletion(ownerDb(), e.s.slugs.a);

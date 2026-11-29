@@ -10,8 +10,8 @@ import { signBytes, signingKey } from "./signing";
 /**
  * Daily Merkle roots per organisation (ledger-grade part 4, drizzle/0093). The day's leaves come from ONE database
  * function, merkle_daily_leaves(org, day): audit events (their chain hashes), imported files (uploads: their content
- * SHA-256) and disclosure commitments. A new kind of record (for example trade documents, which are stored through the
- * upload storage and so already arrive as "file" leaves) is added there, in one place.
+ * SHA-256), disclosure commitments and trade document versions (trade_documents, once that table exists). A new kind
+ * of record is added there, in one place.
  *
  * A root is a snapshot: asking for a day that is not over gives the root of the leaves so far; the worker seals
  * finished days (sealPendingRoots). Each stored root carries its canonical statement and an Ed25519 signature with

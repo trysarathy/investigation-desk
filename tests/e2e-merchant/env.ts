@@ -3,6 +3,7 @@
  * shares state with the rc5 Control suite or another worktree. Every value is a fictional, test-only string.
  */
 import path from "node:path";
+import { generateKeyPairSync } from "node:crypto";
 import { testDeployEnv } from "../deploy-env";
 const PORT = Number(process.env.CLEARLINE_MERCHANT_E2E_PORT ?? 3207);
 export const MERCHANT_E2E = {
@@ -20,6 +21,9 @@ export const MERCHANT_E2E = {
   chainRecording: path.resolve(process.env.CLEARLINE_MERCHANT_E2E_CHAIN_RECORDING ?? `.data/e2e-merchant-chain-${PORT}.json`),
 } as const;
 
+/** ledger-grade: a pack signing key generated when the suite starts (never stored), so the signed paths run in the browser too. */
+const PACK_SIGNING_KEY = String(generateKeyPairSync("ed25519").privateKey.export({ format: "pem", type: "pkcs8" }));
+
 export function merchantServerEnv(): Record<string, string> {
   return {
     CLEARLINE_CONTROL_PILOT: "1",
@@ -31,6 +35,7 @@ export function merchantServerEnv(): Record<string, string> {
     // v1 overnight: CLEARLINE_MERCHANT_E2E_UPLOAD_STORE=postgres runs the journeys with uploaded files kept in PostgreSQL
     ...(process.env.CLEARLINE_MERCHANT_E2E_UPLOAD_STORE ? { CLEARLINE_UPLOAD_STORE: process.env.CLEARLINE_MERCHANT_E2E_UPLOAD_STORE } : {}),
     CLEARLINE_UPLOAD_KEY: MERCHANT_E2E.uploadKey,
+    CLEARLINE_PACK_SIGNING_KEY: PACK_SIGNING_KEY,
     CLEARLINE_CHAIN_RECORDING: MERCHANT_E2E.chainRecording,
     // v1 #165: a production server refuses to start without it
     CLEARLINE_DEPLOY_ENV: testDeployEnv(),

@@ -33,8 +33,9 @@ For each organisation and UTC day, `merkle_daily_leaves(org, day)` (one function
 | kind | ref | value |
 | --- | --- | --- |
 | `audit` | chain_index | the event's chain hash (events by `chained_at`; legacy events by `at`) |
-| `file` | upload id | the imported file's content SHA-256 (every `uploads` row, including trade documents stored through the upload storage) |
+| `file` | upload id | the imported file's content SHA-256 (every `uploads` row) |
 | `disclosure` | disclosure id | a salted record commitment (docs/SELECTIVE_DISCLOSURE.md) |
+| `trade_document` | trade document version id | its content SHA-256 (`trade_documents`, part 6; added automatically once that table exists) |
 
 ordered by (time, kind, ref). Leaf hash `SHA-256(0x00 ‖ "clearline-leaf-v1" ‖ F(kind) ‖ F(ref) ‖ F(value))`, node hash
 `SHA-256(0x01 ‖ left ‖ right)`, tree as RFC 6962 (`src/lib/clearline/merkle.ts`, with inclusion proofs). Each root is

@@ -248,6 +248,27 @@ describe("daily Merkle roots, signed packs and proofs", () => {
   });
 });
 
+describe("trade documents as daily-root leaves (part 6, when its table exists)", () => {
+  it("merkle_daily_leaves and merkle_days_pending add a 'trade_document' leaf only once trade_documents exists", async () => {
+    const pool = new Pool({ connectionString: process.env.CLEARLINE_TEST_OWNER_URL, max: 1 });
+    const c = await pool.connect();
+    try {
+      const kinds = async () => (await c.query(`select kind from merkle_daily_leaves($1::uuid, current_date)`, [aeOrg])).rows.map((x) => x.kind as string);
+      expect(await kinds()).not.toContain("trade_document");
+      await c.query("begin");
+      // a stand-in with the columns the leaf reads (the real table comes with part 6's migration); rolled back
+      await c.query(`create table trade_documents (org_id uuid not null, id uuid not null default gen_random_uuid(), content_sha256 text not null, created_at timestamptz not null default now())`);
+      await c.query(`insert into trade_documents (org_id, content_sha256) values ($1, $2)`, [aeOrg, "e".repeat(64)]);
+      const before = (await c.query(`select leaf_count from merkle_days_pending(current_date, current_date) where org_id = $1`, [aeOrg])).rows;
+      const leaves = (await c.query(`select kind, value from merkle_daily_leaves($1::uuid, current_date)`, [aeOrg])).rows;
+      expect(leaves.filter((x) => x.kind === "trade_document").map((x) => x.value)).toEqual(["e".repeat(64)]);
+      expect(Number(before[0].leaf_count)).toBe(leaves.length);
+      await c.query("rollback");
+      expect(await kinds()).not.toContain("trade_document");
+    } finally { c.release(); await pool.end(); }
+  });
+});
+
 describe("signed approval statements", () => {
   it("a decision stores a signed statement: who, what, when, rule version, session and second-factor time", async () => {
     const ops = await ctx("ops@straits-demo.example", "sg");
