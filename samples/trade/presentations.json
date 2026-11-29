@@ -1,0 +1,14 @@
+{
+  "clean": {
+    "presentationDate": "2026-11-25",
+    "expectedFindings": []
+  },
+  "planted": {
+    "presentationDate": "2026-11-27",
+    "expectedFindings": [
+      "LATE_SHIPMENT",
+      "INVOICE_OVER_TOLERANCE",
+      "PORT_OF_DISCHARGE_MISMATCH"
+    ]
+  }
+}

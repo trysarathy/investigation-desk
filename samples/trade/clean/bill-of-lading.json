@@ -1,0 +1,19 @@
+{
+  "clearlineTradeDocument": "v1",
+  "type": "bill_of_lading",
+  "fictional": true,
+  "fields": {
+    "blNumber": "FICTLINE-MEL-SIN-0042",
+    "electronicBlRef": "EBL-FICT-2026-000042",
+    "carrier": "Fictional Southern Line",
+    "shipper": "Wool World Pty Ltd",
+    "consignee": "To the order of Dragon Bank",
+    "onBoardDate": "2026-11-10",
+    "portOfLoading": "Melbourne",
+    "portOfDischarge": "Singapore",
+    "vessel": "MV Fictional Merino",
+    "quantity": "8000",
+    "quantityUnit": "KG",
+    "goodsDescription": "Australian greasy wool"
+  }
+}

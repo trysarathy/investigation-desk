@@ -1,0 +1,15 @@
+{
+  "clearlineTradeDocument": "v1",
+  "type": "certificate_of_origin",
+  "fictional": true,
+  "fields": {
+    "certificateNumber": "FCC-CO-2026-5531",
+    "issuer": "Fictional Chamber of Commerce (Victoria)",
+    "exporter": "Wool World Pty Ltd",
+    "consignee": "CoatsRUs Pte Ltd",
+    "countryOfOrigin": "Australia",
+    "quantity": "8000",
+    "quantityUnit": "KG",
+    "goodsDescription": "Australian greasy wool"
+  }
+}

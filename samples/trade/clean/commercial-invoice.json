@@ -1,0 +1,17 @@
+{
+  "clearlineTradeDocument": "v1",
+  "type": "commercial_invoice",
+  "fictional": true,
+  "fields": {
+    "invoiceNumber": "WW-INV-2026-118",
+    "invoiceDate": "2026-11-10",
+    "seller": "Wool World Pty Ltd",
+    "buyer": "CoatsRUs Pte Ltd",
+    "currency": "USD",
+    "amount": "100000.00",
+    "quantity": "8000",
+    "quantityUnit": "KG",
+    "goodsDescription": "8,000 KG AUSTRALIAN GREASY WOOL, 19 MICRON, CIF SINGAPORE INCOTERMS 2020",
+    "lcNumber": "DB-LC-2026-0471"
+  }
+}

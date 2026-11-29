@@ -1,0 +1,13 @@
+{
+  "clearlineTradeDocument": "v1",
+  "type": "packing_list",
+  "fictional": true,
+  "fields": {
+    "reference": "WW-PL-2026-118",
+    "seller": "Wool World Pty Ltd",
+    "packages": "40 bales",
+    "quantity": "8000",
+    "quantityUnit": "KG",
+    "goodsDescription": "Greasy wool, 40 bales"
+  }
+}
