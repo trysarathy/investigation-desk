@@ -84,6 +84,13 @@ Risks; Goals & metrics; Touches/Calls/Opportunities/Finance for numbers; LinkedI
    `[MONEY]` item gets the approved offer as the baseline (US$300 / 30 days, then US$200/month) and
    names the Decisions log row it would change; drafts that over-promise ("posts automatically",
    "live with customers", dates for unbuilt features) → recommend `edit` with the exact fix.
+   **Unanswered list (fix after 29 Nov 2026):** when she has not replied for 7+ days, show at most 3
+   items above DETAILS (oldest money/merge/safety first), each with the safe default that applies if
+   she stays silent; every other open item keeps its number and moves to one DETAILS line ("parked:
+   4-21"). Never drop an open decision for the word limit without listing its number in DETAILS. Drop
+   labels that are no longer true (e.g. "sprint day N/7" after the sprint ended) from the subject.
+   (The 23-29 Nov dailies carried 18-21 numbered items with 0 replies, kept the subject "sprint day
+   28/7" three weeks after the 7-day sprint, and on 29 Nov left week plan D1-D3 out "word limit".)
 4. **Calls**: Calendar today + next 2 days. For each prospect call: time, company, person/role, prep Doc
    link, the one thing to learn, and the accounting question word for word: "After a stablecoin payment
    is matched, how does it get into your accounting system today, and how long does that take?" Prep Doc

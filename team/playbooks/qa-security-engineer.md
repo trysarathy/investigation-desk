@@ -22,6 +22,11 @@ commit changed in the last 24 h, newest first, max 4; Product roadmap `bug` rows
 1. Export: `git archive origin/<branch> | tar -x -C $S/<branch>-<YYYYMMDD>`; `npm ci --no-audit --no-fund`.
    `npm ci` failing = red (lockfile out of step), stop that branch.
 2. `npx tsc --noEmit` → record exit code and error count.
+   2b. `npm run lint` → record exit code, error and warning counts. Lint errors > 0 means the headline
+   is RED (lint), never GREEN, even though lint is not a required check; a lint step that could not run
+   makes it PARTIAL. (Fix after 29 Nov 2026: lint was missing from this list, so the 23-29 Nov emails
+   said "main GREEN" on b83f38e while GitHub's lint check failed and chief-of-staff's runs on 23, 24,
+   26, 27 and 28 Nov found 20 errors.)
 3. `npx vitest run` **three times**, each to its own log; then once with
    `--reporter=json --outputFile=vitest.json` for per-file counts. Record files passed/failed/skipped,
    tests passed/failed/skipped, duration, for each run. Different results across runs = **flaky** (§2).
