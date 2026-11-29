@@ -45,3 +45,24 @@ export function statementAccountsNotLast4(statements: readonly { account: string
   const want = last4.toUpperCase();
   return statements.some((s) => !s.account.replace(/[^A-Za-z0-9]/g, "").toUpperCase().endsWith(want));
 }
+
+/**
+ * ledger-grade: the statements of a file that belong to the upload's bank account. A file naming one account (or none)
+ * is returned whole, exactly as before (MT940 and camt.053 are not checked against the last four characters then).
+ * A file naming SEVERAL accounts (a camt.053 or MT940 carrying a statement per account, as banks often send) keeps
+ * the statements whose account ends in the bank account's last four characters; it is refused when none does
+ * ("none") or when that still leaves more than one account ("ambiguous"): a line is never imported into an account
+ * nobody chose. `otherAccounts` counts the accounts left out.
+ */
+export type AccountSelection<S> = { ok: true; statements: S[]; otherAccounts: number } | { ok: false; reason: "none" | "ambiguous"; accounts: number };
+export function statementsForAccount<S extends { account: string }>(statements: readonly S[], last4: string): AccountSelection<S> {
+  const key = (a: string) => a.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  const accounts = new Set(statements.map((s) => key(s.account)));
+  if (accounts.size <= 1) return { ok: true, statements: [...statements], otherAccounts: 0 };
+  const want = last4.toUpperCase();
+  const mine = statements.filter((s) => key(s.account).endsWith(want));
+  const kept = new Set(mine.map((s) => key(s.account)));
+  if (kept.size === 0) return { ok: false, reason: "none", accounts: accounts.size };
+  if (kept.size > 1) return { ok: false, reason: "ambiguous", accounts: accounts.size };
+  return { ok: true, statements: mine, otherAccounts: accounts.size - 1 };
+}

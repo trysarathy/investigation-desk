@@ -3,12 +3,12 @@ import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
-  IngestError, formatMinor, currencyPrecision, parseBai2, parseCamt053, parseCamt054, parseMt940, preview as previewRows, readTabular, sniffFile,
+  IngestError, formatMinor, currencyPrecision, parseBai2, parseCamt053, parseCamt054, parseMt940, parseMt942, preview as previewRows, readTabular, sniffFile,
   type BankParseResult, type ParsedTable,
 } from "@/lib/clearline/ingest";
 import { FILE_TYPES, applyMapping, validateMapping, type AppliedRow, type FileType, type Mapping, type MappedValue } from "@/lib/clearline/mapping";
 import { usesUploadPipeline, type DataLabel } from "@/lib/clearline/data-mode";
-import { otherCurrencies, rejectOtherCurrency, statementAccountsNotLast4 } from "@/lib/clearline/bank-accounts";
+import { otherCurrencies, rejectOtherCurrency, statementAccountsNotLast4, statementsForAccount } from "@/lib/clearline/bank-accounts";
 import { isStatementFormat, STATEMENT_FORMATS, type StatementFormat } from "@/lib/clearline/upload-words";
 import type { NetworkId, TokenConfig } from "@/lib/clearline/merchant/types";
 import { stableJson } from "@/lib/clearline/merchant/adapters";
@@ -70,7 +70,7 @@ const refuse = (e: unknown): never => {
  * that carries an extension (with a letter in it: "report.2026.11" has none) must carry one of these (content is still what decides how the file is read): a CSV
  * named invoice.exe or report.html is refused rather than stored.
  */
-export const ALLOWED_EXTENSIONS: ReadonlySet<string> = new Set(["csv", "tsv", "tab", "txt", "xlsx", "json", "xml", "sta", "mt940", "940", "fin", "bai", "bai2"]);
+export const ALLOWED_EXTENSIONS: ReadonlySet<string> = new Set(["csv", "tsv", "tab", "txt", "xlsx", "json", "xml", "sta", "mt940", "940", "mt942", "942", "fin", "bai", "bai2"]);
 const TABLE_KINDS = ["csv", "tsv", "xlsx", "json"] as const;
 export function allowedKinds(fileType: FileType): readonly string[] {
   return fileType === "bank_statement" ? [...TABLE_KINDS, ...STATEMENT_FORMATS] : TABLE_KINDS;
@@ -82,7 +82,7 @@ function checkAllowedFile(kind: string, fileType: FileType, fileName?: string) {
   } else if (!allowedKinds(fileType).includes(kind)) throw new RequestRefused(422, "FILE_TYPE_NOT_ALLOWED", "This kind of file is not accepted for this upload.");
   const ext = fileName ? /\.([A-Za-z0-9]{1,10})$/.exec(fileName.split(/[/\\]/).pop() ?? "")?.[1]?.toLowerCase() : undefined;
   if (ext !== undefined && /[a-z]/.test(ext) && !ALLOWED_EXTENSIONS.has(ext)) {
-    throw new RequestRefused(422, "FILE_EXTENSION_NOT_ALLOWED", `Files named .${ext} are not accepted. Upload a .csv, .xlsx, .json, MT940, camt.053 or camt.054 (.xml) or BAI2 file.`);
+    throw new RequestRefused(422, "FILE_EXTENSION_NOT_ALLOWED", `Files named .${ext} are not accepted. Upload a .csv, .xlsx, .json, MT940, MT942, camt.053 or camt.054 (.xml) or BAI2 file.`);
   }
 }
 
@@ -91,8 +91,25 @@ type Parsed = { format: "csv" | "tsv" | "xlsx" | "json"; table: ParsedTable } | 
  * v1: formats whose account must match the chosen bank account's last four characters. MT940 and camt.053 are not
  * checked yet (existing behaviour kept; extending the check to them is a pending decision).
  */
-const ACCOUNT_CHECKED_FORMATS: ReadonlySet<StatementFormat> = new Set(["camt054", "bai2"]);
-const STATEMENT_PARSERS: Readonly<Record<StatementFormat, (bytes: Uint8Array) => BankParseResult>> = { mt940: parseMt940, camt053: parseCamt053, camt054: parseCamt054, bai2: parseBai2 };
+const ACCOUNT_CHECKED_FORMATS: ReadonlySet<StatementFormat> = new Set(["mt942", "camt054", "bai2"]);
+const STATEMENT_PARSERS: Readonly<Record<StatementFormat, (bytes: Uint8Array) => BankParseResult>> = { mt940: parseMt940, mt942: parseMt942, camt053: parseCamt053, camt054: parseCamt054, bai2: parseBai2 };
+
+/**
+ * ledger-grade: a statement file naming several bank accounts keeps only the statements of the upload's bank account
+ * (statementsForAccount); refused (422, nothing stored) when none, or more than one, of its accounts ends in that
+ * account's last four characters. A file naming one account is returned unchanged.
+ */
+function forAccount(parsed: Parsed, acct: { accountLast4: string; displayName: string } | undefined): { parsed: Parsed; otherAccounts: number } {
+  if (!("statement" in parsed) || !acct) return { parsed, otherAccounts: 0 };
+  const sel = statementsForAccount(parsed.statement.statements, acct.accountLast4);
+  if (!sel.ok) {
+    if (sel.reason === "none") throw new RequestRefused(422, "STATEMENT_ACCOUNT_MISMATCH", `This file holds statements of ${sel.accounts} bank accounts, and none ends in ${acct.accountLast4}, the last four characters of ${acct.displayName}. Nothing was stored.`);
+    throw new RequestRefused(422, "FILE_MULTIPLE_ACCOUNTS", `This file holds statements of ${sel.accounts} bank accounts, and more than one ends in ${acct.accountLast4}; Clearline cannot tell which is ${acct.displayName}. Ask the bank for one file per account. Nothing was stored.`);
+  }
+  if (!sel.otherAccounts) return { parsed, otherAccounts: 0 };
+  const statement: BankParseResult = { ...parsed.statement, statements: sel.statements, lines: sel.statements.flatMap((x) => x.lines) };
+  return { parsed: { format: parsed.format, statement }, otherAccounts: sel.otherAccounts };
+}
 
 /**
  * Read a file with the rc7 ingest parsers (size, row and cell limits included). Statements are only bank statements.
@@ -141,12 +158,20 @@ function hashRows(fileType: FileType, rows: AppliedRow[], bankAccountId: string 
 }
 
 /**
+ * ledger-grade: statement values read for matching only (end-to-end id, structured remittance reference). They are
+ * left out of the fingerprint, so a line imported before they were read keeps its fingerprint and line id, and a
+ * re-upload of it is still recognised as a duplicate.
+ */
+export const NOT_FINGERPRINTED: readonly string[] = ["end_to_end_id", "remittance_ref"];
+
+/**
  * v1 (founder decision 9): what a row's fingerprint is made of. A bank-statement row of an upload that names its bank
  * account includes the account id; every other row (other file types, and a statement row with no account, i.e. from
  * before migration 0039) keeps the old body exactly, so its fingerprint and the bank line id derived from it
  * (`FILE-<hash>`) are unchanged. `legacy` is the old body of an account-keyed row (null otherwise).
  */
 export function bankLineFingerprintBody(fileType: FileType, values: Record<string, MappedValue>, bankAccountId: string | null): { body: string; legacy: string | null } {
+  if (fileType === "bank_statement" && NOT_FINGERPRINTED.some((k) => k in values)) values = Object.fromEntries(Object.entries(values).filter(([k]) => !NOT_FINGERPRINTED.includes(k)));
   const legacy = stableJson({ fileType, values });
   if (fileType !== "bank_statement" || !bankAccountId) return { body: legacy, legacy: null };
   return { body: stableJson({ fileType, bankAccountId, values }), legacy };
@@ -158,18 +183,23 @@ export function bankLineFingerprintBody(fileType: FileType, values: Record<strin
  */
 export async function analyseUpload(tx: Tx, u: Pick<UploadRow, "orgId" | "fileType" | "fileFormat" | "mapping" | "originalName" | "jsonList" | "bankAccountId">, bytes: Uint8Array): Promise<Analysis> {
   const fileType = u.fileType as FileType;
-  const parsed = await parseUpload(bytes, fileType, u.originalName, u.jsonList);
+  const read = await parseUpload(bytes, fileType, u.originalName, u.jsonList);
   const notes: string[] = [];
-  const accountCurrency = u.bankAccountId ? (await bankAccountOf(tx, u.orgId, u.bankAccountId))?.currency : undefined;
+  const account = u.bankAccountId ? await bankAccountOf(tx, u.orgId, u.bankAccountId) : undefined;
+  const accountCurrency = account?.currency;
   /** v1: a statement row in another currency than its bank account's is rejected (never imported into that account). */
   const inAccountCurrency = (rows: AppliedRow[]) => rejectOtherCurrency(rows, accountCurrency);
+  const { parsed, otherAccounts } = forAccount(read, account);
+  if (otherAccounts) notes.push("statement_other_accounts_skipped");
   if ("statement" in parsed) {
     const s = parsed.statement;
     if (s.statements.some((x) => x.balanced === false)) notes.push("statement_not_balanced");
     if (s.skipped.length) notes.push("statement_entries_skipped");
     const rows: AppliedRow[] = s.lines.map((l) => {
       const values: Record<string, MappedValue> = { bank_account: l.account, value_date: l.valueDate, amount: l.amountMinor, currency: l.currency, direction: l.direction, reference: l.reference };
-      for (const [k, v] of [["booking_date", l.bookingDate], ["counterparty", l.counterparty], ["bank_reference", l.bankReference], ["description", l.narrative]] as const) if (v) values[k] = v;
+      for (const [k, v] of [["booking_date", l.bookingDate], ["counterparty", l.counterparty], ["bank_reference", l.bankReference], ["description", l.narrative],
+        // ledger-grade: read for reference-first matching; not part of the fingerprint (NOT_FINGERPRINTED)
+        ["end_to_end_id", l.endToEndId], ["remittance_ref", l.remittanceRef]] as const) if (v) values[k] = v;
       const warnings = [...(l.amountMinor === 0n ? [{ field: "amount", code: "zero_amount" }] : []),
         // v1: a reversal or return the bank marked (camt RvslInd, BAI2 return code) is accepted only with a warning, for review
         ...(l.reversal ? [{ field: "direction", code: "bank_reversal" }] : [])];
@@ -286,20 +316,29 @@ export async function createUpload(ctx: TenantContext, input: z.input<typeof Cre
     throw e;
   });
   const fileFormat = parsed.format;
+  let shown = parsed;
   if (v.bankAccountId) {
     // v1: an active account of this entity (the database checks it again when the row is written)
     const acct = await tenantRead(ctx, (tx) => bankAccountOf(tx, ctx.orgId, v.bankAccountId!));
     if (!acct || acct.entityId !== v.entityId) throw new AccessDenied(404, "Not found.");
     if (acct.status !== "active") throw new RequestRefused(409, "BANK_ACCOUNT_CLOSED", "This bank account is closed; upload statements to an active account.");
-    // a structured statement (MT940, camt.053, camt.054, BAI2) states its currency: every line must be in the account's currency
-    const other = "statement" in parsed ? otherCurrencies(parsed.statement.lines, acct.currency) : [];
+    // ledger-grade: a file with statements of several accounts keeps this account's (refused when none or several match)
+    try { shown = forAccount(parsed, acct).parsed; } catch (e) {
+      if (e instanceof RequestRefused) await tenantTx(ctx, (tx) => serverAudit(tx, ctx, "upload_refused", "upload", null, `Upload refused before storing (${e.code})`,
+        { code: e.code, byteSize: bytes.byteLength, fileType: v.fileType, entityId: v.entityId, bankAccountId: acct.id }));
+      throw e;
+    }
+    // a structured statement (MT940, MT942, camt.053, camt.054, BAI2) states its currency: each statement must be in the
+    // account's currency. ledger-grade: a single entry in another currency (camt Ntry/Amt Ccy) no longer refuses the
+    // whole file; that row is rejected at validation (currency_not_bank_account) and never imported.
+    const other = "statement" in shown ? otherCurrencies(shown.statement.statements, acct.currency) : [];
     if (other.length) {
       await tenantTx(ctx, (tx) => serverAudit(tx, ctx, "upload_refused", "upload", null, "Upload refused before storing (STATEMENT_CURRENCY_MISMATCH)",
         { code: "STATEMENT_CURRENCY_MISMATCH", byteSize: bytes.byteLength, fileType: v.fileType, entityId: v.entityId, bankAccountId: acct.id }));
       throw new RequestRefused(422, "STATEMENT_CURRENCY_MISMATCH", `This statement is in ${other.join(", ")}; the bank account ${acct.displayName} is in ${acct.currency}. Nothing was stored.`);
     }
     // v1 (camt.054, BAI2): the account the file names must end in the bank account's last four characters
-    if ("statement" in parsed && ACCOUNT_CHECKED_FORMATS.has(parsed.format) && statementAccountsNotLast4(parsed.statement.statements, acct.accountLast4)) {
+    if ("statement" in shown && ACCOUNT_CHECKED_FORMATS.has(shown.format) && statementAccountsNotLast4(shown.statement.statements, acct.accountLast4)) {
       await tenantTx(ctx, (tx) => serverAudit(tx, ctx, "upload_refused", "upload", null, "Upload refused before storing (STATEMENT_ACCOUNT_MISMATCH)",
         { code: "STATEMENT_ACCOUNT_MISMATCH", byteSize: bytes.byteLength, fileType: v.fileType, entityId: v.entityId, bankAccountId: acct.id }));
       throw new RequestRefused(422, "STATEMENT_ACCOUNT_MISMATCH", `This statement names an account that does not end in ${acct.accountLast4}, the last four characters of ${acct.displayName}. Nothing was stored.`);
@@ -341,7 +380,7 @@ export async function createUpload(ctx: TenantContext, input: z.input<typeof Cre
     throw e;
   });
   const suggestion = "table" in parsed ? await suggestTemplate(ctx, { fileType: v.fileType, headers: parsed.table.headers }) : null;
-  return { status: r.status, replayed: r.replayed, upload: r.body, label: await orgDataLabel(ctx), preview: previewOf(parsed), suggestion };
+  return { status: r.status, replayed: r.replayed, upload: r.body, label: await orgDataLabel(ctx), preview: previewOf(shown), suggestion };
 }
 
 /**
@@ -401,8 +440,8 @@ export async function listUploads(ctx: TenantContext) {
 /** The first 20 rows of the stored file and the mapping suggestions: for the merchant's own members only. */
 export async function uploadPreview(ctx: TenantContext, id: string, storage: UploadStorage = uploadStorage({ tenant: ctx })) {
   require(ctx, "read");
-  const u = await tenantRead(ctx, (tx) => loadUpload(tx, ctx, id));
-  const parsed = await parseUpload(await storage.get(ctx.orgId, u.storageKey!), u.fileType as FileType, u.originalName, u.jsonList);
+  const [u, acct] = await tenantRead(ctx, async (tx) => { const x = await loadUpload(tx, ctx, id); return [x, x.bankAccountId ? await bankAccountOf(tx, ctx.orgId, x.bankAccountId) : undefined] as const; });
+  const { parsed } = forAccount(await parseUpload(await storage.get(ctx.orgId, u.storageKey!), u.fileType as FileType, u.originalName, u.jsonList), acct);
   const suggestion = "table" in parsed ? await suggestTemplate(ctx, { fileType: u.fileType as FileType, headers: parsed.table.headers }) : null;
   return { label: await orgDataLabel(ctx), upload: summary(u), preview: previewOf(parsed), suggestion };
 }
@@ -420,7 +459,7 @@ export async function setUploadMapping(ctx: TenantContext, id: string, input: z.
   return tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "upload_map", id, ...v }, async () => {
     const u = await loadUpload(tx, ctx, id, true);
     if (!["stored", "mapped", "validated"].includes(u.status)) throw new RequestRefused(409, "UPLOAD_DECIDED", `This upload is ${u.status}; its mapping cannot change.`);
-    if (isStatementFormat(u.fileFormat)) throw new RequestRefused(409, "NO_MAPPING_NEEDED", "MT940, camt.053, camt.054 and BAI2 statements need no column mapping; validate the upload.");
+    if (isStatementFormat(u.fileFormat)) throw new RequestRefused(409, "NO_MAPPING_NEEDED", "MT940, MT942, camt.053, camt.054 and BAI2 statements need no column mapping; validate the upload.");
     let mapping: unknown, templateId: string | null = null, templateVersion: number | null = null;
     if ("templateId" in v) {
       const [tpl] = await tx.select().from(t.mappingTemplates).where(and(eq(t.mappingTemplates.orgId, ctx.orgId), eq(t.mappingTemplates.id, v.templateId)));

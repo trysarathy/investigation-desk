@@ -224,6 +224,13 @@ export interface BankLine {
   source: "bank_feed" | "csv_import";
   provenance: string;
   /**
+   * ledger-grade: what a structured statement (camt.053/.054, MT940/MT942) names apart from the free text: the payer's
+   * end-to-end id and the structured remittance reference ("; " between several). Reference-first matching reads them
+   * before the description. A reference never ties anything alone: the amount must still agree.
+   */
+  endToEndId?: string;
+  remittanceRef?: string;
+  /**
    * v1 Phase 0.5: the imported statement this line came from was confirmed by a second person (an Approver who did not
    * upload it; the upload pipeline enforces this for bank statements). Set by the loader from the stored confirmation,
    * never from a file column. Absent = not known to be confirmed. It never makes a line bank-authenticated.
