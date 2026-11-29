@@ -27,6 +27,14 @@ export interface RecordingOptions {
   unavailable?: readonly UnavailableRead[];
   networks?: readonly NetworkConfig[];
   tokens?: readonly TokenConfig[];
+  /**
+   * Ledger-grade: a recorded checkpoint per network (Ethereum's finalized block, TRON's solidified block). With one,
+   * a transfer on that network is final only at or below it (and at the depth), and records the checkpoint rule;
+   * without one, finality is the depth only (rc7 behaviour) and records "depth".
+   */
+  checkpoints?: Partial<Record<NetworkId, number>>;
+  /** Ledger-grade: the evidence host this recording reports (default "recorded-fixture"); lets a test stand two recorded sources side by side. */
+  host?: string;
 }
 
 export const RECORDING_HOST = "recorded-fixture";
@@ -55,7 +63,7 @@ export class RecordingChainClient implements VerifyChainClient {
   }
 
   private evidence(method: string, t?: Rec): Evidence {
-    return { source: "recording", host: RECORDING_HOST, method, fetchedAt: new Date(Date.parse(this.o.now)).toISOString(),
+    return { source: "recording", host: this.o.host ?? RECORDING_HOST, method, fetchedAt: new Date(Date.parse(this.o.now)).toISOString(),
       ...(t ? { blockNumber: BigInt(t.block), confirmationsAtFetch: BigInt(t.confirmations) } : {}) };
   }
 
@@ -80,11 +88,20 @@ export class RecordingChainClient implements VerifyChainClient {
       transfers.push({
         network: t.network, txHash: t.txHash, logIndex: t.logIndex, tokenContract: token.contract, symbol: token.symbol, from: t.from, to: t.to,
         amountBaseUnits: BigInt(t.amountBaseUnits), decimals: t.decimals, blockNumber: BigInt(t.block), timestamp: new Date(Date.parse(t.timestamp)).toISOString(),
-        confirmations: BigInt(t.confirmations), finalised: t.confirmations >= required, evidence: ev,
+        confirmations: BigInt(t.confirmations), evidence: ev, ...this.finality(t, required),
         ...(t.priorHops ? { priorHops: t.priorHops.map((h) => ({ ...h })) } : {}),
       });
     }
     return { transfers, nonMatching };
+  }
+
+  /** Depth, and the recorded checkpoint when the recording has one for the network (see `checkpoints`). */
+  private finality(t: Rec, required: number): Pick<ChainTransferFact, "finalised" | "finalityRule"> {
+    const deep = t.confirmations >= required;
+    const cp = this.o.checkpoints?.[t.network];
+    if (cp === undefined) return deep ? { finalised: true, finalityRule: "depth" } : { finalised: false };
+    const final = deep && t.block <= cp;
+    return final ? { finalised: true, finalityRule: t.network === "tron" ? "solidified" : t.network === "ethereum" ? "finalized_checkpoint" : "depth" } : { finalised: false };
   }
 
   async incoming(network: NetworkId, address: string, fromMs: number, toMs: number): Promise<IncomingOutcome> {

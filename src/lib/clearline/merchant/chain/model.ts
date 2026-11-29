@@ -46,6 +46,19 @@ export interface ChainTransferFact {
   /** confirmations >= the network's confirmationsRequired AND the receipt was re-read unchanged. */
   finalised: boolean;
   evidence: Evidence[];
+  /**
+   * Ledger-grade: how many independent sources agreed on this fact (tx hash, token contract, amount, from, to, block):
+   * 2 only when a FallbackChainReader compared two providers and they agreed; absent = one source.
+   */
+  sources?: 1 | 2;
+  /**
+   * Ledger-grade: the finality rule a reader applied when it called this fact final: "finalized_checkpoint"
+   * (Ethereum's finalized block tag), "solidified" (TRON's solidified block) or "depth" (a confirmation count only).
+   * Absent on facts that are not final.
+   */
+  finalityRule?: "finalized_checkpoint" | "solidified" | "depth";
+  /** The hosts of those sources (hostname only, never a key or path), in the order they were read. */
+  sourceHosts?: readonly string[];
   /** Earlier wallet-to-wallet hops a recording names for this transfer (facts only; live readers never set it). */
   priorHops?: readonly { from: string; to: string; txHash: string }[];
 }

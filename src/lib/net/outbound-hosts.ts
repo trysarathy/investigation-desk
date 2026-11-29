@@ -24,6 +24,8 @@ export const MERCHANT_CHAIN_URL_ENVS = [
   "TRONGRID_BASE_URL", "TRON_FALLBACK_BASE_URL", "ETHEREUM_RPC_URL", "ETHEREUM_FALLBACK_RPC_URL",
   "POLYGON_RPC_URL", "POLYGON_FALLBACK_RPC_URL", "BASE_RPC_URL", "BASE_FALLBACK_RPC_URL",
   "ARBITRUM_ONE_RPC_URL", "ARBITRUM_ONE_FALLBACK_RPC_URL", "SOLANA_RPC_URL", "SOLANA_FALLBACK_RPC_URL",
+  // ledger-grade: the two independent sources per network (docs/CHAIN_FINALITY.md)
+  "CLEARLINE_CHAIN_ETHEREUM_RPC_URL_1", "CLEARLINE_CHAIN_ETHEREUM_RPC_URL_2", "CLEARLINE_CHAIN_TRON_RPC_URL_1", "CLEARLINE_CHAIN_TRON_RPC_URL_2",
 ] as const;
 export function merchantChainPolicy(env: Readonly<Record<string, string | undefined>>): OutboundPolicy {
   return policyWithUrls("chain-merchant", ["api.trongrid.io"], MERCHANT_CHAIN_URL_ENVS.map((k) => env[k]));

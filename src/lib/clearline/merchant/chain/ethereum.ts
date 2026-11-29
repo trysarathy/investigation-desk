@@ -179,7 +179,9 @@ export class EthereumReader {
       };
     }
     const all = [...evidence, { ...r2.evidence, confirmationsAtFetch: confirmations }];
-    const final: TransferOutcome = { status: "ok", transfers: decoded.transfers.map((t) => ({ ...t, finalised: true, evidence: all })), nonMatching: decoded.nonMatching, evidence: all };
+    // ledger-grade: on Ethereum the finalized tag IS the finalized checkpoint; elsewhere the rule is recorded as depth
+    const finalityRule = this.finality.kind === "finalized_tag" && this.network === "ethereum" ? "finalized_checkpoint" as const : "depth" as const;
+    const final: TransferOutcome = { status: "ok", transfers: decoded.transfers.map((t) => ({ ...t, finalised: true, finalityRule, evidence: all })), nonMatching: decoded.nonMatching, evidence: all };
     await this.d.cache.put(cacheKey, final);
     return final;
   }
