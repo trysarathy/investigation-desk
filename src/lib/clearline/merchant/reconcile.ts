@@ -4,9 +4,20 @@ import { resolveClaimedTransfers } from "./claims";
 import { buildBridges, type BatchBridge, type ProposedGrouping } from "./bridge";
 import { matchPayments, type MatchOutput } from "./match";
 import { active, type RuleId } from "./rules";
+import { EVIDENCE_KINDS, SINGLE_USE_RULE, batchClaims, heldOfKinds, mergePlans, paymentClaims, planConsumers, type EvidencePlan, type HeldConsumption } from "./evidence-use";
 import { BANK_EVIDENCE_LABEL, TEST_MODE_LABEL, minEvidence, type Attention, type BankEvidenceLevel, type Decision, type HistoryEntry, type MatchRecord, type ReconcileInput, type TestModeLabel } from "./types";
 
-export interface ReconcileResult extends MatchOutput { label: TestModeLabel; entityId: string; bridges: BatchBridge[]; proposedGroupings: ProposedGrouping[] }
+export interface ReconcileResult extends MatchOutput {
+  label: TestModeLabel; entityId: string; bridges: BatchBridge[]; proposedGroupings: ProposedGrouping[];
+  /** v1/ledger-grade part 3: what this result consumes, keeps, releases and refuses (single-use evidence). */
+  evidence: EvidencePlan;
+}
+/**
+ * v1/ledger-grade part 3: the consumption ledger's active rows (evidence_consumptions), when the caller has it. Without
+ * it only evidence claimed twice within this input is refused; with it, evidence another payment or batch already holds
+ * is refused too.
+ */
+export interface ReconcileOptions { consumed?: readonly HeldConsumption[] }
 
 const RANK: Record<Decision, number> = { matched: 0, matched_with_difference: 1, suggested_for_review: 2, exception: 3 };
 
@@ -77,6 +88,9 @@ function applyStep5(rec: MatchRecord, bridges: BatchBridge[], groupings: Propose
   const offCurrency = mine.find((b) => b.checks.currencyAgrees === false);
   if (offCurrency && active("M5.batch.currency_mismatch"))
     return { decision: "exception", ruleId: "M5.batch.currency_mismatch", attention: { owner: "Payment Operations", reason: `Settlement batch ${offCurrency.batchId} is in ${offCurrency.currency}, but a payment in it or the bank line naming it is in another currency. Amounts are never converted to make them tie.`, nextStep: "Check which bank account and currency the provider settled this batch to, and correct the settlement report or the statement's account." } };
+  // v1/ledger-grade part 3: the batch's bank line already settles another batch (or two batches claim it): never tied
+  const reused = mine.find((b) => b.singleUse);
+  if (reused?.singleUse && active(SINGLE_USE_RULE)) return { decision: "exception", ruleId: SINGLE_USE_RULE, attention: reused.singleUse };
   const untied = mine.find((b) => !b.tied);
   if (untied && active("M5.batch.not_tied"))
     return { decision: "exception", ruleId: "M5.batch.not_tied", attention: { owner: "Payment Operations", reason: `Settlement batch ${untied.batchId} does not tie to the cent (${Object.entries(untied.checks).filter(([, v]) => !v).map(([k]) => k).join(", ")}).`, nextStep: "Get the settlement report and the bank statement for this batch and find the gap." } };
@@ -91,7 +105,7 @@ function applyStep5(rec: MatchRecord, bridges: BatchBridge[], groupings: Propose
   return null;
 }
 
-export function reconcile(raw: ReconcileInput): ReconcileResult {
+export function reconcile(raw: ReconcileInput, opts: ReconcileOptions = {}): ReconcileResult {
   // rc7: provider records named by tx hash only are resolved against chain facts once, for matching and the bridge alike
   const { input } = resolveClaimedTransfers(raw);
   const matched = matchPayments(input);
@@ -101,7 +115,16 @@ export function reconcile(raw: ReconcileInput): ReconcileResult {
     const id = r?.ref.linkId ?? r?.ref.quoteId;
     return (id === undefined ? undefined : ix.linkById.get(id)?.orderId ?? ix.quoteById.get(id)?.orderId) ?? "unknown";
   };
-  const { bridges, groupings } = buildBridges(input, orderOf);
+  const built = buildBridges(input, orderOf);
+  const groupings = built.groupings;
+  // v1/ledger-grade part 3, phase 1: a tied batch consumes its bank line once; a refused one is not tied
+  const held = opts.consumed ?? [];
+  const p1 = active(SINGLE_USE_RULE) ? planConsumers(batchClaims(input, built.bridges), heldOfKinds(held, ["bank_line"])) : planConsumers([]);
+  const refusedBatch = new Map(p1.refusals.map((r) => [r.consumer.id, r] as const));
+  const bridges = built.bridges.map((b): BatchBridge => {
+    const r = refusedBatch.get(b.batchId);
+    return r ? { ...b, checks: { ...b.checks, bankLineSingleUse: false }, tied: false, settlementVerified: false, settled: false, singleUse: r.attention } : b;
+  });
   const exceptions = [...matched.exceptions];
   const knownBatches = new Set(input.batches.map((b) => b.batchId));
   const step5Index = { bridges: positionsByPaymentId(bridges), groupings: positionsByPaymentId(groupings) };
@@ -114,10 +137,24 @@ export function reconcile(raw: ReconcileInput): ReconcileResult {
     if (v.attention) rec.attention = v.attention;
     if (v.decision === "exception") exceptions.push({ id: `EX-${rec.orderId}`, step: 5, ruleId: v.ruleId, orderId: rec.orderId, ...v.attention! });
   }
+  // v1/ledger-grade part 3, phase 2: a closing payment consumes its chain transfers and settlement lines once; a
+  // payment refused any of them is an exception (never matched), with the reuse said in plain words
+  const p2 = active(SINGLE_USE_RULE) ? planConsumers(paymentClaims(input, matched.records), heldOfKinds(held, EVIDENCE_KINDS.filter((k) => k !== "bank_line"))) : planConsumers([]);
+  const refusedPayment = new Map<string, typeof p2.refusals>();
+  for (const r of p2.refusals) { const a = refusedPayment.get(r.consumer.id); if (a) a.push(r); else refusedPayment.set(r.consumer.id, [r]); }
+  for (const rec of matched.records) {
+    const rs = refusedPayment.get(rec.orderId);
+    if (!rs) continue;
+    const attention = rs[0].attention;
+    rec.explanation = { ...rec.explanation, decision: "exception", decidingStep: 5, ruleId: SINGLE_USE_RULE, history: [...rec.explanation.history,
+      ...rs.map((r) => ({ step: 5 as const, ruleId: SINGLE_USE_RULE, outcome: "fail" as const, detail: r.attention.reason })), { step: 5, ruleId: SINGLE_USE_RULE, outcome: "fail", detail: "Decision: exception." }] };
+    rec.attention = attention;
+    exceptions.push({ id: `EX-${rec.orderId}`, step: 5, ruleId: SINGLE_USE_RULE, orderId: rec.orderId, ...attention });
+  }
   // the first record of each order (as Array.find would return it), indexed once
   const firstRecord = new Map<string, MatchRecord>();
   for (const r of matched.records) if (!firstRecord.has(r.orderId)) firstRecord.set(r.orderId, r);
   const writeOffs = matched.writeOffs.filter((w) => firstRecord.get(w.orderId)?.explanation.decision === "matched_with_difference");
   exceptions.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return { label: TEST_MODE_LABEL, entityId: input.entity.id, ...matched, exceptions, writeOffs, bridges, proposedGroupings: groupings };
+  return { label: TEST_MODE_LABEL, entityId: input.entity.id, ...matched, exceptions, writeOffs, bridges, proposedGroupings: groupings, evidence: mergePlans(p1, p2) };
 }
