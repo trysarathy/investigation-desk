@@ -10,7 +10,8 @@
  * on purpose (listed in the wave 1 integration commit), and again on the integrated wave 2 stack (migrations to 0085:
  * 377 -> 808 entries, 431 added, 0 removed; the categories are listed in the wave 2 integration commit and in
  * docs/release/DECISIONS_LOG_V1.md), and for 0087 (upload_blobs: SELECT, INSERT, DELETE and its five policies; 8 added, 0
- * removed); tests/control/provisioning.test.ts compares it with the fully migrated database. Regenerate it ONLY when a reviewed migration intentionally changes the runtime grants:
+ * removed), and for ledger-grade 0092/0093 (the audit chain, daily roots, disclosure salts, approval statements: SELECT on 5
+ * tables, INSERT on 3, their 25 isolation and Auditor policies, and 3 SECURITY DEFINER functions; 36 added, 0 removed); tests/control/provisioning.test.ts compares it with the fully migrated database. Regenerate it ONLY when a reviewed migration intentionally changes the runtime grants:
  *   CLEARLINE_TEST_OWNER_URL=... npx tsx tests/control/runtime-grants.ts > tests/control/fixtures/runtime-grants.json
  */
 import { Pool } from "pg";

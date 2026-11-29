@@ -13,8 +13,8 @@
 --   the tree as RFC 6962 (src/lib/clearline/merkle.ts). The statement is the exact canonical JSON that was signed
 --   (Ed25519, CLEARLINE_PACK_SIGNING_KEY) or, without a key, NULL signature and key_id 'unsigned' (never pretended).
 --   A day may get several snapshots (a root asked for before the day ended covers fewer leaves); each is kept.
---   Hashes only. The runtime role reads and adds its own organisation's roots; the jobs login (the worker seals
---   finished days) reads and adds any organisation's, through its own policy. Append-only.
+--   Hashes only. The runtime role reads its own organisation's roots; roots are written through merkle_root_record()
+--   by the app and by the worker (the jobs login seals finished days; it has no privilege on the table). Append-only.
 -- record_disclosures: the per-record random salt and the exact record text behind a shared proof. Only inside the
 --   organisation (forced RLS; an Auditor and other organisations never see a salt). Append-only.
 -- approval_statements: the signed statement of an approval decision (who, what, amount, when, rule/version, session
@@ -103,11 +103,16 @@ REVOKE ALL ON daily_merkle_roots, record_disclosures, approval_statements FROM P
 CREATE POLICY merchant_isolation ON daily_merkle_roots TO clearline_app USING (org_id = app_org_id() AND app_is_member(org_id))
   WITH CHECK (org_id = app_org_id() AND app_is_member(org_id));
 --> statement-breakpoint
+-- an Auditor may read the roots (hashes only: they check the packs they are given against them), never write them
+CREATE POLICY auditor_read ON daily_merkle_roots AS RESTRICTIVE FOR SELECT TO clearline_app USING (true);
+--> statement-breakpoint
 CREATE POLICY auditor_no_insert ON daily_merkle_roots AS RESTRICTIVE FOR INSERT TO clearline_app WITH CHECK (NOT (SELECT app_is_auditor()));
 --> statement-breakpoint
-CREATE POLICY daily_merkle_roots_jobs ON daily_merkle_roots TO clearline_jobs USING (true) WITH CHECK (true);
+CREATE POLICY auditor_no_update ON daily_merkle_roots AS RESTRICTIVE FOR UPDATE TO clearline_app USING (NOT (SELECT app_is_auditor()));
 --> statement-breakpoint
-GRANT SELECT, INSERT ON daily_merkle_roots TO clearline_app, clearline_jobs;
+CREATE POLICY auditor_no_delete ON daily_merkle_roots AS RESTRICTIVE FOR DELETE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+GRANT SELECT, INSERT ON daily_merkle_roots TO clearline_app;
 --> statement-breakpoint
 CREATE POLICY merchant_isolation ON record_disclosures TO clearline_app USING (org_id = app_org_id() AND app_is_member(org_id))
   WITH CHECK (org_id = app_org_id() AND app_is_member(org_id) AND created_by = app_user_id());
@@ -115,6 +120,10 @@ CREATE POLICY merchant_isolation ON record_disclosures TO clearline_app USING (o
 CREATE POLICY auditor_read ON record_disclosures AS RESTRICTIVE FOR SELECT TO clearline_app USING ((SELECT app_auditor_period()) IS NULL OR false);
 --> statement-breakpoint
 CREATE POLICY auditor_no_insert ON record_disclosures AS RESTRICTIVE FOR INSERT TO clearline_app WITH CHECK (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_update ON record_disclosures AS RESTRICTIVE FOR UPDATE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_delete ON record_disclosures AS RESTRICTIVE FOR DELETE TO clearline_app USING (NOT (SELECT app_is_auditor()));
 --> statement-breakpoint
 GRANT SELECT, INSERT ON record_disclosures TO clearline_app;
 --> statement-breakpoint
@@ -124,6 +133,10 @@ CREATE POLICY merchant_isolation ON approval_statements TO clearline_app USING (
 CREATE POLICY auditor_read ON approval_statements AS RESTRICTIVE FOR SELECT TO clearline_app USING ((SELECT app_auditor_period()) IS NULL OR false);
 --> statement-breakpoint
 CREATE POLICY auditor_no_insert ON approval_statements AS RESTRICTIVE FOR INSERT TO clearline_app WITH CHECK (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_update ON approval_statements AS RESTRICTIVE FOR UPDATE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_delete ON approval_statements AS RESTRICTIVE FOR DELETE TO clearline_app USING (NOT (SELECT app_is_auditor()));
 --> statement-breakpoint
 GRANT SELECT, INSERT ON approval_statements TO clearline_app;
 --> statement-breakpoint
@@ -167,8 +180,27 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   ORDER BY c.day, c.org_id
 $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION merkle_daily_leaves(uuid, date), merkle_days_pending(date, date) FROM PUBLIC;
+-- Store a computed root (or find the identical one already stored) and return the stored row. The one write path for
+-- the app and for the worker: the jobs login has no privilege on the table itself. Same callers as merkle_daily_leaves
+-- (an Auditor may not write). The signature is checked by every verifier against the published key, not here.
+CREATE FUNCTION merkle_root_record(p_org uuid, p_day date, p_root text, p_leaf_count integer, p_statement text, p_signature text, p_sig_alg text,
+  p_key_id text, p_computed_by text, p_computed_at timestamptz) RETURNS TABLE (id uuid, statement text, signature text, sig_alg text, key_id text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT ((p_org = public.app_org_id() AND public.app_is_member(p_org) AND NOT public.app_is_auditor()) OR pg_has_role(session_user, 'clearline_jobs', 'MEMBER')
+          OR pg_has_role(session_user, 'clearline_owner', 'MEMBER')) THEN
+    RAISE EXCEPTION 'merkle_root_record: not allowed for this organisation' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  INSERT INTO public.daily_merkle_roots (org_id, day, root, leaf_count, statement, signature, sig_alg, key_id, computed_by, computed_at)
+    VALUES (p_org, p_day, p_root, p_leaf_count, p_statement, p_signature, p_sig_alg, coalesce(p_key_id, 'unsigned'), p_computed_by, p_computed_at)
+    ON CONFLICT ON CONSTRAINT daily_merkle_roots_uq DO NOTHING;
+  RETURN QUERY SELECT r.id, r.statement, r.signature, r.sig_alg, r.key_id FROM public.daily_merkle_roots r
+    WHERE r.org_id = p_org AND r.day = p_day AND r.root = p_root AND r.key_id = coalesce(p_key_id, 'unsigned');
+END $$;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION merkle_daily_leaves(uuid, date) TO clearline_app, clearline_jobs;
+REVOKE ALL ON FUNCTION merkle_daily_leaves(uuid, date), merkle_days_pending(date, date),
+  merkle_root_record(uuid, date, text, integer, text, text, text, text, text, timestamptz) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION merkle_daily_leaves(uuid, date), merkle_root_record(uuid, date, text, integer, text, text, text, text, text, timestamptz) TO clearline_app, clearline_jobs;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION merkle_days_pending(date, date) TO clearline_jobs;

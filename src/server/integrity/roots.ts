@@ -1,7 +1,6 @@
 import "server-only";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { MerkleTree, type Leaf } from "@/lib/clearline/merkle";
-import { LEAF_ALG, TREE_ALG } from "@/lib/clearline/integrity/algorithms";
 import { utf8 } from "@/lib/clearline/integrity/bytes";
 import { rootStatement, statementText, type Signature, type SignedStatement } from "@/lib/clearline/integrity/statements";
 import type { Db, Tx } from "../db/client";
@@ -42,15 +41,12 @@ export async function ensureDailyRoot(conn: Conn, orgId: string, day: string, by
   const root = tree.rootHex();
   const key = signingKey();
   const keyId = key?.keyId ?? "unsigned";
-  const find = () => conn.select().from(t.dailyMerkleRoots).where(and(eq(t.dailyMerkleRoots.orgId, orgId), eq(t.dailyMerkleRoots.day, day), eq(t.dailyMerkleRoots.root, root), eq(t.dailyMerkleRoots.keyId, keyId))).limit(1);
-  let [row] = await find();
-  if (!row) {
-    const statement = statementText(rootStatement({ organisation: orgId, day, root, leafCount: tree.size, computedAt: now.toISOString() }));
-    const sig = signBytes(utf8(statement), key);
-    await conn.insert(t.dailyMerkleRoots).values({ orgId, day, root, leafCount: tree.size, treeAlg: TREE_ALG, leafAlg: LEAF_ALG, statement, computedBy: by, computedAt: now,
-      signature: sig.status === "signed" ? sig.value : null, sigAlg: sig.status === "signed" ? sig.alg : null, keyId }).onConflictDoNothing();
-    [row] = await find();
-  }
+  const stored = async (statement: string, sig: Signature | null) => (await conn.execute(sql`select id, statement, signature, sig_alg, key_id from merkle_root_record(${orgId}::uuid, ${day}::date, ${root},
+    ${tree.size}::integer, ${statement}, ${sig?.status === "signed" ? sig.value : null}, ${sig?.status === "signed" ? sig.alg : null}, ${keyId}, ${by}, ${now.toISOString()}::timestamptz)`)).rows[0];
+  // stored once per (organisation, day, root, key): an identical root already stored is returned as it was signed
+  const statement = statementText(rootStatement({ organisation: orgId, day, root, leafCount: tree.size, computedAt: now.toISOString() }));
+  const r = await stored(statement, signBytes(utf8(statement), key));
+  const row = { id: String(r.id), statement: String(r.statement), signature: (r.signature as string | null) ?? null, sigAlg: (r.sig_alg as string | null) ?? null, keyId: String(r.key_id) };
   return { orgId, day, tree, root: { statement: row.statement, signature: sigOf(row) }, rootId: row.id };
 }
 

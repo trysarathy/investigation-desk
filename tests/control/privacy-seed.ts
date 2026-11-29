@@ -151,6 +151,13 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   await raw(db, "period_corrections", sql`insert into period_corrections (org_id, entity_id, order_id, corrects_period, correction_period, run_id, new_decision, new_rule_id, fingerprint)
     values (${A}, ${ent}, ${order}, '2026-10', '2026-11', ${live.runId}, 'review', 'R2', ${hex()})`);
   await raw(db, "org_data_keys", sql`insert into org_data_keys (org_id, purpose, version, kek_id, wrapped_key) values (${A}, 'data', 1, 'ctest', ${`wrapped-${hex()}`}) on conflict do nothing`); // with field encryption on, A already has its keys
+  // ledger-grade (drizzle/0092, 0093): the chain's legacy links and erasures, a daily root, a disclosure salt and a signed approval statement
+  await raw(db, "audit_chain_legacy", sql`insert into audit_chain_legacy (org_id, seq, chain_index, prev_hash, hash) values (${A}, 900000001, 900000001, ${hex()}, ${hex()})`);
+  await raw(db, "audit_chain_erasures", sql`insert into audit_chain_erasures (org_id, chain_index, prev_hash, hash, reason) values (${A}, 900000002, ${hex()}, ${hex()}, 'retention')`);
+  await raw(db, "daily_merkle_roots", sql`insert into daily_merkle_roots (org_id, day, root, leaf_count, statement, computed_by) values (${A}, current_date, ${hex()}, 1, '{}', 'on_demand')`);
+  await raw(db, "record_disclosures", sql`insert into record_disclosures (org_id, record_kind, record_id, record_text, salt, commitment, created_by) values (${A}, 'payment', ${order}, ${`{"note":"${MARKER}"}`}, ${hex()}, ${hex()}, ${fin})`);
+  const decisionId = String((await db.execute(sql`select id from approval_decisions where org_id = ${A} and request_id = ${reqId}`)).rows[0].id);
+  await raw(db, "approval_statements", sql`insert into approval_statements (org_id, decision_id, request_id, statement, statement_sha256) values (${A}, ${decisionId}, ${reqId}, ${`{"approver":"${approver}"}`}, ${hex()})`);
   // things held about A's members as people (outside A's own tables)
   await db.insert(t.sessions).values({ id: randomUUID(), token: hex(), userId: fin, expiresAt: later, createdAt: now, updatedAt: now, ipAddress: "198.51.100.7", userAgent: `${MARKER}-browser` });
   await db.insert(t.passkeys).values({ userId: fin, credentialId: `cred${MARKER}0123456789`, publicKeySpki: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE", alg: -7, name: `${MARKER} key` });

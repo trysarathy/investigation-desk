@@ -49,6 +49,10 @@ async function rowsOf(where: (tb: string) => ReturnType<typeof sql>): Promise<Re
   return out;
 }
 
+/** The provider's rows that do not name A (its audit chain's erasure links, added by the deletion, are checked apart). */
+const providerOtherRows = (tb: string) => (tb === "audit_events" ? sql`x.org_id = ${e.s.orgs.providerA} and strpos(x::text, ${e.s.orgs.a}) = 0`
+  : tb === "audit_chain_erasures" ? sql`false` : sql`strpos(x::text, ${e.s.orgs.providerA}) > 0 and strpos(x::text, ${e.s.orgs.a}) = 0`);
+
 beforeAll(async () => {
   dir = useTestStorage();
   e = await seedEveryTable("-erase");
@@ -77,7 +81,7 @@ describe("merchant deletion leaves nothing but the minimal retained records", ()
   it("deletes the merchant; the scan of every table and of the storage finds no trace", async () => {
     const B = e.s.orgs.b, P = e.s.orgs.providerA;
     bBefore = await rowsOf(() => sql`strpos(x::text, ${B}) > 0`);
-    providerOther = await rowsOf((tb) => (tb === "audit_events" ? sql`x.org_id = ${P} and strpos(x::text, ${e.s.orgs.a}) = 0` : sql`strpos(x::text, ${P}) > 0 and strpos(x::text, ${e.s.orgs.a}) = 0`));
+    providerOther = await rowsOf(providerOtherRows);
     const plan = await planMerchantDeletion(ownerDb(), e.s.slugs.a);
     const r = await deleteMerchant(ownerDb(), e.s.slugs.a, e.s.slugs.a);
     expect(r.residue).toEqual({});
@@ -96,7 +100,11 @@ describe("merchant deletion leaves nothing but the minimal retained records", ()
   it("merchant B and the provider's other rows are exactly as they were; B's file still opens", async () => {
     expect(await rowsOf(() => sql`strpos(x::text, ${e.s.orgs.b}) > 0`)).toEqual(bBefore);
     const P = e.s.orgs.providerA;
-    expect(await rowsOf((tb) => (tb === "audit_events" ? sql`x.org_id = ${P} and strpos(x::text, ${e.s.orgs.a}) = 0` : sql`strpos(x::text, ${P}) > 0 and strpos(x::text, ${e.s.orgs.a}) = 0`))).toEqual(providerOther);
+    expect(await rowsOf(providerOtherRows)).toEqual(providerOther);
+    // ledger-grade: the provider's removed event that named A left only its chain links (no content), so the provider's
+    // audit chain still verifies
+    expect((await ownerDb().execute(sql`select reason from audit_chain_erasures where org_id = ${P}`)).rows.map((x) => x.reason)).toEqual(["merchant_erasure"]);
+    expect((await ownerDb().execute(sql`select first_break, reason from audit_chain_verify(${P}::uuid)`)).rows[0]).toEqual({ first_break: null, reason: null });
     const finB = await liveCtx(e.s, "finance@live-b.example", "b");
     expect((await uploadPreview(finB, e.bUpload)).preview.rows).toHaveLength(1);
     // every trigger is back on: an append-only table refuses an update again

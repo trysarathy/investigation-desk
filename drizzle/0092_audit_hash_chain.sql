@@ -222,8 +222,20 @@ CREATE POLICY merchant_isolation ON audit_chain_legacy TO clearline_app USING (o
 --> statement-breakpoint
 CREATE POLICY auditor_read ON audit_chain_legacy AS RESTRICTIVE FOR SELECT TO clearline_app USING ((SELECT app_auditor_period()) IS NULL OR false);
 --> statement-breakpoint
+CREATE POLICY auditor_no_insert ON audit_chain_legacy AS RESTRICTIVE FOR INSERT TO clearline_app WITH CHECK (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_update ON audit_chain_legacy AS RESTRICTIVE FOR UPDATE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_delete ON audit_chain_legacy AS RESTRICTIVE FOR DELETE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
 CREATE POLICY merchant_isolation ON audit_chain_erasures TO clearline_app USING (org_id = app_org_id() AND app_is_member(org_id));
 --> statement-breakpoint
 CREATE POLICY auditor_read ON audit_chain_erasures AS RESTRICTIVE FOR SELECT TO clearline_app USING ((SELECT app_auditor_period()) IS NULL OR false);
+--> statement-breakpoint
+CREATE POLICY auditor_no_insert ON audit_chain_erasures AS RESTRICTIVE FOR INSERT TO clearline_app WITH CHECK (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_update ON audit_chain_erasures AS RESTRICTIVE FOR UPDATE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_delete ON audit_chain_erasures AS RESTRICTIVE FOR DELETE TO clearline_app USING (NOT (SELECT app_is_auditor()));
 --> statement-breakpoint
 GRANT SELECT ON audit_chain_legacy, audit_chain_erasures TO clearline_app;

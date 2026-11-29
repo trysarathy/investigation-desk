@@ -7,7 +7,7 @@ import { UNSIGNED_REASON, type Signature } from "@/lib/clearline/integrity/state
 /**
  * The Clearline signing key for packs, daily roots and approval statements (ledger-grade part 4).
  *
- *   CLEARLINE_PACK_SIGNING_KEY   an Ed25519 private key, PKCS#8: either PEM ("-----BEGIN PRIVATE KEY-----", newlines
+ *   CLEARLINE_PACK_SIGNING_KEY   an Ed25519 private key, PKCS#8: either PEM (the PKCS#8 "PRIVATE KEY" block; newlines
  *                                may be written as \n) or the base64 of the PKCS#8 DER. Never logged, never returned.
  *   CLEARLINE_PACK_PUBLIC_KEYS   optional: earlier public keys still trusted for verification after a rotation,
  *                                comma-separated base64 SPKI DER (each key's id is derived, never configured).
