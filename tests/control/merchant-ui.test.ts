@@ -54,7 +54,7 @@ afterAll(async () => { await closeDatabase(); await closeOwner(); });
 describe("white-label shell", () => {
   it("a merchant member reads only its provider's name and theme; a provider member reads its own", async () => {
     const m = await merchantShell(await ctx("finance@straits-demo.example", "sg"));
-    expect(m).toMatchObject({ label: LABEL, kind: "merchant", providerName: "Northwind Pay (fictional)", theme: { name: "Northwind Pay (fictional)", primary: "#1F4E79", onPrimary: "#FFFFFF", logoText: "NW", fromProvider: true } });
+    expect(m).toMatchObject({ label: LABEL, kind: "merchant", providerName: "Northwind Pay (fictional)", theme: { name: "Northwind Pay (fictional)", primary: "#0B1F3A", onPrimary: "#FFFFFF", logoText: "NW", fromProvider: true } });
     expect(m.entities.map((e) => [e.id, e.days])).toEqual([["ENT-SG-01", ["2026-11-24"]], ["ENT-SG-02", ["2026-11-25", "2026-11-26"]], ["ENT-US-02", ["2026-11-25"]]]);
     const p = await merchantShell(await ctx("admin@northwind-pay.example", "provider"));
     expect(p).toMatchObject({ kind: "provider", providerName: "Northwind Pay (fictional)", entities: [] });
