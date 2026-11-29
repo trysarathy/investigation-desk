@@ -13,7 +13,10 @@ import { closeDatabase } from "../../src/server/db/client";
 import { resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { runReconciliation } from "../../src/server/merchant";
-import { recordEvidenceSplit } from "../../src/server/evidence-ledger";
+import { heldForRun, recordEvidenceSplit } from "../../src/server/evidence-ledger";
+import { createUser, grantMembership } from "../../src/server/admin";
+import { loadReconcileInput } from "../../src/server/merchant-store";
+import { OUTSIDE_SCOPE_CONSUMER } from "../../src/lib/clearline/merchant/evidence-use";
 import { RULE_SET_VERSION } from "../../src/server/runs";
 
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
@@ -181,5 +184,19 @@ describe("row-level security", () => {
     const mine = await ctx("ops@straits-demo.example", "sg");
     const res = await as(mine, sql`select consumer_id from evidence_held_elsewhere('ENT-SG-02', array['bank_line'], array[${BANK}])`);
     expect(res.rows).toEqual([{ consumer_id: "B-1124-001" }]);
+  });
+  it("a member scoped to another entity sees none of these rows, and their holder only as one outside their entities", async () => {
+    const email = "ops-two@straits-demo.example";
+    const userId = await createUser(ownerDb(), { email, name: "Scoped ops (fictional)", password: PASSWORD });
+    await grantMembership(ownerDb(), { orgSlug: SLUG.sg, email, role: "payment_ops", entities: ["ENT-SG-02"] });
+    const scoped = await resolveTenant({ userId, name: email, email }, SLUG.sg);
+    expect(scoped.entityScope).toEqual(["ENT-SG-02"]);
+    expect((await as(scoped, sql`select count(*)::int as n from evidence_consumptions where entity_id = ${ENT}`)).rows[0].n).toBe(0);
+    expect((await as(scoped, sql`select consumer_id from evidence_held_elsewhere('ENT-SG-02', array['bank_line'], array[${BANK}])`)).rows).toEqual([{ consumer_id: null }]);
+    const held = await withTenant({ userId: scoped.userId, orgId: scoped.orgId }, async (tx) => {
+      const input = await loadReconcileInput(tx, scoped.orgId, "ENT-SG-02");
+      return heldForRun(tx, scoped.orgId, "ENT-SG-02", { ...input, bankLines: [...input.bankLines, { ...input.bankLines[0], bankLineId: BANK }] }, new Set());
+    });
+    expect(held.filter((h) => h.evidenceKey === BANK).map((h) => [h.consumerId, h.reDecided])).toEqual([[OUTSIDE_SCOPE_CONSUMER, false]]);
   });
 });
