@@ -20,6 +20,10 @@
  * the configured sinks: a log line always, CLEARLINE_ALERT_FILE and CLEARLINE_ALERT_EMAIL_TO when set
  * (docs/runbooks/INCIDENT_RESPONSE.md; e-mail only through the one EmailSender, src/server/email). CLEARLINE_ALERTS=0
  * turns the rules off (the heartbeat stays). Every line goes through the structured logger and its PII scrubber.
+ *
+ * ledger-grade: after each pass the worker also seals the daily Merkle root of every organisation's finished UTC days
+ * (src/server/integrity/roots.ts sealPendingRoots, through the jobs login), signed with CLEARLINE_PACK_SIGNING_KEY when it
+ * is set (UNSIGNED otherwise). CLEARLINE_DAILY_ROOTS=0 turns it off.
  */
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -33,6 +37,7 @@ import { emailSender } from "../../src/server/email";
 import { alertSinkFromEnv } from "../../src/server/ops/alert-sinks";
 import { log } from "../../src/server/ops/log";
 import { recordHeartbeat, runAlertsOnce } from "../../src/server/ops/monitor";
+import { sealPendingRoots } from "../../src/server/integrity/roots";
 
 // wave 2: every worker line goes through the structured logger (E4: PII scrubber), one JSON line per event
 const out = (o: Record<string, unknown>) => { const { event, ...rest } = o; log.info(String(event), rest); };
@@ -75,6 +80,13 @@ async function main() {
     do {
       const s = await runWorkerOnce({ queue, workerId, handlers, retention: !!retentionPool, shouldStop: stop, log: (l) => out({ ...l }) });
       out({ event: "pass", ...s.scheduled, retention: s.retention, done: s.done, cancelled: s.cancelled, retried: s.retried, dead: s.dead });
+      // ledger-grade: seal every finished UTC day's Merkle root per organisation (signed when CLEARLINE_PACK_SIGNING_KEY is set)
+      if (process.env.CLEARLINE_DAILY_ROOTS !== "0") {
+        try {
+          const r = await sealPendingRoots(queue, new Date());
+          if (r.sealed) out({ event: "daily_roots_sealed", sealed: r.sealed, signed: r.signed });
+        } catch (e) { log.error("daily_roots_failed", e); }
+      }
       try {
         await recordHeartbeat(queue, workerId, new Date());
         if (alerts) {

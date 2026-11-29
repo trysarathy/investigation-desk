@@ -165,6 +165,13 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   await raw(db, "trade_findings", sql`insert into trade_findings (org_id, id, case_id, run_id, seq, code, severity, message, side_a, side_b) values (${A}, ${tfind}, ${tc}, ${trun}, 1, 'LATE_SHIPMENT', 'high', 'late (fictional)', '{}'::jsonb, '{}'::jsonb)`);
   await raw(db, "trade_finding_decisions", sql`insert into trade_finding_decisions (org_id, case_id, finding_id, decision, reason, decided_by) values (${A}, ${tc}, ${tfind}, 'accept', ${`${MARKER} examined`}, ${approver})`);
   await raw(db, "trade_case_payments", sql`insert into trade_case_payments (org_id, case_id, kind, order_id, linked_by) values (${A}, ${tc}, 'payment', ${order}, ${fin})`);
+  // ledger-grade (drizzle/0092, 0093): the chain's legacy links and erasures, a daily root, a disclosure salt and a signed approval statement
+  await raw(db, "audit_chain_legacy", sql`insert into audit_chain_legacy (org_id, seq, chain_index, prev_hash, hash) values (${A}, 900000001, 900000001, ${hex()}, ${hex()})`);
+  await raw(db, "audit_chain_erasures", sql`insert into audit_chain_erasures (org_id, chain_index, prev_hash, hash, reason) values (${A}, 900000002, ${hex()}, ${hex()}, 'retention')`);
+  await raw(db, "daily_merkle_roots", sql`insert into daily_merkle_roots (org_id, day, root, leaf_count, statement, computed_by) values (${A}, current_date, ${hex()}, 1, '{}', 'on_demand')`);
+  await raw(db, "record_disclosures", sql`insert into record_disclosures (org_id, record_kind, record_id, record_text, salt, commitment, created_by) values (${A}, 'payment', ${order}, ${`{"note":"${MARKER}"}`}, ${hex()}, ${hex()}, ${fin})`);
+  const decisionId = String((await db.execute(sql`select id from approval_decisions where org_id = ${A} and request_id = ${reqId}`)).rows[0].id);
+  await raw(db, "approval_statements", sql`insert into approval_statements (org_id, decision_id, request_id, statement, statement_sha256) values (${A}, ${decisionId}, ${reqId}, ${`{"approver":"${approver}"}`}, ${hex()})`);
   // things held about A's members as people (outside A's own tables)
   await db.insert(t.sessions).values({ id: randomUUID(), token: hex(), userId: fin, expiresAt: later, createdAt: now, updatedAt: now, ipAddress: "198.51.100.7", userAgent: `${MARKER}-browser` });
   await db.insert(t.passkeys).values({ userId: fin, credentialId: `cred${MARKER}0123456789`, publicKeySpki: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE", alg: -7, name: `${MARKER} key` });

@@ -54,6 +54,7 @@ export const uploads = pgTable("uploads", {
   originalName: text("original_name").notNull(),
   byteSize: integer("byte_size").notNull(),
   contentSha256: text("content_sha256").notNull(),
+  contentSha256Alg: text("content_sha256_alg").notNull().default("sha256-v1"),
   storageKey: text("storage_key"),
   encrypted: boolean("encrypted").notNull(),
   /** rc7 blind test: for a JSON file whose top-level object has several lists, the list the person chose (a file fact). */

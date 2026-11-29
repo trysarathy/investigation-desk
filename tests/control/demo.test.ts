@@ -70,6 +70,9 @@ async function contentFingerprint(org: string, sfx = ""): Promise<Record<string,
   const out: Record<string, string> = {};
   for (const tb of tables) {
     if (["audit_events", "idempotency_records"].includes(tb)) continue; // name the actor and the key: not content
+    // ledger-grade: digests and signatures over ids and times (the audit chain's roots, signed approval statements) and
+    // random salts differ between two organisations by design; their inputs are compared through their own tables
+    if (["approval_statements", "daily_merkle_roots", "record_disclosures", "audit_chain_legacy", "audit_chain_erasures"].includes(tb)) continue;
     // v1 Phase 5.3: an organisation's keys, sealed values (random IVs) and blind indexes (per-organisation keys) differ
     // by design between two organisations; their plaintext is compared through the columns they seal
     if (tb === "org_data_keys") continue;

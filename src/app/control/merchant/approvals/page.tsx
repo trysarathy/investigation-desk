@@ -109,7 +109,10 @@ export default async function ApprovalsPage() {
                   request: <>{r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : `Resolution ${r.subjectId}`} v{r.version}</>,
                   status: r.status === "approved" ? <StatusBadge kind="approved" label={r.status} /> : r.status === "rejected" ? <StatusBadge kind="exception" label={r.status} /> : <Chip tone="plain">{r.status}</Chip>,
                   by: r.requestedByName,
-                  decision: <>{r.decisions.map((d, i) => <span key={i}>{d.decision === "approve" ? "Approved" : "Rejected"} by {d.by}: {d.reason}</span>)}{r.decisions.length === 0 ? <span className={s.muted}>No decision (a newer version replaced it)</span> : null}</>,
+                  decision: <>{r.decisions.map((d, i) => <span key={i}>{d.decision === "approve" ? "Approved" : "Rejected"} by {d.by}: {d.reason}</span>)}{r.decisions.length === 0 ? <span className={s.muted}>No decision (a newer version replaced it)</span> : null}
+                    {r.statement ? <span className={s.small} data-testid="approval-statement"> · {r.statement.signed
+                      ? <>Signed approval statement ({r.statement.valid === "valid" ? "signature valid" : `signature ${r.statement.valid?.replace(/_/g, " ")}`}, key <Mono>{r.statement.keyId}</Mono>)</>
+                      : <>Approval statement recorded, UNSIGNED (no signing key configured)</>}{r.statement.secondFactorVerifiedAt ? <>; second factor verified {when(r.statement.secondFactorVerifiedAt)}</> : null}</span> : null}</>,
                   sha: <span className={g.sha}><Mono title={r.payloadSha256}>{r.payloadSha256.slice(0, 16)}…</Mono><CopyButton value={r.payloadSha256} label={`Copy SHA-256 ${r.payloadSha256}`} /></span>,
                 },
               }))} />

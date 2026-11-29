@@ -8,6 +8,7 @@ import {
 } from "@/lib/clearline";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
+import { recordApprovalStatement } from "./integrity/approval-statement";
 import { ACTION_PERMISSION, can, type Permission } from "./authz";
 import { EngineRefusal, readWorkspace, runEngineAction } from "./engine-store";
 import { AccessDenied, type TenantContext, withTenant } from "./tenant";
@@ -306,7 +307,8 @@ export async function decideApproval(ctx: TenantContext, requestId: string, inpu
         throw new RequestRefused(409, "EVIDENCE_CHANGED", "The cited evidence or the case changed after this request was made. Ask for a new version.");
       }
     }
-    await tx.insert(t.approvalDecisions).values({ orgId: ctx.orgId, requestId, decidedBy: ctx.userId, decision: d.decision, reason: d.reason, payloadSha256: d.payloadSha256 });
+    const [dec] = await tx.insert(t.approvalDecisions).values({ orgId: ctx.orgId, requestId, decidedBy: ctx.userId, decision: d.decision, reason: d.reason, payloadSha256: d.payloadSha256 }).returning();
+    await recordApprovalStatement(tx, ctx, req, dec);
     let outcome: unknown = null;
     if (d.decision === "approve") {
       const payload = req.payload as { target: TargetRef; note: string; evidenceRefs: string[]; version: number };

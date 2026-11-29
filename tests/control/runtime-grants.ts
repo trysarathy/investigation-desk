@@ -12,7 +12,9 @@
  * docs/release/DECISIONS_LOG_V1.md), and for 0087 (upload_blobs: SELECT, INSERT, DELETE and its five policies; 8 added, 0
  * removed), for 0094 (trade finance: SELECT, INSERT and five policies on each of the eight trade_* tables; 56 added,
  * 0 removed), and for 0091 (v1/ledger-grade part 3, evidence_consumptions: SELECT, INSERT, UPDATE of its three release
- * columns, its six policies, and EXECUTE on the SECURITY DEFINER evidence_held_elsewhere; 14 added, 0 removed);
+ * columns, its six policies, and EXECUTE on the SECURITY DEFINER evidence_held_elsewhere; 14 added, 0 removed), and for
+ * 0092/0093 (the audit chain, daily roots, disclosure salts, approval statements: SELECT on 5 tables, INSERT on 3, their 25
+ * isolation and Auditor policies, and 3 SECURITY DEFINER functions; 36 added, 0 removed);
  * tests/control/provisioning.test.ts compares it with the fully migrated database. Regenerate it ONLY when a reviewed migration intentionally changes the runtime grants:
  *   CLEARLINE_TEST_OWNER_URL=... npx tsx tests/control/runtime-grants.ts > tests/control/fixtures/runtime-grants.json
  */

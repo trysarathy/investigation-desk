@@ -24,7 +24,7 @@ const TRADE = process.env.CLEARLINE_TRADE_FINANCE === "1";
 if (TRADE) FINANCE_PAGES.push("/control/merchant/trade", "/control/merchant/trade/WW-2026-0471", "/control/merchant/trade/WW-2026-0471-C");
 const EXAMINER_PAGES = TRADE ? ["/control/merchant/trade/WW-2026-0471"] : [];
 const ADMIN_PAGES = ["/control/merchant/admin", "/control/merchant/setup", "/control/merchant/access-review", "/control/merchant/settings"];
-const PUBLIC_PAGES = ["/control/sign-in"];
+const PUBLIC_PAGES = ["/control/sign-in", "/control/verify"];
 
 const slug = (p: string) => p.replace(/^\/control\/?/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "control";
 

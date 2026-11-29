@@ -150,9 +150,10 @@ export function newNonce(): string {
 
 /**
  * A Control page that needs a signed-in member: everything under /control except the sign-in page and (v1 phase 1.1)
- * the invitation page, whose one-time token is the proof (the person has no account yet).
+ * the invitation page, whose one-time token is the proof (the person has no account yet), and (ledger-grade) the public
+ * "Verify a pack" page, which reads no account data.
  */
-const PUBLIC_CONTROL_PAGES = ["/control/sign-in", "/control/invite"];
+const PUBLIC_CONTROL_PAGES = ["/control/sign-in", "/control/invite", "/control/verify"];
 export const isControlPage = (p: string) => (p === "/control" || p.startsWith("/control/")) && !PUBLIC_CONTROL_PAGES.some((x) => p === x || p.startsWith(`${x}/`));
 
 /** Better Auth's session cookie for the pilot (cookiePrefix "clearline"; "__Secure-" prefixed on https). */

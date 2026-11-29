@@ -328,6 +328,7 @@ export const approvalRequests = pgTable("approval_requests", {
   version: integer("version").notNull(),
   payload: jsonb("payload").notNull(),
   payloadSha256: text("payload_sha256").notNull(),
+  payloadSha256Alg: text("payload_sha256_alg").notNull().default("sha256-v1"),
   requestedBy: text("requested_by").notNull().references(() => users.id),
   status: text("status").notNull().default("pending"),
   createdAt: ts("created_at").notNull().defaultNow(),
@@ -349,6 +350,7 @@ export const approvalDecisions = pgTable("approval_decisions", {
   decision: text("decision").notNull(),
   reason: text("reason").notNull(),
   payloadSha256: text("payload_sha256").notNull(),
+  payloadSha256Alg: text("payload_sha256_alg").notNull().default("sha256-v1"),
   createdAt: ts("created_at").notNull().defaultNow(),
 }, (t) => [
   primaryKey({ columns: [t.orgId, t.id] }),
@@ -374,6 +376,12 @@ export const auditEvents = pgTable("audit_events", {
   summary: text("summary").notNull(),
   at: ts("at").notNull(),
   details: jsonb("details"),
+  // ledger-grade (drizzle/0092): the hash chain, set by the audit_events_chain trigger on every insert (never by the app)
+  chainIndex: bigint("chain_index", { mode: "number" }),
+  prevHash: text("prev_hash"),
+  hash: text("hash"),
+  hashAlg: text("hash_alg"),
+  chainedAt: ts("chained_at"),
 }, (t) => [
   primaryKey({ columns: [t.orgId, t.seq] }),
   check("audit_events_source_chk", sql`${t.source} in ('engine','server','auth')`),
@@ -437,3 +445,4 @@ export * from "./privacy-schema";
 export * from "./crypto-schema";
 export * from "./trade-schema";
 export * from "./evidence-schema";
+export * from "./integrity-schema";

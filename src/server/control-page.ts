@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { currentSession } from "./auth";
 import { assertMfaGate, MfaRequired } from "./mfa-gate";
 import { ORG_COOKIE } from "./control-http";
+import { rememberSession } from "./session-proof";
 import { AccessDenied, resolveTenant, type TenantContext } from "./tenant";
 
 /**
@@ -33,6 +34,7 @@ export const pageContext = cache(async (): Promise<TenantContext> => {
     if (e instanceof MfaRequired) redirect(e.code === "MFA_ENROLLMENT_REQUIRED" ? "/control/security?required=enrol" : "/control/security?required=verify");
     throw e;
   }
+  rememberSession(ctx, s);
   return ctx;
 });
 

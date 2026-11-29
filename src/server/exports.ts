@@ -14,6 +14,7 @@ import { serverAudit } from "./control";
 import { MissingEntity, loadReconcileInput } from "./merchant-store";
 import { memberNames, orgLabel, packData } from "./merchant-ui";
 import { RULE_SET_VERSION, runState } from "./runs";
+import { packIntegrity, sealPack } from "./integrity/pack";
 import { AccessDenied, requireEntity, type TenantContext, withTenant } from "./tenant";
 
 /**
@@ -70,11 +71,8 @@ export async function journalDraftFile(ctx: TenantContext, entityId: string, mon
   });
 }
 
-/** The month-end pack as one ZIP (the same data gives the same files; the evidence pack's audit trail grows with each export). */
-export async function monthEndPack(ctx: TenantContext, entityId: string, month: string) {
-  requireExport(ctx);
-  const m = Month.parse(month);
-  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+/** The month-end pack's files and manifest (one transaction; read only). */
+async function monthEndFiles(tx: Tx, ctx: TenantContext, entityId: string, m: string) {
     const ent = await entityOf(tx, ctx, entityId);
     const label = await orgLabel(tx, ctx.orgId);
     const cur = ent.functionalCurrency;
@@ -137,11 +135,40 @@ export async function monthEndPack(ctx: TenantContext, entityId: string, month: 
       counts: { bridges: bridges.length, openExceptions: exs.length, journals: journals.length, draftedJournals: xero.journals, files: ups.length, ledgerInvoices: ledger.length },
       files: files.map(([name, body]) => ({ name, sha256: sha256(body) })),
     };
+    return { files, manifest, ups, journals, exs, evidence: JSON.parse(evidence) as Awaited<ReturnType<typeof packData>> };
+}
+
+/** The month-end pack as one ZIP (the same data gives the same files; the evidence pack's audit trail grows with each export). */
+export async function monthEndPack(ctx: TenantContext, entityId: string, month: string) {
+  requireExport(ctx);
+  const m = Month.parse(month);
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const { files, manifest, ups, journals, exs } = await monthEndFiles(tx, ctx, entityId, m);
     const zip = storeZip([["manifest.json", JSON.stringify(manifest, null, 2) + "\n"] as [string, string], ...files].map(([name, data]) => ({ name, data })), lastDay(m));
     const digest = sha256(zip);
     await serverAudit(tx, ctx, "merchant_month_end_pack_exported", "merchant_entity", entityId, `Month-end pack for ${entityId} ${m}: ${files.length + 1} files, ${journals.length} journal proposal(s), ${exs.length} open exception(s), ${ups.length} source file(s) (sha256 ${digest.slice(0, 12)}…)`,
-      { month: m, sha256: digest, counts: manifest.counts, uploadIds: ups.map((u) => u.id), journalIds: journals.map((j) => j.id), ruleSetVersion: manifest.ruleSetVersion, policyRevision });
+      { month: m, sha256: digest, counts: manifest.counts, uploadIds: ups.map((u) => u.id), journalIds: journals.map((j) => j.id), ruleSetVersion: manifest.ruleSetVersion, policyRevision: manifest.policyRevision });
     return { body: zip, sha256: digest, fileName: `clearline-month-end-${ctx.orgSlug}-${entityId}-${m}.zip`, contentType: "application/zip", manifest };
+  });
+}
+
+/**
+ * ledger-grade part 4: the month-end pack's files as a SIGNED pack (src/server/integrity/pack.ts): the same files plus
+ * integrity.json (signed daily roots; an inclusion proof for every audit event of the month's evidence and every
+ * imported file) and signature.json (Ed25519 over manifest.json, or UNSIGNED when no key is configured).
+ */
+export async function monthEndSignedPack(ctx: TenantContext, entityId: string, month: string) {
+  requireExport(ctx);
+  const m = Month.parse(month);
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const { files, manifest, ups, evidence } = await monthEndFiles(tx, ctx, entityId, m);
+    const { files: _listed, ...base } = manifest;
+    void _listed;
+    const integ = await packIntegrity(tx, ctx.orgId, { auditSeqs: evidence.auditTrail.map((a) => a.seq), uploadIds: ups.map((u) => u.id) });
+    const sealed = sealPack(files.map(([name, data]) => ({ name, data })), { type: "clearline.month-end-pack", organisationId: ctx.orgId, ...base }, integ, lastDay(m));
+    await serverAudit(tx, ctx, "merchant_month_end_pack_exported", "merchant_entity", entityId, `Signed month-end pack for ${entityId} ${m}: ${integ.records.length} record(s) with inclusion proofs, ${integ.roots.length} daily root(s), ${sealed.signed ? `signed (${sealed.keyId})` : "UNSIGNED (no signing key configured)"} (sha256 ${sealed.sha256.slice(0, 12)}…)`,
+      { month: m, format: "signed", sha256: sealed.sha256, signed: sealed.signed, keyId: sealed.keyId, records: integ.records.length, roots: integ.roots.length });
+    return { body: sealed.body, sha256: sealed.sha256, signed: sealed.signed, fileName: `clearline-month-end-${ctx.orgSlug}-${entityId}-${m}-signed.zip`, contentType: "application/zip", manifest: sealed.manifest };
   });
 }
 
