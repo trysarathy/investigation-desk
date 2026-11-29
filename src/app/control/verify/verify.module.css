@@ -1,0 +1,26 @@
+/* ledger-grade: the public "Verify a pack" page. Design tokens only (src/app/globals.css), light and dark. */
+.wrap { display: grid; justify-items: center; padding: 32px 16px 56px; }
+.card { width: 100%; max-width: 760px; box-sizing: border-box; background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 10px; padding: 22px 24px 20px; box-shadow: var(--cl-shadow); min-width: 0; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 18px; }
+.product { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; margin: 0; }
+.mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--cl-strong); color: var(--cl-on-strong); }
+.card h1 { font-size: 20px; line-height: 1.25; font-weight: 650; margin: 0 0 6px; }
+.card h2 { font-size: 16px; font-weight: 650; margin: 22px 0 8px; }
+.lede { color: var(--cl-muted); font-size: 14px; margin: 0 0 16px; }
+.form { display: grid; gap: 12px; }
+.paste { width: 100%; box-sizing: border-box; min-height: 96px; font-family: var(--cl-font-mono, monospace); font-size: 13px; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; padding: 4px 10px; border-radius: 999px; font-size: 14px; }
+.verified { color: var(--cl-st-matched-fg); background: var(--cl-st-matched-bg); }
+.unsigned { color: var(--cl-st-review-fg); background: var(--cl-st-review-bg); }
+.unsupported { color: var(--cl-st-awaiting-fg); background: var(--cl-st-awaiting-bg); }
+.failed { color: var(--cl-st-exception-fg); background: var(--cl-st-exception-bg); }
+.checks { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+.check { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; font-size: 13px; border-top: 1px solid var(--cl-border); padding-top: 6px; }
+.check span { overflow-wrap: anywhere; min-width: 0; }
+.pass { color: var(--cl-st-matched-fg); font-weight: 650; }
+.fail { color: var(--cl-st-exception-fg); font-weight: 650; }
+.skip { color: var(--cl-st-awaiting-fg); font-weight: 650; }
+.pem { font-family: var(--cl-font-mono, monospace); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--cl-sunk); border: 1px solid var(--cl-border); border-radius: 6px; padding: 8px 10px; margin: 6px 0 0; }
+.foot { width: 100%; max-width: 760px; margin: 14px 0 0; font-size: 13px; color: var(--cl-muted); display: grid; gap: 6px; }
+.foot p { margin: 0; }
+.code { font-family: var(--cl-font-mono, monospace); font-size: 13px; overflow-wrap: anywhere; }

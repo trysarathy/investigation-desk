@@ -9,6 +9,10 @@ import { splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { NEEDS_A_RATE, NEEDS_RATE_STATUS, differenceNeedsRate, ledgerWire, minorOrNull } from "@/lib/clearline/merchant/fiat-value";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
+import { approvalStatementsFor, recordApprovalStatement } from "./integrity/approval-statement";
+import { VERIFIERS, publishedKeys } from "./integrity/signing";
+import { checkSignature } from "@/lib/clearline/integrity/algorithms";
+import { fromBase64, utf8 } from "@/lib/clearline/integrity/bytes";
 import { openRows } from "./crypto/fields";
 import { can, isAppRole, type Permission } from "./authz";
 import { Decision, IdempotencyKey, canonical, idempotent, serverAudit } from "./control";
@@ -452,7 +456,8 @@ export async function decideMerchantResolution(ctx: TenantContext, requestId: st
       const now = await resolutionBinding(tx, ctx, e, pl.note, pl.evidence.map((x) => x.id));
       if (canonical({ ...now, version: pl.version }) !== canonical(pl)) throw new RequestRefused(409, "STALE_RESOLUTION", "The exception, its payment or the cited evidence changed after this request was made. Ask for a new version.");
     }
-    await tx.insert(t.approvalDecisions).values({ orgId: ctx.orgId, requestId, decidedBy: ctx.userId, decision: d.decision, reason: d.reason, payloadSha256: d.payloadSha256 });
+    const [dec] = await tx.insert(t.approvalDecisions).values({ orgId: ctx.orgId, requestId, decidedBy: ctx.userId, decision: d.decision, reason: d.reason, payloadSha256: d.payloadSha256 }).returning();
+    await recordApprovalStatement(tx, ctx, req, dec);
     const status = d.decision === "approve" ? "approved" : "rejected";
     await tx.update(t.approvalRequests).set({ status, closedAt: stampNow() }).where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.id, requestId)));
     if (e.status !== "resolved") {
@@ -500,15 +505,21 @@ export async function listMerchantApprovals(ctx: TenantContext) {
       .where(and(eq(t.writeoffProposals.orgId, ctx.orgId), eq(t.writeoffProposals.status, "proposed"))).orderBy(asc(t.writeoffProposals.id))).filter((x) => inEntityScope(ctx, x.entityId)).map((x) => x.w);
     const names = await memberNames(tx, ctx.orgId);
     const who = (id: string | null) => (id ? names.get(id) ?? "A former member" : "—");
+    // ledger-grade: the signed approval statement stored with each decision, checked against the published key
+    const statements = await approvalStatementsFor(tx, ctx.orgId, reqs.map((r) => r.id));
     return {
       label: await orgLabel(tx, ctx.orgId),
       requests: reqs.map((r) => {
+        const st = statements.get(r.id);
         const pl = r.payload as { orderId?: string; exception?: { orderId: string | null }; amountMinor?: string; currency?: string };
         return {
           id: r.id, kind: r.subjectKind as "merchant_writeoff" | "merchant_resolution", subjectId: r.subjectId, orderId: pl.orderId ?? pl.exception?.orderId ?? null, version: r.version, status: r.status,
           requestedBy: r.requestedBy, requestedByName: who(r.requestedBy), payloadSha256: r.payloadSha256, payload: r.payload, createdAt: r.createdAt.toISOString(), closedAt: r.closedAt?.toISOString() ?? null,
           amount: pl.amountMinor && pl.currency ? money(pl.amountMinor, pl.currency) : null,
           decisions: decisions.filter((d) => d.requestId === r.id).map((d) => ({ decision: d.decision, by: who(d.decidedBy), reason: d.reason, at: d.createdAt.toISOString() })),
+          statement: st ? { sha256: st.sha256, signed: st.signature.status === "signed", keyId: st.signature.status === "signed" ? st.signature.keyId : null,
+            valid: st.signature.status === "signed" ? checkSignature(st.signature.alg, st.signature.keyId, utf8(st.text), fromBase64(st.signature.value), publishedKeys(), VERIFIERS) : null,
+            secondFactorVerifiedAt: st.statement.approver.secondFactorVerifiedAt } : null,
         };
       }),
       writeoffsToSubmit: proposed.map((w) => ({ id: w.id, orderId: w.orderId, amount: money(w.amountMinor, w.currency) })),

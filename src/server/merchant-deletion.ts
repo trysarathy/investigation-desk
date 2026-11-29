@@ -193,6 +193,9 @@ export async function deleteMerchant(db: Db, slug: string, confirm: string, opts
     needles = await needlesOf(tx, org, userIds);
     const keep = await retainedRows(tx, org.id, needles, now);
     for (const o of keep.others) {
+      // ledger-grade: another organisation's event removed for this erasure leaves its chain links (no content)
+      await tx.execute(sql`insert into audit_chain_erasures (org_id, chain_index, prev_hash, hash, hash_alg, reason)
+        select org_id, chain_index, prev_hash, hash, hash_alg, 'merchant_erasure' from audit_events where org_id = ${o.orgId} and seq = ${o.seq} and chain_index is not null on conflict do nothing`);
       const r = await tx.execute(sql`delete from audit_events where org_id = ${o.orgId} and seq = ${o.seq}`);
       if (r.rowCount) tables.audit_events = (tables.audit_events ?? 0) + r.rowCount;
     }

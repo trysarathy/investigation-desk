@@ -13,6 +13,7 @@ import { NEEDS_RATE_STATUS, minorOrNull, unknownFiat } from "@/lib/clearline/mer
 import type { StatementLineInput } from "@/lib/clearline";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
+import { recordApprovalStatement } from "./integrity/approval-statement";
 import { anyOf, bulkInsert, setExcluded } from "./db/bulk";
 import { correctionPeriod, lockedPayments } from "./period-close";
 import { openRows } from "./crypto/fields";
@@ -425,7 +426,8 @@ export async function decideWriteoff(ctx: TenantContext, requestId: string, inpu
         throw new RequestRefused(409, "STALE_WRITEOFF", "The payment was reconciled again or the write-off changed after this request was made. Ask for a new version.");
       }
     }
-    await tx.insert(t.approvalDecisions).values({ orgId: ctx.orgId, requestId, decidedBy: ctx.userId, decision: d.decision, reason: d.reason, payloadSha256: d.payloadSha256 });
+    const [dec] = await tx.insert(t.approvalDecisions).values({ orgId: ctx.orgId, requestId, decidedBy: ctx.userId, decision: d.decision, reason: d.reason, payloadSha256: d.payloadSha256 }).returning();
+    await recordApprovalStatement(tx, ctx, req, dec);
     const status = d.decision === "approve" ? "approved" : "rejected";
     await tx.update(t.approvalRequests).set({ status, closedAt: stampNow() }).where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.id, requestId)));
     await tx.update(t.writeoffProposals).set({ status }).where(and(eq(t.writeoffProposals.orgId, ctx.orgId), eq(t.writeoffProposals.id, wo.id)));

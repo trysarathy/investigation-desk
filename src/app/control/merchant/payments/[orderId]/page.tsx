@@ -223,8 +223,17 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
             <li><a href={`/api/control/merchant/evidence?order=${encodeURIComponent(orderId)}&format=pdf`} download>Download PDF summary</a></li>
             <li><a href={`/api/control/merchant/evidence?order=${encodeURIComponent(orderId)}&format=csv`} download>Download CSV</a></li>
             <li><a href={`/api/control/merchant/evidence?order=${encodeURIComponent(orderId)}&format=json`} download>Download JSON</a></li>
+            <li><a href={`/api/control/merchant/evidence?order=${encodeURIComponent(orderId)}&format=signed`} download data-testid="signed-pack">Download signed pack (ZIP)</a></li>
           </ul>
         ) : <p className={s.small} data-testid="export-not-allowed">Evidence packs are downloaded by Finance, an Approver or an Admin.</p>}
+      </section>
+
+      <section className={s.section} aria-labelledby="share-proof">
+        <h2 className={s.h2} id="share-proof">Share a proof of this payment</h2>
+        <p className={s.small}>A file that shows this one payment and its match, and proves Clearline recorded exactly it in a signed daily record. It reveals no other customer or payment. Anyone can check it on the <a href="/verify">Verify a pack</a> page, without an account. Each proof is recorded in the audit history.</p>
+        {can(ctx.role, "merchant_export") ? (
+          <p><a href={`/api/control/merchant/proof?order=${encodeURIComponent(orderId)}`} download data-testid="payment-proof">Download a shareable proof (JSON)</a></p>
+        ) : <p className={s.small}>Proofs are created by Finance, an Approver or an Admin.</p>}
       </section>
 
       <section className={s.section} aria-labelledby="audit">

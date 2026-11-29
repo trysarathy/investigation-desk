@@ -87,14 +87,18 @@ async function purgeOld(db: Db, now: Date, cutoff: Date, years: number): Promise
     const gone = old.filter((r) => !r.kept);
     out.approvalsKeptReferenced = old.length - gone.length;
     if (perOrg.length || gone.length) {
-      for (const tb of ["audit_events", "approval_requests", "approval_decisions"]) await tx.execute(sql`alter table ${sql.identifier(tb)} disable trigger user`);
+      for (const tb of ["audit_events", "approval_requests", "approval_decisions", "approval_statements"]) await tx.execute(sql`alter table ${sql.identifier(tb)} disable trigger user`);
+      // ledger-grade: a purged event leaves its chain links (index, prev_hash, hash; no content), so the chain still verifies
+      if (perOrg.length) await tx.execute(sql`insert into audit_chain_erasures (org_id, chain_index, prev_hash, hash, hash_alg, reason)
+        select org_id, chain_index, prev_hash, hash, hash_alg, 'retention' from audit_events where at < ${cutoff} and chain_index is not null on conflict do nothing`);
       if (perOrg.length) out.auditEvents = (await tx.execute(sql`delete from audit_events where at < ${cutoff}`)).rowCount ?? 0;
       for (let i = 0; i < gone.length; i += 500) {
         const keys = sql.join(gone.slice(i, i + 500).map((r) => sql`(${r.org}::uuid, ${r.id}::uuid)`), sql`, `);
+        await tx.execute(sql`delete from approval_statements where (org_id, request_id) in (${keys})`); // ledger-grade: the decision's signed statement goes with it
         out.approvalDecisions += (await tx.execute(sql`delete from approval_decisions where (org_id, request_id) in (${keys})`)).rowCount ?? 0;
         out.approvalRequests += (await tx.execute(sql`delete from approval_requests where (org_id, id) in (${keys})`)).rowCount ?? 0;
       }
-      for (const tb of ["audit_events", "approval_requests", "approval_decisions"]) await tx.execute(sql`alter table ${sql.identifier(tb)} enable trigger user`);
+      for (const tb of ["audit_events", "approval_requests", "approval_decisions", "approval_statements"]) await tx.execute(sql`alter table ${sql.identifier(tb)} enable trigger user`);
       const approvalsBy = new Map<string, number>();
       for (const r of gone) approvalsBy.set(r.org, (approvalsBy.get(r.org) ?? 0) + 1);
       for (const org of new Set([...perOrg.map((p) => p.org), ...approvalsBy.keys()])) {
