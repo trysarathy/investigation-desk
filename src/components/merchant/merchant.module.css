@@ -1,13 +1,8 @@
 /*
- * rc6 merchant reconciliation (white-label) — tokens layered on the Clearline Control tokens (control.module.css).
- * Sans-serif throughout, calm surfaces, dense but legible tables. Contrast (WCAG 2.x, AA needs 4.5:1 for text):
- *   ink     #141414 on surface #F6F7F9  17.0:1   body text
- *   muted   #57524A on surface #F6F7F9   7.2:1   secondary text
- *   info    #1F4E79 on info-bg #E8F0F7   7.9:1   "information" chips
- *   green   #2F5D50 on ok-bg   #E7F0EC   6.45:1  chips for independently evidenced states only
- *   oxblood #7A1F1F on warn-bg #F6EAE7   8.73:1  chips that need attention
- *   amber   #6B4A00 on amber-bg #FBF1DA  7.6:1   "pending sign-off" / "awaiting approval"
- *   brand text on brand: chosen per theme, always ≥ 4.5:1 (src/lib/clearline/merchant/theme.ts)
+ * rc6 merchant reconciliation (white-label), layered on the Clearline Control styles (control.module.css). Every
+ * colour is a --cl-* design token (src/app/globals.css, light and dark; ratios in docs/design/TOKENS.md) or the
+ * provider's header colours (--brand, --on-brand, --accent from src/lib/clearline/merchant/theme.ts: a provider's
+ * colours, checked for >= 4.5:1, or Clearline's navy tokens when there is no provider theme). No colour literals here.
  */
 .mroot {
   /* v1 design-fluid: theme tokens (globals.css --cl-*; ratios in docs/design/TOKENS.md) */
@@ -38,11 +33,11 @@
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .bellCount { display: inline-block; min-width: 1.5em; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--on-brand); color: var(--brand); text-align: center; font-size: 12px; }
 .demo { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; }
-.demoChip { display: inline-block; font-size: 12px; font-weight: 600; color: var(--amber); background: var(--amber-bg); border: 1px solid var(--amber); border-radius: 999px; padding: 2px 10px; }
+.demoChip { display: inline-block; font-size: 12px; font-weight: 600; color: var(--cl-notice-fg); background: var(--cl-notice-bg); border: 1px solid var(--cl-notice-fg); border-radius: 999px; padding: 2px 10px; }
 .mnav { max-width: 1240px; margin: 0 auto; padding: 4px 24px 0; border-bottom: 1px solid var(--hairline); }
 .mnavList { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 18px; }
 .mnavList a { display: inline-block; padding: 10px 0; text-decoration: none !important; color: var(--muted) !important; border-bottom: 2px solid transparent; font-size: 14px; transition: color var(--cl-dur) var(--cl-ease), border-color var(--cl-dur) var(--cl-ease); }
-.mnavList a[aria-current="page"] { color: var(--ink) !important; border-bottom-color: var(--ink); font-weight: 600; }
+.mnavList a[aria-current="page"] { color: var(--cl-accent) !important; border-bottom-color: var(--cl-accent); font-weight: 600; }
 .mnavList a:hover { color: var(--ink) !important; }
 .mmain { max-width: 1240px; margin: 0 auto; padding: 20px 24px 56px; }
 .mfooter { max-width: 1240px; margin: 0 auto; padding: 0 24px 28px; color: var(--muted); font-size: 12px; }
@@ -92,8 +87,8 @@
 .cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 @media (max-width: 900px) { .cols2 { grid-template-columns: minmax(0, 1fr); } }
 .downloads { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 8px 0 0; }
-.downloads a { display: inline-block; border: 1px solid var(--ink); border-radius: 4px; padding: 6px 12px; text-decoration: none; font-weight: 600; font-size: 14px; background: var(--panel); }
-.downloads a:hover { background: var(--sunk); }
+.downloads a { display: inline-block; border: 1px solid var(--cl-accent); border-radius: 4px; padding: 6px 12px; text-decoration: none; font-weight: 600; font-size: 14px; background: var(--panel); }
+.downloads a:hover { background: var(--cl-tint); }
 
 @media (max-width: 640px) {
   .brandInner, .demo, .mnav, .mmain, .mfooter { padding-left: 16px; padding-right: 16px; }
@@ -154,8 +149,8 @@
 .flowCount { font-weight: 700; font-variant-numeric: tabular-nums; }
 .decisions { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .journey { padding-left: 20px; line-height: 1.8; }
-.cta { display: inline-block; font-weight: 600; font-size: 15px; color: var(--on-ink) !important; background: var(--ink); border: 1px solid var(--ink); border-radius: 4px; padding: 10px 18px; text-decoration: none !important; min-height: 24px; }
-.cta:hover { background: var(--muted); }
+.cta { display: inline-block; font-weight: 600; font-size: 15px; color: var(--cl-on-strong) !important; background: var(--cl-strong); border: 1px solid var(--cl-strong); border-radius: 4px; padding: 10px 18px; text-decoration: none !important; min-height: 24px; }
+.cta:hover { background: var(--cl-accent-hover); border-color: var(--cl-accent-hover); }
 
 /* Batch bridge waterfall: each step floats from the running total; totals start at the axis */
 .wf { margin: 0 0 16px; background: var(--panel); border: 1px solid var(--hairline); border-radius: 8px; padding: 12px 14px; }
@@ -165,7 +160,7 @@
 .wfAmount { font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wfTrack { position: relative; display: block; height: 24px; min-width: 0; background: repeating-linear-gradient(90deg, transparent 0 24.8%, var(--hairline) 24.8% 25%); }
 .wfLink { position: absolute; inset: 0; display: block; }
-.wfLink:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.wfLink:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
 .wfBar { position: absolute; top: 4px; bottom: 4px; left: var(--l); width: var(--w); min-width: 3px; border-radius: 2px; }
 .wfTotal { background: var(--info); }
 .wfPos { background: var(--green); }
@@ -182,20 +177,20 @@
 .demoButton { font: inherit; font-size: 0.875rem; min-height: 32px; padding: 0.15rem 0.6rem; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
 .demoButton:disabled { opacity: 0.6; cursor: progress; }
 .feedbackWrap, .guideWrap { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-left: 0.75rem; font-size: 0.875rem; max-width: 100%; }
-.feedbackForm { position: fixed; left: 16px; bottom: 16px; z-index: 45; display: grid; gap: 0.4rem; width: min(520px, calc(100vw - 32px)); box-sizing: border-box; padding: 12px 14px; background: var(--panel, #fff); color: var(--ink, #111); border: 1px solid var(--hairline, #ccc); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15); }
+.feedbackForm { position: fixed; left: 16px; bottom: 16px; z-index: 45; display: grid; gap: 0.4rem; width: min(520px, calc(100vw - 32px)); box-sizing: border-box; padding: 12px 14px; background: var(--panel); color: var(--ink); border: 1px solid var(--hairline); border-radius: 8px; box-shadow: var(--cl-shadow); }
 .feedbackForm[hidden] { display: none; }
 .feedbackForm textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 0.4rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); color: inherit; }
 .feedbackActions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-.guidePanel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 50; width: min(380px, 100vw); box-sizing: border-box; overflow-y: auto; background: var(--panel, #fff); color: var(--ink, #111); border-left: 1px solid var(--hairline, #ccc); box-shadow: -6px 0 18px rgba(0, 0, 0, 0.12); padding: 14px 16px 24px; font-size: 14px; }
+.guidePanel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 50; width: min(380px, 100vw); box-sizing: border-box; overflow-y: auto; background: var(--panel); color: var(--ink); border-left: 1px solid var(--hairline); box-shadow: var(--cl-shadow); padding: 14px 16px 24px; font-size: 14px; }
 .guidePanel[hidden] { display: none; }
-.guidePanel:focus { outline: 2px solid var(--brand, #1b4fd6); outline-offset: -2px; }
+.guidePanel:focus { outline: 2px solid var(--cl-focus); outline-offset: -2px; }
 .guideHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .guideTitle { font-size: 16px; font-weight: 700; margin: 0; }
-.guideNote { color: var(--muted, #555); font-size: 12px; margin: 6px 0; }
+.guideNote { color: var(--muted); font-size: 12px; margin: 6px 0; }
 .guideList { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
-.guideStep { border: 1px solid var(--hairline, #ccc); border-radius: 6px; padding: 8px 10px; }
+.guideStep { border: 1px solid var(--hairline); border-radius: 6px; padding: 8px 10px; }
 .guideStepTitle { font-weight: 600; margin: 0 0 4px; }
-.guideNum { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 999px; background: var(--brand, #1b4fd6); color: var(--on-brand, #fff); font-size: 12px; font-weight: 700; margin-right: 4px; }
+.guideNum { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: 12px; font-weight: 700; margin-right: 4px; }
 .guidePoints { margin: 0 0 6px; padding-left: 18px; }
 .guidePoints li { margin: 2px 0; }
 

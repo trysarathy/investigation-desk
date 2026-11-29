@@ -80,7 +80,8 @@
 .sortButton:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
 .sortIcon { opacity: 0.55; }
 .row { transition: background-color var(--cl-dur-fast) var(--cl-ease); }
-.row:hover, .rowActive { background: var(--cl-sunk); }
+.row:hover { background: var(--cl-sunk); }
+.rowActive, .rowActive:hover { background: var(--cl-tint); }
 .row:focus-visible { outline-offset: -2px; }
 .actionsCell { width: 1%; text-align: right !important; }
 .actions { display: inline-flex; gap: 4px; opacity: 0; transition: opacity var(--cl-dur) var(--cl-ease); }
@@ -90,7 +91,7 @@
 .empty { padding: 16px; color: var(--cl-muted); }
 
 /* Dialogs: command palette and shortcut sheet */
-.overlay { position: fixed; inset: 0; z-index: 100; background: rgba(10, 12, 16, 0.45); display: grid; justify-items: center; align-items: start; padding: 12vh 16px 16px; animation: fade var(--cl-dur) var(--cl-ease); }
+.overlay { position: fixed; inset: 0; z-index: 100; background: var(--cl-scrim); display: grid; justify-items: center; align-items: start; padding: 12vh 16px 16px; animation: fade var(--cl-dur) var(--cl-ease); }
 .dialog { width: min(640px, 100%); max-height: 70vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--cl-surface); color: var(--cl-text); border: 1px solid var(--cl-border); border-radius: 10px; box-shadow: var(--cl-shadow); overflow: hidden; }
 .dialogHead { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--cl-border); }
 .paletteInput { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--cl-text); background: transparent; border: 0; padding: 6px 2px; }
@@ -98,7 +99,7 @@
 .listbox { list-style: none; margin: 0; padding: 6px; overflow: auto; }
 .groupLabel { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--cl-muted); padding: 8px 8px 4px; }
 .option { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 6px 8px; border-radius: 6px; cursor: pointer; min-height: 28px; font-size: 14px; }
-.option[aria-selected="true"] { background: var(--cl-sunk); box-shadow: inset 2px 0 0 var(--cl-accent); }
+.option[aria-selected="true"] { background: var(--cl-tint); box-shadow: inset 2px 0 0 var(--cl-accent); }
 .optionHint { font-family: var(--cl-font-mono); font-size: 12px; color: var(--cl-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dialogFoot { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 12px; border-top: 1px solid var(--cl-border); font-size: 12px; color: var(--cl-muted); }
 .sheet { padding: 8px 16px 16px; overflow: auto; }
