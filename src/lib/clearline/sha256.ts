@@ -54,6 +54,9 @@ const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "
 
 export const sha256Hex = (message: string): string => hex(digest(utf8(message)));
 
+/** SHA-256 of raw bytes (the integrity code, src/lib/clearline/integrity, uses it in Node and the browser alike). */
+export const sha256Bytes = (data: Uint8Array): Uint8Array => digest(data);
+
 export function hmacSha256Hex(key: string, message: string): string {
   let k = utf8(key);
   if (k.length > 64) k = digest(k);
