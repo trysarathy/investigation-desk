@@ -61,7 +61,10 @@ export type Permission =
   | "sign_posting_rules"   // v1 phase 4: sign a version of the posting rules (with a fresh MFA step-up) — a merchant Admin only
   | "audit_download"      // v1 phase 4: the Auditor's evidence packs, for its granted period (and entities) only, until it expires
   | "period_close_request" // v1 phase 3: ask for a month-end sign-off (lock) of an entity's month
-  | "period_close_approve";// v1 phase 3: lock that month (an Admin who did not ask)
+  | "period_close_approve" // v1 phase 3: lock that month (an Admin who did not ask)
+  | "trade_prepare"        // v1/ledger-grade part 6 (CLEARLINE_TRADE_FINANCE=1): open a trade case, enter or import the credit's terms,
+                           // upload documents, run the cross-check, link payment records
+  | "trade_examine";       // v1/ledger-grade part 6: accept or reject a possible discrepancy (an Approver who uploaded none of the documents)
 
 const MATRIX: Record<Permission, readonly AppRole[]> = {
   read: ["admin", "payment_ops", "finance", "approver", "viewer"],
@@ -92,6 +95,9 @@ const MATRIX: Record<Permission, readonly AppRole[]> = {
   // v1 phase 3: month-end sign-off; the lock itself is an Admin's, never the preparer's (0080, was 0065)
   period_close_request: ["finance", "admin"],
   period_close_approve: ["admin"],
+  // v1/ledger-grade part 6: the preparer never examines; the database also refuses an examiner who uploaded documents (0094)
+  trade_prepare: ["finance", "payment_ops"],
+  trade_examine: ["approver"],
 };
 
 export const can = (role: AppRole, p: Permission): boolean => MATRIX[p].includes(role);
