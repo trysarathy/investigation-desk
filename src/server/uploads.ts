@@ -8,7 +8,7 @@ import {
 } from "@/lib/clearline/ingest";
 import { FILE_TYPES, applyMapping, validateMapping, type AppliedRow, type FileType, type Mapping, type MappedValue } from "@/lib/clearline/mapping";
 import { usesUploadPipeline, type DataLabel } from "@/lib/clearline/data-mode";
-import { otherCurrencies, rejectOtherCurrency, statementAccountsNotLast4, statementsForAccount } from "@/lib/clearline/bank-accounts";
+import { fingerprintValues, otherCurrencies, rejectOtherCurrency, statementAccountsNotLast4, statementRowValues, statementsForAccount } from "@/lib/clearline/bank-accounts";
 import { isStatementFormat, STATEMENT_FORMATS, type StatementFormat } from "@/lib/clearline/upload-words";
 import type { NetworkId, TokenConfig } from "@/lib/clearline/merchant/types";
 import { stableJson } from "@/lib/clearline/merchant/adapters";
@@ -158,20 +158,13 @@ function hashRows(fileType: FileType, rows: AppliedRow[], bankAccountId: string 
 }
 
 /**
- * ledger-grade: statement values read for matching only (end-to-end id, structured remittance reference). They are
- * left out of the fingerprint, so a line imported before they were read keeps its fingerprint and line id, and a
- * re-upload of it is still recognised as a duplicate.
- */
-export const NOT_FINGERPRINTED: readonly string[] = ["end_to_end_id", "remittance_ref"];
-
-/**
  * v1 (founder decision 9): what a row's fingerprint is made of. A bank-statement row of an upload that names its bank
  * account includes the account id; every other row (other file types, and a statement row with no account, i.e. from
  * before migration 0039) keeps the old body exactly, so its fingerprint and the bank line id derived from it
  * (`FILE-<hash>`) are unchanged. `legacy` is the old body of an account-keyed row (null otherwise).
  */
 export function bankLineFingerprintBody(fileType: FileType, values: Record<string, MappedValue>, bankAccountId: string | null): { body: string; legacy: string | null } {
-  if (fileType === "bank_statement" && NOT_FINGERPRINTED.some((k) => k in values)) values = Object.fromEntries(Object.entries(values).filter(([k]) => !NOT_FINGERPRINTED.includes(k)));
+  if (fileType === "bank_statement") values = fingerprintValues(values);
   const legacy = stableJson({ fileType, values });
   if (fileType !== "bank_statement" || !bankAccountId) return { body: legacy, legacy: null };
   return { body: stableJson({ fileType, bankAccountId, values }), legacy };
@@ -196,10 +189,7 @@ export async function analyseUpload(tx: Tx, u: Pick<UploadRow, "orgId" | "fileTy
     if (s.statements.some((x) => x.balanced === false)) notes.push("statement_not_balanced");
     if (s.skipped.length) notes.push("statement_entries_skipped");
     const rows: AppliedRow[] = s.lines.map((l) => {
-      const values: Record<string, MappedValue> = { bank_account: l.account, value_date: l.valueDate, amount: l.amountMinor, currency: l.currency, direction: l.direction, reference: l.reference };
-      for (const [k, v] of [["booking_date", l.bookingDate], ["counterparty", l.counterparty], ["bank_reference", l.bankReference], ["description", l.narrative],
-        // ledger-grade: read for reference-first matching; not part of the fingerprint (NOT_FINGERPRINTED)
-        ["end_to_end_id", l.endToEndId], ["remittance_ref", l.remittanceRef]] as const) if (v) values[k] = v;
+      const values = statementRowValues(l);
       const warnings = [...(l.amountMinor === 0n ? [{ field: "amount", code: "zero_amount" }] : []),
         // v1: a reversal or return the bank marked (camt RvslInd, BAI2 return code) is accepted only with a warning, for review
         ...(l.reversal ? [{ field: "direction", code: "bank_reversal" }] : [])];

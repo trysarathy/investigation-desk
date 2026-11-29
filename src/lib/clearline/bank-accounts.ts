@@ -10,7 +10,8 @@
  * before this change. An identical FILE stays refused for the entity whatever the account (uploads_content_uq).
  * Reconciliation reads a statement's credits in its account's currency (normalise.ts); see bridge.ts.
  */
-import type { AppliedRow } from "./mapping";
+import type { AppliedRow, MappedValue } from "./mapping";
+import type { BankLine as StatementLine } from "./ingest/bank/types";
 
 /** The last four letters or digits of an account number / IBAN, upper case. Nothing longer is ever accepted. */
 export const LAST4 = /^[A-Z0-9]{4}$/;
@@ -65,4 +66,26 @@ export function statementsForAccount<S extends { account: string }>(statements: 
   if (kept.size === 0) return { ok: false, reason: "none", accounts: accounts.size };
   if (kept.size > 1) return { ok: false, reason: "ambiguous", accounts: accounts.size };
   return { ok: true, statements: mine, otherAccounts: accounts.size - 1 };
+}
+
+/**
+ * The values of one structured-statement line (MT940, MT942, camt.053, camt.054, BAI2) as an upload row: the same
+ * fields a mapped CSV statement gives, with no column mapping. ledger-grade: plus the end-to-end id and structured
+ * remittance reference, which are read for matching only and left out of the fingerprint (fingerprintValues).
+ */
+export function statementRowValues(l: StatementLine): Record<string, MappedValue> {
+  const values: Record<string, MappedValue> = { bank_account: l.account, value_date: l.valueDate, amount: l.amountMinor, currency: l.currency, direction: l.direction, reference: l.reference };
+  for (const [k, v] of [["booking_date", l.bookingDate], ["counterparty", l.counterparty], ["bank_reference", l.bankReference], ["description", l.narrative],
+    ["end_to_end_id", l.endToEndId], ["remittance_ref", l.remittanceRef]] as const) if (v) values[k] = v;
+  return values;
+}
+
+/**
+ * ledger-grade: statement values read for matching only. They are left out of a statement row's fingerprint, so a line
+ * imported before they were read keeps its fingerprint (and its bank line id), and a re-upload of it is still a
+ * duplicate.
+ */
+export const NOT_FINGERPRINTED: readonly string[] = ["end_to_end_id", "remittance_ref"];
+export function fingerprintValues(values: Record<string, MappedValue>): Record<string, MappedValue> {
+  return NOT_FINGERPRINTED.some((k) => k in values) ? Object.fromEntries(Object.entries(values).filter(([k]) => !NOT_FINGERPRINTED.includes(k))) : values;
 }
