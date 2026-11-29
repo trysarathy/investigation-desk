@@ -36,7 +36,11 @@ const PROVIDER_NAV: NavItem[] = [
  */
 export function merchantNavFor(ctx: Pick<TenantContext, "role" | "entityScope">, kind: "merchant" | "provider"): NavItem[] {
   // rc8 founder decision 3: the evidence packs page is listed only for the roles that may download them
-  const merchantNav = MERCHANT_NAV.filter((i) => i.href !== "/control/merchant/evidence" || can(ctx.role, "merchant_export"));
+  const evidenceFiltered = MERCHANT_NAV.filter((i) => i.href !== "/control/merchant/evidence" || can(ctx.role, "merchant_export"));
+  // v1/ledger-grade part 6: "Trade cases" only with CLEARLINE_TRADE_FINANCE=1, for members with access to every entity
+  const trade = process.env.CLEARLINE_TRADE_FINANCE === "1" && ctx.entityScope === null && can(ctx.role, "read");
+  const at = evidenceFiltered.findIndex((i) => i.href === "/control/merchant/exceptions") + 1;
+  const merchantNav = trade ? [...evidenceFiltered.slice(0, at), { href: "/control/merchant/trade", label: "Trade cases" }, ...evidenceFiltered.slice(at)] : evidenceFiltered;
   // v1 phase 1.4: the access review, for an Admin of the merchant or the provider with access to every entity
   const review = can(ctx.role, "access_review") && ctx.entityScope === null ? [{ href: "/control/merchant/access-review", label: "Access review" }] : [];
   // v1 phase 4: an Auditor sees only its own page

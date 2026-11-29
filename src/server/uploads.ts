@@ -623,6 +623,8 @@ export async function sweepOrphanFiles(db: Db, now: Date, opts: {
   // read the rows AFTER listing: a file listed above whose row commits meanwhile is young, so it is kept either way
   const named = new Set((await db.select({ orgId: t.uploads.orgId, key: t.uploads.storageKey }).from(t.uploads).where(sql`${t.uploads.storageKey} is not null`))
     .map((x) => `${x.orgId}/${x.key}`));
+  // v1/ledger-grade part 6 (0094): a trade document version keeps its file in the same storage; it is never an orphan
+  for (const x of await db.select({ orgId: t.tradeDocuments.orgId, key: t.tradeDocuments.storageKey }).from(t.tradeDocuments)) named.add(`${x.orgId}/${x.key}`);
   for (const f of files) {
     if (!f.partial && named.has(`${f.orgId}/${f.storageKey}`)) { out.kept++; continue; }
     if (f.modifiedAt.getTime() > cutoff) { out.tooRecent++; continue; }

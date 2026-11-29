@@ -1,0 +1,23 @@
+/* v1/ledger-grade part 6: trade finance screens (merchant workspace variables; light and dark through them) */
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px 12px; align-items: start; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 16px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--hairline); border-radius: 8px; font-size: 14px; }
+.toc a { white-space: nowrap; }
+.sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 8px 0; }
+@media (max-width: 640px) { .sides { grid-template-columns: minmax(0, 1fr); } }
+.side { border: 1px solid var(--hairline); border-radius: 6px; padding: 8px 10px; min-width: 0; overflow-wrap: anywhere; }
+.sideLabel { margin: 0; font-size: 12px; color: var(--muted); }
+.sideValue { margin: 2px 0 0; font-weight: 600; }
+.finding { border: 1px solid var(--hairline); border-left-width: 4px; border-radius: 8px; padding: 12px 14px; margin: 0 0 12px; background: var(--panel); min-width: 0; }
+.findingHead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin: 0 0 4px; }
+.findingCode { font-family: var(--cl-font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.hashRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.hash { font-family: var(--cl-font-mono); font-size: 12px; overflow-wrap: anywhere; word-break: break-all; min-width: 0; }
+.docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.doc { border: 1px solid var(--hairline); border-radius: 8px; padding: 10px 12px; background: var(--panel); min-width: 0; }
+.docOld { opacity: 1; background: transparent; }
+.fieldList { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; margin: 6px 0 0; font-size: 13px; }
+.fieldList dt { color: var(--muted); }
+.fieldList dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .fieldList { grid-template-columns: minmax(0, 1fr); } .fieldList dd { margin-bottom: 4px; } }
+.wrap { overflow-wrap: anywhere; }
+.sum { display: list-item; min-height: 32px; padding: 6px 0; line-height: 20px; cursor: pointer; }

@@ -18,12 +18,17 @@ const FINANCE_PAGES = [...new Set([
   "/control/merchant/overview", ...MERCHANT_PAGES, "/control/merchant/uploads", "/control/merchant/getting-started",
   "/control/merchant/ledger", "/control/merchant/posting-rules", "/control/merchant/notifications", "/control/security",
 ])];
+// v1/ledger-grade part 6: the trade finance screens, when the suite runs with CLEARLINE_TRADE_FINANCE=1 (the examiner's
+// decision flow is the planted case seen by an Approver)
+const TRADE = process.env.CLEARLINE_TRADE_FINANCE === "1";
+if (TRADE) FINANCE_PAGES.push("/control/merchant/trade", "/control/merchant/trade/WW-2026-0471", "/control/merchant/trade/WW-2026-0471-C");
+const EXAMINER_PAGES = TRADE ? ["/control/merchant/trade/WW-2026-0471"] : [];
 const ADMIN_PAGES = ["/control/merchant/admin", "/control/merchant/setup", "/control/merchant/access-review", "/control/merchant/settings"];
 const PUBLIC_PAGES = ["/control/sign-in"];
 
 const slug = (p: string) => p.replace(/^\/control\/?/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "control";
 
-async function check(page: Page, theme: string, p: string, failures: string[]) {
+async function check(page: Page, theme: string, p: string, failures: string[], as = "") {
   for (const w of WIDTHS) {
     await page.setViewportSize({ width: w, height: w === 390 ? 844 : 900 });
     const r = await page.goto(p);
@@ -33,7 +38,7 @@ async function check(page: Page, theme: string, p: string, failures: string[]) {
     const o = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
     if (o.scroll > o.client) failures.push(`${theme} ${w} ${p}: horizontal scroll ${o.scroll} > ${o.client}`);
     try { await expectNoAxeViolations(page, `${theme} ${w} ${p}`); } catch (e) { failures.push(`${theme} ${w} ${p}: ${(e as Error).message.split("\n").slice(0, 6).join(" | ")}`); }
-    await page.screenshot({ path: path.join(OUT, `${theme}-${w}-${slug(p)}.jpg`), fullPage: false, type: "jpeg", quality: 70 });
+    await page.screenshot({ path: path.join(OUT, `${theme}-${w}-${slug(p)}${as ? `-${as}` : ""}.jpg`), fullPage: false, type: "jpeg", quality: 70 });
   }
 }
 
@@ -50,6 +55,11 @@ for (const theme of ["light", "dark"] as const) {
     await signIn(page, "finance@straits-demo.example", info);
     for (const p of FINANCE_PAGES) await check(page, theme, p, failures);
     await signOut(page);
+    if (EXAMINER_PAGES.length) {
+      await signIn(page, "approver@straits-demo.example", info);
+      for (const p of EXAMINER_PAGES) await check(page, theme, p, failures, "examiner");
+      await signOut(page);
+    }
     await signIn(page, "admin@straits-demo.example", info);
     for (const p of ADMIN_PAGES) await check(page, theme, p, failures);
     await signOut(page);
