@@ -8,7 +8,7 @@ import { fmtFiat, localDate, sum } from "./amounts";
 import { endOfLocalDay, valueIn } from "./fx";
 import { indexesOf, transferKey } from "./indexes";
 import { active } from "./rules";
-import type { BankEvidenceLevel, BankLine, DifferenceType, FiatCurrency, FxValue, ReconcileInput, SettlementPaymentLine, TimeZoneRef } from "./types";
+import type { Attention, BankEvidenceLevel, BankLine, DifferenceType, FiatCurrency, FxValue, ReconcileInput, SettlementPaymentLine, TimeZoneRef } from "./types";
 import { BANK_EVIDENCE_RANK, IMPORTED_BANK_LINE_LABEL, TEST_MODE_LABEL, type TestModeLabel } from "./types";
 
 export type BridgeLineKind = "merchant_day" | "timing_prior_batch" | "held_by_provider" | "timing_next_batch" | "unexplained" | "gross" | "provider_fee" | "refund_netted" | "net";
@@ -51,6 +51,11 @@ export interface BatchBridge {
      * and account) is in it too. False is an exception (M5.batch.currency_mismatch); nothing is ever converted to tie.
      */
     currencyAgrees?: boolean;
+    /**
+     * v1/ledger-grade part 3, present only when the bank line's single use is refused: the bank line already settles
+     * another batch, or two batches claim it at once (evidence-use.ts). False leaves the batch untied.
+     */
+    bankLineSingleUse?: boolean;
   };
   tied: boolean;
   settlementVerified: boolean;
@@ -63,6 +68,8 @@ export interface BatchBridge {
   bankEvidence: BankEvidenceLevel;
   /** Settled = tied to the cent AND bank evidence at least imported_two_person_confirmed. */
   settled: boolean;
+  /** v1/ledger-grade part 3: why the bank line cannot settle this batch (present only when its single use is refused). */
+  singleUse?: Attention;
 }
 
 /**

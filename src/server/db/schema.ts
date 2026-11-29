@@ -436,3 +436,4 @@ export * from "./signoff-schema";
 export * from "./privacy-schema";
 export * from "./crypto-schema";
 export * from "./trade-schema";
+export * from "./evidence-schema";

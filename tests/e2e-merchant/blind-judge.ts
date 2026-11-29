@@ -8,15 +8,20 @@
  *  - every bank line of each account tied (bridged to its batch) or explained;
  *  - provider clearing nets to zero for every tied, verified batch;
  *  - every exception (and every payment needing attention) has an owner, a reason and a next step;
- *  - the stored decisions are what the engine computes from the stored input (nothing stale).
+ *  - the stored decisions are what the engine computes from the stored input (nothing stale), with the single-use
+ *    evidence guard on (v1/ledger-grade part 3: the consumption ledger the runs wrote is passed to the engine);
+ *  - single-use evidence: every closing payment holds its chain transfers in the ledger, no evidence is held twice, every
+ *    held transfer is one the truth pairs with its order, and no reuse was refused or audited (the month has none).
  * It also counts the rates the report needs. It never writes.
  */
 import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { database } from "../../src/server/db/client";
 import * as t from "../../src/server/db/schema";
 import { resolveTenant, withTenant } from "../../src/server/tenant";
 import { loadReconcileInput } from "../../src/server/merchant-store";
+import { heldForRun } from "../../src/server/evidence-ledger";
+import { isClosingDecision } from "../../src/lib/clearline/merchant/evidence-use";
 import { accountBalance, proposeJournals, reconcile } from "../../src/lib/clearline/merchant";
 import { pairKey } from "../../src/lib/clearline/synthetic";
 import { exactByReference, expectationsFor, isClosing, type FileShapes } from "../fixtures/synthetic/truth-expect";
@@ -41,6 +46,20 @@ export interface EntityVerdict {
   batches: { stored: number; bridged: number; tiedVerified: number; clearingNonZero: string[] };
   exceptions: { open: number; missingOwnerReasonOrNextStep: string[] };
   storedEqualsComputed: boolean;
+  /** v1/ledger-grade part 3: the single-use evidence guard, exercised by every run of the blind test. */
+  evidence: {
+    /** Active consumptions in the ledger for this entity, by kind. */
+    consumed: Record<string, number>;
+    /** Evidence held by more than one consumer, or whose parts do not sum exactly (must be none). */
+    doubleConsumed: string[];
+    /** Held chain transfers the truth does not pair with the holding order (must be none). */
+    wrongConsumptions: string[];
+    /** Closing payments that do not hold one of their chain transfers (must be none: the guard ran). */
+    closingWithoutConsumption: string[];
+    /** Reuse attempts the engine refuses on the stored data, and refused-reuse audit events of this entity (both 0). */
+    reuseRefused: number;
+    reuseAudited: number;
+  };
   /** A digest of everything a run writes (decisions, differences, exceptions, write-offs, journals). */
   stateSha256: string;
 }
@@ -59,7 +78,9 @@ export async function judgeBlind(): Promise<{ flag: Record<string, boolean>; ent
     const entityId = spec.id;
     const input = await read((tx) => loadReconcileInput(tx, ctx.orgId, entityId));
     flag[entityId] = input.policy.allowImportedBankLinesAsVerified;
-    const r = reconcile(input);
+    // the engine as a run calls it: with the consumption ledger (no payment of the blind month is closed by a person)
+    const consumed = await read((tx) => heldForRun(tx, ctx.orgId, entityId, input, new Set()));
+    const r = reconcile(input, { consumed });
     const shapes: FileShapes = { provider: "C", settlement: "totals", importedLinesVerify: input.policy.allowImportedBankLinesAsVerified };
     const exp = expectationsFor(world, truth, shapes, entityId);
     const stored = await read((tx) => tx.select().from(t.matchRecords).where(eq(t.matchRecords.orgId, ctx.orgId)));
@@ -69,6 +90,7 @@ export async function judgeBlind(): Promise<{ flag: Record<string, boolean>; ent
       entityId, orders: exp.size, records: mine.length, decisions: {}, rules: {}, unpaid: 0, abstainedForLackOfData: {}, expected: { truth: 0, rule: 0, abstain: 0 }, mismatched: [], wrongMatches: [], exactNoTerms: 0, exactNotTruth: [],
       bankLines: { total: 0, credits: 0, bridged: 0, explained: 0, problems: [] }, batches: { stored: input.batches.length, bridged: 0, tiedVerified: 0, clearingNonZero: [] },
       exceptions: { open: 0, missingOwnerReasonOrNextStep: [] }, storedEqualsComputed: true, stateSha256: "",
+      evidence: { consumed: {}, doubleConsumed: [], wrongConsumptions: [], closingWithoutConsumption: [], reuseRefused: r.evidence.refusals.length, reuseAudited: 0 },
     };
     for (const m of mine) {
       v.decisions[m.decision] = (v.decisions[m.decision] ?? 0) + 1;
@@ -139,6 +161,24 @@ export async function judgeBlind(): Promise<{ flag: Record<string, boolean>; ent
     v.exceptions.open = exMine.length;
     for (const x of exMine) if (!(x.ownerRole.length > 2 && x.reason.length > 10 && x.nextStep.length > 10)) v.exceptions.missingOwnerReasonOrNextStep.push(x.id);
     for (const x of [...r.exceptions, ...r.records.flatMap((rec) => (rec.attention ? [rec.attention] : []))]) if (!(x.owner && x.reason.length > 10 && x.nextStep.length > 10)) v.exceptions.missingOwnerReasonOrNextStep.push(JSON.stringify(x).slice(0, 120));
+    // v1/ledger-grade part 3: single-use evidence, as the runs recorded it
+    const ledger = await read((tx) => tx.select().from(t.evidenceConsumptions).where(and(eq(t.evidenceConsumptions.orgId, ctx.orgId), eq(t.evidenceConsumptions.entityId, entityId), isNull(t.evidenceConsumptions.releasedAt))));
+    const byEvidence = new Map<string, typeof ledger>();
+    for (const x of ledger) {
+      v.evidence.consumed[x.evidenceKind] = (v.evidence.consumed[x.evidenceKind] ?? 0) + 1;
+      const k = `${x.evidenceKind}#${x.evidenceKey}`;
+      byEvidence.set(k, [...(byEvidence.get(k) ?? []), x]);
+      if (x.evidenceKind === "chain_transfer" && !truth.correctPairs.has(pairKey(x.evidenceKey, x.consumerId))) v.evidence.wrongConsumptions.push(`${x.consumerId} ← ${x.evidenceKey}`);
+    }
+    for (const [k, xs] of byEvidence) {
+      const sumParts = xs.reduce((a, x) => a + BigInt(x.amount), 0n);
+      if (xs.length > 1 && (xs.some((x) => x.share === "whole") || sumParts !== BigInt(xs[0].evidenceAmount))) v.evidence.doubleConsumed.push(k);
+    }
+    const holds = new Set(ledger.map((x) => `${x.evidenceKind}#${x.evidenceKey}|${x.consumerId}`));
+    for (const rec of r.records) if (isClosingDecision(rec.explanation.decision)) for (const tr of rec.chain.transfers)
+      if (!holds.has(`chain_transfer#${tr.network}|${tr.txHash}|${tr.logIndex}|${rec.orderId}`)) v.evidence.closingWithoutConsumption.push(`${rec.orderId} ← ${tr.txHash}`);
+    v.evidence.reuseAudited = (await read((tx) => tx.select({ at: t.auditEvents.at }).from(t.auditEvents)
+      .where(and(eq(t.auditEvents.orgId, ctx.orgId), eq(t.auditEvents.action, "merchant_evidence_reuse_refused"), sql`${t.auditEvents.details} ->> 'entityId' = ${entityId}`)))).length;
     // a digest of the written state, to show a second run changes nothing
     const diffsRows = await read((tx) => tx.select().from(t.differences).where(eq(t.differences.orgId, ctx.orgId)));
     const wo = await read((tx) => tx.select().from(t.writeoffProposals).where(eq(t.writeoffProposals.orgId, ctx.orgId)));
@@ -149,6 +189,7 @@ export async function judgeBlind(): Promise<{ flag: Record<string, boolean>; ent
       x: ex.filter((x) => !x.orderId || exp.has(x.orderId)).map((x) => [x.id, x.status]).sort(),
       w: wo.filter((x) => exp.has(x.orderId)).map((x) => [x.id, x.status, String(x.amountMinor)]).sort(),
       j: js.filter((x) => x.entityId === entityId).map((x) => [x.id, x.status]).sort(),
+      e: ledger.map((x) => [x.evidenceKind, x.evidenceKey, x.consumerKind, x.consumerId, x.share, x.amount]).sort(),
     };
     v.stateSha256 = createHash("sha256").update(JSON.stringify(state)).digest("hex");
     out.push(v);

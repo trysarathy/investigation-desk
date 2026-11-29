@@ -30,6 +30,7 @@ import type { VerifyChainClient } from "@/lib/clearline/merchant/chain";
 import type { RunTrigger } from "./db/ops-schema";
 import { MERCHANT_ENGINE_VERSION, RULE_SET_VERSION, closedOrders, errorCodeOf, newOutcome, outcomeKey, runCounts, runState, storedOutcome, type RunCounts } from "./runs";
 import { stampAt, stampNow } from "./live-clock";
+import { heldForRun, writeEvidencePlan } from "./evidence-ledger";
 
 /**
  * rc6 Merchant Reconciliation services. Every function takes a TenantContext built on the server from the session
@@ -202,10 +203,6 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
       review: prev.review, exceptions: prev.exceptions, unpaid: prev.unpaid, kept: prev.kept, notices: 0 }).returning({ id: t.reconciliationRuns.id });
     return { status: 200, body: { ...meta, runId: r.id, status: "no_change" as const, changed: false, records: orderIds.length, newDifferences: 0, supersededDifferences: 0, exceptions: prev.exceptions, resolvedExceptions: 0, newWriteoffs: 0, supersededWriteoffs: 0, journals: 0, kept: prev.kept, notices: 0 } };
   }
-  const { result, journals } = await staged(opts, "engine", async () => { const result = reconcile(input); return { result, journals: proposeJournals(input, result) }; });
-  await opts.onStage?.("write");
-  const writeStarted = performance.now();
-  const now = stampNow();
   // rc7 phase 3a: a payment a person closed keeps its stored decision; a different new decision becomes a notice
   const closed = await closedOrders(tx, ctx.orgId, orderIds);
   // v1 phase 3: a payment of a locked month is kept too, whatever its state (period-close.ts; the database refuses any
@@ -214,6 +211,13 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
   const keepIds = [...new Set([...closed, ...locked.orders.keys()])];
   const stored = new Map(keepIds.length ? (await tx.select().from(t.matchRecords).where(and(eq(t.matchRecords.orgId, ctx.orgId), anyOf(t.matchRecords.orderId, keepIds)))).map((m) => [m.orderId, m]) : []);
   const isKept = (orderId: string | null | undefined) => !!orderId && ((closed.has(orderId) && stored.has(orderId)) || locked.orders.has(orderId));
+  // v1/ledger-grade part 3: the evidence this entity's payments and batches (and other entities) already hold
+  const keptSet = new Set(orderIds.filter((o) => isKept(o)));
+  const consumed = await heldForRun(tx, ctx.orgId, entityId, input, keptSet);
+  const { result, journals } = await staged(opts, "engine", async () => { const result = reconcile(input, { consumed }); return { result, journals: proposeJournals(input, result) }; });
+  await opts.onStage?.("write");
+  const writeStarted = performance.now();
+  const now = stampNow();
   const keptCount = result.records.filter((r) => isKept(r.orderId)).length;
   const open = result.records.filter((r) => !isKept(r.orderId));
   const differ = result.records.filter((r) => isKept(r.orderId) && !locked.orders.has(r.orderId) && outcomeKey(newOutcome(r)) !== outcomeKey(storedOutcome(stored.get(r.orderId)!)));
@@ -322,13 +326,15 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
       fingerprint: sha256(`${m ? outcomeKey(storedOutcome(m)) : "none"}|${outcomeKey(newOutcome(r))}`) };
   }), { onConflict: { target: ["org_id", "order_id", "fingerprint"], doNothing: true } });
   const effective = result.records.map((r) => (isKept(r.orderId) && stored.has(r.orderId) ? { decision: stored.get(r.orderId)!.decision, creditedMinor: String((stored.get(r.orderId)!.ledger as { creditedMinor: string }).creditedMinor) } : { decision: r.explanation.decision, creditedMinor: r.ledger.creditedMinor.toString() }));
+  // v1/ledger-grade part 3: what this run consumes and releases; every refused reuse is audited
+  const evidence = await writeEvidencePlan(tx, ctx, entityId, runId, result, keptSet);
   const rc = runCounts(effective, exceptions.length, keptCount, notices.length);
   await tx.insert(t.reconciliationRuns).values({ ...runRow, id: runId, status: "changed", finishedAt: stampNow(), ...rc });
   const counts = { records: result.records.length, newDifferences: newDiffs.length, supersededDifferences: supersede.length, exceptions: exceptions.length, resolvedExceptions: stale.length, newWriteoffs: newWo.length, supersededWriteoffs: oldWo.length, journals: writtenJournals.length, kept: keptCount, notices: notices.length };
   if (opts.timings) opts.timings.write = (opts.timings.write ?? 0) + Math.round(performance.now() - writeStarted);
   await serverAudit(tx, ctx, "merchant_reconciliation_run", "merchant_entity", entityId,
     `Reconciled ${counts.records} payments (engine ${MERCHANT_ENGINE_VERSION}, rules ${run.version}, policy r${policyRevision}, input sha256 ${hash.slice(0, 12)}…): ${counts.exceptions} exceptions, ${counts.newWriteoffs} new write-off proposals, ${counts.journals} journal proposals pending sign-off, ${counts.kept} closed payments kept, ${counts.notices} rule-change notices`,
-    { inputSha256: hash, engineVersion: MERCHANT_ENGINE_VERSION, ruleSetVersion: run.version, policyRevision, runId, ...counts });
+    { inputSha256: hash, engineVersion: MERCHANT_ENGINE_VERSION, ruleSetVersion: run.version, policyRevision, runId, ...counts, evidence });
   return { status: 200, body: { ...meta, runId, status: "changed" as const, changed: true, ...counts, runCounts: rc } };
 }
 

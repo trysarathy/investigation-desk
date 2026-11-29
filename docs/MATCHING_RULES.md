@@ -20,7 +20,7 @@ Test mode · illustrative data.
 | 2 Reference first | `M2.reference.unattributed`, `M2.reference.no_chain_transfer`, `M2.reference.provider_ref_mismatch` | A transfer links to its order **only** through the order's quote ID, payment link or deposit address. **The sender never decides, and neither does the amount.** | Case 1: the two SGD 1,350.00 orders never cross-match, in any arrival order |
 | 3 Checks | `M3.currency.*`, `M3.direction.outbound`, `M3.window.before_quote`, `M3.window.after_expiry_no_requote`, `M3.quote.invoice_mismatch`, `M3.provider.no_record`, `M3.provider.received_mismatch`, `M3.batch.unknown_batch`, `M3.batch.held_by_provider`, `M3.quote.terms_unknown` (rc7), `M3.provider.transfer_ambiguous` (rc7) | Currency, direction, time window, the provider record and the settlement batch. Missing quote terms or an ambiguous claimed transfer stop the order (rc7). | Case 2: BK-24871 is shown as completed but is in no settlement, so it becomes an exception owned by Treasury |
 | 4 Explained tolerance | `M4.tolerance.sender_side_fee`, `underpayment`, `overpayment`, `requote_after_expiry`, `rate_difference`, `unexplained`, `within_band`, `explained_outside_band`, `underpayment_beyond_band`, `overpayment_beyond_band`, `writeoff_threshold`; `M4.partial.balance_link_open`; `M4.provider.credit_mismatch`; `M4.match.no_difference`; `M4.exact.no_quote_terms` (rc8); `M4.exact.token_priced`, `M4.token_priced.*` (v1 draft) | Typed items first, then comparison with the band (below) | See the cases below |
-| 5 Grouping and bridge | `M5.batch.tied_verified`, `M5.batch.tied_evidence_separate`, `M5.grouping.matched_settlement_unlinked` (v1 Phase 0.5), `M5.batch.not_tied`, `M5.batch.currency_mismatch` (v1 decision 9: a batch is tied in its own currency, e.g. a USD account's under an SGD entity; a payment or bank line in another currency is an exception, never converted), `M5.bank.imported_not_verified`, `M5.grouping.proposed_needs_confirmation`, `M5.bridge.timing_prior_batch`, `M5.bridge.timing_next_batch`, `M5.bridge.held_by_provider` | Payments are grouped by batch ID (from per-line settlement rows, or v1 per-payment settlement files, by payment ID). A batch ties only if gross − fees − refunds = net = the bank line, to the cent. Without a batch ID, a grouping is **proposed** and never closed automatically. Step 5 only confirms or tightens a decision. | Case 2: gross 41,862.30 → net 40,228.68 |
+| 5 Grouping and bridge | `M5.batch.tied_verified`, `M5.batch.tied_evidence_separate`, `M5.grouping.matched_settlement_unlinked` (v1 Phase 0.5), `M5.batch.not_tied`, `M5.batch.currency_mismatch` (v1 decision 9: a batch is tied in its own currency, e.g. a USD account's under an SGD entity; a payment or bank line in another currency is an exception, never converted), `M5.bank.imported_not_verified`, `M5.grouping.proposed_needs_confirmation`, `M5.bridge.timing_prior_batch`, `M5.bridge.timing_next_batch`, `M5.bridge.held_by_provider`, `M5.evidence.single_use` (v1/ledger-grade: evidence is used once, see below) | Payments are grouped by batch ID (from per-line settlement rows, or v1 per-payment settlement files, by payment ID). A batch ties only if gross − fees − refunds = net = the bank line, to the cent. Without a batch ID, a grouping is **proposed** and never closed automatically. Step 5 only confirms or tightens a decision. | Case 2: gross 41,862.30 → net 40,228.68 |
 
 ## Difference types
 
@@ -162,3 +162,21 @@ A payment's **match** and its **bank evidence** are now two separate things, sho
   - After part 1 only: an open balance of 7,347.50 as `partial_payment_open`.
   - **Tolerance (decided, rc7):** under the AED default, the band is max(91.83, 20.00) = 91.83, so the result is `matched_with_difference` with a 14.16 write-off proposed. That is within the AED 20.00 write-off threshold. Under rc6's "smaller of 0.5% or 5.00", the same case was an `exception`.
   - **Fees (Document A):** 1% on each part: 110.18 on B-UAE-1201 (net 10,907.32) and 73.33 on B-UAE-1203 (net 7,260.01).
+
+## Single-use evidence (v1/ledger-grade part 3, `M5.evidence.single_use`)
+
+Every piece of evidence is a claim that is consumed **once** (UTXO-style): a chain transfer and the provider settlement
+lines that put a payment in its batch are consumed by the one payment (order) whose match closes; the bank line of a tied
+batch is consumed by that **batch** (it settles the batch as a whole; its payments are tied to the batch by the settlement
+report, never by sharing the bank line). Consumptions are recorded in `evidence_consumptions` (drizzle/0091).
+
+- Evidence another payment or batch already holds is refused: exception, never matched (for example "This bank line
+  (BL-1) already settles batch B-1. Evidence is used once, so it cannot also settle batch B-2."), with an owner, a reason
+  and a next step, and an audit event. Two consumers of one run claiming the same unheld evidence are both refused:
+  Clearline does not choose between them.
+- A re-run on the same data consumes nothing new: a payment or batch that already holds its evidence keeps it. A
+  re-decided payment that no longer closes releases what it held (the row is kept, marked released).
+- A split names its consumers and parts; the parts must sum **exactly** to the evidence amount (checked by the server
+  before writing and by the database at commit). A part is honoured only for its named consumer and only when it is
+  exactly what that consumer uses; a part is never stretched.
+- The guard only makes a closing decision stricter. Thresholds and every other rule are unchanged.

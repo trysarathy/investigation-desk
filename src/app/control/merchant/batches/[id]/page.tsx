@@ -18,6 +18,7 @@ const CHECKS: Record<string, string> = {
   grossLessFeesRefundsEqualsNet: "Gross − fees − refunds = net", netEqualsBankLine: "Net = the bank line", noUnexplained: "No unexplained amount",
   perPaymentLines: "Per-payment settlement lines add up to the batch and to the bank credit",
   currencyAgrees: "Payments and the bank line are in the batch's currency (never converted)",
+  bankLineSingleUse: "The bank line settles this batch only (evidence is used once)",
 };
 const TOTALS = new Set(["merchant_day", "gross", "net"]);
 const pct = (x: bigint, max: bigint) => Number((x * 10000n) / max) / 100;

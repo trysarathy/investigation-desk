@@ -150,6 +150,9 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   await raw(db, "period_locks", sql`insert into period_locks (org_id, entity_id, period, status, requested_by, reason, decided_by, decided_at) values (${A}, ${ent}, '2026-10', 'locked', ${fin}, ${`${MARKER} month end`}, ${admin}, now())`);
   await raw(db, "period_corrections", sql`insert into period_corrections (org_id, entity_id, order_id, corrects_period, correction_period, run_id, new_decision, new_rule_id, fingerprint)
     values (${A}, ${ent}, ${order}, '2026-10', '2026-11', ${live.runId}, 'review', 'R2', ${hex()})`);
+  // v1/ledger-grade part 3 (drizzle/0091): a consumption of single-use evidence
+  await raw(db, "evidence_consumptions", sql`insert into evidence_consumptions (org_id, entity_id, evidence_kind, evidence_key, evidence_amount, share, consumer_kind, consumer_id, amount, run_id, reason)
+    values (${A}, ${ent}, 'bank_line', ${`BL-${MARKER}`}, 100, 'whole', 'payment', ${order}, 100, ${live.runId}, ${`${MARKER} evidence`})`);
   await raw(db, "org_data_keys", sql`insert into org_data_keys (org_id, purpose, version, kek_id, wrapped_key) values (${A}, 'data', 1, 'ctest', ${`wrapped-${hex()}`}) on conflict do nothing`); // with field encryption on, A already has its keys
   // v1/ledger-grade part 6 (0094): a trade case of A with one of each trade row
   const tc = randomUUID(), tdoc = randomUUID(), tterms = randomUUID(), trun = randomUUID(), tfind = randomUUID();
