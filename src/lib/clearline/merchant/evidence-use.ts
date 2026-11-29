@@ -37,6 +37,8 @@ export interface HeldConsumption {
   consumerKind: ConsumerKind; consumerId: string; amount: bigint;
   /** The consumer is re-decided by this run (an open payment or a batch of this entity), so its whole row may be released. */
   reDecided: boolean;
+  /** The ledger row's id (server only; the engine never reads it). */
+  ref?: string;
 }
 export type RefusalReason = "already_consumed" | "contested" | "not_a_named_part" | "split_not_exact" | "share_differs";
 export interface EvidenceRefusal { evidence: EvidenceRef; consumer: Consumer; reason: RefusalReason; heldBy: Consumer[]; attention: Attention }
@@ -54,7 +56,9 @@ export const SINGLE_USE_RULE = "M5.evidence.single_use" as const;
 const CLOSING: ReadonlySet<Decision> = new Set(["matched", "matched_with_difference"]);
 export const isClosingDecision = (d: Decision): boolean => CLOSING.has(d);
 
-const consumerLabel = (c: Consumer): string => (c.kind === "payment" ? c.id : `batch ${c.id}`);
+/** The consumer id given for a holder in an entity outside the member's entity scope (the database never names it). */
+export const OUTSIDE_SCOPE_CONSUMER = "~outside-your-entities~";
+const consumerLabel = (c: Consumer): string => (c.id === OUTSIDE_SCOPE_CONSUMER ? "a payment outside your entities" : c.kind === "payment" ? c.id : `batch ${c.id}`);
 const sameConsumer = (a: Consumer, b: Consumer): boolean => a.kind === b.kind && a.id === b.id;
 const ekey = (e: { kind: EvidenceKind; key: string }): string => `${e.kind}#${e.key}`;
 const listOf = (xs: string[]): string => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
