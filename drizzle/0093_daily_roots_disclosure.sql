@@ -152,7 +152,7 @@ GRANT SELECT, INSERT ON approval_statements TO clearline_app;
 CREATE FUNCTION merkle_trade_documents_ready() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT to_regclass('public.trade_documents') IS NOT NULL
     AND (SELECT count(*) FROM pg_attribute a WHERE a.attrelid = to_regclass('public.trade_documents') AND NOT a.attisdropped
-         AND a.attname IN ('org_id', 'id', 'content_sha256', 'created_at')) = 4
+         AND a.attname IN ('org_id', 'id', 'content_sha256', 'uploaded_at')) = 4
 $$;
 --> statement-breakpoint
 CREATE FUNCTION merkle_daily_leaves(p_org uuid, p_day date) RETURNS TABLE (kind text, ref text, value text, ord_at timestamptz)
@@ -176,7 +176,7 @@ BEGIN
   IF public.merkle_trade_documents_ready() THEN
     q := q || $q$
     UNION ALL
-    SELECT 'trade_document', x.id::text, x.content_sha256, x.created_at FROM public.trade_documents x WHERE x.org_id = $1 AND x.created_at >= $2 AND x.created_at < $3$q$;
+    SELECT 'trade_document', x.id::text, x.content_sha256, x.uploaded_at FROM public.trade_documents x WHERE x.org_id = $1 AND x.uploaded_at >= $2 AND x.uploaded_at < $3$q$;
   END IF;
   RETURN QUERY EXECUTE 'SELECT q.kind, q.ref, q.value, q.ord_at FROM (' || q || ') q ORDER BY q.ord_at, q.kind COLLATE "C", q.ref COLLATE "C"' USING p_org, lo, hi;
 END $$;
@@ -193,7 +193,7 @@ BEGIN
     UNION ALL SELECT d.org_id, (d.created_at AT TIME ZONE 'UTC')::date FROM public.record_disclosures d WHERE d.created_at >= $1 AND d.created_at < $2$q$;
   IF public.merkle_trade_documents_ready() THEN
     q := q || $q$
-    UNION ALL SELECT x.org_id, (x.created_at AT TIME ZONE 'UTC')::date FROM public.trade_documents x WHERE x.created_at >= $1 AND x.created_at < $2$q$;
+    UNION ALL SELECT x.org_id, (x.uploaded_at AT TIME ZONE 'UTC')::date FROM public.trade_documents x WHERE x.uploaded_at >= $1 AND x.uploaded_at < $2$q$;
   END IF;
   RETURN QUERY EXECUTE 'WITH q AS (' || q || '), c AS (SELECT q.org_id, q.day, count(*) AS n FROM q GROUP BY q.org_id, q.day)
     SELECT c.org_id, c.day, c.n FROM c
