@@ -371,6 +371,8 @@ test("blind: a month in a never-seen provider format, through the generic upload
       truthDecisions: truth.orders.reduce<Record<string, number>>((a, o) => ({ ...a, [o.decision]: (a[o.decision] ?? 0) + 1 }), {}) },
     uploads, runs, screens, steps: Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, Math.round(v / 1000)])), uiMinutes: Math.round(uiMinutes * 10) / 10,
     flagOff: { summary: summary(off), entities: off.entities }, flagOn: { summary: summary(on), entities: on.entities }, flagOffAgain: { summary: summary(back) }, notes,
+    // v1/ledger-grade part 3: single-use evidence, per judged state (refused reuse attempts must be 0 on this month)
+    evidence: Object.fromEntries(([["flagOff", off], ["flagOn", on], ["flagOffAgain", back]] as const).map(([k, v]) => [k, v.entities.map((e) => ({ entityId: e.entityId, ...e.evidence }))])),
     idempotent: { off: off.entities.map((e, i) => e.stateSha256 === offAgain.entities[i].stateSha256), on: on.entities.map((e, i) => e.stateSha256 === onAgain.entities[i].stateSha256) },
   };
   mkdirSync(OUT, { recursive: true });
@@ -390,6 +392,12 @@ test("blind: a month in a never-seen provider format, through the generic upload
       expect(e.exceptions.missingOwnerReasonOrNextStep, `${e.entityId}: every exception has an owner, a reason and a next step`).toEqual([]);
       expect(e.storedEqualsComputed, `${e.entityId}: what is stored is what the engine computes`).toBe(true);
       if (!flag) expect(e.batches.tiedVerified, "flag off: an imported bank line never verifies settlement").toBe(0);
+      // v1/ledger-grade part 3: the single-use evidence guard ran on every run and refused nothing (the month has no reuse)
+      expect(e.evidence.doubleConsumed, `${e.entityId}: no evidence consumed twice`).toEqual([]);
+      expect(e.evidence.wrongConsumptions, `${e.entityId}: every consumed transfer is the truth's`).toEqual([]);
+      expect(e.evidence.closingWithoutConsumption, `${e.entityId}: every closing payment holds its transfers`).toEqual([]);
+      expect([e.evidence.reuseRefused, e.evidence.reuseAudited], `${e.entityId}: no evidence reuse refused`).toEqual([0, 0]);
+      expect(e.evidence.consumed.chain_transfer ?? 0, `${e.entityId}: the guard recorded consumptions`).toBeGreaterThan(0);
     }
   }
   // idempotent re-run: the second run of the same data changes nothing
