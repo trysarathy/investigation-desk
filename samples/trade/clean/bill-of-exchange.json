@@ -1,0 +1,14 @@
+{
+  "clearlineTradeDocument": "v1",
+  "type": "bill_of_exchange",
+  "fictional": true,
+  "fields": {
+    "draftNumber": "WW-BOE-2026-118",
+    "issueDate": "2026-11-20",
+    "drawer": "Wool World Pty Ltd",
+    "drawee": "Dragon Bank",
+    "currency": "USD",
+    "amount": "100000.00",
+    "tenor": "90 days after sight"
+  }
+}

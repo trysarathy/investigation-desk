@@ -16,7 +16,22 @@ export interface SafeTheme {
   fromProvider: boolean;
 }
 
-export const CLEARLINE_THEME: SafeTheme = { name: "Clearline", logoText: "CL", logoAlt: "Clearline", primary: "#141414", onPrimary: "#FFFFFF", accent: "#8A8273", fromProvider: false };
+/**
+ * Clearline's own header (no provider theme): the deep navy, white text and the on-navy blue stripe. These hex values
+ * are the light-theme --cl-brand, --cl-on-brand and --cl-brand-accent tokens of src/app/globals.css (needed here as
+ * numbers for the contrast arithmetic and the theme preview); tests/no-raw-colours.test.ts fails if they drift. On the
+ * page itself a Clearline default header is painted with the tokens (CLEARLINE_THEME_VARS), so it follows the theme.
+ */
+export const CLEARLINE_THEME: SafeTheme = { name: "Clearline", logoText: "CL", logoAlt: "Clearline", primary: "#0B1F3A", onPrimary: "#FFFFFF", accent: "#60A5FA", fromProvider: false };
+
+/** Dark ink for a light provider colour: the light-theme --cl-text token (navy ink, never pure black). */
+export const DARK_INK = "#0F1B2D";
+
+/** The header custom properties for a theme: Clearline's own default follows the design tokens in both themes. */
+export function themeVars(t: SafeTheme): Record<"--brand" | "--on-brand" | "--accent", string> {
+  if (!t.fromProvider) return { "--brand": "var(--cl-brand)", "--on-brand": "var(--cl-on-brand)", "--accent": "var(--cl-brand-accent)" };
+  return { "--brand": t.primary, "--on-brand": t.onPrimary, "--accent": t.accent };
+}
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -38,7 +53,7 @@ export function safeTheme(raw: unknown, fallbackName?: string | null): SafeTheme
   const r = raw as { name?: unknown; colours?: { primary?: unknown; accent?: unknown }; logo?: { text?: unknown; alt?: unknown } };
   const name = text(r.name, 80) ?? fallbackName ?? CLEARLINE_THEME.name;
   const primary = typeof r.colours?.primary === "string" && HEX.test(r.colours.primary) ? r.colours.primary.toUpperCase() : CLEARLINE_THEME.primary;
-  const onPrimary = contrast(primary, "#FFFFFF") >= 4.5 ? "#FFFFFF" : contrast(primary, "#141414") >= 4.5 ? "#141414" : null;
+  const onPrimary = contrast(primary, "#FFFFFF") >= 4.5 ? "#FFFFFF" : contrast(primary, DARK_INK) >= 4.5 ? DARK_INK : null;
   const accent = typeof r.colours?.accent === "string" && HEX.test(r.colours.accent) ? r.colours.accent.toUpperCase() : CLEARLINE_THEME.accent;
   return {
     name,

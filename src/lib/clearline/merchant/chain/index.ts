@@ -13,3 +13,4 @@ export { TRANSFER_TOPIC, type ReaderOptions } from "./reader-common";
 export * from "./networks";
 export * from "./solana";
 export * from "./fallback";
+export * from "./finality";

@@ -1,10 +1,10 @@
 /**
- * One normalised bank-statement line for every source: CSV/XLSX (after column mapping), SWIFT MT940, ISO 20022
- * camt.053 and camt.054, and BAI2. Amounts are positive BigInt minor units; the sign lives in `direction`.
+ * One normalised bank-statement line for every source: CSV/XLSX (after column mapping), SWIFT MT940 and MT942, ISO
+ * 20022 camt.053 and camt.054, and BAI2. Amounts are positive BigInt minor units; the sign lives in `direction`.
  */
 import type { IngestWarning } from "../errors";
 
-export type BankSourceFormat = "csv" | "xlsx" | "mt940" | "camt053" | "camt054" | "bai2";
+export type BankSourceFormat = "csv" | "xlsx" | "mt940" | "mt942" | "camt053" | "camt054" | "bai2";
 export type BankDirection = "credit" | "debit";
 
 export interface BankLine {
@@ -27,12 +27,26 @@ export interface BankLine {
   /** The bank's own reference (MT940 after //, camt AcctSvcrRef). */
   bankReference?: string;
   /**
-   * The bank marks this entry as a reversal or return of an earlier one (camt RvslInd, a BAI2 return type code). The
+   * ledger-grade: the payer's end-to-end id, as the payment carried it (camt Refs/EndToEndId; MT940/MT942 :86: /EREF/
+   * or ?20-?29 EREF+). Several transactions in one entry are joined with "; ". Absent when the bank gave none, or
+   * gave NOTPROVIDED / NONREF. Reference-first matching reads it next to the free text; it never matches on its own
+   * (the amount must still agree).
+   */
+  endToEndId?: string;
+  /**
+   * ledger-grade: the structured remittance reference (camt RmtInf/Strd/CdtrRefInf/Ref, else Strd/RfrdDocInf/Nb;
+   * MT940/MT942 :86: /REMI/STRD/.../ or /RFRF/ or ?20-?29 KREF+), joined with "; ". Free-text remittance stays in
+   * `narrative`.
+   */
+  remittanceRef?: string;
+  /**
+   * The bank marks this entry as a reversal or return of an earlier one (camt RvslInd, MT940/MT942 RC or RD, a BAI2
+   * return type code). The
    * direction is still the direction of THIS entry; the flag is for review and never nets anything. Absent = not marked.
    */
   reversal?: true;
   sourceFormat: BankSourceFormat;
-  /** MT940: the file line of the :61: field. camt.053/.054: the entry's position in the file (1-based). BAI2: the file line of the 16 record. CSV/XLSX: the row. */
+  /** MT940/MT942: the file line of the :61: field. camt.053/.054: the entry's position in the file (1-based). BAI2: the file line of the 16 record. CSV/XLSX: the row. */
   sourceRow: number;
 }
 
@@ -43,7 +57,7 @@ export interface BankStatement {
   sourceFormat: BankSourceFormat;
   account: string;
   currency: string;
-  /** MT940 :20: / camt Stmt/Id. */
+  /** MT940/MT942 :20: / camt Stmt/Id. */
   statementId?: string;
   /** MT940 :28C: / camt ElctrncSeqNb. */
   sequence?: string;

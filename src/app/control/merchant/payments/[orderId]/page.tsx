@@ -35,7 +35,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   const { orderId: raw } = await params;
   const orderId = decodeURIComponent(raw);
   const [d, c] = await Promise.all([orNotFound(merchantPaymentDetail(ctx, orderId)), orNotFound(paymentContext(ctx, orderId))]);
-  const chain = d.parts.chain as { transfers: StoredTransfer[]; pending: { txHash: string }[] };
+  const chain = d.parts.chain as { transfers: StoredTransfer[]; pending: { network: string; txHash: string; logIndex: number }[] };
   const provider = d.parts.provider as { records: StoredProviderRecord[]; note: string };
   const bank = d.parts.bank as StoredBank;
   const ledger = d.parts.ledger as StoredLedger;
@@ -75,13 +75,20 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
             <h3 className={m.partName} id="p-chain">Chain</h3>
             <div className={m.partBody}>
               {chain.transfers.length === 0 ? <p>No transfer found for this order.</p> : chain.transfers.map((x) => {
-                const row = c.chainRows.find((r) => r.txHash === x.txHash && r.logIndex === x.logIndex);
+                // ledger-grade: the chain's own fact first (a provider's claim of the same transfer is a separate row)
+                const row = c.chainRows.find((r) => r.txHash === x.txHash && r.logIndex === x.logIndex && r.source === "chain_client") ?? c.chainRows.find((r) => r.txHash === x.txHash && r.logIndex === x.logIndex);
                 return (
                   <dl className={m.kv} key={`${x.txHash}:${x.logIndex}`}>
                     <dt>Amount</dt><dd>{token(x.amountBaseUnits, x.decimals, x.symbol)}</dd>
                     <dt>Network</dt><dd>{networkLabel(x.network)}</dd>
                     <dt>Tx</dt><dd><HashLink value={x.txHash} network={x.network} /></dd>
                     <dt>Block</dt><dd>{x.block} · {x.confirmations} conf. · {fin(row)}</dd>
+                    {row ? <>
+                      <dt>Finality</dt>
+                      <dd data-testid="chain-finality"><StatusBadge kind={row.finalityState === "final" ? "matched" : "awaiting_evidence"} label={row.finality} wrap /> <span className={s.muted}>{row.rule}</span></dd>
+                      <dt>Verified</dt>
+                      <dd data-testid="chain-verification">{row.verification}{row.sourceHosts.length ? <span className={s.muted}> · {row.sourceHosts.join(" and ")}</span> : null}</dd>
+                    </> : null}
                     <dt>To</dt><dd><HashLink value={x.to} network={x.network} kind="address" /></dd>
                     <dt>Sender</dt><dd>{x.senderFacts.length ? x.senderFacts.join(", ").replace(/_/g, " ") : "no recorded facts"} (a fact, never a judgement)</dd>
                     <dt>When</dt><dd>{when(x.timestamp)}</dd>
@@ -89,7 +96,24 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
                 );
               })}
               {chain.pending.length ? <p><StatusBadge kind="awaiting_evidence" label={`${chain.pending.length} pending (not final)`} /></p> : null}
-              <p className={s.muted}>Recorded fixture (no live chain connection).</p>
+              {chain.pending.map((x) => {
+                // ledger-grade: a transfer that is not final yet is shown with its state; the payment stays open
+                const row = c.chainRows.find((r) => r.txHash === x.txHash && r.logIndex === x.logIndex && r.source === "chain_client") ?? c.chainRows.find((r) => r.txHash === x.txHash && r.logIndex === x.logIndex);
+                return (
+                  <dl className={m.kv} key={`p:${x.txHash}:${x.logIndex}`} data-testid="chain-pending">
+                    <dt>Tx</dt><dd><HashLink value={x.txHash} network={x.network} /></dd>
+                    {row ? <>
+                      <dt>Block</dt><dd>{row.block} · {row.confirmations} conf.</dd>
+                      <dt>Finality</dt>
+                      <dd data-testid="chain-finality"><StatusBadge kind={row.finalityState === "final" ? "matched" : "awaiting_evidence"} label={row.finality} wrap /> <span className={s.muted}>{row.rule}</span></dd>
+                      <dt>Verified</dt><dd data-testid="chain-verification">{row.verification}</dd>
+                    </> : null}
+                  </dl>
+                );
+              })}
+              <p className={s.muted}>{c.chainRows.some((r) => r.source === "chain_client")
+                ? "Read from the chain. Only a final transfer can close a payment as chain-verified; a transfer that is not final yet is shown and the payment stays open."
+                : "Recorded fixture (no live chain connection)."}</p>
             </div>
           </article>
           <article className={m.part} aria-labelledby="p-provider" data-testid="part-provider">
@@ -223,8 +247,17 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
             <li><a href={`/api/control/merchant/evidence?order=${encodeURIComponent(orderId)}&format=pdf`} download>Download PDF summary</a></li>
             <li><a href={`/api/control/merchant/evidence?order=${encodeURIComponent(orderId)}&format=csv`} download>Download CSV</a></li>
             <li><a href={`/api/control/merchant/evidence?order=${encodeURIComponent(orderId)}&format=json`} download>Download JSON</a></li>
+            <li><a href={`/api/control/merchant/evidence?order=${encodeURIComponent(orderId)}&format=signed`} download data-testid="signed-pack">Download signed pack (ZIP)</a></li>
           </ul>
         ) : <p className={s.small} data-testid="export-not-allowed">Evidence packs are downloaded by Finance, an Approver or an Admin.</p>}
+      </section>
+
+      <section className={s.section} aria-labelledby="share-proof">
+        <h2 className={s.h2} id="share-proof">Share a proof of this payment</h2>
+        <p className={s.small}>A file that shows this one payment and its match, and proves Clearline recorded exactly it in a signed daily record. It reveals no other customer or payment. Anyone can check it on the <a href="/verify">Verify a pack</a> page, without an account. Each proof is recorded in the audit history.</p>
+        {can(ctx.role, "merchant_export") ? (
+          <p><a href={`/api/control/merchant/proof?order=${encodeURIComponent(orderId)}`} download data-testid="payment-proof">Download a shareable proof (JSON)</a></p>
+        ) : <p className={s.small}>Proofs are created by Finance, an Approver or an Admin.</p>}
       </section>
 
       <section className={s.section} aria-labelledby="audit">

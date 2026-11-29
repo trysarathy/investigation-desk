@@ -1,0 +1,16 @@
+{
+  "clearlineTradeDocument": "v1",
+  "type": "insurance_certificate",
+  "fictional": true,
+  "fields": {
+    "certificateNumber": "FIC-MAR-2026-7781",
+    "insurer": "Fictional Marine Insurance Ltd",
+    "insured": "Wool World Pty Ltd",
+    "issueDate": "2026-11-09",
+    "currency": "USD",
+    "insuredAmount": "110000.00",
+    "portOfLoading": "Melbourne",
+    "portOfDischarge": "Singapore",
+    "goodsDescription": "Australian greasy wool"
+  }
+}

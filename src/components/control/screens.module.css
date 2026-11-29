@@ -69,7 +69,7 @@
 .feed { list-style: none; margin: 0; padding: 0; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); background: var(--cl-surface); }
 .feedItem { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 2px 10px; padding: 10px 14px; border-top: 1px solid var(--cl-border); }
 .feedItem:first-child { border-top: 0; }
-.feedItem:target { background: var(--cl-sunk); }
+.feedItem:target { background: var(--cl-tint); }
 .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; }
 .dotNew { background: var(--cl-accent); }
 .feedMeta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12.5px; color: var(--cl-muted); }
@@ -81,9 +81,13 @@
 /* ---- auth (sign-in, two-factor, reset, invitation) ------------------------------------------------------------ */
 .auth { display: grid; justify-items: center; padding: 40px 16px 56px; }
 .authCard { width: 100%; max-width: 400px; box-sizing: border-box; background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 10px; padding: 22px 24px 20px; box-shadow: var(--cl-shadow); }
-.authTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 18px; }
+/* The card's top band is the Clearline navy (the signed-out screens carry the same header colour as the console). */
+.authTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -22px -24px 18px; padding: 10px 24px; border-radius: 9px 9px 0 0; background: var(--cl-brand); color: var(--cl-on-brand); border-bottom: 3px solid var(--cl-brand-accent); --cl-focus: var(--cl-on-brand); }
+.authTop button, .authTop button:hover { color: var(--cl-on-brand); }
+.authTop button:hover { background: color-mix(in srgb, var(--cl-on-brand) 16%, transparent); border-color: var(--cl-on-brand); }
 .product { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; letter-spacing: -0.005em; margin: 0; }
 .mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--cl-strong); color: var(--cl-on-strong); }
+.authTop .mark, .bar .mark, .appHeader .mark { background: var(--cl-on-brand); color: var(--cl-brand); }
 .authCard h1 { font-family: var(--cl-font-ui); font-size: 20px; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 6px; }
 .authLede { color: var(--cl-muted); font-size: 14px; margin: 0 0 16px; }
 .authBody form { margin-top: 0; }
@@ -94,16 +98,18 @@
 .otp input[inputmode="numeric"] { font-family: var(--cl-font-mono); font-size: 20px; letter-spacing: 0.32em; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* ---- app header (Security, Platform console) ------------------------------------------------------------------ */
-.bar { border-bottom: 1px solid var(--cl-border); background: var(--cl-surface); }
+/* The Clearline header: deep navy, white text, the on-navy blue stripe; the focus ring turns white on it. */
+.bar, .appHeader { border-bottom: 3px solid var(--cl-brand-accent); background: var(--cl-brand); color: var(--cl-on-brand); --cl-focus: var(--cl-on-brand); }
 .barInner { max-width: 1200px; margin: 0 auto; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .barLeft { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.barRight { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--cl-muted); min-width: 0; }
-.barRight strong { color: var(--cl-text); font-weight: 600; }
+.barRight { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--cl-on-brand-muted); min-width: 0; }
+.barRight strong { color: var(--cl-on-brand); font-weight: 600; }
+.bar .barRight a, .bar .barRight button, .appHeader .barRight a, .appHeader .barRight button { color: var(--cl-on-brand); }
+.bar .barRight button:hover, .appHeader .barRight button:hover { color: var(--cl-on-brand); background: color-mix(in srgb, var(--cl-on-brand) 16%, transparent); border-color: var(--cl-on-brand); }
 .barRight p { margin: 0; }
-.barSub { display: block; font-size: 12px; font-weight: 500; color: var(--cl-muted); }
+.barSub { display: block; font-size: 12px; font-weight: 500; color: var(--cl-on-brand-muted); }
 .page { max-width: 1200px; margin: 0 auto; padding: 20px 24px 56px; box-sizing: border-box; }
 @media (max-width: 640px) { .barInner, .page { padding-left: 16px; padding-right: 16px; } }
-.appHeader { background: var(--cl-surface); }
 .appHeader nav { padding-top: 0; }
 /* the one-time invitation link (shown once, then "Copy link") */
 .linkPanel { display: grid; gap: 8px; border: 1px solid var(--cl-st-matched-fg); border-left-width: 3px; border-radius: var(--cl-radius); background: var(--cl-surface); padding: 12px 14px; font-size: 14px; }

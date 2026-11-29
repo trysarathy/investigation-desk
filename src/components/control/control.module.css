@@ -1,22 +1,8 @@
 /*
- * Clearline Control design tokens (rc5 private staging). Calm, editorial, legible.
- *
- * Colour pairs used, with WCAG 2.x contrast ratios (AA needs 4.5:1 for text, 3:1 for UI component boundaries):
- *   ink      #141414 on paper   #FAF8F3  17.36:1   body text
- *   ink      #141414 on panel   #FFFFFF  18.42:1   text in panels and tables
- *   ink      #141414 on sunk    #F3EFE6  16.05:1   table header, staging bar
- *   muted    #57524A on paper   #FAF8F3   7.30:1   secondary text
- *   muted    #57524A on panel   #FFFFFF   7.75:1
- *   muted    #57524A on sunk    #F3EFE6   6.75:1
- *   oxblood  #7A1F1F on paper   #FAF8F3   9.68:1   warnings, refusals
- *   oxblood  #7A1F1F on panel   #FFFFFF  10.28:1
- *   oxblood  #7A1F1F on warn-bg #F6EAE7   8.73:1
- *   green    #2F5D50 on paper   #FAF8F3   7.06:1   independently evidenced states only
- *   green    #2F5D50 on panel   #FFFFFF   7.49:1
- *   green    #2F5D50 on ok-bg   #E7F0EC   6.45:1
- *   white    #FFFFFF on ink     #141414  18.42:1   primary buttons
- *   white    #FFFFFF on oxblood #7A1F1F  10.28:1   reject button
- *   rule     #8A8273 on paper / panel     3.58:1 / 3.80:1   input borders (non-text, ≥ 3:1)
+ * Clearline Control (rc5) styles. Every colour is a --cl-* design token (src/app/globals.css, light and dark); the
+ * local names below (--paper, --ink, --oxblood, --green...) only point at tokens. The contrast of every pair is in
+ * docs/design/TOKENS.md, recomputed by tests/design-tokens.test.ts. No colour literals here
+ * (tests/no-raw-colours.test.ts).
  */
 .root {
   /* v1 design-fluid: the Control tokens now follow the theme (globals.css --cl-*; ratios in docs/design/TOKENS.md). */
@@ -43,14 +29,14 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.root a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.root a { color: var(--cl-accent); text-decoration: underline; text-underline-offset: 2px; }
 .root a:hover { text-decoration-thickness: 2px; }
 .root :focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
 
 .staging {
-  background: var(--sunk);
-  color: var(--ink);
-  border-bottom: 1px solid var(--hairline);
+  background: var(--cl-notice-bg);
+  color: var(--cl-notice-fg);
+  border-bottom: 1px solid var(--cl-notice-fg);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -59,7 +45,7 @@
 }
 .stagingText { margin: 0; }
 
-.header { border-bottom: 1px solid var(--hairline); background: var(--paper); }
+.header { border-bottom: 3px solid var(--cl-brand-accent); background: var(--cl-brand); color: var(--cl-on-brand); --cl-focus: var(--cl-on-brand); }
 .headerInner {
   max-width: 1200px;
   margin: 0 auto;
@@ -71,14 +57,16 @@
   justify-content: space-between;
 }
 .brand { font-family: var(--serif); font-size: 20px; margin: 0; font-weight: 600; }
-.brandOrg { display: block; font-family: var(--sans); font-size: 13px; color: var(--muted); font-weight: 500; }
-.who { font-size: 13px; color: var(--muted); text-align: right; }
-.who strong { color: var(--ink); font-weight: 600; }
+.brandOrg { display: block; font-family: var(--sans); font-size: 13px; color: var(--cl-on-brand-muted); font-weight: 500; }
+.who { font-size: 13px; color: var(--cl-on-brand-muted); text-align: right; }
+.who strong { color: var(--cl-on-brand); font-weight: 600; }
 .nav { max-width: 1200px; margin: 0 auto; padding: 8px 24px 0; }
 .navList { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 20px; }
-.navList a { display: inline-block; padding: 8px 0 10px; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; }
-.navList a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
-.navList a:hover { color: var(--ink); }
+/* The Control menu sits on the navy header: tabs in the muted on-navy text, the active tab white with the on-navy blue marker. */
+.navList a { display: inline-block; padding: 8px 0 10px; text-decoration: none; color: var(--cl-on-brand-muted); border-bottom: 3px solid transparent; }
+.root .navList a { color: var(--cl-on-brand-muted); text-decoration: none; }
+.root .navList a[aria-current="page"] { color: var(--cl-on-brand); border-bottom-color: var(--cl-brand-accent); font-weight: 600; }
+.root .navList a:hover { color: var(--cl-on-brand); }
 
 .main { max-width: 1200px; margin: 0 auto; padding: 24px 24px 64px; }
 .narrow { max-width: 420px; margin: 48px auto; padding: 0 24px; }
@@ -100,7 +88,7 @@
 .statValue { font-family: var(--serif); font-size: 28px; font-weight: 600; display: block; }
 .statLabel { color: var(--muted); font-size: 13px; }
 
-.stateCard { background: var(--panel); border: 1px solid var(--hairline); border-top: 3px solid var(--ink); border-radius: 4px; padding: 12px 16px; }
+.stateCard { background: var(--panel); border: 1px solid var(--hairline); border-top: 3px solid var(--cl-brand); border-radius: 4px; padding: 12px 16px; }
 .stateCardVerified { border-top-color: var(--green); }
 .stateCardWarn { border-top-color: var(--oxblood); }
 .stateName { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0; }
@@ -150,14 +138,16 @@
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 .button {
-  font: inherit; font-weight: 600; font-size: 14px; color: var(--on-ink); background: var(--ink); border: 1px solid var(--ink);
+  font: inherit; font-weight: 600; font-size: 14px; color: var(--cl-on-strong); background: var(--cl-strong); border: 1px solid var(--cl-strong);
   border-radius: 3px; padding: 8px 14px; cursor: pointer;
 }
 .button, .buttonSecondary, .linkButton, .input, .select, .textarea { transition: background-color var(--cl-dur) var(--cl-ease), border-color var(--cl-dur) var(--cl-ease), color var(--cl-dur) var(--cl-ease); }
+.button:hover { background: var(--cl-accent-hover); border-color: var(--cl-accent-hover); }
 .button:disabled { cursor: progress; opacity: 0.75; }
-.buttonSecondary { color: var(--ink); background: var(--panel); border-color: var(--ink); }
-.buttonDanger { background: var(--oxblood); border-color: var(--oxblood); }
-.linkButton { font: inherit; background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; }
+.buttonSecondary, .buttonSecondary:hover { color: var(--cl-accent); background: var(--panel); border-color: var(--cl-accent); }
+.buttonSecondary:hover { background: var(--cl-tint); }
+.buttonDanger, .buttonDanger:hover { background: var(--oxblood); border-color: var(--oxblood); }
+.linkButton { font: inherit; background: none; border: 0; padding: 0; color: var(--cl-accent); text-decoration: underline; cursor: pointer; }
 
 .result { font-size: 14px; margin: 4px 0 0; }
 .resultOk { color: var(--green); }

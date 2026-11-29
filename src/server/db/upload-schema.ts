@@ -35,7 +35,7 @@ export const mappingTemplates = pgTable("mapping_templates", {
 ]);
 
 export const UPLOAD_STATUSES = ["stored", "mapped", "validated", "confirmed", "normalised", "rejected", "deleted"] as const;
-export const UPLOAD_FORMATS = ["csv", "tsv", "xlsx", "json", "mt940", "camt053", "camt054", "bai2"] as const;
+export const UPLOAD_FORMATS = ["csv", "tsv", "xlsx", "json", "mt940", "mt942", "camt053", "camt054", "bai2"] as const;
 const inList = (xs: readonly string[]) => sql.raw(`(${xs.map((x) => `'${x}'`).join(",")})`);
 
 /**
@@ -54,6 +54,7 @@ export const uploads = pgTable("uploads", {
   originalName: text("original_name").notNull(),
   byteSize: integer("byte_size").notNull(),
   contentSha256: text("content_sha256").notNull(),
+  contentSha256Alg: text("content_sha256_alg").notNull().default("sha256-v1"),
   storageKey: text("storage_key"),
   encrypted: boolean("encrypted").notNull(),
   /** rc7 blind test: for a JSON file whose top-level object has several lists, the list the person chose (a file fact). */

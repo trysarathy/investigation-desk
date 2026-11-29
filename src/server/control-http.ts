@@ -1,6 +1,7 @@
 import "server-only";
 import { currentSession, type SessionInfo } from "./auth";
 import { assertMfaGate } from "./mfa-gate";
+import { rememberSession } from "./session-proof";
 import { IdempotencyKey } from "./control";
 import { LIMITS } from "@/lib/clearline/ingest/limits";
 import { RequestRefused } from "./errors";
@@ -49,6 +50,7 @@ export async function tenantFrom(req: Request): Promise<TenantContext> {
   const s = await sessionFrom(req);
   const ctx = await resolveTenant(s.principal, readCookie(req.headers, ORG_COOKIE) || undefined);
   await assertMfaGate(s, ctx);
+  rememberSession(ctx, s);
   return ctx;
 }
 

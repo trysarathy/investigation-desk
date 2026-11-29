@@ -56,6 +56,7 @@ export function blockingReason(r: Pick<MatchRecord, "explanation" | "attention" 
       const failed = /\(([^)]*)\)\.?$/.exec(r.attention?.reason ?? "")?.[1] ?? "unknown check";
       return { ruleId: rule, condition: `the batch does not tie to the cent (failed: ${failed})${tag}` };
     }
+    case "M5.evidence.single_use": return { ruleId: rule, condition: "evidence already used by another payment or batch, or claimed by two at once (single use)" };
     case "M1.finality.pending": return { ruleId: rule, condition: "not final: fewer confirmations than the network's finality rule" };
     case "M1.identity.lookalike_token": return { ruleId: rule, condition: "look-alike token: the symbol of a configured token on another contract" };
     case "M1.identity.unknown_token": return { ruleId: rule, condition: "the (network, contract) pair is not a configured token" };

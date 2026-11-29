@@ -150,7 +150,28 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   await raw(db, "period_locks", sql`insert into period_locks (org_id, entity_id, period, status, requested_by, reason, decided_by, decided_at) values (${A}, ${ent}, '2026-10', 'locked', ${fin}, ${`${MARKER} month end`}, ${admin}, now())`);
   await raw(db, "period_corrections", sql`insert into period_corrections (org_id, entity_id, order_id, corrects_period, correction_period, run_id, new_decision, new_rule_id, fingerprint)
     values (${A}, ${ent}, ${order}, '2026-10', '2026-11', ${live.runId}, 'review', 'R2', ${hex()})`);
+  // v1/ledger-grade part 3 (drizzle/0091): a consumption of single-use evidence
+  await raw(db, "evidence_consumptions", sql`insert into evidence_consumptions (org_id, entity_id, evidence_kind, evidence_key, evidence_amount, share, consumer_kind, consumer_id, amount, run_id, reason)
+    values (${A}, ${ent}, 'bank_line', ${`BL-${MARKER}`}, 100, 'whole', 'payment', ${order}, 100, ${live.runId}, ${`${MARKER} evidence`})`);
   await raw(db, "org_data_keys", sql`insert into org_data_keys (org_id, purpose, version, kek_id, wrapped_key) values (${A}, 'data', 1, 'ctest', ${`wrapped-${hex()}`}) on conflict do nothing`); // with field encryption on, A already has its keys
+  // v1/ledger-grade part 6 (0094): a trade case of A with one of each trade row
+  const tc = randomUUID(), tdoc = randomUUID(), tterms = randomUUID(), trun = randomUUID(), tfind = randomUUID();
+  await raw(db, "trade_cases", sql`insert into trade_cases (org_id, id, reference, title, created_by) values (${A}, ${tc}, 'ZEPH-TRADE-1', ${`${MARKER} trade case`}, ${fin})`);
+  await raw(db, "trade_parties", sql`insert into trade_parties (org_id, case_id, role, name, source, created_by) values (${A}, ${tc}, 'exporter', ${`${MARKER} exporter`}, 'manual', ${fin})`);
+  await raw(db, "trade_documents", sql`insert into trade_documents (org_id, id, case_id, doc_type, version, original_name, media_type, byte_size, content_sha256, storage_key, encrypted, fields, fields_source, uploaded_by)
+    values (${A}, ${tdoc}, ${tc}, 'commercial_invoice', 1, 'invoice.json', 'application/json', 10, ${hex()}, ${hex().slice(0, 32)}, true, ${JSON.stringify({ seller: `${MARKER} seller` })}::jsonb, 'entered', ${fin})`);
+  await raw(db, "trade_lc_terms", sql`insert into trade_lc_terms (org_id, id, case_id, version, source, currency, amount_minor, expiry_date, created_by) values (${A}, ${tterms}, ${tc}, 1, 'manual', 'USD', 100, '2027-01-10', ${fin})`);
+  await raw(db, "trade_check_runs", sql`insert into trade_check_runs (org_id, id, case_id, terms_id, document_ids, engine_version, input_sha256, finding_count, run_by) values (${A}, ${trun}, ${tc}, ${tterms}, '[]'::jsonb, 'trade-cross-check-v1', ${hex()}, 1, ${fin})`);
+  await raw(db, "trade_findings", sql`insert into trade_findings (org_id, id, case_id, run_id, seq, code, severity, message, side_a, side_b) values (${A}, ${tfind}, ${tc}, ${trun}, 1, 'LATE_SHIPMENT', 'high', 'late (fictional)', '{}'::jsonb, '{}'::jsonb)`);
+  await raw(db, "trade_finding_decisions", sql`insert into trade_finding_decisions (org_id, case_id, finding_id, decision, reason, decided_by) values (${A}, ${tc}, ${tfind}, 'accept', ${`${MARKER} examined`}, ${approver})`);
+  await raw(db, "trade_case_payments", sql`insert into trade_case_payments (org_id, case_id, kind, order_id, linked_by) values (${A}, ${tc}, 'payment', ${order}, ${fin})`);
+  // ledger-grade (drizzle/0092, 0093): the chain's legacy links and erasures, a daily root, a disclosure salt and a signed approval statement
+  await raw(db, "audit_chain_legacy", sql`insert into audit_chain_legacy (org_id, seq, chain_index, prev_hash, hash) values (${A}, 900000001, 900000001, ${hex()}, ${hex()})`);
+  await raw(db, "audit_chain_erasures", sql`insert into audit_chain_erasures (org_id, chain_index, prev_hash, hash, reason) values (${A}, 900000002, ${hex()}, ${hex()}, 'retention')`);
+  await raw(db, "daily_merkle_roots", sql`insert into daily_merkle_roots (org_id, day, root, leaf_count, statement, computed_by) values (${A}, current_date, ${hex()}, 1, '{}', 'on_demand')`);
+  await raw(db, "record_disclosures", sql`insert into record_disclosures (org_id, record_kind, record_id, record_text, salt, commitment, created_by) values (${A}, 'payment', ${order}, ${`{"note":"${MARKER}"}`}, ${hex()}, ${hex()}, ${fin})`);
+  const decisionId = String((await db.execute(sql`select id from approval_decisions where org_id = ${A} and request_id = ${reqId}`)).rows[0].id);
+  await raw(db, "approval_statements", sql`insert into approval_statements (org_id, decision_id, request_id, statement, statement_sha256) values (${A}, ${decisionId}, ${reqId}, ${`{"approver":"${approver}"}`}, ${hex()})`);
   // things held about A's members as people (outside A's own tables)
   await db.insert(t.sessions).values({ id: randomUUID(), token: hex(), userId: fin, expiresAt: later, createdAt: now, updatedAt: now, ipAddress: "198.51.100.7", userAgent: `${MARKER}-browser` });
   await db.insert(t.passkeys).values({ userId: fin, credentialId: `cred${MARKER}0123456789`, publicKeySpki: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE", alg: -7, name: `${MARKER} key` });

@@ -24,7 +24,7 @@ import { type IngestParts, writeIngested } from "./merchant-store";
  */
 
 export const NORTHWIND_THEME = {
-  label: TEST_MODE_LABEL, name: "Northwind Pay (fictional)", colours: { primary: "#1F4E79", accent: "#F2A900", surface: "#F7F9FB", text: "#14212B" },
+  label: TEST_MODE_LABEL, name: "Northwind Pay (fictional)", colours: { primary: "#0B1F3A", accent: "#60A5FA", surface: "#F3F6FA", text: "#0F1B2D" },
   logo: { kind: "placeholder", text: "NW", alt: "Northwind Pay (fictional) logo placeholder" },
 };
 

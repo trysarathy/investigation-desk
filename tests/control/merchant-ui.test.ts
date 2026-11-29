@@ -54,16 +54,16 @@ afterAll(async () => { await closeDatabase(); await closeOwner(); });
 describe("white-label shell", () => {
   it("a merchant member reads only its provider's name and theme; a provider member reads its own", async () => {
     const m = await merchantShell(await ctx("finance@straits-demo.example", "sg"));
-    expect(m).toMatchObject({ label: LABEL, kind: "merchant", providerName: "Northwind Pay (fictional)", theme: { name: "Northwind Pay (fictional)", primary: "#1F4E79", onPrimary: "#FFFFFF", logoText: "NW", fromProvider: true } });
+    expect(m).toMatchObject({ label: LABEL, kind: "merchant", providerName: "Northwind Pay (fictional)", theme: { name: "Northwind Pay (fictional)", primary: "#0B1F3A", onPrimary: "#FFFFFF", logoText: "NW", fromProvider: true } });
     expect(m.entities.map((e) => [e.id, e.days])).toEqual([["ENT-SG-01", ["2026-11-24"]], ["ENT-SG-02", ["2026-11-25", "2026-11-26"]], ["ENT-US-02", ["2026-11-25"]]]);
     const p = await merchantShell(await ctx("admin@northwind-pay.example", "provider"));
     expect(p).toMatchObject({ kind: "provider", providerName: "Northwind Pay (fictional)", entities: [] });
   });
   it("a theme colour that would fail contrast falls back; garbage never reaches the page", () => {
     expect(safeTheme({ name: "X", colours: { primary: "#FFFF00" } }).primary).toBe("#FFFF00"); // dark text on yellow passes
-    expect(safeTheme({ name: "X", colours: { primary: "#FFFF00" } }).onPrimary).toBe("#141414");
-    expect(safeTheme({ name: "X", colours: { primary: "#777777" } })).toMatchObject({ primary: "#141414", onPrimary: "#FFFFFF" });
-    expect(safeTheme({ name: "X", colours: { primary: "red; background:url(x)" } }).primary).toBe("#141414");
+    expect(safeTheme({ name: "X", colours: { primary: "#FFFF00" } }).onPrimary).toBe("#0F1B2D");
+    expect(safeTheme({ name: "X", colours: { primary: "#777777" } })).toMatchObject({ primary: "#0B1F3A", onPrimary: "#FFFFFF" });
+    expect(safeTheme({ name: "X", colours: { primary: "red; background:url(x)" } }).primary).toBe("#0B1F3A");
     const t = safeTheme({ name: "Northwind", colours: { primary: "#1F4E79" } });
     expect(contrast(t.primary, t.onPrimary)).toBeGreaterThanOrEqual(4.5);
   });

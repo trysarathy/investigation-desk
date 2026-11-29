@@ -1,0 +1,14 @@
+{
+  "clearlineTradeDocument": "v1",
+  "type": "inspection_certificate",
+  "fictional": true,
+  "fields": {
+    "certificateNumber": "FIS-2026-3304",
+    "inspector": "Fictional Inspection Services",
+    "inspectionDate": "2026-11-08",
+    "quantity": "8000",
+    "quantityUnit": "KG",
+    "goodsDescription": "Greasy wool, 19 micron",
+    "result": "Quantity and quality as described"
+  }
+}

@@ -4,7 +4,7 @@
 
 /* ---------------------------------------------------------------- upload drop zone and progress */
 .drop { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px 14px; border-color: var(--cl-border-strong); background: var(--cl-surface); transition: border-color var(--cl-dur) var(--cl-ease), background-color var(--cl-dur) var(--cl-ease); }
-.dropOver { border-color: var(--cl-accent); background: var(--cl-sunk); }
+.dropOver { border-color: var(--cl-accent); background: var(--cl-tint); }
 .dropChosen { border-style: solid; }
 .dropIcon { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: var(--cl-sunk); color: var(--cl-muted); }
 .dropOver .dropIcon { color: var(--cl-accent); }

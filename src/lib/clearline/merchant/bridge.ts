@@ -8,7 +8,7 @@ import { fmtFiat, localDate, sum } from "./amounts";
 import { endOfLocalDay, valueIn } from "./fx";
 import { indexesOf, transferKey } from "./indexes";
 import { active } from "./rules";
-import type { BankEvidenceLevel, BankLine, DifferenceType, FiatCurrency, FxValue, ReconcileInput, SettlementPaymentLine, TimeZoneRef } from "./types";
+import type { Attention, BankEvidenceLevel, BankLine, DifferenceType, FiatCurrency, FxValue, ReconcileInput, SettlementPaymentLine, TimeZoneRef } from "./types";
 import { BANK_EVIDENCE_RANK, IMPORTED_BANK_LINE_LABEL, TEST_MODE_LABEL, type TestModeLabel } from "./types";
 
 export type BridgeLineKind = "merchant_day" | "timing_prior_batch" | "held_by_provider" | "timing_next_batch" | "unexplained" | "gross" | "provider_fee" | "refund_netted" | "net";
@@ -51,6 +51,11 @@ export interface BatchBridge {
      * and account) is in it too. False is an exception (M5.batch.currency_mismatch); nothing is ever converted to tie.
      */
     currencyAgrees?: boolean;
+    /**
+     * v1/ledger-grade part 3, present only when the bank line's single use is refused: the bank line already settles
+     * another batch, or two batches claim it at once (evidence-use.ts). False leaves the batch untied.
+     */
+    bankLineSingleUse?: boolean;
   };
   tied: boolean;
   settlementVerified: boolean;
@@ -63,6 +68,16 @@ export interface BatchBridge {
   bankEvidence: BankEvidenceLevel;
   /** Settled = tied to the cent AND bank evidence at least imported_two_person_confirmed. */
   settled: boolean;
+  /** v1/ledger-grade part 3: why the bank line cannot settle this batch (present only when its single use is refused). */
+  singleUse?: Attention;
+}
+
+/**
+ * ledger-grade: the references a bank line names in structured fields (end-to-end id, structured remittance reference),
+ * each "; "-separated value on its own, trimmed. Compared whole, never as a substring.
+ */
+export function structuredRefs(l: Pick<BankLine, "endToEndId" | "remittanceRef">): string[] {
+  return [l.endToEndId, l.remittanceRef].flatMap((v) => (v ? v.split(";").map((x) => x.trim()).filter((x) => x !== "") : []));
 }
 
 /**
@@ -199,7 +214,11 @@ export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string)
     if (namedRefunds.length || b.refundsMinor !== 0n)
       lines.push({ kind: "refund_netted", label: `Refund (${namedRefunds.map((l) => l.orderId).join(", ")})`, amountMinor: -b.refundsMinor, paymentIds: namedRefunds.map((l) => l.refundId || l.orderId), orderIds: namedRefunds.map((l) => l.orderId), differenceType: "refund_netted", reason: "Refund netted from the settlement." });
     lines.push({ kind: "net", label: "Net = bank credit", amountMinor: b.netMinor, paymentIds: allIds, orderIds: [], reason: "Settlement report net." });
-    const named = [...input.bankLines].sort((x, y) => (x.bankLineId < y.bankLineId ? -1 : 1)).filter((l) => l.description.includes(b.batchId) && l.account === b.targetBankAccount);
+    // reference-first: a line whose structured end-to-end id or remittance reference IS the batch id is preferred over
+    // one that only mentions it in its free text (ledger-grade); either way the amount must still equal the net
+    const sorted = [...input.bankLines].sort((x, y) => (x.bankLineId < y.bankLineId ? -1 : 1)).filter((l) => l.account === b.targetBankAccount);
+    const structured = sorted.filter((l) => structuredRefs(l).includes(b.batchId));
+    const named = structured.length ? structured : sorted.filter((l) => l.description.includes(b.batchId));
     const bank = named.find((l) => l.currency === b.currency);
     // v1 (decision 9): a bank line naming this batch in another currency is a mismatch (an exception), never a tie
     const otherCurrencyLine = !bank && named.some((l) => l.currency !== b.currency);

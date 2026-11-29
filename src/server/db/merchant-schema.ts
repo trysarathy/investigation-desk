@@ -207,7 +207,13 @@ export const chainTransfers = pgTable("chain_transfers", {
   // rc7 phase 2: where a chain_client fact was read (host only, never a key), when, and the block's hash
   evidenceSource: text("evidence_source"), evidenceHost: text("evidence_host"), evidenceEndpoint: text("evidence_endpoint"),
   fetchedAt: ts("fetched_at"), blockHash: text("block_hash"),
+  // ledger-grade (0090): how many independent sources agreed (1 or 2; null = before 0090, shown as 1), the second
+  // source (host only), and the finality policy applied ('finalized_checkpoint' | 'solidified' | 'depth')
+  sourceCount: integer("source_count"), secondEvidenceSource: text("second_evidence_source"), secondEvidenceHost: text("second_evidence_host"), finalityRule: text("finality_rule"),
 }, (t) => [
+  check("chain_transfers_source_count_chk", sql`${t.sourceCount} is null or ${t.sourceCount} between 1 and 2`),
+  check("chain_transfers_second_source_chk", sql`(${t.secondEvidenceHost} is null or ${t.sourceCount} = 2) and (${t.secondEvidenceHost} is null) = (${t.secondEvidenceSource} is null)`),
+  check("chain_transfers_finality_rule_chk", sql`${t.finalityRule} is null or ${t.finalityRule} in ('finalized_checkpoint','solidified','depth')`),
   // rc7: the source is part of the key, so a provider's claim and the chain's fact about one transfer are two rows
   primaryKey({ columns: [t.orgId, t.network, t.txHash, t.logIndex, t.source] }),
   check("chain_transfers_evidence_chk", sql`${t.source} <> 'chain_client' or (${t.evidenceSource} is not null and ${t.evidenceHost} is not null and ${t.evidenceEndpoint} is not null and ${t.fetchedAt} is not null)`),
@@ -298,6 +304,12 @@ export const bankLines = pgTable("bank_lines", {
   entityId: text("entity_id"), provenance: text("provenance"),
   /** v1: the entity's bank account the line belongs to (null on rows from before 0039 and on seed / rc5 CSV lines). */
   bankAccountId: uuid("bank_account_id"),
+  /**
+   * ledger-grade (drizzle/0089): what a structured statement names for reference-first matching, kept apart from the
+   * free-text description: the payer's end-to-end id and the structured remittance reference ("; " between several).
+   * Null on every other line. Evidence for matching only: the amount must still agree.
+   */
+  endToEndId: text("end_to_end_id"), remittanceRef: text("remittance_ref"),
   ...fromUpload(),
 }, (t) => [
   primaryKey({ columns: [t.orgId, t.lineId] }),
@@ -307,6 +319,8 @@ export const bankLines = pgTable("bank_lines", {
   check("bank_lines_import_chk", sql`${t.source} <> 'csv_import' or ${t.importId} is not null`),
   check("bank_lines_upload_chk", sql`${t.source} <> 'file_import' or ${t.uploadId} is not null`),
   check("bank_lines_date_chk", sql`${t.valueDate} ~ '^\\d{4}-\\d{2}-\\d{2}$'`),
+  check("bank_lines_end_to_end_chk", sql`${t.endToEndId} is null or length(${t.endToEndId}) between 1 and 500`),
+  check("bank_lines_remittance_ref_chk", sql`${t.remittanceRef} is null or length(${t.remittanceRef}) between 1 and 500`),
 ]);
 
 /**
@@ -446,7 +460,10 @@ export const chainReads = pgTable("chain_reads", {
   addressEnc: text("address_enc"), addressBidx: text("address_bidx"), // v1 Phase 5.3 (0084, was 0072)
   status: text("status").notNull(), reason: text("reason"), source: text("source").notNull(),
   host: text("host"), endpoint: text("endpoint"), transfers: integer("transfers").notNull().default(0), at: ts("at").notNull(),
+  // ledger-grade (0090): sources that answered this read (1 or 2) and the second one's host (never a key)
+  sourceCount: integer("source_count"), secondHost: text("second_host"),
 }, (t) => [
+  check("chain_reads_source_count_chk", sql`${t.sourceCount} is null or ${t.sourceCount} between 1 and 2`),
   // v1: partitioned by month on `at` (drizzle/0036, hand-written: drizzle-kit does not model partitions), so the key
   // carries `at`; RLS policies in drizzle/0037
   primaryKey({ columns: [t.orgId, t.id, t.at] }),

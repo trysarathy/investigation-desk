@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import { can } from "@/server/authz";
+import { listTradeCases } from "@/server/trade";
+import { tradeMember } from "@/server/trade-page";
+import s from "@/components/control/control.module.css";
+import { Chip, Empty } from "@/components/merchant/ui";
+import { StaticTable } from "@/components/merchant/StaticTable";
+import { NewCaseForm } from "@/components/trade/forms";
+import { PAID_LABELS, type PaidState } from "@/lib/trade/paid";
+
+export const metadata: Metadata = { title: "Trade cases" };
+
+export default async function TradeCasesPage() {
+  const { ctx } = await tradeMember();
+  const cases = await listTradeCases(ctx);
+  return (
+    <>
+      <h1 className={s.title}>Trade cases</h1>
+      <p className={s.lede}>Each trade case links one documentary trade end to end: the letter of credit&apos;s terms, the presented documents, the possible discrepancies Clearline found between them, the examiner&apos;s decisions, and the payments. Clearline never declares a presentation compliant and does not move money; a document examiner decides.</p>
+      <section className={s.section} aria-labelledby="cases">
+        <h2 className={s.h2} id="cases">Cases ({cases.length})</h2>
+        {cases.length === 0 ? <Empty>No trade cases yet.</Empty> : (
+          <StaticTable label="Trade cases" testId="trade-cases" columns={[
+            { id: "ref", header: "Reference", rowHeader: true, sortable: true },
+            { id: "parties", header: "Exporter → importer" },
+            { id: "amount", header: "Credit amount", numeric: true },
+            { id: "expiry", header: "Expiry", sortable: true },
+            { id: "findings", header: "Possible discrepancies", numeric: true, sortable: true },
+            { id: "paid", header: "Paid" },
+          ]} rows={cases.map((c) => ({
+            key: c.id, testId: `trade-case-${c.reference}`,
+            sort: { ref: c.reference, expiry: c.expiryDate, findings: c.openFindings },
+            filter: `${c.reference} ${c.title} ${c.exporter ?? ""} ${c.importer ?? ""}`,
+            cells: {
+              ref: <><a href={`/control/merchant/trade/${c.id}`}>{c.reference}</a><br /><span className={s.small}>{c.title}</span></>,
+              parties: c.exporter || c.importer ? `${c.exporter ?? "—"} → ${c.importer ?? "—"}` : "—",
+              amount: c.amount ?? "No terms yet",
+              expiry: c.expiryDate ?? "—",
+              findings: c.findings === 0 ? "0" : <>{c.openFindings} open of {c.findings}</>,
+              paid: c.paid ? <Chip tone={c.paid === "paid" ? "ok" : c.paid === "unpaid" ? "plain" : "amber"} wrap>{PAID_LABELS[c.paid as PaidState]}</Chip> : "—",
+            },
+          }))} />
+        )}
+      </section>
+      {can(ctx.role, "trade_prepare") ? (
+        <section className={s.section} aria-labelledby="new">
+          <h2 className={s.h2} id="new">Open a trade case</h2>
+          <NewCaseForm />
+        </section>
+      ) : null}
+    </>
+  );
+}

@@ -25,7 +25,8 @@ export {
   readDelimited, readJson, readTabular, readXlsx,
   type DelimitedOptions, type ExcludedRow, type JsonOptions, type ParsedTable, type ReadOptions, type TabularKind, type TabularRow, type XlsxOptions,
 } from "./tabular";
-export { parseMt940, type Mt940Options } from "./bank/mt940";
+export { parseMt940, readInfo86, type Info86, type Mt940Options } from "./bank/mt940";
+export { parseMt942, type Mt942Options } from "./bank/mt942";
 export { parseCamt053, type Camt053Options } from "./bank/camt053";
 export { parseCamt054, type Camt054Options } from "./bank/camt054";
 export { parseBai2, type Bai2Options } from "./bank/bai2";
