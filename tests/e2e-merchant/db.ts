@@ -3,7 +3,7 @@ import { rmSync } from "node:fs";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
-import { MERCHANT_E2E } from "./env";
+import { MERCHANT_E2E, merchantServerEnv } from "./env";
 import { enrolFictionalTotp } from "../support/totp";
 
 /**
@@ -29,6 +29,15 @@ export async function resetMerchantDatabase() {
     encoding: "utf8",
   });
   if (live.status !== 0) throw new Error(`live merchant seed failed: ${live.stderr || live.stdout}`);
+  // v1/ledger-grade part 6: with CLEARLINE_TRADE_FINANCE=1, the fictional Wool World trade cases (through the real services)
+  if (process.env.CLEARLINE_TRADE_FINANCE === "1") {
+    const server = merchantServerEnv();
+    const trade = spawnSync("npx", ["tsx", "--conditions=react-server", "tests/e2e-merchant/seed-trade-cli.ts"], {
+      env: { ...process.env, ...server, CLEARLINE_TRADE_SEED_OWNER_URL: MERCHANT_E2E.ownerUrl, NODE_ENV: "test" },
+      encoding: "utf8",
+    });
+    if (trade.status !== 0) throw new Error(`trade seed failed: ${trade.stderr || trade.stdout}`);
+  }
   // v1 1.2: the seeded fictional Admins and Approvers get the suite's test authenticator (the MFA gate is unchanged)
   await enrolFictionalTotp(MERCHANT_E2E.ownerUrl, MERCHANT_E2E.authSecret);
 }

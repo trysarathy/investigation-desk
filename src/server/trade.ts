@@ -50,11 +50,13 @@ const Uuid = z.uuid();
 const caseIdOf = (id: string) => { const r = Uuid.safeParse(id); if (!r.success) throw new AccessDenied(404, "Not found."); return r.data; };
 
 async function loadCase(tx: Tx, ctx: TenantContext, caseId: string, lock = false) {
-  const id = caseIdOf(caseId);
-  // writes to one case are serialised (the app has no UPDATE grant, so no row lock: an advisory lock instead)
-  if (lock) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${ctx.orgId}|trade_case|${id}`}))`);
-  const [c] = await tx.select().from(t.tradeCases).where(and(eq(t.tradeCases.orgId, ctx.orgId), eq(t.tradeCases.id, id)));
+  // a case is named by its id, or (for links people type) by its reference
+  const byId = Uuid.safeParse(caseId).success;
+  if (!byId && !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/.test(caseId)) throw new AccessDenied(404, "Not found.");
+  const [c] = await tx.select().from(t.tradeCases).where(and(eq(t.tradeCases.orgId, ctx.orgId), byId ? eq(t.tradeCases.id, caseId) : eq(t.tradeCases.reference, caseId)));
   if (!c) throw new AccessDenied(404, "Not found.");
+  // writes to one case are serialised (the app has no UPDATE grant, so no row lock: an advisory lock instead)
+  if (lock) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${ctx.orgId}|trade_case|${c.id}`}))`);
   return c;
 }
 const audit = (tx: Tx, ctx: TenantContext, caseId: string, action: string, summary: string, details: Record<string, unknown>) =>
