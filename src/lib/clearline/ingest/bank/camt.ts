@@ -18,7 +18,7 @@ import { assignLineIds, expectedClosing, type BankLineDraft, type BankParseResul
 
 type Node = Record<string, unknown>;
 
-const ARRAYS = new Set(["Stmt", "Ntfctn", "Bal", "Ntry", "NtryDtls", "TxDtls", "Ustrd"]);
+const ARRAYS = new Set(["Stmt", "Ntfctn", "Bal", "Ntry", "NtryDtls", "TxDtls", "Ustrd", "Strd", "RfrdDocInf"]);
 const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
@@ -106,6 +106,9 @@ export interface CamtSpec {
 }
 
 export interface CamtOptions { limits?: Partial<IngestLimits> }
+
+/** Distinct non-empty values, in order. */
+const unique = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter((x) => x !== ""))];
 
 /** RvslInd: "true" or "1" marks an entry that reverses an earlier one (CdtDbtInd is still the direction of this entry). */
 const isReversal = (ntry: unknown) => { const r = textAt(ntry, "RvslInd")?.trim().toLowerCase(); return r === "true" || r === "1"; };
@@ -210,6 +213,12 @@ export function parseCamt(input: Uint8Array | string, spec: CamtSpec, opts: Camt
       const narrative = ustrd.join(" ") || textAt(ntry, "AddtlNtryInf");
       const bankReference = textAt(ntry, "AcctSvcrRef") ?? txs.map((t) => textAt(t, "Refs", "AcctSvcrRef")).find((r) => !!r);
       const ntryRef = textAt(ntry, "NtryRef");
+      // ledger-grade: the structured remittance reference (the creditor's reference, else the referred document numbers)
+      const strd = txs.flatMap((t) => list(path(t, "RmtInf", "Strd")));
+      const creditorRefs = strd.map((x) => textAt(x, "CdtrRefInf", "Ref")).filter((r): r is string => !!r);
+      const documentRefs = strd.flatMap((x) => list(path(x, "RfrdDocInf")).map((d) => textAt(d, "Nb"))).filter((r): r is string => !!r);
+      const remittanceRef = unique(creditorRefs.length ? creditorRefs : documentRefs).join("; ");
+      const endToEndId = unique(endToEnd).join("; ");
       if (ccy !== currency) warnings.push({ code: "entry_currency_differs", message: `${where} is in ${ccy}, but the account is in ${currency}.`, row: entryNo });
       drafts.push({
         account,
@@ -222,6 +231,8 @@ export function parseCamt(input: Uint8Array | string, spec: CamtSpec, opts: Camt
         ...(narrative ? { narrative } : {}),
         ...(counterparty ? { counterparty } : {}),
         ...(bankReference ? { bankReference } : {}),
+        ...(endToEndId ? { endToEndId } : {}),
+        ...(remittanceRef ? { remittanceRef } : {}),
         ...(isReversal(ntry) ? { reversal: true as const } : {}),
         sourceFormat: spec.format,
         sourceRow: entryNo,

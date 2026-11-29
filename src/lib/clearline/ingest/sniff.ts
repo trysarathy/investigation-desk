@@ -66,7 +66,7 @@ export function decodeText(bytes: Uint8Array): DecodedText {
   return { text: legacy, encoding: "windows-1252", bom: false, warnings };
 }
 
-export type FileKind = "csv" | "tsv" | "xlsx" | "json" | "mt940" | "camt053" | "camt054" | "bai2";
+export type FileKind = "csv" | "tsv" | "xlsx" | "json" | "mt940" | "mt942" | "camt053" | "camt054" | "bai2";
 export type SniffResult =
   | { kind: FileKind; reason: string; encoding?: TextEncoding; delimiter?: Delimiter; warnings: IngestWarning[] }
   | { kind: "unknown"; reason: string; warnings: IngestWarning[] };
@@ -84,6 +84,11 @@ function zipHasWorkbook(bytes: Uint8Array): boolean {
 }
 
 /** MT940 shape: a :20: reference and at least one balance or statement-line field. */
+/**
+ * MT942 shape (ledger-grade): a :20: reference and a :34F: floor limit (or a SWIFT application header naming 942), and
+ * no :60F:/:60M: opening balance (which an interim report never has). Checked before MT940, whose test it also passes.
+ */
+export const looksLikeMt942 = (text: string): boolean => /(^|[\r\n{]|\{4:\s*)\s*:20:/.test(text) && (/(^|[\r\n]):34F:/.test(text) || /\{2:[IO]942/.test(text)) && !/(^|[\r\n]):60[FM]:/.test(text);
 export const looksLikeMt940 = (text: string): boolean => /(^|[\r\n{]|\{4:\s*)\s*:20:/.test(text) && /(^|[\r\n]):(60[FM]|61|62[FM]):/.test(text);
 export const looksLikeCamt053 = (text: string): boolean => /^\s*</.test(text) && /camt\.053\./.test(text);
 export const looksLikeCamt054 = (text: string): boolean => /^\s*</.test(text) && /camt\.054\./.test(text) && !/camt\.053\./.test(text);
@@ -107,7 +112,7 @@ export function sniffFile(bytes: Uint8Array, fileName?: string): SniffResult {
   if (bytes.length >= 4 && bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) {
     return { kind: "unknown", reason: "This is an old-style Excel (.xls) file. Open it in Excel and save it as .xlsx or CSV.", warnings: [] };
   }
-  if (ascii(bytes, 0, 5) === "%PDF-") return { kind: "unknown", reason: "This is a PDF. Download the statement as CSV, Excel, MT940, camt.053, camt.054 or BAI2 instead.", warnings: [] };
+  if (ascii(bytes, 0, 5) === "%PDF-") return { kind: "unknown", reason: "This is a PDF. Download the statement as CSV, Excel, MT940, MT942, camt.053, camt.054 or BAI2 instead.", warnings: [] };
 
   let decoded: DecodedText;
   try {
@@ -120,10 +125,11 @@ export function sniffFile(bytes: Uint8Array, fileName?: string): SniffResult {
   const trimmed = head.trimStart();
   const named = (kind: FileKind): IngestWarning[] => {
     const ext = fileName?.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
-    const expected: Record<string, FileKind[]> = { csv: ["csv", "tsv"], tsv: ["tsv", "csv"], txt: ["csv", "tsv", "mt940", "bai2"], json: ["json"], xml: ["camt053", "camt054"], sta: ["mt940"], mt940: ["mt940"], xlsx: ["xlsx"], bai: ["bai2"], bai2: ["bai2"] };
+    const expected: Record<string, FileKind[]> = { csv: ["csv", "tsv"], tsv: ["tsv", "csv"], txt: ["csv", "tsv", "mt940", "mt942", "bai2"], json: ["json"], xml: ["camt053", "camt054"], sta: ["mt940", "mt942"], mt940: ["mt940"], mt942: ["mt942"], "942": ["mt942"], xlsx: ["xlsx"], bai: ["bai2"], bai2: ["bai2"] };
     if (ext === undefined || !(ext in expected) || expected[ext].includes(kind)) return warnings;
     return [...warnings, { code: "extension_mismatch", message: `The file is named .${ext} but its content is ${kind.toUpperCase()}; it was read as ${kind.toUpperCase()}.` }];
   };
+  if (looksLikeMt942(head)) return { kind: "mt942", reason: "SWIFT MT942 fields (:20:, :34F:, :61:, no opening balance).", encoding, warnings: named("mt942") };
   if (looksLikeMt940(head)) return { kind: "mt940", reason: "SWIFT MT940 fields (:20:, :60F:, :61:).", encoding, warnings: named("mt940") };
   // Before the CSV check: BAI2 is comma separated too.
   if (looksLikeBai2(head)) return { kind: "bai2", reason: "BAI2 records (01 file header, 02 group, 03 account).", encoding, warnings: named("bai2") };

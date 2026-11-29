@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FICTIONAL SAMPLE: Straits Demo Bank, Kestrelbay Synthetic Pte. Ltd. Not a real bank, account or payment. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.054.001.08">
+  <BkToCstmrDbtCdtNtfctn>
+    <GrpHdr><MsgId>STDM-054-20261109-0001</MsgId><CreDtTm>2026-11-09T18:00:00+08:00</CreDtTm></GrpHdr>
+    <Ntfctn>
+      <Id>STDM-NTFCTN-SGD-20261109</Id>
+      <ElctrncSeqNb>9</ElctrncSeqNb>
+      <Acct><Id><Othr><Id>FICT-SGD-OPS-0001</Id></Othr></Id><Ccy>SGD</Ccy><Svcr><FinInstnId><BICFI>STDMXX00XXX</BICFI><Nm>Straits Demo Bank (fictional)</Nm></FinInstnId></Svcr></Acct>
+      <Ntry><Amt Ccy="SGD">8508.80</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-11-09</Dt></BookgDt><ValDt><Dt>2026-11-09</Dt></ValDt><AcctSvcrRef>FHBSGD261100009</AcctSvcrRef><BkTxCd><Prtry><Cd>NTRF</Cd></Prtry></BkTxCd><NtryDtls><TxDtls><Refs><AcctSvcrRef>FHBSGD261100009</AcctSvcrRef><EndToEndId>B-SGD-20261106</EndToEndId></Refs><RltdPties><Dbtr><Pty><Nm>Straits Demo Pay Provider (fictional)</Nm></Pty></Dbtr></RltdPties><RmtInf><Ustrd>FICTIONAL PAY PROVIDER SETTLEMENT</Ustrd><Strd><CdtrRefInf><Ref>B-SGD-20261106</Ref></CdtrRefInf></Strd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="SGD">2187.40</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-11-09</Dt></BookgDt><ValDt><Dt>2026-11-09</Dt></ValDt><AcctSvcrRef>FHBSGD261100010</AcctSvcrRef><BkTxCd><Prtry><Cd>NTRF</Cd></Prtry></BkTxCd><NtryDtls><TxDtls><Refs><AcctSvcrRef>FHBSGD261100010</AcctSvcrRef><EndToEndId>B-SGD-20261107</EndToEndId></Refs><RltdPties><Dbtr><Pty><Nm>Straits Demo Pay Provider (fictional)</Nm></Pty></Dbtr></RltdPties><RmtInf><Ustrd>FICTIONAL PAY PROVIDER SETTLEMENT</Ustrd><Strd><CdtrRefInf><Ref>B-SGD-20261107</Ref></CdtrRefInf></Strd></RmtInf></TxDtls></NtryDtls></Ntry>
+      <Ntry><Amt Ccy="SGD">20060.39</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-11-09</Dt></BookgDt><ValDt><Dt>2026-11-09</Dt></ValDt><AcctSvcrRef>FHBSGD261100011</AcctSvcrRef><BkTxCd><Prtry><Cd>NTRF</Cd></Prtry></BkTxCd><NtryDtls><TxDtls><Refs><AcctSvcrRef>FHBSGD261100011</AcctSvcrRef><EndToEndId>B-SGD-20261108</EndToEndId></Refs><RltdPties><Dbtr><Pty><Nm>Straits Demo Pay Provider (fictional)</Nm></Pty></Dbtr></RltdPties><RmtInf><Ustrd>FICTIONAL PAY PROVIDER SETTLEMENT</Ustrd><Strd><CdtrRefInf><Ref>B-SGD-20261108</Ref></CdtrRefInf></Strd></RmtInf></TxDtls></NtryDtls></Ntry>
+    </Ntfctn>
+  </BkToCstmrDbtCdtNtfctn>
+</Document>

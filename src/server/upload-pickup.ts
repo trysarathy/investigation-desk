@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { FILE_TYPES, type FileType } from "@/lib/clearline/mapping";
+import { isStatementFormat } from "@/lib/clearline/upload-words";
 import type { Db, Tx } from "./db/client";
 import * as t from "./db/schema";
 import { can } from "./authz";
@@ -141,14 +142,15 @@ export async function runPickup(db: Db, now: Date, opts: {
           const r = await createUpload(ctx, { entityId: src.entityId, fileType: src.fileType as FileType, fileName: item.fileName, bytes: await item.read(), ...(src.bankAccountId ? { bankAccountId: src.bankAccountId } : {}) },
             `pickup:${item.key.slice(0, 48)}`, storage, { pickupSourceId: src.id });
           outcome = "stored"; uploadId = r.upload.id;
-          if (src.templateId && r.upload.fileFormat !== "mt940" && r.upload.fileFormat !== "camt053") {
+          // ledger-grade: every structured statement format (MT940, MT942, camt.053, camt.054, BAI2) needs no mapping
+          if (src.templateId && !isStatementFormat(r.upload.fileFormat)) {
             // the template the Admin chose for this source maps the file; a template that does not fit leaves it for a person
             try {
               await setUploadMapping(ctx, r.upload.id, { templateId: src.templateId }, `pickup-map:${item.key.slice(0, 44)}`, storage);
               await validateUpload(ctx, r.upload.id, `pickup-val:${item.key.slice(0, 44)}`, storage);
               counts.validated++;
             } catch (e) { if (!(e instanceof RequestRefused)) throw e; code = e.code; }
-          } else if (r.upload.fileFormat === "mt940" || r.upload.fileFormat === "camt053") {
+          } else if (isStatementFormat(r.upload.fileFormat)) {
             try { await validateUpload(ctx, r.upload.id, `pickup-val:${item.key.slice(0, 44)}`, storage); counts.validated++; } catch (e) { if (!(e instanceof RequestRefused)) throw e; code = e.code; }
           }
         } catch (e) {

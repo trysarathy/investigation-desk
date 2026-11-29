@@ -16,12 +16,12 @@ export const FILE_TYPE_HINTS: Readonly<Record<FileType, string>> = {
   provider_export: "Your payment provider's list of quotes and payments (CSV, TSV, XLSX or JSON).",
   settlement_report: "What the provider paid out, per payment line or per batch (CSV, TSV, XLSX or JSON).",
   orders_invoices: "Your own orders or invoices (CSV, TSV, XLSX or JSON).",
-  bank_statement: "A statement of your bank account (CSV, TSV, XLSX, MT940, camt.053, camt.054 or BAI2). A second person, an Approver who did not upload it, confirms it.",
+  bank_statement: "A statement of your bank account (CSV, TSV, XLSX, MT940, MT942, camt.053, camt.054 or BAI2). A second person, an Approver who did not upload it, confirms it.",
   ledger_invoices: "Sales invoices from your accounting system (CSV, TSV, XLSX or JSON). Used for month-end comparison; never changes a match.",
   settlement_payments: "The provider's settlement, one row per payment: payment ID, gross, fee, net and batch (CSV, TSV, XLSX or JSON). A refund row names the original payment's ID and its own refund ID, with the amount returned as a negative gross and net. Upload the batch totals report first.",
 };
-export const ACCEPT = ".csv,.tsv,.txt,.xlsx,.json,.sta,.mt940,.940,.xml,.bai,.bai2";
-export const LIMITS_TEXT = "CSV, TSV, XLSX or JSON tables, or MT940, camt.053, camt.054 and BAI2 bank statements. At most 20 MB, 100,000 rows and 200 columns per file.";
+export const ACCEPT = ".csv,.tsv,.txt,.xlsx,.json,.sta,.mt940,.940,.mt942,.942,.xml,.bai,.bai2";
+export const LIMITS_TEXT = "CSV, TSV, XLSX or JSON tables, or MT940, MT942, camt.053, camt.054 and BAI2 bank statements. At most 20 MB, 100,000 rows and 200 columns per file.";
 
 export const STATUS_LABELS: Readonly<Record<string, string>> = {
   stored: "Stored, needs mapping", mapped: "Mapped, needs validation", validated: "Validated, awaiting confirmation", confirmed: "Confirmed",
@@ -29,10 +29,10 @@ export const STATUS_LABELS: Readonly<Record<string, string>> = {
 };
 export const statusLabel = (s: string) => STATUS_LABELS[s] ?? s;
 
-export const FORMAT_LABELS: Readonly<Record<string, string>> = { csv: "CSV", tsv: "TSV (tab separated)", xlsx: "Excel workbook (XLSX)", json: "JSON", mt940: "MT940 statement", camt053: "camt.053 statement", camt054: "camt.054 notification", bai2: "BAI2 statement" };
+export const FORMAT_LABELS: Readonly<Record<string, string>> = { csv: "CSV", tsv: "TSV (tab separated)", xlsx: "Excel workbook (XLSX)", json: "JSON", mt940: "MT940 statement", mt942: "MT942 interim report", camt053: "camt.053 statement", camt054: "camt.054 notification", bai2: "BAI2 statement" };
 
 /** Structured bank-statement formats: read by the bank parsers, never column-mapped. */
-export const STATEMENT_FORMATS = ["mt940", "camt053", "camt054", "bai2"] as const;
+export const STATEMENT_FORMATS = ["mt940", "mt942", "camt053", "camt054", "bai2"] as const;
 export type StatementFormat = (typeof STATEMENT_FORMATS)[number];
 export const isStatementFormat = (f: string): f is StatementFormat => (STATEMENT_FORMATS as readonly string[]).includes(f);
 export const DELIMITER_WORDS: Readonly<Record<string, string>> = { ",": "commas", ";": "semicolons", "\t": "tabs", "|": "vertical bars" };
@@ -65,6 +65,8 @@ const WARNINGS: Readonly<Record<string, string>> = {
   total_rows_excluded: "Total rows at the end of the file were left out.",
   statement_not_balanced: "A statement's balances do not add up.",
   statement_entries_skipped: "Some statement entries were skipped.",
+  interim_report: "An MT942 interim report has no balances; its entries were checked against its own debit and credit totals.",
+  statement_other_accounts_skipped: "The file also holds statements of other bank accounts; only the statements of this bank account were read.",
 };
 export const warningText = (code: string) => {
   const col = /^column:([a-z_]+):([a-z_]+)$/.exec(code);

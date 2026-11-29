@@ -23,7 +23,7 @@ describe("camt.054 normal notification (fictional)", () => {
     expect(r.statements[0].balanced).toBeUndefined();
     expect(r.lines).toEqual([
       { lineId: "camt054|XX00FICT00004321|2026-11-19|C|125000|FICTBANK-054-1|0", account: "XX00FICT00004321", currency: "SGD", valueDate: "2026-11-19", bookingDate: "2026-11-19",
-        direction: "credit", amountMinor: 125000n, reference: "INV-1001", narrative: "INVOICE INV-1001", counterparty: "Fictional Payer Pte", bankReference: "FICTBANK-054-1", sourceFormat: "camt054", sourceRow: 1 },
+        direction: "credit", amountMinor: 125000n, reference: "INV-1001", narrative: "INVOICE INV-1001", counterparty: "Fictional Payer Pte", bankReference: "FICTBANK-054-1", endToEndId: "INV-1001", sourceFormat: "camt054", sourceRow: 1 },
       { lineId: "camt054|XX00FICT00004321|2026-11-20|C|50000|FICTBANK-054-2|0", account: "XX00FICT00004321", currency: "SGD", valueDate: "2026-11-20", bookingDate: "2026-11-19",
         direction: "credit", amountMinor: 50000n, reference: "PAYOUT BATCH FICT-B-7", narrative: "PAYOUT BATCH FICT-B-7", bankReference: "FICTBANK-054-2", sourceFormat: "camt054", sourceRow: 2 },
       { lineId: "camt054|XX00FICT00004321|2026-11-19|D|30000|FICTBANK-054-3|0", account: "XX00FICT00004321", currency: "SGD", valueDate: "2026-11-19", bookingDate: "2026-11-19",

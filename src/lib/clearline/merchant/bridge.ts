@@ -66,6 +66,14 @@ export interface BatchBridge {
 }
 
 /**
+ * ledger-grade: the references a bank line names in structured fields (end-to-end id, structured remittance reference),
+ * each "; "-separated value on its own, trimmed. Compared whole, never as a substring.
+ */
+export function structuredRefs(l: Pick<BankLine, "endToEndId" | "remittanceRef">): string[] {
+  return [l.endToEndId, l.remittanceRef].flatMap((v) => (v ? v.split(";").map((x) => x.trim()).filter((x) => x !== "") : []));
+}
+
+/**
  * v1 Phase 0.5: the evidence a bank line gives. Only an imported statement line confirmed by a second person gives
  * imported_two_person_confirmed; everything else (an unconfirmed import, a seeded or recorded "feed" line) gives none.
  * `bank_authenticated` is reserved: no code path returns it until a bank connection exists.
@@ -199,7 +207,11 @@ export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string)
     if (namedRefunds.length || b.refundsMinor !== 0n)
       lines.push({ kind: "refund_netted", label: `Refund (${namedRefunds.map((l) => l.orderId).join(", ")})`, amountMinor: -b.refundsMinor, paymentIds: namedRefunds.map((l) => l.refundId || l.orderId), orderIds: namedRefunds.map((l) => l.orderId), differenceType: "refund_netted", reason: "Refund netted from the settlement." });
     lines.push({ kind: "net", label: "Net = bank credit", amountMinor: b.netMinor, paymentIds: allIds, orderIds: [], reason: "Settlement report net." });
-    const named = [...input.bankLines].sort((x, y) => (x.bankLineId < y.bankLineId ? -1 : 1)).filter((l) => l.description.includes(b.batchId) && l.account === b.targetBankAccount);
+    // reference-first: a line whose structured end-to-end id or remittance reference IS the batch id is preferred over
+    // one that only mentions it in its free text (ledger-grade); either way the amount must still equal the net
+    const sorted = [...input.bankLines].sort((x, y) => (x.bankLineId < y.bankLineId ? -1 : 1)).filter((l) => l.account === b.targetBankAccount);
+    const structured = sorted.filter((l) => structuredRefs(l).includes(b.batchId));
+    const named = structured.length ? structured : sorted.filter((l) => l.description.includes(b.batchId));
     const bank = named.find((l) => l.currency === b.currency);
     // v1 (decision 9): a bank line naming this batch in another currency is a mismatch (an exception), never a tie
     const otherCurrencyLine = !bank && named.some((l) => l.currency !== b.currency);

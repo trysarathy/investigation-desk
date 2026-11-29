@@ -298,6 +298,12 @@ export const bankLines = pgTable("bank_lines", {
   entityId: text("entity_id"), provenance: text("provenance"),
   /** v1: the entity's bank account the line belongs to (null on rows from before 0039 and on seed / rc5 CSV lines). */
   bankAccountId: uuid("bank_account_id"),
+  /**
+   * ledger-grade (drizzle/0089): what a structured statement names for reference-first matching, kept apart from the
+   * free-text description: the payer's end-to-end id and the structured remittance reference ("; " between several).
+   * Null on every other line. Evidence for matching only: the amount must still agree.
+   */
+  endToEndId: text("end_to_end_id"), remittanceRef: text("remittance_ref"),
   ...fromUpload(),
 }, (t) => [
   primaryKey({ columns: [t.orgId, t.lineId] }),
@@ -307,6 +313,8 @@ export const bankLines = pgTable("bank_lines", {
   check("bank_lines_import_chk", sql`${t.source} <> 'csv_import' or ${t.importId} is not null`),
   check("bank_lines_upload_chk", sql`${t.source} <> 'file_import' or ${t.uploadId} is not null`),
   check("bank_lines_date_chk", sql`${t.valueDate} ~ '^\\d{4}-\\d{2}-\\d{2}$'`),
+  check("bank_lines_end_to_end_chk", sql`${t.endToEndId} is null or length(${t.endToEndId}) between 1 and 500`),
+  check("bank_lines_remittance_ref_chk", sql`${t.remittanceRef} is null or length(${t.remittanceRef}) between 1 and 500`),
 ]);
 
 /**

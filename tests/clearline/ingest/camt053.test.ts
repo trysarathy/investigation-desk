@@ -98,7 +98,7 @@ describe("parseCamt053 .001.02", () => {
       {
         lineId: "camt053|XX00FICT0000000001|2026-11-03|C|125050|FICTBANKREF-1|0",
         account: "XX00FICT0000000001", currency: "SGD", valueDate: "2026-11-03", bookingDate: "2026-11-02", direction: "credit", amountMinor: 125050n,
-        reference: "E2E-INV-1001", narrative: "INVOICE INV-1001 ORDER 77", counterparty: "Fictional Payer & Sons", bankReference: "FICTBANKREF-1",
+        reference: "E2E-INV-1001", narrative: "INVOICE INV-1001 ORDER 77", counterparty: "Fictional Payer & Sons", bankReference: "FICTBANKREF-1", endToEndId: "E2E-INV-1001",
         sourceFormat: "camt053", sourceRow: 1,
       },
       {

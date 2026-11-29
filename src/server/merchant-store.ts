@@ -154,6 +154,7 @@ export async function loadReconcileInput(tx: Tx, orgId: string, entityId: string
   // (imported_two_person_confirmed); nothing here can make a line bank-authenticated.
   const confirmed = await secondPersonConfirmed(tx, orgId, bk);
   const bankLines: BankLine[] = bk.map((b) => ({ bankLineId: b.lineId, account: b.account, currency: b.currency as FiatCurrency, valueDate: b.valueDate, amountMinor: b.amountMinor, description: b.description, source: imported(b.source) ? "csv_import" : "bank_feed", provenance: b.provenance ?? b.source,
+    ...(b.endToEndId ? { endToEndId: b.endToEndId } : {}), ...(b.remittanceRef ? { remittanceRef: b.remittanceRef } : {}),
     ...(imported(b.source) && confirmed.has(b.lineId) ? { secondPersonConfirmed: true as const } : {}) }));
   const fx = await tx.select().from(t.fxRates).where(and(eq(t.fxRates.orgId, orgId), eq(t.fxRates.entityId, entityId))).orderBy(asc(t.fxRates.pair), asc(t.fxRates.source), asc(t.fxRates.observedAt));
   // v1 (decision 9): recorded fiat rates INTO the entity's currency (USD/SGD for the SGD entity); shown, never used to tie
