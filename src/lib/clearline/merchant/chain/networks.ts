@@ -21,8 +21,10 @@ import type { ChainNetwork } from "./model";
  *   "finalized"); on L2s that is the L2 block whose batch is final on Ethereum. Both must hold (the stricter wins).
  * - "commitment": Solana: the transaction is returned under commitment "finalized", the depth rule holds against the
  *   confirmed slot, and a second read returns the same slot.
+ * - "solidified" (ledger-grade, TRON): the same depth rule AND the block is at or below the latest solidified block
+ *   (walletsolidity/getnowblock). The live readers get it from the finality policy (finality.ts).
  */
-export type FinalityRule = { kind: "depth" } | { kind: "finalized_tag" } | { kind: "commitment" };
+export type FinalityRule = { kind: "depth" } | { kind: "finalized_tag" } | { kind: "commitment" } | { kind: "solidified" };
 
 export interface NetworkReadSpec {
   network: ChainNetwork;

@@ -19,6 +19,28 @@ import { DEMO_DATA_LABEL, labelUsesUploadPipeline, type DataLabel, type DataMode
 import { AccessDenied, inEntityScope, requireEntity, type TenantContext, withTenant } from "./tenant";
 import { RequestRefused } from "./errors";
 import { stampNow } from "./live-clock";
+import { NETWORKS } from "@/lib/clearline/merchant/config";
+import { finalityPolicyFor, finalityStateLabel, finalityStateOf, verificationLabel } from "@/lib/clearline/merchant/chain/finality";
+
+const FINALITY_RULE_LABEL: Record<string, string> = { finalized_checkpoint: "finalized checkpoint", solidified: "solidified block", depth: "confirmation depth" };
+/**
+ * ledger-grade: a stored chain fact's finality and verification, for the screens and exports. `state` is seen →
+ * confirmed (n) → final; `verification` is "chain-verified (2 sources)" only when two independent sources agreed,
+ * "chain-verified (1 source)" for one (or a fact stored before source counts were kept), and never chain-verified
+ * when not final or not read from the chain. `rule` is the rule applied (final) or the policy it waits for.
+ */
+export function chainStatusOf(c: { network: string; finalised: boolean; confirmations: number; source: string; sourceCount?: number | null; finalityRule?: string | null; evidenceHost?: string | null; secondEvidenceHost?: string | null },
+  required: (network: string) => number): { finality: string; finalityState: "seen" | "confirmed" | "final"; rule: string; verification: string; sourceCount: number | null; sourceHosts: string[] } {
+  const st = finalityStateOf(c);
+  const network = c.network === "arbitrum-one" ? "arbitrum_one" : c.network;
+  const rule = c.finalised ? `final by ${FINALITY_RULE_LABEL[c.finalityRule ?? ""] ?? "confirmation depth"}` : `awaiting finality: ${finalityPolicyFor(network, required(network), process.env).rule}`;
+  const hosts = c.source === "chain_client" ? [c.evidenceHost, c.sourceCount === 2 ? c.secondEvidenceHost : null].filter((h): h is string => !!h) : [];
+  return { finality: finalityStateLabel(st), finalityState: st.state, rule, verification: verificationLabel(c), sourceCount: c.source === "chain_client" ? (c.sourceCount === 2 ? 2 : 1) : null, sourceHosts: hosts };
+}
+async function requiredConfirmations(tx: Tx): Promise<(network: string) => number> {
+  const rows = await tx.select().from(t.networkConfig);
+  return (n) => rows.find((x) => (x.network === "arbitrum-one" ? "arbitrum_one" : x.network) === n)?.confirmationsRequired ?? NETWORKS.find((x) => x.network === n)?.confirmationsRequired ?? 1;
+}
 
 /**
  * rc6 phase 7: read models and the few mutations behind the merchant reconciliation screens (/control/merchant/**).
@@ -230,7 +252,10 @@ export async function paymentContext(ctx: TenantContext, orderId: string) {
     if (!inv) throw new AccessDenied(404, "Not found.");
     requireEntity(ctx, inv.entityId);
     const p = partsOf(m);
-    const chainRows = p.chain.transfers.length ? await openRows(tx, ctx.orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, ctx.orgId), inArray(t.chainTransfers.txHash, p.chain.transfers.map((x) => x.txHash))))) : [];
+    const req = await requiredConfirmations(tx);
+    // ledger-grade: the pending (not final) transfers too, so each shows its state (seen → confirmed (n) → final)
+    const chainHashes = [...new Set([...p.chain.transfers.map((x) => x.txHash), ...(p.chain.pending ?? []).map((x) => x.txHash)])];
+    const chainRows = chainHashes.length ? await openRows(tx, ctx.orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, ctx.orgId), inArray(t.chainTransfers.txHash, chainHashes)))) : [];
     const batchIds = [...new Set([...p.bank.batchIds, ...p.provider.records.map((r) => r.batchId).filter((x): x is string => !!x)])];
     const batches = batchIds.length ? await tx.select().from(t.settlementBatches).where(and(eq(t.settlementBatches.orgId, ctx.orgId), inArray(t.settlementBatches.batchId, batchIds))) : [];
     const banks = p.bank.bankLineIds.length ? await tx.select().from(t.bankLines).where(and(eq(t.bankLines.orgId, ctx.orgId), inArray(t.bankLines.lineId, p.bank.bankLineIds))) : [];
@@ -264,7 +289,7 @@ export async function paymentContext(ctx: TenantContext, orderId: string) {
     tl.sort((a, b) => a.at.localeCompare(b.at));
     return {
       label, issuedAt: inv.issuedAt.toISOString(), entityId: inv.entityId, timeline: tl,
-      chainRows: chainRows.map((c) => ({ txHash: c.txHash, logIndex: c.logIndex, network: c.network, block: c.block, confirmations: c.confirmations, finalised: c.finalised, source: c.source })),
+      chainRows: chainRows.map((c) => ({ txHash: c.txHash, logIndex: c.logIndex, network: c.network, block: c.block, confirmations: c.confirmations, finalised: c.finalised, source: c.source, ...chainStatusOf(c, req) })),
       batches: batches.map((b) => ({ batchId: b.batchId, providerDay: b.dayStart.toISOString().slice(0, 10), netMinor: b.netMinor.toString(), currency: b.currency })),
       bankLines: banks.map((l) => ({ lineId: l.lineId, valueDate: l.valueDate, amountMinor: l.amountMinor.toString(), currency: l.currency, source: l.source, provenance: l.provenance })),
       requests: reqs.map((r) => ({ id: r.id, kind: r.subjectKind, subjectId: r.subjectId, version: r.version, status: r.status, requestedBy: who(r.requestedBy), payloadSha256: r.payloadSha256 })),
@@ -603,6 +628,7 @@ export async function packData(tx: Tx, ctx: TenantContext, scope: PackScope) {
   const recs = orderIds.length ? await tx.select().from(t.matchRecords).where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, orderIds))).orderBy(asc(t.matchRecords.orderId)) : [];
   const parts = recs.map((m) => ({ m, p: partsOf(m) }));
   const txHashes = parts.flatMap(({ p }) => p.chain.transfers.map((x) => x.txHash));
+  const req = await requiredConfirmations(tx);
   const chain = txHashes.length ? await openRows(tx, ctx.orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, ctx.orgId), inArray(t.chainTransfers.txHash, txHashes))).orderBy(asc(t.chainTransfers.blockTime))) : [];
   const ppIds = parts.flatMap(({ p }) => p.provider.records.map((r) => r.providerPaymentId));
   const provider = ppIds.length ? await tx.select().from(t.providerPaymentRecords).where(and(eq(t.providerPaymentRecords.orgId, ctx.orgId), inArray(t.providerPaymentRecords.providerPaymentId, ppIds))).orderBy(asc(t.providerPaymentRecords.providerPaymentId)) : [];
@@ -634,7 +660,9 @@ export async function packData(tx: Tx, ctx: TenantContext, scope: PackScope) {
       : "Read-only evidence. Provider statuses are claims, not proof; chain data is a recorded fixture; nothing moves money.",
     payments: parts.map(({ m, p }) => ({ orderId: m.orderId, decision: m.decision, decidingStep: m.decidingStep, ruleId: m.ruleId, bankEvidence: p.bank.evidence, bankEvidenceLabel: p.bank.evidenceLabel, settled: p.bank.settled, engineVersion: m.engineVersion, inputSha256: m.inputSha256, ledger: ledgerWire(p.ledger), bank: p.bank,
       explanation: { history: p.explanation.history, differences: p.explanation.differences.map((d) => (differenceNeedsRate(d.type, p.ledger) ? { ...d, amountMinor: null, fiatValueStatus: NEEDS_RATE_STATUS } : d)) } })),
-    chainProof: chain.map((c) => ({ network: c.network, txHash: c.txHash, logIndex: c.logIndex, block: c.block, blockTime: c.blockTime.toISOString(), tokenContract: c.tokenContract, from: c.fromAddress, to: c.toAddress, amountBaseUnits: c.amountBaseUnits, decimals: c.decimals, confirmations: c.confirmations, finalised: c.finalised, source: c.source })),
+    chainProof: chain.map((c) => ({ network: c.network, txHash: c.txHash, logIndex: c.logIndex, block: c.block, blockTime: c.blockTime.toISOString(), tokenContract: c.tokenContract, from: c.fromAddress, to: c.toAddress, amountBaseUnits: c.amountBaseUnits, decimals: c.decimals, confirmations: c.confirmations, finalised: c.finalised, source: c.source,
+      // ledger-grade: seen → confirmed (n) → final, the rule, and the verification label (1 or 2 sources, never assumed)
+      ...chainStatusOf(c, req) })),
     providerRecords: provider.map((r) => ({ providerPaymentId: r.providerPaymentId, statusClaim: r.statusClaim, creditedMinor: r.creditedMinor?.toString() ?? null, currency: r.creditedCurrency, executedRate: r.executedRate, feeMinor: r.feeMinor?.toString() ?? null, batchId: r.batchId, note: "a claim, not proof", record: r.record })),
     settlementBatches: batches.map((b) => ({ batchId: b.batchId, providerDay: b.dayStart.toISOString().slice(0, 10), currency: b.currency, grossMinor: b.grossMinor.toString(), feesMinor: b.feesMinor.toString(), refundsMinor: b.refundsMinor.toString(), netMinor: b.netMinor.toString(), targetBankAccount: b.targetBankAccount })),
     bankLines: bank.map((l) => ({ lineId: l.lineId, account: l.account, valueDate: l.valueDate, amountMinor: l.amountMinor.toString(), currency: l.currency, source: l.source, provenance: l.provenance, label: l.source === "csv_import" ? "imported, not bank-authenticated" : null })),
@@ -663,7 +691,7 @@ function packCsv(p: Pack): string {
       `input sha256 ${x.inputSha256}; engine ${x.engineVersion}${x.ledger.fiatValueStatus === NEEDS_RATE_STATUS ? `; fiat value ${NEEDS_A_RATE}` : ""}`, M]);
     rows.push(["bank_evidence", x.orderId, x.orderId, x.bankEvidence, x.settled ? "settled" : "not settled", x.bank.settlementVerified ? "settlement verified" : "settlement not verified", "", x.bankEvidenceLabel, M]);
   }
-  for (const c of p.chainProof) rows.push(["chain_proof", c.txHash, "", c.network, `block ${c.block}`, `${c.amountBaseUnits} base units (${c.decimals} dp)`, `${c.confirmations} confirmations${c.finalised ? " final" : " not final"}`, `to ${c.to}; contract ${c.tokenContract}; ${c.source}`, M]);
+  for (const c of p.chainProof) rows.push(["chain_proof", c.txHash, "", c.network, `block ${c.block}`, `${c.amountBaseUnits} base units (${c.decimals} dp)`, `${c.confirmations} confirmations${c.finalised ? " final" : " not final"}`, `to ${c.to}; contract ${c.tokenContract}; ${c.source}; ${c.finality} (${c.rule}); ${c.verification}${c.sourceHosts.length ? ` [${c.sourceHosts.join(", ")}]` : ""}`, M]);
   for (const r of p.providerRecords) rows.push(["provider_record", r.providerPaymentId, "", r.statusClaim, r.creditedMinor, r.currency, r.batchId, "provider claim, not proof", M]);
   for (const b of p.settlementBatches) rows.push(["settlement_batch", b.batchId, "", b.providerDay, b.grossMinor, b.feesMinor, b.netMinor, `refunds ${b.refundsMinor} ${b.currency}`, M]);
   for (const l of p.bankLines) rows.push(["bank_line", l.lineId, "", l.valueDate, l.amountMinor, l.currency, l.source, l.label ?? l.provenance ?? "", M]);
@@ -725,7 +753,7 @@ async function packPdf(p: Pack): Promise<Uint8Array> {
   head(`Payments (${p.payments.length})`);
   for (const x of p.payments) line(`${x.orderId}: ${x.decision} at step ${x.decidingStep} (rule ${x.ruleId}); invoice ${x.ledger.invoice.amountMinor === null ? `priced in a token, fiat value ${NEEDS_A_RATE}` : money(x.ledger.invoice.amountMinor, x.ledger.invoice.currency)}, credited ${money(x.ledger.creditedMinor, x.ledger.invoice.currency)}, ${x.ledger.balanceLabel}; bank ${x.bank.status}${x.bank.batchTied ? ", batch tied" : ""}; ${x.bankEvidenceLabel}; ${x.settled ? "settled" : "not settled"}.`);
   head(`Chain proof (${p.chainProof.length})${labelUsesUploadPipeline(LABEL) ? "" : " — recorded fixture"}`);
-  for (const c of p.chainProof.slice(0, 60)) line(`${c.network} ${c.txHash} log ${c.logIndex}, block ${c.block}, ${c.blockTime}, ${c.confirmations} confirmations${c.finalised ? " (final)" : " (not final)"}, to ${c.to}`);
+  for (const c of p.chainProof.slice(0, 60)) line(`${c.network} ${c.txHash} log ${c.logIndex}, block ${c.block}, ${c.blockTime}, ${c.confirmations} confirmations${c.finalised ? " (final)" : " (not final)"}, to ${c.to}; ${c.finality}, ${c.verification}`);
   if (p.chainProof.length > 60) line(`… ${p.chainProof.length - 60} more in the CSV and JSON files.`);
   head(`Provider records (${p.providerRecords.length}) — claims, not proof`);
   for (const r of p.providerRecords.slice(0, 60)) line(`${r.providerPaymentId}: claims "${r.statusClaim}", credited ${r.creditedMinor && r.currency ? money(r.creditedMinor, r.currency) : "—"}, batch ${r.batchId ?? "none"}`);

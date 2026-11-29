@@ -18,8 +18,9 @@ import { type Env, assertLiveChainAllowed, processEnv } from "./guard";
 import { type ChainNetwork, type ChainTransferFact, type IncomingOutcome, type TransferOutcome, requiredConfirmations } from "./model";
 import { type ChainFactCache, MemoryChainFactCache, RateLimiter, DEFAULT_RATE_LIMITS, type Runtime, systemRuntime } from "./resilience";
 import { TronReader } from "./tron";
-import { fetchTransport, type HttpTransport } from "./transport";
+import { fetchTransport, hostOf, type HttpTransport } from "./transport";
 import { merchantChainPolicy } from "../../../net/outbound-hosts";
+import { readerRuleFor } from "./finality";
 
 export class ChainDataUnavailableError extends Error {
   readonly code = "chain_data_unavailable";
@@ -39,6 +40,8 @@ export interface ChainReaders {
   byNetwork?: Partial<Record<ChainNetwork, ChainReader>>;
   /** Why a reader is absent (e.g. "TRONGRID_API_KEY is not set"); reads on that network return unavailable. */
   missing?: Partial<Record<ChainNetwork, string>>;
+  /** Ledger-grade: why a network reads from one source only although a second was configured (e.g. the same host twice). */
+  singleSource?: Partial<Record<ChainNetwork, string>>;
   runtime?: Runtime;
 }
 
@@ -133,6 +136,13 @@ export interface LiveOptions {
  *   ARBITRUM_ONE_RPC_URL, ...), Solana (CLEARLINE_CHAIN_SOLANA, SOLANA_RPC_URL, SOLANA_FALLBACK_RPC_URL).
  * A network with a fallback is read through a FallbackChainReader (corroborated finality, conflicts typed). Paid tiers
  * are never assumed: the rate limits are the free-tier defaults in resilience.ts.
+ *
+ * Ledger-grade (docs/CHAIN_FINALITY.md): the two independent sources of a network may also be named
+ * CLEARLINE_CHAIN_ETHEREUM_RPC_URL_1 / _2 and CLEARLINE_CHAIN_TRON_RPC_URL_1 / _2 (TronGrid-API-compatible base URLs;
+ * TRONGRID_API_KEY is sent to source 1, CLEARLINE_CHAIN_TRON_API_KEY_2 to source 2). The new names win over the rc7
+ * ones, which keep working. A second source on the SAME host as the first is not independent: the network then reads
+ * from one source (`singleSource` says why), so nothing is ever labelled "2 sources" on it. Finality follows the
+ * policy (finality.ts): Ethereum at the finalized checkpoint, TRON at the solidified block.
  */
 export function liveReadersFromEnv(env: Env = processEnv(), o: LiveOptions = {}): ChainReaders {
   assertLiveChainAllowed(env);
@@ -144,9 +154,21 @@ export function liveReadersFromEnv(env: Env = processEnv(), o: LiveOptions = {})
   const pair = (primary: ChainReader, fallback: ChainReader | undefined): ChainReader =>
     fallback ? new FallbackChainReader({ primary, fallback, runtime, ...(o.callTimeoutMs ? { timeoutMs: o.callTimeoutMs } : {}) }) : primary;
 
-  if (env.TRONGRID_API_KEY) {
-    const primary = new TronReader({ transport, runtime, cache: cache(), apiKey: env.TRONGRID_API_KEY, baseUrl: env.TRONGRID_BASE_URL, limiter: new RateLimiter(DEFAULT_RATE_LIMITS.trongrid, runtime) });
-    const fallback = env.TRON_FALLBACK_BASE_URL ? new TronReader({ transport, runtime, cache: cache(), apiKey: env.TRON_FALLBACK_API_KEY, baseUrl: env.TRON_FALLBACK_BASE_URL, provider: "fallback", limiter: new RateLimiter(DEFAULT_RATE_LIMITS.trongrid, runtime) }) : undefined;
+  // a second source on the same host as the first is not independent: read from the first only, and say why
+  const independent = (network: ChainNetwork, first: string | undefined, second: string | undefined): string | undefined => {
+    if (!second) return undefined;
+    const h1 = first ? hostOf(first) : "", h2 = hostOf(second);
+    if (h1 && h1 === h2) { readers.singleSource![network] = `both configured sources are on ${h2}: not independent, read as one source`; return undefined; }
+    return second;
+  };
+  readers.singleSource = {};
+  const tronUrl1 = env.CLEARLINE_CHAIN_TRON_RPC_URL_1 || env.TRONGRID_BASE_URL;
+  const tronUrl2 = env.CLEARLINE_CHAIN_TRON_RPC_URL_2 || env.TRON_FALLBACK_BASE_URL;
+  if (env.TRONGRID_API_KEY || env.CLEARLINE_CHAIN_TRON_RPC_URL_1) {
+    const tronRule = readerRuleFor("tron", NETWORK_READ_SPECS.tron.finality) as { kind: "solidified" } | { kind: "depth" };
+    const primary = new TronReader({ transport, runtime, cache: cache(), apiKey: env.TRONGRID_API_KEY, baseUrl: tronUrl1, finality: tronRule, limiter: new RateLimiter(DEFAULT_RATE_LIMITS.trongrid, runtime) });
+    const second = independent("tron", tronUrl1 ?? "https://api.trongrid.io", tronUrl2);
+    const fallback = second ? new TronReader({ transport, runtime, cache: cache(), apiKey: env.CLEARLINE_CHAIN_TRON_API_KEY_2 || env.TRON_FALLBACK_API_KEY, baseUrl: second, provider: "fallback", finality: tronRule, limiter: new RateLimiter(DEFAULT_RATE_LIMITS.trongrid, runtime) }) : undefined;
     const r = pair(primary, fallback);
     readers.byNetwork!.tron = r;
     readers.tron = r;
@@ -155,10 +177,12 @@ export function liveReadersFromEnv(env: Env = processEnv(), o: LiveOptions = {})
   const evm = (network: EvmNetwork, primaryUrl: string | undefined, fallbackUrl: string | undefined): ChainReader | undefined => {
     if (!primaryUrl) return undefined;
     const source = network === "ethereum" ? "ethereum-rpc" : "evm-rpc";
-    const mk = (rpcUrl: string, provider: string) => new EthereumReader({ transport, runtime, cache: cache(), rpcUrl, network, provider, limiter: new RateLimiter(DEFAULT_RATE_LIMITS[source], runtime) });
-    return pair(mk(primaryUrl, "primary"), fallbackUrl ? mk(fallbackUrl, "fallback") : undefined);
+    const finality = readerRuleFor(network, NETWORK_READ_SPECS[network].finality);
+    const mk = (rpcUrl: string, provider: string) => new EthereumReader({ transport, runtime, cache: cache(), rpcUrl, network, provider, finality, limiter: new RateLimiter(DEFAULT_RATE_LIMITS[source], runtime) });
+    const second = independent(network, primaryUrl, fallbackUrl);
+    return pair(mk(primaryUrl, "primary"), second ? mk(second, "fallback") : undefined);
   };
-  const eth = evm("ethereum", env.ETHEREUM_RPC_URL, env.ETHEREUM_FALLBACK_RPC_URL);
+  const eth = evm("ethereum", env.CLEARLINE_CHAIN_ETHEREUM_RPC_URL_1 || env.ETHEREUM_RPC_URL, env.CLEARLINE_CHAIN_ETHEREUM_RPC_URL_2 || env.ETHEREUM_FALLBACK_RPC_URL);
   if (eth) { readers.byNetwork!.ethereum = eth; readers.ethereum = eth; } else readers.missing!.ethereum = "ETHEREUM_RPC_URL is not set";
 
   for (const network of FLAGGED_NETWORKS) {
@@ -168,7 +192,8 @@ export function liveReadersFromEnv(env: Env = processEnv(), o: LiveOptions = {})
     if (!primaryUrl) { readers.missing![network] = `${spec.primaryEnv} is not set`; continue; }
     if (network === "solana") {
       const mk = (rpcUrl: string, provider: string) => new SolanaReader({ transport, runtime, cache: cache(), rpcUrl, provider, limiter: new RateLimiter(DEFAULT_RATE_LIMITS["solana-rpc"], runtime) });
-      readers.byNetwork!.solana = pair(mk(primaryUrl, "primary"), fallbackUrl ? mk(fallbackUrl, "fallback") : undefined);
+      const second = independent("solana", primaryUrl, fallbackUrl);
+      readers.byNetwork!.solana = pair(mk(primaryUrl, "primary"), second ? mk(second, "fallback") : undefined);
     } else readers.byNetwork![network] = evm(network, primaryUrl, fallbackUrl);
   }
   return readers;

@@ -5,18 +5,25 @@
  *
  * Finality: confirmations = head − block + 1; a transfer is `finalised` only at ≥ the network's confirmationsRequired
  * AND after a second receipt read returns the same block number (else `reorged`). Only finalised results are cached.
+ * Ledger-grade: with finality rule "solidified" (the live readers' policy, finality.ts) the block must also be at or
+ * below the latest solidified block (`walletsolidity/getnowblock`); until then the transfer is confirmed, not final.
  */
 import { type ChainTransferFact, type Evidence, type IncomingOutcome, type NonMatchingTokenFact, type TransferOutcome, type UnresolvedTx, confirmationsOf, requiredConfirmations } from "./model";
 import { type ReaderDeps, type ReaderOptions, TRANSFER_TOPIC, fetchJson, isObj, makeDeps } from "./reader-common";
 import { tronBase58ToHex20, tronHexToBase58 } from "./base58";
 import { type HttpRequest, Secrets } from "./transport";
+import type { FinalityRule } from "./networks";
 
 export const TRONGRID_DEFAULT_BASE_URL = "https://api.trongrid.io";
 /** [ASSUMPTION] 50 pages × 200 = 10,000 listed transfers per window before the read is reported unavailable. */
 export const TRON_DEFAULT_MAX_PAGES = 50;
 
 /** v1: `provider` labels this endpoint ("primary", "fallback"); a fallback is any TronGrid-API-compatible base URL. */
-export interface TronReaderOptions extends ReaderOptions { apiKey?: string; baseUrl?: string; maxPages?: number; provider?: string }
+export interface TronReaderOptions extends ReaderOptions {
+  apiKey?: string; baseUrl?: string; maxPages?: number; provider?: string;
+  /** Ledger-grade: "depth" (default, rc7 behaviour) or "solidified" (the live policy: block ≤ the solidified block). */
+  finality?: Extract<FinalityRule, { kind: "depth" } | { kind: "solidified" }>;
+}
 
 interface Head { number: bigint; evidence: Evidence }
 type HeadResult = { ok: true; head: Head } | { ok: false; reason: string; evidence: Evidence };
@@ -30,9 +37,11 @@ export class TronReader {
   private readonly base: string;
   private readonly headers: Record<string, string>;
   private readonly maxPages: number;
+  readonly finality: "depth" | "solidified";
 
   constructor(o: TronReaderOptions) {
     this.provider = o.provider ?? "primary";
+    this.finality = o.finality?.kind ?? "depth";
     this.d = makeDeps("trongrid", o, new Secrets([o.apiKey, ...Secrets.fromUrl(o.baseUrl)]));
     this.base = (o.baseUrl ?? TRONGRID_DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.headers = { accept: "application/json", "content-type": "application/json", ...(o.apiKey ? { "TRON-PRO-API-KEY": o.apiKey } : {}) };
@@ -51,6 +60,16 @@ export class TronReader {
     const number = BigInt(raw);
     const blockID = isObj(r.json) && typeof r.json.blockID === "string" ? r.json.blockID : undefined;
     return { ok: true, head: { number, evidence: { ...r.evidence, blockNumber: number, ...(blockID ? { blockHash: blockID } : {}) } } };
+  }
+
+  /** Ledger-grade: the latest solidified block (walletsolidity/getnowblock). Never throws. */
+  async solidifiedHead(): Promise<HeadResult> {
+    const r = await fetchJson(this.d, this.post("walletsolidity/getnowblock", {}), "walletsolidity/getnowblock");
+    if (!r.ok) return r;
+    const raw = isObj(r.json) && isObj(r.json.block_header) && isObj(r.json.block_header.raw_data) ? r.json.block_header.raw_data.number : undefined;
+    if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 0) return { ok: false, reason: "trongrid walletsolidity/getnowblock: no block number in response", evidence: r.evidence };
+    const number = BigInt(raw);
+    return { ok: true, head: { number, evidence: { ...r.evidence, blockNumber: number } } };
   }
 
   /** v1 health check: one wallet/getnowblock read. Never throws. */
@@ -86,6 +105,13 @@ export class TronReader {
     const decoded = this.decode(id, first.info, first.block, first.timestamp, confirmations, evidence);
     const required = requiredConfirmations("tron", this.d.networks);
     if (confirmations < required) return { status: "ok", ...decoded, evidence };
+    if (this.finality === "solidified") {
+      // ledger-grade: TRON's solidified block must have reached this block; until then the transfer is confirmed, not final
+      const solid = await this.solidifiedHead();
+      if (!solid.ok) return { status: "ok", ...decoded, evidence: [...evidence, solid.evidence] }; // could not confirm: stays not final
+      evidence.push(solid.head.evidence);
+      if (solid.head.number < first.block) return { status: "ok", ...decoded, evidence };
+    }
 
     // Reorg safety: re-read the receipt and require the same block number before calling anything final.
     const second = await this.info(id);
@@ -98,7 +124,8 @@ export class TronReader {
       return { status: "reorged", reason: `the transaction moved from block ${first.block} to ${second.block} between reads (reorg)`, currentBlock: second.block, transfers: decoded.transfers, evidence: [...evidence, second.evidence] };
     }
     const allEvidence = [...evidence, { ...second.evidence, confirmationsAtFetch: confirmations }];
-    const final: TransferOutcome = { status: "ok", transfers: decoded.transfers.map((t) => ({ ...t, finalised: true, evidence: allEvidence })), nonMatching: decoded.nonMatching, evidence: allEvidence };
+    const finalityRule = this.finality === "solidified" ? "solidified" as const : "depth" as const;
+    const final: TransferOutcome = { status: "ok", transfers: decoded.transfers.map((t) => ({ ...t, finalised: true, finalityRule, evidence: allEvidence })), nonMatching: decoded.nonMatching, evidence: allEvidence };
     await this.d.cache.put(cacheKey, final);
     return final;
   }

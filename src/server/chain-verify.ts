@@ -1,12 +1,12 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { and, eq, ne } from "drizzle-orm";
 import { NETWORKS, normAddress } from "@/lib/clearline/merchant/config";
 import type { NetworkId } from "@/lib/clearline/merchant/types";
 import {
   NoChainClient, RecordingChainClient, liveChainClientFromEnv,
-  type ChainTransferFact, type Evidence, type NonMatchingTokenFact, type VerifyChainClient,
+  type ChainTransferFact, type Evidence, type NonMatchingTokenFact, type VerifyChainClient, finalityPolicyFor,
 } from "@/lib/clearline/merchant/chain";
 import type { Env } from "@/lib/clearline/merchant/chain/guard";
 import type { Tx } from "./db/client";
@@ -40,6 +40,17 @@ import { DEMO_NOW } from "@/lib/clearline/demo/clock";
  *   records it. Never silent.
  * - Clients: the recorded client (CLEARLINE_CHAIN_RECORDING; rc8: test builds only); the real readers only with
  *   CLEARLINE_CHAIN_LIVE=1 and keys (refused under tests and CI); otherwise every read is unavailable.
+ * - Ledger-grade (docs/CHAIN_FINALITY.md): finality follows the per-network policy (finality.ts): the reader's own rule
+ *   (Ethereum's finalized checkpoint, TRON's solidified block, a depth elsewhere) AND the network's depth floor
+ *   (network_config, raised by CLEARLINE_CHAIN_<NETWORK>_CONFIRMATIONS). Each fact records the rule applied and how
+ *   many independent sources agreed on it (1 or 2, with the second source's host); each read records its sources.
+ * - Ledger-grade reorg handling: a stored FINAL fact that a re-read now finds missing (no such transaction, failed,
+ *   reorged, or the transaction without that log), in a different block or block hash, or any stored fact whose
+ *   amount, sender, recipient or token contract now reads differently, is a reorg event: the fact goes (or stays) not
+ *   final, so the payment matched on it reopens on this run's reconciliation; an exception (CHAIN-REORG-…, owner,
+ *   plain-English reason, next step) is opened for a person and an audit entry (`merchant_chain_reorg_detected`)
+ *   names it. A final fact missing from an address listing is read again by hash before anything is concluded.
+ *   (A fact's stored values never change: trigger keep_chain_fact. A changed fact stays not final until a person acts.)
  * Logs and audit carry ids and counts only.
  */
 
@@ -82,9 +93,11 @@ export function verifyClientFromEnv(env: Env = process.env, dataMode?: string): 
 
 interface AddressTarget { network: NetworkId; address: string; fromMs: number }
 interface ChainRead { network: NetworkId; address?: string; txHash?: string; status: "ok" | "unavailable" | "not_found" | "failed_transaction" | "reorged" | "conflicting"; reason?: string; evidence: Evidence[]; transfers: number }
+/** A stored chain fact the chain now contradicts (ledger-grade reorg handling). */
+interface ReorgEvent { network: NetworkId; txHash: string; logIndex: number; toAddress: string; wasFinal: boolean; what: string; signature: string }
 type Fact = { kind: "transfer"; f: ChainTransferFact } | { kind: "lookalike"; f: NonMatchingTokenFact };
 
-export interface VerifyResult { entityId: string; mode: VerifyChainClient["mode"]; addresses: number; transactions: number; cached: number; facts: number; final: number; pending: number; unavailable: number; conflicting: number; reverted: number }
+export interface VerifyResult { entityId: string; mode: VerifyChainClient["mode"]; addresses: number; transactions: number; cached: number; facts: number; final: number; pending: number; unavailable: number; conflicting: number; reverted: number; reorgs: number }
 
 const factKey = (f: Fact) => `${f.f.network}|${f.f.txHash}|${f.f.logIndex ?? 0}`;
 
@@ -97,8 +110,10 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string) {
   const quotes = ids.length ? await openRows(tx, orgId, "merchant_quotes", await tx.select().from(t.merchantQuotes).where(and(eq(t.merchantQuotes.orgId, orgId), anyOf(t.merchantQuotes.orderId, ids)))) : [];
   const links = ids.length ? await openRows(tx, orgId, "payment_links", await tx.select().from(t.paymentLinks).where(and(eq(t.paymentLinks.orgId, orgId), anyOf(t.paymentLinks.orderId, ids)))) : [];
   const addresses = new Map<string, AddressTarget>();
+  const orderOf = new Map<string, string>();
   const add = (network: string, address: string, at: Date | null | undefined, orderId: string) => {
     const n = dbNetwork(network);
+    if (!orderOf.has(`${n}|${normAddress(n, address)}`)) orderOf.set(`${n}|${normAddress(n, address)}`, orderId);
     const fromMs = Math.min(at?.getTime() ?? Infinity, issued.get(orderId) ?? Infinity) - LOOKBACK_MS;
     const k = `${n}|${normAddress(n, address)}`;
     const prev = addresses.get(k);
@@ -108,21 +123,23 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string) {
   for (const l of links) add(l.network, l.depositAddress, l.createdAt, l.orderId);
   const claims = await tx.selectDistinct({ network: t.chainTransfers.network, txHash: t.chainTransfers.txHash }).from(t.chainTransfers)
     .where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.entityId, entityId), eq(t.chainTransfers.source, "provider_export")));
-  const stored = await tx.select({ network: t.chainTransfers.network, txHash: t.chainTransfers.txHash, logIndex: t.chainTransfers.logIndex, finalised: t.chainTransfers.finalised, block: t.chainTransfers.block })
-    .from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.entityId, entityId), eq(t.chainTransfers.source, "chain_client")));
-  return { addresses: [...addresses.values()].sort((a, b) => (`${a.network}|${a.address}` < `${b.network}|${b.address}` ? -1 : 1)), claims, stored };
+  // ledger-grade: the stored facts in full (addresses from their sealed copies), so a re-read can be compared with them
+  const stored = await openRows(tx, orgId, "chain_transfers", await tx.select().from(t.chainTransfers)
+    .where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.entityId, entityId), eq(t.chainTransfers.source, "chain_client"))));
+  return { addresses: [...addresses.values()].sort((a, b) => (`${a.network}|${a.address}` < `${b.network}|${b.address}` ? -1 : 1)), claims, stored, orderOf };
 }
 
 /**
  * Read the chain for one entity and store the facts and reads. Never matches anything itself: run reconciliation
  * afterwards (runReconciliation does both).
  */
-export async function verifyChainForEntity(ctx: TenantContext, entityId: string, client: VerifyChainClient = verifyClientFromEnv(), opts: { now?: Date } = {}): Promise<VerifyResult> {
+export async function verifyChainForEntity(ctx: TenantContext, entityId: string, client: VerifyChainClient = verifyClientFromEnv(), opts: { now?: Date; env?: Env } = {}): Promise<VerifyResult> {
   if (!can(ctx.role, "merchant_reconcile")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   requireEntity(ctx, entityId);
   const tenant = { userId: ctx.userId, orgId: ctx.orgId };
   const now = opts.now ?? new Date();
-  const { addresses, claims, stored } = await withTenant(tenant, async (tx) => {
+  const env = opts.env ?? process.env;
+  const { addresses, claims, stored, orderOf } = await withTenant(tenant, async (tx) => {
     const [ent] = await tx.select({ id: t.merchantEntities.id }).from(t.merchantEntities).where(and(eq(t.merchantEntities.orgId, ctx.orgId), eq(t.merchantEntities.id, entityId)));
     if (!ent) throw new AccessDenied(404, "Not found.");
     return targetsOf(tx, ctx.orgId, entityId);
@@ -136,11 +153,16 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
   const reads: ChainRead[] = [];
   const facts = new Map<string, Fact>();
   const readTx = new Set<string>();
+  /** ledger-grade: the log indexes each transaction read by hash returned (ok reads only), to see a vanished log */
+  const txLogs = new Map<string, Set<number>>();
+  /** ledger-grade: addresses whose listing this run answered (ok), with their windows */
+  const listed = new Map<string, AddressTarget>();
   const keep = (f: Fact) => { if (!facts.has(factKey(f))) facts.set(factKey(f), f); };
   for (const a of addresses) {
     const o = await client.incoming(a.network, a.address, a.fromMs, now.getTime());
     if (o.status === "unavailable") { reads.push({ network: a.network, address: a.address, status: "unavailable", reason: o.reason, evidence: o.evidence, transfers: 0 }); continue; }
     reads.push({ network: a.network, address: a.address, status: "ok", evidence: o.evidence, transfers: o.transfers.length });
+    listed.set(`${a.network}|${normAddress(a.network, a.address)}`, a);
     for (const f of o.transfers) keep({ kind: "transfer", f });
     for (const f of o.nonMatching) if (toIssued(f.network, f.to)) keep({ kind: "lookalike", f });
     for (const u of o.unresolved) reads.push({ network: a.network, txHash: u.txHash, status: u.status, reason: u.reason, evidence: [], transfers: 0 });
@@ -161,6 +183,7 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
       continue;
     }
     reads.push({ network, txHash: c.txHash, status: o.status === "reorged" ? "reorged" : "ok", ...(o.status === "reorged" ? { reason: o.reason } : {}), evidence: o.evidence, transfers: o.transfers.length });
+    if (o.status === "ok") txLogs.set(k, new Set(o.transfers.map((x) => x.logIndex)));
     // Only transfers to an address issued for one of this entity's orders are this entity's facts.
     for (const f of o.transfers) if (toIssued(f.network, f.to)) keep({ kind: "transfer", f: o.status === "reorged" ? { ...f, finalised: false } : f });
     if (o.status === "ok") for (const f of o.nonMatching) if (toIssued(f.network, f.to)) keep({ kind: "lookalike", f });
@@ -180,14 +203,71 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
     }
   }
 
+  // ledger-grade: a stored final fact to an address listed this run (in its window) that the listing did not return,
+  // and that no read of this run covered, is read again by hash before anything is concluded
+  const coveredTx = new Set([...reads.filter((r) => r.txHash).map((r) => hashKey(r.network, r.txHash!)), ...readTx]);
+  for (const st of stored) {
+    const network = dbNetwork(st.network);
+    const a = listed.get(`${network}|${normAddress(network, st.toAddress)}`);
+    const k = hashKey(network, st.txHash);
+    if (!st.finalised || !a || facts.has(`${network}|${st.txHash}|${st.logIndex}`) || coveredTx.has(k)) continue;
+    const at = st.blockTime.getTime();
+    if (at < a.fromMs || at > now.getTime()) continue;
+    coveredTx.add(k);
+    const o = await client.transfer(network, st.txHash);
+    readTx.add(k);
+    if (o.status === "ok") {
+      txLogs.set(k, new Set(o.transfers.map((x) => x.logIndex)));
+      reads.push({ network, txHash: st.txHash, status: "ok", evidence: o.evidence, transfers: o.transfers.length });
+      for (const f of o.transfers) if (toIssued(f.network, f.to)) keep({ kind: "transfer", f });
+    } else reads.push({ network, txHash: st.txHash, status: o.status, reason: o.reason, evidence: o.evidence, transfers: 0 });
+  }
+
   const required = (n: string) => NETWORKS.find((x) => x.network === n)?.confirmationsRequired ?? Number.MAX_SAFE_INTEGER;
   const counts = { facts: 0, final: 0, pending: 0 };
   // v1: stored final facts that a read in this run contradicts (reorged, missing, failed or conflicting)
   const contradicted = new Set(reads.filter((r) => r.txHash && (r.status === "reorged" || r.status === "not_found" || r.status === "failed_transaction" || r.status === "conflicting")).map((r) => hashKey(r.network, r.txHash!)));
+  // ledger-grade: the reorg events (see the header). Conflicting reads are not reorgs: the engine's M1.chain.conflicting
+  // exception covers a disagreement between sources.
+  const removedBy = new Map(reads.filter((r) => r.txHash && (r.status === "reorged" || r.status === "not_found" || r.status === "failed_transaction")).map((r) => [hashKey(r.network, r.txHash!), r] as const));
+  const reorgs: ReorgEvent[] = [];
+  const missingLog = new Set<string>();
+  for (const st of stored) {
+    const network = dbNetwork(st.network);
+    const key = `${network}|${st.txHash}|${st.logIndex}`;
+    const hk = hashKey(network, st.txHash);
+    const f = facts.get(key);
+    const ev = (what: string, signature: string) => reorgs.push({ network, txHash: st.txHash, logIndex: st.logIndex, toAddress: st.toAddress, wasFinal: st.finalised, what, signature });
+    if (f?.kind === "transfer") {
+      const x = f.f;
+      const changed = [
+        ...(BigInt(st.amountBaseUnits) !== x.amountBaseUnits ? ["amount"] : []),
+        ...(normAddress(network, st.toAddress) !== normAddress(network, x.to) ? ["recipient"] : []),
+        ...(normAddress(network, st.fromAddress) !== normAddress(network, x.from) ? ["sender"] : []),
+        ...(normAddress(network, st.tokenContract) !== normAddress(network, x.tokenContract) ? ["token contract"] : []),
+      ];
+      const hashMoved = !!st.blockHash && !!x.blockHash && st.blockHash.toLowerCase() !== x.blockHash.toLowerCase();
+      const blockMoved = st.block !== Number(x.blockNumber);
+      if (changed.length) {
+        ev(`its ${changed.join(", ")} now read${changed.length === 1 ? "s" : ""} differently from when it was first stored`, `changed:${changed.join(",")}:${x.amountBaseUnits}:${normAddress(network, x.to)}:${x.blockNumber}`);
+        f.f = { ...x, finalised: false };
+      } else if (st.finalised && (hashMoved || blockMoved)) {
+        ev(blockMoved ? `it moved from block ${st.block} to block ${x.blockNumber}` : `block ${st.block} now has a different block hash`, `moved:${x.blockNumber}:${x.blockHash ?? ""}`);
+        f.f = { ...x, finalised: false };
+      }
+    } else if (st.finalised && removedBy.has(hk)) {
+      const r = removedBy.get(hk)!;
+      ev(r.status === "not_found" ? "the chain no longer has the transaction" : r.status === "failed_transaction" ? "the transaction now reads as failed" : "the transaction was reorganised out of its block", `removed:${r.status}:${st.block}`);
+    } else if (st.finalised && txLogs.get(hk) && !txLogs.get(hk)!.has(st.logIndex)) {
+      missingLog.add(key);
+      ev(`the transaction no longer has log ${st.logIndex}`, `missing-log:${st.block}`);
+    }
+  }
   let reverted = 0;
   await withTenant(tenant, async (tx) => {
     const netRows = await tx.select().from(t.networkConfig);
-    const requiredOf = (n: string) => netRows.find((x) => dbNetwork(x.network) === n)?.confirmationsRequired ?? required(n);
+    // ledger-grade: the policy's depth floor (network_config, raised by CLEARLINE_CHAIN_<NETWORK>_CONFIRMATIONS)
+    const requiredOf = (n: string) => finalityPolicyFor(n, netRows.find((x) => dbNetwork(x.network) === n)?.confirmationsRequired ?? required(n), env).confirmations;
     const rows: (typeof t.chainTransfers.$inferInsert)[] = [];
     for (const f of [...facts.values()].sort((a, b) => (factKey(a) < factKey(b) ? -1 : 1))) {
       const ev = f.f.evidence[0] ?? { source: "recording", host: "unknown", method: "unknown", fetchedAt: now.toISOString() };
@@ -197,11 +277,15 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
         const x = f.f;
         // finality per network_config: the stored rule wins over the reader's default
         const finalised = x.finalised && x.confirmations >= BigInt(requiredOf(x.network));
+        // ledger-grade: how many independent sources agreed, and the second one (host only)
+        const two = x.sources === 2 && x.sourceHosts?.[1] !== undefined;
+        const second = two ? x.evidence.find((e) => e.host === x.sourceHosts![1]) : undefined;
+        const sourcing = { sourceCount: two ? 2 : 1, secondEvidenceSource: two ? second?.source ?? "unknown" : null, secondEvidenceHost: two ? x.sourceHosts![1] : null, finalityRule: finalised ? x.finalityRule ?? "depth" : null };
         row = {
           orgId: ctx.orgId, network: x.network, txHash: x.txHash, logIndex: x.logIndex, tokenContract: x.tokenContract, fromAddress: x.from, toAddress: x.to,
           amountBaseUnits: x.amountBaseUnits.toString(), decimals: x.decimals, block: Number(x.blockNumber), blockTime: new Date(x.timestamp),
           confirmations: Number(x.confirmations > 2_000_000_000n ? 2_000_000_000n : x.confirmations), finalised, source: "chain_client", entityId,
-          claimedSymbol: x.symbol, blockHash: x.blockHash ?? ev.blockHash ?? null, ...(x.priorHops?.length ? { priorHops: x.priorHops.map((h) => ({ ...h })) } : {}), ...evidence,
+          claimedSymbol: x.symbol, blockHash: x.blockHash ?? ev.blockHash ?? null, ...(x.priorHops?.length ? { priorHops: x.priorHops.map((h) => ({ ...h })) } : {}), ...evidence, ...sourcing,
         };
         counts[finalised ? "final" : "pending"]++;
         if (!finalised && storedByKey.get(factKey(f))?.finalised) reverted++;
@@ -226,17 +310,20 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
     const cipher = rows.length || reads.some((r) => r.address !== undefined) ? await cipherFor(tx, ctx.orgId, "write") : null;
     const sealed = await sealRows(tx, ctx.orgId, "chain_transfers", rows, cipher);
     await bulkInsert(tx, t.chainTransfers, sealed, { chunk: 2_000, onConflict: { target: ["org_id", "network", "tx_hash", "log_index", "source"],
-      set: setExcluded(["confirmations", "finalised", "block", "block_hash", "evidence_source", "evidence_host", "evidence_endpoint", "fetched_at"]) } });
+      set: setExcluded(["confirmations", "finalised", "block", "block_hash", "evidence_source", "evidence_host", "evidence_endpoint", "fetched_at",
+        "source_count", "second_evidence_source", "second_evidence_host", "finality_rule"]) } });
     const readRows = await sealRows(tx, ctx.orgId, "chain_reads", reads.map((r) => ({
       // the id is made here (not by the column default) because a sealed address is bound to its row's id
       orgId: ctx.orgId, id: randomUUID(), entityId, network: r.network, address: r.address ?? null, txHash: r.txHash ?? null, status: r.status, reason: r.reason?.slice(0, 500) ?? null,
       source: r.evidence[0]?.source ?? client.mode, host: r.evidence[0]?.host ?? null, endpoint: r.evidence[0]?.method ?? null, transfers: r.transfers, at: now,
+      ...readSources(r.evidence),
     })), cipher);
     await bulkInsert(tx, t.chainReads, readRows);
     // v1: a stored final fact this run did not re-store, but a read contradicts, goes back to not final too
     const written = new Set([...facts.values()].map(factKey));
     for (const st of stored) {
-      if (!st.finalised || written.has(`${dbNetwork(st.network)}|${st.txHash}|${st.logIndex}`) || !contradicted.has(hashKey(st.network, st.txHash))) continue;
+      const sk = `${dbNetwork(st.network)}|${st.txHash}|${st.logIndex}`;
+      if (!st.finalised || written.has(sk) || !(contradicted.has(hashKey(st.network, st.txHash)) || missingLog.has(sk))) continue;
       await tx.update(t.chainTransfers).set({ finalised: false, confirmations: 0 }).where(and(eq(t.chainTransfers.orgId, ctx.orgId), eq(t.chainTransfers.network, st.network),
         eq(t.chainTransfers.txHash, st.txHash), eq(t.chainTransfers.logIndex, st.logIndex), eq(t.chainTransfers.source, "chain_client")));
       reverted++;
@@ -246,13 +333,47 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
         `Chain re-read: ${reverted} final chain transfer(s) returned to not final (reorg, missing, failed or conflicting chain data); payments matched on them go back to review`,
         { mode: client.mode, reverted });
     }
+    await recordReorgs(tx, ctx, entityId, reorgs, orderOf, now);
     const unavailable = reads.filter((r) => r.status === "unavailable").length;
     const conflicting = reads.filter((r) => r.status === "conflicting").length;
     await serverAudit(tx, ctx, "merchant_chain_verified", "merchant_entity", entityId,
       `Chain verified (${client.mode}): ${addresses.length} address(es), ${readTx.size} transaction(s) read, ${cached} cached final; ${counts.facts} fact(s), ${counts.final} final, ${counts.pending} not final; ${unavailable} read(s) unavailable; ${conflicting} conflicting; ${reverted} final reverted`,
       { mode: client.mode, addresses: addresses.length, transactions: readTx.size, cached, ...counts, unavailable, conflicting, reverted });
   });
-  return { entityId, mode: client.mode, addresses: addresses.length, transactions: readTx.size, cached, ...counts, unavailable: reads.filter((r) => r.status === "unavailable").length, conflicting: reads.filter((r) => r.status === "conflicting").length, reverted };
+  return { entityId, mode: client.mode, addresses: addresses.length, transactions: readTx.size, cached, ...counts, unavailable: reads.filter((r) => r.status === "unavailable").length, conflicting: reads.filter((r) => r.status === "conflicting").length, reverted, reorgs: reorgs.length };
+}
+
+/** ledger-grade: a read's distinct source hosts (1 or 2; the second one's host), or nothing when it has no evidence. */
+function readSources(evidence: Evidence[]): { sourceCount: number | null; secondHost: string | null } {
+  const hosts = [...new Set(evidence.map((e) => e.host))];
+  return { sourceCount: hosts.length ? Math.min(hosts.length, 2) : null, secondHost: hosts[1] ?? null };
+}
+
+/** The exception id of one reorg event: the same event read again on a later run is the same exception. */
+export const reorgExceptionId = (e: Pick<ReorgEvent, "network" | "txHash" | "logIndex" | "signature">) =>
+  `CHAIN-REORG-${createHash("sha256").update(`${e.network}|${e.txHash.toLowerCase()}|${e.logIndex}|${e.signature}`).digest("hex").slice(0, 16)}`;
+export const REORG_EXCEPTION_PREFIX = "CHAIN-REORG-";
+const NETWORK_NAME = (n: string) => NETWORKS.find((x) => x.network === n)?.name ?? n;
+
+/**
+ * ledger-grade: one exception per reorg event (owner, plain-English reason, next step), opened once (the same event
+ * on a later run changes nothing), and one audit entry per exception opened. The reason names the transaction by a
+ * short prefix only, never an address.
+ */
+async function recordReorgs(tx: Tx, ctx: TenantContext, entityId: string, events: ReorgEvent[], orderOf: Map<string, string>, now: Date) {
+  for (const e of events) {
+    const id = reorgExceptionId(e);
+    const orderId = orderOf.get(`${e.network}|${normAddress(e.network, e.toAddress)}`) ?? null;
+    const reason = `Chain reorganisation: the ${NETWORK_NAME(e.network)} transfer in transaction ${e.txHash.slice(0, 12)}… (log ${e.logIndex}) ${e.wasFinal ? "was final, but" : "was seen, but"} ${e.what}. `
+      + `${orderId ? `Payment ${orderId}` : "No payment"} is no longer chain-verified by it; Clearline treats it as not final and nothing is counted as received from it.`;
+    const nextStep = "Check the transaction on a block explorer and with the chain data provider(s). Clearline re-reads it on every run; once the chain shows it final again (or a person records what happened), resolve this exception.";
+    const ins = await tx.insert(t.reconExceptions).values({ orgId: ctx.orgId, id, orderId, entityId, ownerRole: "Payment Operations", reason: reason.slice(0, 1000), nextStep, status: "open", openedAt: now })
+      .onConflictDoNothing().returning({ id: t.reconExceptions.id });
+    if (!ins.length) continue;
+    await serverAudit(tx, ctx, "merchant_chain_reorg_detected", "recon_exception", id,
+      `Chain reorganisation detected on ${NETWORK_NAME(e.network)}: a ${e.wasFinal ? "final" : "stored"} chain transfer changed or vanished; exception ${id} opened${orderId ? ` for payment ${orderId}, which returns to review` : ""}`,
+      { network: e.network, orderId, wasFinal: e.wasFinal, exceptionId: id });
+  }
 }
 
 /** The organisation's data mode (sample, live or demo); undefined when the row is not visible. */

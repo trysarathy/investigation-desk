@@ -83,7 +83,9 @@ export function compareViews(a: View, b: View, la: string, lb: string): Verdict 
   for (const x of a.list) {
     const y = bm.get(factKey(x))!;
     if (!sameFact(x, y)) return { kind: "conflict", reason: `${la} and ${lb} disagree on log ${x.logIndex} (token, sender, recipient, amount, decimals or block)` };
-    merged.push({ ...x, finalised: x.finalised && y.finalised, confirmations: x.confirmations < y.confirmations ? x.confirmations : y.confirmations, evidence: [...x.evidence, ...y.evidence] });
+    // ledger-grade: both sources agreed on this fact; their hosts are kept (hostname only) for the "2 sources" label
+    const hosts = [x.evidence[0]?.host ?? la, y.evidence[0]?.host ?? lb];
+    merged.push({ ...x, finalised: x.finalised && y.finalised, confirmations: x.confirmations < y.confirmations ? x.confirmations : y.confirmations, evidence: [...x.evidence, ...y.evidence], sources: 2, sourceHosts: hosts });
   }
   return { kind: "agree", merged };
 }
