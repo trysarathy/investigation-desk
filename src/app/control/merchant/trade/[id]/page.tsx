@@ -72,7 +72,7 @@ export default async function TradeCasePage({ params }: { params: Promise<{ id: 
                 <dt>Drafts at</dt><dd>{t.tenor ?? "Not stated"}</dd>
                 <dt>Documents required</dt><dd>{t.requiredDocuments.length ? <ul className={s.plainList}>{t.requiredDocuments.map((r, i) => <li key={i}>{r.type ? DOCUMENT_LABELS[r.type] : "Not read by Clearline"}: {r.text}</li>)}</ul> : "None listed"}</dd>
               </dl>
-              {(d.termsMeta.notes as string[]).length ? <details><summary className={s.small}>Notes from reading the terms ({(d.termsMeta.notes as string[]).length})</summary><ul className={s.small}>{(d.termsMeta.notes as string[]).map((n, i) => <li key={i}>{n}</li>)}</ul></details> : null}
+              {(d.termsMeta.notes as string[]).length ? <details><summary className={`${s.small} ${tr.sum}`}>Notes from reading the terms ({(d.termsMeta.notes as string[]).length})</summary><ul className={s.small}>{(d.termsMeta.notes as string[]).map((n, i) => <li key={i}>{n}</li>)}</ul></details> : null}
             </div>
             <div className={m.part}>
               <p className={m.partName}>Parties</p>
@@ -88,8 +88,8 @@ export default async function TradeCasePage({ params }: { params: Promise<{ id: 
           <>
             <h3 className={s.h3}>Import an MT700</h3>
             <Mt700Form caseId={d.case.id} />
-            <details><summary>Enter the terms by hand (a new version)</summary><ManualTermsForm caseId={d.case.id} /></details>
-            <details><summary>Record a party</summary><PartyForm caseId={d.case.id} /></details>
+            <details><summary className={tr.sum}>Enter the terms by hand (a new version)</summary><ManualTermsForm caseId={d.case.id} /></details>
+            <details><summary className={tr.sum}>Record a party</summary><PartyForm caseId={d.case.id} /></details>
           </>
         ) : null}
       </section>
@@ -106,7 +106,7 @@ export default async function TradeCasePage({ params }: { params: Promise<{ id: 
                 <li key={type} className={tr.doc} data-testid={`trade-doc-${type}`}>
                   <p className={m.partName}>{latest.label}</p>
                   <DocVersion v={latest} />
-                  {older.length ? <details><summary className={s.small}>Earlier versions ({older.length})</summary>{older.map((o) => <div key={o.id} className={tr.docOld}><DocVersion v={o} /></div>)}</details> : null}
+                  {older.length ? <details><summary className={`${s.small} ${tr.sum}`}>Earlier versions ({older.length})</summary>{older.map((o) => <div key={o.id} className={tr.docOld}><DocVersion v={o} /></div>)}</details> : null}
                 </li>
               );
             })}
@@ -168,7 +168,7 @@ export default async function TradeCasePage({ params }: { params: Promise<{ id: 
             </table>
           </div>
         ) : <p>No payment records linked yet.</p>}
-        {prepare ? <details><summary>Link a payment record</summary><PaymentLinkForm caseId={d.case.id} /></details> : null}
+        {prepare ? <details><summary className={tr.sum}>Link a payment record</summary><PaymentLinkForm caseId={d.case.id} /></details> : null}
       </section>
 
       <section className={s.section} aria-labelledby="timeline">

@@ -20,3 +20,4 @@
 .fieldList dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .fieldList { grid-template-columns: minmax(0, 1fr); } .fieldList dd { margin-bottom: 4px; } }
 .wrap { overflow-wrap: anywhere; }
+.sum { display: list-item; min-height: 32px; padding: 6px 0; line-height: 20px; cursor: pointer; }
