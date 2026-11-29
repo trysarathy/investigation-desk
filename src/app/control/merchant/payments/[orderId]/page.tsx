@@ -35,7 +35,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   const { orderId: raw } = await params;
   const orderId = decodeURIComponent(raw);
   const [d, c] = await Promise.all([orNotFound(merchantPaymentDetail(ctx, orderId)), orNotFound(paymentContext(ctx, orderId))]);
-  const chain = d.parts.chain as { transfers: StoredTransfer[]; pending: { txHash: string }[] };
+  const chain = d.parts.chain as { transfers: StoredTransfer[]; pending: { network: string; txHash: string; logIndex: number }[] };
   const provider = d.parts.provider as { records: StoredProviderRecord[]; note: string };
   const bank = d.parts.bank as StoredBank;
   const ledger = d.parts.ledger as StoredLedger;
@@ -96,6 +96,21 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
                 );
               })}
               {chain.pending.length ? <p><StatusBadge kind="awaiting_evidence" label={`${chain.pending.length} pending (not final)`} /></p> : null}
+              {chain.pending.map((x) => {
+                // ledger-grade: a transfer that is not final yet is shown with its state; the payment stays open
+                const row = c.chainRows.find((r) => r.txHash === x.txHash && r.logIndex === x.logIndex && r.source === "chain_client") ?? c.chainRows.find((r) => r.txHash === x.txHash && r.logIndex === x.logIndex);
+                return (
+                  <dl className={m.kv} key={`p:${x.txHash}:${x.logIndex}`} data-testid="chain-pending">
+                    <dt>Tx</dt><dd><HashLink value={x.txHash} network={x.network} /></dd>
+                    {row ? <>
+                      <dt>Block</dt><dd>{row.block} · {row.confirmations} conf.</dd>
+                      <dt>Finality</dt>
+                      <dd data-testid="chain-finality"><StatusBadge kind={row.finalityState === "final" ? "matched" : "awaiting_evidence"} label={row.finality} wrap /> <span className={s.muted}>{row.rule}</span></dd>
+                      <dt>Verified</dt><dd data-testid="chain-verification">{row.verification}</dd>
+                    </> : null}
+                  </dl>
+                );
+              })}
               <p className={s.muted}>{c.chainRows.some((r) => r.source === "chain_client")
                 ? "Read from the chain. Only a final transfer can close a payment as chain-verified; a transfer that is not final yet is shown and the payment stays open."
                 : "Recorded fixture (no live chain connection)."}</p>

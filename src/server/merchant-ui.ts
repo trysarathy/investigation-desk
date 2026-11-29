@@ -253,7 +253,9 @@ export async function paymentContext(ctx: TenantContext, orderId: string) {
     requireEntity(ctx, inv.entityId);
     const p = partsOf(m);
     const req = await requiredConfirmations(tx);
-    const chainRows = p.chain.transfers.length ? await openRows(tx, ctx.orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, ctx.orgId), inArray(t.chainTransfers.txHash, p.chain.transfers.map((x) => x.txHash))))) : [];
+    // ledger-grade: the pending (not final) transfers too, so each shows its state (seen → confirmed (n) → final)
+    const chainHashes = [...new Set([...p.chain.transfers.map((x) => x.txHash), ...(p.chain.pending ?? []).map((x) => x.txHash)])];
+    const chainRows = chainHashes.length ? await openRows(tx, ctx.orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, ctx.orgId), inArray(t.chainTransfers.txHash, chainHashes)))) : [];
     const batchIds = [...new Set([...p.bank.batchIds, ...p.provider.records.map((r) => r.batchId).filter((x): x is string => !!x)])];
     const batches = batchIds.length ? await tx.select().from(t.settlementBatches).where(and(eq(t.settlementBatches.orgId, ctx.orgId), inArray(t.settlementBatches.batchId, batchIds))) : [];
     const banks = p.bank.bankLineIds.length ? await tx.select().from(t.bankLines).where(and(eq(t.bankLines.orgId, ctx.orgId), inArray(t.bankLines.lineId, p.bank.bankLineIds))) : [];
