@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { NORTHWIND_EXPORT_MAPPING } from "@/lib/clearline/merchant/adapters";
-import { contrast } from "@/lib/clearline/merchant/theme";
+import { contrast, themeVars } from "@/lib/clearline/merchant/theme";
 import { can } from "@/server/authz";
 import { acceptInvitationCommand, onboardingView } from "@/server/provider";
 import { providerMember } from "@/server/merchant-page";
@@ -68,7 +68,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
             <section className={s.panel} aria-labelledby="theme">
               <h2 className={s.h2} id="theme">Theme preview</h2>
               <p className={s.small}>What {sel.name}&rsquo;s team sees: your name, logo placeholder and colours; Clearline appears only in small print.</p>
-              <div className={m.themeCard} data-testid="theme-preview" style={{ "--brand": t.primary, "--on-brand": t.onPrimary, "--accent": t.accent } as CSSProperties}>
+              <div className={m.themeCard} data-testid="theme-preview" style={themeVars(t) as CSSProperties}>
                 <div className={`${m.themeBar} ${m.brandBar}`}>
                   <span className={m.logo} role="img" aria-label={t.logoAlt}>{t.logoText}</span>
                   <div><p className={m.brandName}>{t.name}</p><p className={m.brandSub}>Merchant reconciliation · {sel.name}</p></div>

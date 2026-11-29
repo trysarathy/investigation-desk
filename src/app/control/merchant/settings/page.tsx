@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { contrast } from "@/lib/clearline/merchant/theme";
+import { contrast, themeVars } from "@/lib/clearline/merchant/theme";
 import { can, ROLE_LABELS } from "@/server/authz";
 import { merchantSettings } from "@/server/provider";
 import { merchantMember } from "@/server/merchant-page";
@@ -64,7 +64,7 @@ export default async function MerchantSettingsPage() {
       <section className={x.section} aria-labelledby="theme">
         <div className={x.sectionHead}><h2 id="theme">Your provider&rsquo;s theme</h2></div>
         <p className={x.note}>These screens carry {shell.providerName ?? "your provider"}&rsquo;s name, logo placeholder and colours; Clearline appears only in small print. The provider sets them; this is a preview.</p>
-        <div className={m.themeCard} data-testid="theme-preview" style={{ "--brand": th.primary, "--on-brand": th.onPrimary, "--accent": th.accent } as CSSProperties}>
+        <div className={m.themeCard} data-testid="theme-preview" style={themeVars(th) as CSSProperties}>
           <div className={`${m.themeBar} ${m.brandBar}`}>
             <span className={m.logo} role="img" aria-label={th.logoAlt}>{th.logoText}</span>
             <div><p className={m.brandName}>{th.name}</p><p className={m.brandSub}>Merchant reconciliation · {ctx.orgName}</p></div>

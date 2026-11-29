@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { themeVars } from "@/lib/clearline/merchant/theme";
 import { ROLE_LABELS } from "@/server/authz";
 import { merchantPage } from "@/server/merchant-page";
 import { unreadCount } from "@/server/notifications";
@@ -20,7 +21,7 @@ import m from "@/components/merchant/merchant.module.css";
 export default async function MerchantLayout({ children }: { children: ReactNode }) {
   const { ctx, shell } = await merchantPage();
   const t = shell.theme;
-  const vars = { "--brand": t.primary, "--on-brand": t.onPrimary, "--accent": t.accent } as CSSProperties;
+  const vars = themeVars(t) as CSSProperties;
   const nav = merchantNavFor(ctx, shell.kind);
   const unread = shell.kind === "merchant" ? await unreadCount(ctx) : 0;
   return (

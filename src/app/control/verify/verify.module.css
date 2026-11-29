@@ -1,9 +1,12 @@
 /* ledger-grade: the public "Verify a pack" page. Design tokens only (src/app/globals.css), light and dark. */
 .wrap { display: grid; justify-items: center; padding: 32px 16px 56px; }
 .card { width: 100%; max-width: 760px; box-sizing: border-box; background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 10px; padding: 22px 24px 20px; box-shadow: var(--cl-shadow); min-width: 0; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 18px; }
+/* The card's top band is the Clearline navy, like the console header. */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -22px -24px 18px; padding: 10px 24px; border-radius: 9px 9px 0 0; background: var(--cl-brand); color: var(--cl-on-brand); border-bottom: 3px solid var(--cl-brand-accent); --cl-focus: var(--cl-on-brand); }
+.top button, .top button:hover { color: var(--cl-on-brand); }
+.top button:hover { background: color-mix(in srgb, var(--cl-on-brand) 16%, transparent); border-color: var(--cl-on-brand); }
 .product { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; margin: 0; }
-.mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--cl-strong); color: var(--cl-on-strong); }
+.mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--cl-on-brand); color: var(--cl-brand); }
 .card h1 { font-size: 20px; line-height: 1.25; font-weight: 650; margin: 0 0 6px; }
 .card h2 { font-size: 16px; font-weight: 650; margin: 22px 0 8px; }
 .lede { color: var(--cl-muted); font-size: 14px; margin: 0 0 16px; }
