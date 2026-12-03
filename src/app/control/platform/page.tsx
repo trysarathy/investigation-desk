@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { currentPrincipal } from "@/server/auth";
 import { AccessDenied } from "@/server/tenant";
@@ -12,6 +12,9 @@ import { ProductMark } from "@/components/control/member-status";
 import { OrgsTable } from "@/components/merchant/admin-tables";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { when } from "@/components/control/ui";
+import { HeaderOrgSwitcher } from "@/components/control/HeaderOrgSwitcher";
+import { ORG_COOKIE } from "@/server/control-http";
+import { PlatformInvitePerson } from "@/components/onboarding/PlatformInvitePerson";
 
 export const metadata: Metadata = { title: "Platform console" };
 
@@ -36,6 +39,7 @@ export default async function PlatformPage() {
             <p className={x.product}><span>Clearline Control<span className={x.barSub}>Platform console</span></span></p>
           </div>
           <div className={x.barRight}>
+            <HeaderOrgSwitcher who={p} currentSlug={(await cookies()).get(ORG_COOKIE)?.value ?? null} />
             <ThemeToggle />
             <p data-testid="signed-in-as">Signed in as <strong>{p.name}</strong> (<span className={x.mono}>{p.email}</span>) · Platform operator · <SignOutButton /></p>
           </div>
@@ -82,6 +86,8 @@ export default async function PlatformPage() {
             </section>
           ) : null}
         </div>
+
+        <PlatformInvitePerson who={p} />
 
         <section className={x.section} aria-labelledby="orgs-h">
           <div className={x.sectionHead}>

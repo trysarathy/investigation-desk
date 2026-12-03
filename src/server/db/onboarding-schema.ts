@@ -17,6 +17,20 @@ export const platformOperators = pgTable("platform_operators", {
   revokedAt: ts("revoked_at"),
 });
 
+/**
+ * v1/email-access part C (drizzle/0097): one invitation to SEVERAL organisations, sent as one link by a platform
+ * operator. The token's SHA-256, its creator and expiry only: the person and the organisations are on the ordinary
+ * org_invitations rows that carry its id (batch_id). Reachable only through prov_platform_invite_person and
+ * prov_accept_invitation_batch (RLS forced, no policy, no grant). A batch is "used" when none of its rows is pending.
+ */
+export const orgInvitationBatches = pgTable("org_invitation_batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tokenSha256: text("token_sha256").notNull().unique(),
+  createdByUserId: text("created_by_user_id").notNull().references(() => users.id),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const orgInvitations = pgTable("org_invitations", {
   id: uuid("id").primaryKey().defaultRandom(),
   orgId: uuid("org_id").notNull().references(() => organizations.id),
@@ -31,6 +45,8 @@ export const orgInvitations = pgTable("org_invitations", {
   createdAt: ts("created_at").notNull().defaultNow(),
   closedAt: ts("closed_at"),
   acceptedUserId: text("accepted_user_id").references(() => users.id),
+  /** v1/email-access part C: the multi-organisation invitation this row belongs to (null: a single invitation). */
+  batchId: uuid("batch_id").references(() => orgInvitationBatches.id),
 });
 
 export const orgSetupSteps = pgTable("org_setup_steps", {

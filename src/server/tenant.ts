@@ -84,7 +84,8 @@ export async function checkRuntimeRole(db: { execute: (q: ReturnType<typeof sql>
 /** The organisations this user may act in (active memberships only). */
 export async function membershipsFor(p: Principal) {
   return withTenant({ userId: p.userId }, (tx) =>
-    tx.select({ orgId: organizations.id, slug: organizations.slug, name: organizations.name, role: organizationMemberships.role, entityScoped: organizationMemberships.entityScoped })
+    tx.select({ orgId: organizations.id, slug: organizations.slug, name: organizations.name, role: organizationMemberships.role, entityScoped: organizationMemberships.entityScoped,
+      kind: organizations.kind, dataMode: organizations.dataMode })
       .from(organizationMemberships)
       .innerJoin(organizations, eq(organizations.id, organizationMemberships.orgId))
       .where(and(eq(organizationMemberships.userId, p.userId), isNull(organizationMemberships.revokedAt)))

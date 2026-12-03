@@ -55,7 +55,9 @@ export type ProvFunction =
   | "prov_add_entity" | "prov_set_entity_ledger" | "prov_add_bank_account" | "prov_link_provider" | "prov_add_mapping_template"
   | "prov_invite_member" | "prov_revoke_invitation" | "prov_mark_step" | "prov_setup_state"
   | "prov_queue_invitation_email"
-  | "prov_member_invite" | "prov_member_revoke_invitation" | "prov_member_deactivate";
+  | "prov_member_invite" | "prov_member_revoke_invitation" | "prov_member_deactivate"
+  // v1/email-access part C (drizzle/0097): one invitation to several organisations
+  | "prov_platform_invite_targets" | "prov_platform_invite_person" | "prov_accept_invitation_batch";
 
 /** The database's own refusal ("provisioning: …" / "provisioning refused: …") as a request error; anything else is rethrown. */
 export function provisioningRefusal(e: unknown): Error {

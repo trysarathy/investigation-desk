@@ -12,6 +12,7 @@ import m from "@/components/merchant/merchant.module.css";
 import { RunReconciliation } from "@/components/merchant/forms";
 import { DateTable, EntityDayTable } from "@/components/merchant/report-tables";
 import { Empty, one, q } from "@/components/merchant/ui";
+import { SampleLandingNote } from "@/components/control/HeaderOrgSwitcher";
 
 export const metadata: Metadata = { title: "Daily report" };
 
@@ -50,6 +51,7 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
 
   return (
     <>
+      <SampleLandingNote who={ctx} currentSlug={ctx.orgSlug} />
       <div className={m.titleRow}><h1 className={s.title}>Daily report</h1><LiveRefresh /></div>
       <p className={s.lede}>What happened to {sel ? sel.name : "every entity"} on one day, and what still needs a person.</p>
       {ents.length ? <FreshnessStrip provider={fresh.provider} bank={fresh.bank} chain={dataAsOf(scope)} /> : null}

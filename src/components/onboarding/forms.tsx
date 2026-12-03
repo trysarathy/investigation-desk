@@ -117,7 +117,7 @@ export function ActionButton({ flashKey, url, body, label, success, variant }: {
  */
 export function AcceptInvitationForm() {
   const [token, setToken] = useState<string | null>(null);
-  const [state, setState] = useState<{ kind: "idle" | "busy" } | { kind: "error"; message: string } | { kind: "done"; existing: boolean; role: string }>({ kind: "idle" });
+  const [state, setState] = useState<{ kind: "idle" | "busy" } | { kind: "error"; message: string } | { kind: "done"; existing: boolean; role: string; orgs: { name: string; roleLabel: string; dataMode: string }[] }>({ kind: "idle" });
   useEffect(() => {
     const m = /(?:^|[#&])token=([A-Za-z0-9_-]{43})(?:&|$)/.exec(window.location.hash);
     setToken(m ? m[1] : "");
@@ -133,10 +133,10 @@ export function AcceptInvitationForm() {
         method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
         body: JSON.stringify({ token, name: String(f.get("name") ?? "").trim() || undefined, password: password || undefined }),
       });
-      const data = (await res.json().catch(() => null)) as { role?: string; existingUser?: boolean; error?: { message?: string } } | null;
+      const data = (await res.json().catch(() => null)) as { role?: string; existingUser?: boolean; organisations?: { name: string; roleLabel: string; dataMode: string }[] | null; error?: { message?: string } } | null;
       if (!res.ok) { setState({ kind: "error", message: data?.error?.message ?? `The server refused this (HTTP ${res.status}).` }); return; }
       window.history.replaceState(null, "", window.location.pathname);
-      setState({ kind: "done", existing: !!data?.existingUser, role: String(data?.role ?? "") });
+      setState({ kind: "done", existing: !!data?.existingUser, role: String(data?.role ?? ""), orgs: Array.isArray(data?.organisations) ? data.organisations : [] });
     } catch { setState({ kind: "error", message: "The server could not be reached. Nothing was confirmed." }); }
   }
   if (token === null) return <p className={s.small} role="status">Reading the invitation link…</p>;
@@ -145,6 +145,12 @@ export function AcceptInvitationForm() {
     return (
       <div role="status" data-testid="invite-accepted">
         <p className={`${s.result} ${s.resultOk}`}>Invitation accepted. {state.existing ? "You already had an account: sign in with your existing password." : "Your account is ready."}</p>
+        {state.orgs.length ? (
+          <>
+            <p className={s.small}>You joined:</p>
+            <ul className={s.small} data-testid="invite-joined">{state.orgs.map((o) => <li key={o.name}>{o.name}{o.dataMode === "sample_company" ? " (sample company, fictional data)" : ""}: {o.roleLabel}</li>)}</ul>
+          </>
+        ) : null}
         <p><a href="/control/sign-in">Sign in</a></p>
       </div>
     );
