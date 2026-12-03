@@ -62,7 +62,7 @@ async function sampleCompany(page: Page, theme: string, failures: string[]) {
   await page.context().addCookies([{ name: "clearline_org", value: org.slug, domain: origin.hostname, path: "/" }]);
   for (const p of SAMPLE_PAGES) {
     await check(page, theme, p, failures, "sample");
-    await expect(page.getByTestId("data-label")).toHaveText("Sample · fictional data");
+    await expect(page.getByRole("complementary", { name: "Data notice" }).getByTestId("data-label")).toHaveText("Sample · fictional data");
   }
   await page.context().clearCookies({ name: "clearline_org" });
 }

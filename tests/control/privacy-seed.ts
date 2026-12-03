@@ -29,6 +29,8 @@ export const GLOBAL_TABLES: Record<string, string> = {
   platform_operators: "Clearline's own staff, never a merchant's member (a platform operator is never deleted with a merchant)",
   // wave 2 integration
   ops_worker_heartbeats: "one row per job worker process (worker id, start, last seen, passes): no organisation, member or data (e4)",
+  // v1/email-access part B
+  sample_companies: "one row per platform-operator-created SAMPLE company (fictional data only, drizzle/0098); a merchant's own organisation never has one",
 };
 
 export const MARKER = "Zephyrine";

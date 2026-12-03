@@ -48,6 +48,15 @@ CREATE POLICY merchant_isolation ON sample_companies FOR SELECT TO clearline_app
 --> statement-breakpoint
 GRANT SELECT ON sample_companies TO clearline_app;
 --> statement-breakpoint
+-- the Auditor policies every organisation table carries (drizzle/0078): an Auditor reads none of it and writes nothing
+CREATE POLICY auditor_read ON sample_companies AS RESTRICTIVE FOR SELECT TO clearline_app USING ((SELECT app_auditor_period()) IS NULL OR false);
+--> statement-breakpoint
+CREATE POLICY auditor_no_insert ON sample_companies AS RESTRICTIVE FOR INSERT TO clearline_app WITH CHECK (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_update ON sample_companies AS RESTRICTIVE FOR UPDATE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_delete ON sample_companies AS RESTRICTIVE FOR DELETE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
 
 -- Whether an organisation is a sample company (any caller; reveals one boolean about an id it already holds).
 CREATE FUNCTION is_sample_company(p_org uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -82,6 +91,9 @@ BEGIN
 END $$;
 --> statement-breakpoint
 CREATE TRIGGER approval_statements_not_signed_sample BEFORE INSERT ON approval_statements FOR EACH ROW EXECUTE FUNCTION sample_company_unsigned_statement();
+--> statement-breakpoint
+-- trigger functions only: nobody calls them directly
+REVOKE ALL ON FUNCTION sample_company_no_daily_root(), sample_company_unsigned_statement() FROM PUBLIC;
 --> statement-breakpoint
 -- The worker's list of pending (organisation, day) without sample companies (merkle_days_pending, drizzle/0093, unchanged).
 CREATE FUNCTION merkle_days_pending_live(p_from date, p_to date) RETURNS TABLE (org_id uuid, day date, leaf_count bigint)
