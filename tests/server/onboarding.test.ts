@@ -83,14 +83,16 @@ describe("the email sender (one interface since the wave 1 integration)", () => 
     const none: string[] = [];
     await expect(inviteAndDeliver(async (t) => { none.push(t.sha256); return {}; }, mail, null)).rejects.toThrow(/CLEARLINE_ORIGIN/);
     expect(none).toEqual([]);
-    // a configured sender: the email path, no link in the answer
+    // a configured sender: the email path; v1/email-access: the one-time link is ALSO returned once, to copy
     process.env.CLEARLINE_EMAIL_SENDER = "outbox";
     expect(invitationSender()).toBe(outboxSender);
     process.env.CLEARLINE_ORIGIN = "https://control.example";
     const sent: string[] = [];
     const e = await inviteAndDeliver(async () => ({ invitationId: "inv-2" }), (t) => invitationEmail({ to: "a@merchant.example", orgName: "F", role: "viewer", token: t.token, expiresAt: t.expiresAt }),
       { send: async (m) => { sent.push(m.text); } });
-    expect(e).toEqual({ invitationId: "inv-2", delivery: "email" });
+    expect(e).toMatchObject({ invitationId: "inv-2", delivery: "email" });
+    expect(e.link).toMatch(/^https:\/\/control\.example\/control\/invite#token=[A-Za-z0-9_-]{43}$/);
+    expect(sent[0]).toContain(e.link);
     expect(sent).toHaveLength(1);
   });
 

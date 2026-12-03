@@ -53,7 +53,7 @@ export default async function PlatformPage() {
           <section className={x.section} aria-labelledby="create-h">
             <div className={x.sectionHead}><h2 id="create-h">New organisation</h2></div>
             <div className={x.card}>
-              <p className={x.note}>When this deployment sends no email, the first admin&rsquo;s one-time invitation link is shown to you once, right after you submit: copy it and send it to them yourself. It works once and expires after 72 hours.</p>
+              <p className={x.note}>The first admin&rsquo;s invitation is emailed when this deployment sends email; either way its one-time link is shown to you once, right after you submit (with no email provider, copy it and send it to them yourself). It works once and expires after 72 hours.</p>
               <JsonForm flashKey="platform:create" url="/api/control/platform/organizations" submit="Create and send invitation"
                 success="Created. The invitation email is on its way to the first admin."
                 fields={[

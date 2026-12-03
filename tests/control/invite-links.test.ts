@@ -130,13 +130,14 @@ describe("no email provider: the one-time link is returned to the inviter, once"
     await refused(assertMfaGate(session(apId), await resolveTenant({ userId: apId, name: "A", email: "approver@xi-c.example" }, "xi-merchant-c")), /requires multi-factor/);
   });
 
-  it("with an email sender configured, the email path is unchanged and no link is returned", async () => {
+  it("with an email sender configured, the invitation is e-mailed and the same one-time link is also returned once (v1/email-access: keep a copy link)", async () => {
     const r = await inviteMemberByLink(c.admin, { email: "by-email@xi-a.example", role: "viewer" }) as LinkResult;
     expect(r.delivery).toBe("email");
-    expect(r).not.toHaveProperty("link");
     const mail = await readOutbox(OWNER_URL, "by-email@xi-a.example");
     expect(mail).toHaveLength(1);
     expect(mail[0].text).toContain(`${ORIGIN}/control/invite#token=`);
+    expect(r.link?.startsWith(`${ORIGIN}/control/invite#token=`)).toBe(true);
+    expect(mail[0].text).toContain(r.link!);
   });
 });
 

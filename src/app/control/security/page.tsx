@@ -61,7 +61,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
             <>
               <div className={`${x.card} ${x.formCard}`}>
                 <p><MemberStatus state="deactivated" label="Off" /> Turn it on with an authenticator app (any app that shows 6-digit codes). You also get 10 one-time recovery codes. Passkeys can be added afterwards.</p>
-                <div className={x.otp}><EnrolTotp /></div>
+                <div className={x.otp}><EnrolTotp hasPassword={st.hasPassword} /></div>
               </div>
             </>
           ) : (
@@ -89,7 +89,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
                   ) : <p className={x.note}>No passkeys yet.</p>}
                   <AddPasskey />
                   <h3 className={x.h3}>Recovery codes</h3>
-                  <RegenerateCodes />
+                  <RegenerateCodes hasPassword={st.hasPassword} />
                   {st.requiredIn.length === 0 ? (
                     <p><ActionButton url="/api/control/security/disable-mfa" label="Turn off multi-factor sign-in" done="Multi-factor sign-in is off." flashKey="mfa-off" variant="danger" confirmText="Turn off multi-factor sign-in and remove your passkeys?" /></p>
                   ) : <p className={x.note}>Multi-factor sign-in cannot be turned off: it is required for you in {st.requiredIn.map((r) => r.name).join(", ")}.</p>}

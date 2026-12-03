@@ -4,6 +4,8 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins/two-factor";
+import { emailOTP } from "better-auth/plugins/email-otp";
+import { APIError } from "better-auth/api";
 import { headers as nextHeaders } from "next/headers";
 import { eq } from "drizzle-orm";
 import { database } from "./db/client";
@@ -13,6 +15,8 @@ import { AccessDenied } from "./tenant";
 import { clearlineSecurityPlugin } from "./auth-plugin";
 import { sendPasswordResetEmail } from "./password-reset";
 import { SECOND_FACTOR_PATHS, TRUSTED_IP_HEADER } from "./auth-constants";
+import { signInMethods } from "./auth-methods";
+import { acceptPendingInvitations, isPasswordlessPath, normaliseEmail, sendSignInCode, SIGN_IN_CODE_ATTEMPTS, SIGN_IN_CODE_LENGTH, SIGN_IN_CODE_MINUTES, signInEligible } from "./passwordless";
 
 /**
  * Session lifetime: ABSOLUTE 8 h from sign-in (enforced in currentSession: Better Auth's refresh would otherwise
@@ -27,6 +31,12 @@ function build() {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!origin || !secret || secret.length < 32) throw new Error("CLEARLINE_ORIGIN and BETTER_AUTH_SECRET (≥ 32 chars) are required for Clearline Control sign-in");
   const knownIp = (req: Request) => !!req.headers.get(TRUSTED_IP_HEADER);
+  // v1/email-access: each passwordless method exists only when its settings are present (src/server/auth-methods.ts).
+  // With none of them, this configuration is exactly the previous one (no provider, no plugin, no hook takes effect).
+  const methods = signInMethods();
+  const passwordless = methods.google || methods.emailCode;
+  // One refusal for every passwordless failure: the route and the page turn it into the neutral message.
+  const refuse = () => new APIError("BAD_REQUEST", { code: "PASSWORDLESS_REFUSED", message: "Sign-in refused." });
   return betterAuth({
     appName: "Clearline Control",
     baseURL: origin,
@@ -57,10 +67,33 @@ function build() {
       },
     },
     databaseHooks: {
+      user: {
+        create: {
+          // v1/email-access: no self sign-up. Better Auth creates a user only on a passwordless path (a verified code
+          // or a Google sign-in) and only for an address with a pending invitation; Google must say the address is
+          // verified. The user has no password (no credential account is ever created here).
+          before: async (user, ctx) => {
+            const how = isPasswordlessPath(ctx?.path);
+            if (!ctx?.path) return;
+            if (!how || !passwordless) throw refuse();
+            const email = normaliseEmail(user.email);
+            if (!email || (how === "google" && user.emailVerified !== true) || !(await signInEligible(email))) throw refuse();
+            const name = (typeof user.name === "string" ? user.name.trim() : "").slice(0, 200) || email.split("@")[0];
+            return { data: { ...user, email, name, emailVerified: true, image: null } };
+          },
+        },
+      },
       session: {
         create: {
           // A session created by a successful second-factor check is MFA-verified; any other session is not.
+          // v1/email-access: a passwordless session (code or Google) is made only for an eligible address, and then
+          // every pending invitation for it is accepted. It carries no second-factor proof, so the MFA gate still asks.
           before: async (session, ctx) => {
+            if (passwordless && isPasswordlessPath(ctx?.path)) {
+              const u = await (await auth().$context).internalAdapter.findUserById(session.userId);
+              if (!u || !(await signInEligible(u.email))) throw refuse();
+              await acceptPendingInvitations(session.userId);
+            }
             const proved = !!ctx?.path && SECOND_FACTOR_PATHS.has(ctx.path);
             const now = new Date();
             return { data: { ...session, mfaVerifiedAt: proved ? now : null, reauthenticatedAt: proved ? now : null } };
@@ -68,6 +101,26 @@ function build() {
         },
       },
     },
+    ...(methods.google ? {
+      // Sign in with Google: openid, email and profile only; the account chooser every time. Redirect URL:
+      // `${CLEARLINE_ORIGIN}/api/auth/callback/google` (docs/email-access/SIGN_IN.md).
+      socialProviders: {
+        google: {
+          clientId: process.env.CLEARLINE_GOOGLE_CLIENT_ID!.trim(),
+          clientSecret: process.env.CLEARLINE_GOOGLE_CLIENT_SECRET!.trim(),
+          disableDefaultScope: true,
+          scope: ["openid", "email", "profile"],
+          prompt: "select_account" as const,
+          includeGrantedScopes: false,
+        },
+      },
+      // An existing user (e.g. with a password) may also use Google, linked only when Google says the address is
+      // verified (no provider is "trusted" without that) and only to the same address. Tokens are stored encrypted.
+      account: { accountLinking: { enabled: true, trustedProviders: [], allowDifferentEmails: false, updateUserInfoOnLink: false }, encryptOAuthTokens: true },
+      // Any failed Google callback (state, code, refused address) comes back to the sign-in page, which shows one
+      // neutral message whatever the reason.
+      onAPIError: { errorURL: `${origin}/control/sign-in` },
+    } : {}),
     // Per-ACCOUNT and per-ADDRESS limits are database-backed in src/server/auth-route.ts. Better Auth's in-memory
     // limiter is kept as a second layer, keyed ONLY on the trusted address; when the address is unknown it is
     // skipped, so unknown clients never share one bucket (which would let anyone lock everyone out).
@@ -81,6 +134,11 @@ function build() {
         "/request-password-reset": (req) => (knownIp(req) ? { window: 60 * 60, max: 10 } : false),
         "/two-factor/*": (req) => (knownIp(req) ? { window: 15 * 60, max: 30 } : false),
         "/clearline/passkey/*": (req) => (knownIp(req) ? { window: 15 * 60, max: 30 } : false),
+        // v1/email-access: the same budgets as (or wider than) the database limits in src/server/auth-route.ts
+        "/email-otp/*": (req) => (knownIp(req) ? { window: 60 * 60, max: 30 } : false),
+        "/sign-in/email-otp": (req) => (knownIp(req) ? { window: 15 * 60, max: 40 } : false),
+        "/sign-in/social": (req) => (knownIp(req) ? { window: 15 * 60, max: 30 } : false),
+        "/callback/*": (req) => (knownIp(req) ? { window: 15 * 60, max: 30 } : false),
         "/**": (req, current) => (knownIp(req) ? current : false),
       },
     },
@@ -89,6 +147,9 @@ function build() {
       useSecureCookies: origin.startsWith("https://"),
       defaultCookieAttributes: { httpOnly: true, sameSite: "strict", path: "/" },
       ipAddress: { ipAddressHeaders: [TRUSTED_IP_HEADER] },
+      // v1/email-access: Google returns to the callback by a cross-site top-level navigation, which never carries a
+      // SameSite=Strict cookie; only the short-lived OAuth state cookies are Lax (the session cookie stays Strict).
+      ...(methods.google ? { cookies: { state: { attributes: { sameSite: "lax" as const } }, oauth_state: { attributes: { sameSite: "lax" as const } } } } : {}),
       // Better Auth skips its origin check under NODE_ENV=test by default; keep it on everywhere (tests = deployment).
       disableOriginCheck: false,
       disableCSRFCheck: false,
@@ -104,7 +165,20 @@ function build() {
         backupCodeOptions: { amount: 10, length: 10, storeBackupCodes: "encrypted" },
         // Consecutive failed second-factor checks per account, across challenges and factors.
         accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 15 * 60 },
+        // v1/email-access: a user who signed in without a password (and has none) can set up MFA. The auth route then
+        // requires a FRESH sign-in instead (src/server/auth-route.ts); a user with a password still needs it.
+        ...(passwordless ? { allowPasswordless: true } : {}),
       }),
+      // Email me a sign-in code: 6 digits, 10 minutes, single use, 3 wrong guesses, stored hashed. Only the send
+      // (type sign-in) and the sign-in endpoints are reachable (src/server/auth-route.ts); everything else is a 404.
+      ...(methods.emailCode ? [emailOTP({
+        otpLength: SIGN_IN_CODE_LENGTH,
+        expiresIn: SIGN_IN_CODE_MINUTES * 60,
+        allowedAttempts: SIGN_IN_CODE_ATTEMPTS,
+        storeOTP: "hashed",
+        disableSignUp: false, // a new user is created only for a pending invitation (databaseHooks.user.create.before)
+        sendVerificationOTP: (data) => sendSignInCode(data),
+      })] : []),
       clearlineSecurityPlugin(),
       nextCookies(),
     ],

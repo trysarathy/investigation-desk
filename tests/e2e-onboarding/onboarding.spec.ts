@@ -79,6 +79,9 @@ test("platform console → invitation → setup wizard → finish; a non-admin i
     await form.getByLabel("First admin's email").fill(adminEmail);
     await form.getByRole("button", { name: "Create and send invitation" }).click();
     await expect(page.getByText("Created. The invitation email is on its way to the first admin.")).toBeVisible();
+    // v1/email-access: an emailed invitation also shows its one-time link once, to copy; "Done" reloads the page
+    await expect(page.getByTestId("invitation-emailed")).toContainText(`Emailed to ${adminEmail}. You can also copy the link`);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
     const row = page.getByTestId("platform-org-row").filter({ hasText: slug });
     await expect(row).toContainText("Merchant");
     await expect(row).toContainText("Not finished");
@@ -175,6 +178,8 @@ test("platform console → invitation → setup wizard → finish; a non-admin i
     await page.getByLabel("Email", { exact: true }).fill(financeEmail);
     await page.getByLabel("Role", { exact: true }).selectOption("finance");
     await page.getByRole("button", { name: "Send invitation" }).click();
+    await expect(page.getByTestId("invitation-emailed")).toContainText(`Emailed to ${financeEmail}.`);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
     await expect(page.getByTestId("invitation-row")).toContainText([financeEmail]);
     await expectNoAxeViolations(page, "members with a pending invitation");
     await markDone(page, "members", "Users and roles");
