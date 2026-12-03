@@ -23,7 +23,8 @@
  *
  * ledger-grade: after each pass the worker also seals the daily Merkle root of every organisation's finished UTC days
  * (src/server/integrity/roots.ts sealPendingRoots, through the jobs login), signed with CLEARLINE_PACK_SIGNING_KEY when it
- * is set (UNSIGNED otherwise). CLEARLINE_DAILY_ROOTS=0 turns it off.
+ * is set (UNSIGNED otherwise). CLEARLINE_DAILY_ROOTS=0 turns it off. v1/email-access: sample companies (fictional data) never get a daily root (the list it
+ * seals, merkle_days_pending_live, leaves them out, and drizzle/0098 refuses one whoever writes it).
  */
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";

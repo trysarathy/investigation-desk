@@ -18,6 +18,9 @@ export const MERCHANT_E2E = {
   uploadDir: process.env.CLEARLINE_MERCHANT_E2E_UPLOAD_DIR ?? `.data/e2e-merchant-uploads-${PORT}`,
   uploadKey: Buffer.from("test-only-e2e-upload-key-0000001", "utf8").toString("base64"),
   /** rc7 phase 2: the recorded chain data the server's verify step reads (written by the live seed from the synthetic world). */
+  /** v1/email-access part B: the provisioning login, for the platform console's sample company (CLEARLINE_SAMPLE_COMPANY=1). */
+  provisioningUrl: process.env.CLEARLINE_MERCHANT_E2E_PROVISIONING_URL ?? (process.env.CLEARLINE_MERCHANT_E2E_RUNTIME_URL ?? "postgres://clearline_runtime:devruntime_pw@127.0.0.1:54329/clearline_e2e_rc6u")
+    .replace(/\/\/clearline_runtime:[^@]*@/, "//clearline_provisioning:devprov_pw@"),
   chainRecording: path.resolve(process.env.CLEARLINE_MERCHANT_E2E_CHAIN_RECORDING ?? `.data/e2e-merchant-chain-${PORT}.json`),
 } as const;
 
@@ -39,6 +42,8 @@ export function merchantServerEnv(): Record<string, string> {
     CLEARLINE_CHAIN_RECORDING: MERCHANT_E2E.chainRecording,
     // v1/ledger-grade part 6: the trade finance module, when the suite runs with it (CLEARLINE_TRADE_FINANCE=1)
     ...(process.env.CLEARLINE_TRADE_FINANCE === "1" ? { CLEARLINE_TRADE_FINANCE: "1" } : {}),
+    // v1/email-access part B: the platform console and its sample company, when the suite runs with CLEARLINE_SAMPLE_COMPANY=1
+    ...(process.env.CLEARLINE_SAMPLE_COMPANY === "1" ? { CLEARLINE_PLATFORM_CONSOLE: "1", DATABASE_PROVISIONING_URL: MERCHANT_E2E.provisioningUrl } : {}),
     // v1 #165: a production server refuses to start without it
     CLEARLINE_DEPLOY_ENV: testDeployEnv(),
   };

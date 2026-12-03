@@ -9,6 +9,7 @@ import { RULE_SET_VERSION } from "../runs";
 import { sessionProofOf } from "../session-proof";
 import type { TenantContext } from "../tenant";
 import { signBytes, signingKey } from "./signing";
+import { isSampleOrg, SAMPLE_NOT_SIGNED_REASON } from "./sample";
 
 /**
  * ledger-grade part 4: every approval decision gets a signed statement, stored with it (approval_statements): who
@@ -44,8 +45,10 @@ export async function recordApprovalStatement(tx: Tx, ctx: TenantContext, req: R
     rules: { ruleSetVersion: RULE_SET_VERSION, requestVersion: req.version },
   };
   const text = statementText(statement);
-  const key = signingKey();
-  const sig = signBytes(utf8(text), key);
+  // v1/email-access: a sample company's statements are never signed (drizzle/0098 refuses a signature for one too)
+  const sample = await isSampleOrg(tx, ctx.orgId);
+  const key = sample ? null : signingKey();
+  const sig = sample ? { status: "UNSIGNED" as const, reason: SAMPLE_NOT_SIGNED_REASON } : signBytes(utf8(text), key);
   await tx.insert(t.approvalStatements).values({ orgId: ctx.orgId, decisionId: dec.id, requestId: req.id, statement: text, statementSha256: sha256HexOf(text), hashAlg: HASH_ALG,
     signature: sig.status === "signed" ? sig.value : null, sigAlg: sig.status === "signed" ? sig.alg : null, keyId: sig.status === "signed" ? sig.keyId : null });
   return { signed: sig.status === "signed" };

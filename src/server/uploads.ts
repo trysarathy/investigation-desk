@@ -341,7 +341,8 @@ export async function createUpload(ctx: TenantContext, input: z.input<typeof Cre
   let written: string | undefined;
   const pickup = opts.pickupSourceId ? { pickupSourceId: z.uuid().parse(opts.pickupSourceId) } : {};
   const r = await tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "upload_create", ...v, contentSha256, ...pickup }, async () => {
-    if (!usesUploadPipeline((await dataModeOf(tx, ctx.orgId)).dataMode)) throw new RequestRefused(409, "SAMPLE_ORGANISATION", "This organisation holds sample data (Test mode · illustrative data); upload your files to your live organisation.");
+    const mode = await dataModeOf(tx, ctx.orgId);
+    if (!usesUploadPipeline(mode.dataMode)) throw new RequestRefused(409, "SAMPLE_ORGANISATION", `This organisation holds sample data (${mode.label}); upload your files to your live organisation.`);
     const [ent] = await tx.select({ id: t.merchantEntities.id }).from(t.merchantEntities).where(and(eq(t.merchantEntities.orgId, ctx.orgId), eq(t.merchantEntities.id, v.entityId)));
     if (!ent) throw new AccessDenied(404, "Not found.");
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${ctx.orgId}|upload|${contentSha256}`}))`);

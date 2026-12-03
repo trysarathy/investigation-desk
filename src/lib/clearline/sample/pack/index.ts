@@ -37,3 +37,5 @@ export const SAMPLE_PACK = {
   ],
 } as const;
 export const SAMPLE_PACK_DAY_COUNT = 30;
+export const SAMPLE_PACK_ENTITY_IDS = ["NW-SG","NW-SG-USD","NW-AE"] as const;
+export const SAMPLE_PACK_TRADE_CASES = ["WW-2026-0471","WW-2026-0471-C"] as const;

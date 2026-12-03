@@ -114,6 +114,8 @@ export function makeSamplePack(): Record<string, string> {
     "  ],",
     "} as const;",
     `export const SAMPLE_PACK_DAY_COUNT = ${days.length};`,
+    `export const SAMPLE_PACK_ENTITY_IDS = ${JSON.stringify(DEMO_ENTITIES.map((e) => e.id))} as const;`,
+    `export const SAMPLE_PACK_TRADE_CASES = ${JSON.stringify(["WW-2026-0471", "WW-2026-0471-C"])} as const;`,
     "",
   ].join("\n");
   return files;

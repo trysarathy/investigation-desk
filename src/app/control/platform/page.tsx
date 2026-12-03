@@ -12,6 +12,8 @@ import { ProductMark } from "@/components/control/member-status";
 import { OrgsTable } from "@/components/merchant/admin-tables";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { when } from "@/components/control/ui";
+import { sampleCompanies } from "@/server/sample-company/platform";
+import { SampleCompanySection } from "@/components/platform/SampleCompanySection";
 
 export const metadata: Metadata = { title: "Platform console" };
 
@@ -25,6 +27,9 @@ export default async function PlatformPage() {
   if (!p) redirect("/control/sign-in");
   let orgs: PlatformOrg[];
   try { orgs = await platformOrgs(p); } catch (e) { if (e instanceof AccessDenied) notFound(); throw e; }
+  // v1/email-access part B: sample companies have their own section (the live list stays live-only)
+  const samples = (await sampleCompanies(p)).map((c) => ({ orgId: c.orgId, name: c.name, slug: c.slug, createdAt: c.createdAt, unitsDone: c.unitsDone, unitsTotal: c.unitsTotal,
+    progress: c.progress, finished: c.finishedAt !== null, retired: c.retiredAt !== null, replaces: c.replaces, realMembers: c.realMembers }));
   const providers = orgs.filter((o) => o.kind === "provider");
   const unfinished = orgs.filter((o) => o.kind !== "provider" && !o.setupFinished).length;
   return (
@@ -90,6 +95,8 @@ export default async function PlatformPage() {
           </div>
           <OrgsTable rows={orgs.map((o) => ({ id: o.id, name: o.name, slug: o.slug, kind: o.kind === "provider" ? "Provider" : "Merchant", created: when(o.createdAt), admins: o.admins, pending: o.pendingInvitations, setup: o.kind === "provider" ? "—" : o.setupFinished ? "Finished" : "Not finished" }))} />
         </section>
+
+        <SampleCompanySection companies={samples} />
       </main>
     </>
   );
