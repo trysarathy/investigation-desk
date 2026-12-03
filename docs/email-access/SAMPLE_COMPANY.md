@@ -75,6 +75,8 @@ ways for every table the build fills (tests/control/sample-company.test.ts).
 
 - The worker seals from `merkle_days_pending_live`, which leaves sample companies out.
 - A trigger on `daily_merkle_roots` refuses a root for a sample company, whoever writes it.
+- The original worker function `merkle_days_pending` leaves sample companies out as well (drizzle/0099), so a
+  production rolled back to the version before this branch keeps sealing the live organisations' days.
 
 **Signing.** Nothing is ever signed:
 

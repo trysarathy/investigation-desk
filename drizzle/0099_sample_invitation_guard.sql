@@ -45,3 +45,29 @@ END $$;
 REVOKE ALL ON FUNCTION sample_company_retired_close_invitations() FROM PUBLIC;
 --> statement-breakpoint
 CREATE TRIGGER sample_companies_retired_close_invitations AFTER UPDATE OF retired_at ON sample_companies FOR EACH ROW EXECUTE FUNCTION sample_company_retired_close_invitations();
+
+--> statement-breakpoint
+-- Instant Rollback safety: the daily-root worker of the deployment before this branch calls merkle_days_pending
+-- (drizzle/0093), not merkle_days_pending_live (0098). Were production rolled back while a sample company exists, that
+-- worker would be handed a sample company's day, the 0098 trigger would refuse its root, and the pass would stop before
+-- the live organisations after it. So the original function leaves sample companies out too (same signature, same
+-- grants; for every other organisation the result is unchanged).
+CREATE OR REPLACE FUNCTION merkle_days_pending(p_from date, p_to date) RETURNS TABLE (org_id uuid, day date, leaf_count bigint)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE lo timestamptz := (p_from::timestamp AT TIME ZONE 'UTC'); hi timestamptz := ((p_to + 1)::timestamp AT TIME ZONE 'UTC'); q text;
+BEGIN
+  q := $q$
+    SELECT e.org_id, (e.chained_at AT TIME ZONE 'UTC')::date AS day FROM public.audit_events e WHERE e.chain_index IS NOT NULL AND e.chained_at >= $1 AND e.chained_at < $2
+    UNION ALL SELECT e.org_id, (e.at AT TIME ZONE 'UTC')::date FROM public.audit_chain_legacy l JOIN public.audit_events e ON e.org_id = l.org_id AND e.seq = l.seq WHERE e.at >= $1 AND e.at < $2
+    UNION ALL SELECT u.org_id, (u.created_at AT TIME ZONE 'UTC')::date FROM public.uploads u WHERE u.created_at >= $1 AND u.created_at < $2
+    UNION ALL SELECT d.org_id, (d.created_at AT TIME ZONE 'UTC')::date FROM public.record_disclosures d WHERE d.created_at >= $1 AND d.created_at < $2$q$;
+  IF public.merkle_trade_documents_ready() THEN
+    q := q || $q$
+    UNION ALL SELECT x.org_id, (x.uploaded_at AT TIME ZONE 'UTC')::date FROM public.trade_documents x WHERE x.uploaded_at >= $1 AND x.uploaded_at < $2$q$;
+  END IF;
+  RETURN QUERY EXECUTE 'WITH q AS (' || q || '), c AS (SELECT q.org_id, q.day, count(*) AS n FROM q GROUP BY q.org_id, q.day)
+    SELECT c.org_id, c.day, c.n FROM c
+    WHERE NOT EXISTS (SELECT 1 FROM public.daily_merkle_roots r WHERE r.org_id = c.org_id AND r.day = c.day AND r.leaf_count = c.n)
+      AND NOT public.is_sample_company(c.org_id)
+    ORDER BY c.day, c.org_id' USING lo, hi;
+END $$;
