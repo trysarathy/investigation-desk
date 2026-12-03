@@ -57,11 +57,12 @@ export async function recentRoots(conn: Conn, orgId: string, limit = 7) {
 
 /**
  * The worker's pass (jobs login): every (organisation, finished UTC day) of the last `days` days whose leaves no
- * stored root covers yet gets its root. Today is left alone until it is over (an on-demand root covers it meanwhile).
+ * stored root covers yet gets its root. Sample companies are left out (drizzle/0098 refuses a root for one). Today is left alone until it is over (an on-demand root covers it meanwhile).
  */
 export async function sealPendingRoots(jobs: Conn, now: Date, days = 7): Promise<{ sealed: number; signed: boolean }> {
   const to = new Date(now.getTime() - 86_400_000), from = new Date(now.getTime() - days * 86_400_000);
-  const due = (await jobs.execute(sql`select org_id, day::text as day from merkle_days_pending(${utcDay(from)}::date, ${utcDay(to)}::date)`)).rows;
+  // v1/email-access (drizzle/0098): the list without sample companies (fictional data has no daily roots)
+  const due = (await jobs.execute(sql`select org_id, day::text as day from merkle_days_pending_live(${utcDay(from)}::date, ${utcDay(to)}::date)`)).rows;
   for (const d of due) await ensureDailyRoot(jobs, String(d.org_id), String(d.day), "job", now);
   return { sealed: due.length, signed: !!signingKey() };
 }

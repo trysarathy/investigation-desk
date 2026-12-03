@@ -568,6 +568,20 @@
       "when": 1796980000000,
       "tag": "0097_invitation_batches",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796990000000,
+      "tag": "0098_sample_company",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0099_sample_invitation_guard",
+      "breakpoints": true
     }
   ]
 }

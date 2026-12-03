@@ -39,9 +39,19 @@ const sha256 = (b: Uint8Array | string) => createHash("sha256").update(b).digest
 const tenantTx = <T>(ctx: TenantContext, fn: (tx: Tx) => Promise<T>) => withTenant({ userId: ctx.userId, orgId: ctx.orgId }, fn);
 const tenantRead = <T>(ctx: TenantContext, fn: (tx: Tx) => Promise<T>) => withTenant({ userId: ctx.userId, orgId: ctx.orgId }, fn, { read: true });
 
-/** The module is on, and this member may read it (else: not found, whatever exists). */
-export function requireTrade(ctx: TenantContext, p: Permission = "read") {
-  if (!tradeFinanceEnabled()) throw new AccessDenied(404, "Not found.");
+/**
+ * v1/email-access: a sample company (data mode 'sample_company', read from the database) shows its fictional trade
+ * cases even when the deployment leaves CLEARLINE_TRADE_FINANCE off; every other organisation still needs the flag.
+ */
+export async function tradeOnFor(ctx: Pick<TenantContext, "userId" | "orgId">): Promise<boolean> {
+  if (tradeFinanceEnabled()) return true;
+  const [o] = await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => tx.select({ dataMode: t.organizations.dataMode }).from(t.organizations).where(eq(t.organizations.id, ctx.orgId)), { read: true });
+  return o?.dataMode === "sample_company";
+}
+
+/** The module is on (for this organisation), and this member may read it (else: not found, whatever exists). */
+export async function requireTrade(ctx: TenantContext, p: Permission = "read") {
+  if (!(await tradeOnFor(ctx))) throw new AccessDenied(404, "Not found.");
   if (!can(ctx.role, "read") || ctx.entityScope !== null) throw new AccessDenied(404, "Not found.");
   if (p !== "read" && !can(ctx.role, p)) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
 }
@@ -70,7 +80,7 @@ export const NewTradeCase = z.object({
 }).strict();
 
 export async function createTradeCase(ctx: TenantContext, input: z.input<typeof NewTradeCase>, idempotencyKey: string) {
-  requireTrade(ctx, "trade_prepare");
+  await requireTrade(ctx, "trade_prepare");
   const v = NewTradeCase.parse(input);
   const key = IdempotencyKey.parse(idempotencyKey);
   return tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "trade_case_create", ...v }, async () => {
@@ -86,7 +96,7 @@ export interface TradeCaseRow { id: string; reference: string; title: string; cr
   expiryDate: string | null; documents: number; openFindings: number; findings: number; paid: string | null; exporter: string | null; importer: string | null }
 
 export async function listTradeCases(ctx: TenantContext): Promise<TradeCaseRow[]> {
-  requireTrade(ctx);
+  await requireTrade(ctx);
   return tenantRead(ctx, async (tx) => {
     const cases = await tx.select().from(t.tradeCases).where(eq(t.tradeCases.orgId, ctx.orgId)).orderBy(desc(t.tradeCases.createdAt));
     const out: TradeCaseRow[] = [];
@@ -160,7 +170,7 @@ async function readCase(tx: Tx, ctx: TenantContext, c: typeof t.tradeCases.$infe
 export type TradeCaseDetail = Awaited<ReturnType<typeof readCase>> & { timeline: { at: string; who: string | null; action: string; summary: string }[] };
 
 export async function tradeCaseDetail(ctx: TenantContext, caseId: string): Promise<TradeCaseDetail> {
-  requireTrade(ctx);
+  await requireTrade(ctx);
   return tenantRead(ctx, async (tx) => {
     const c = await loadCase(tx, ctx, caseId);
     const d = await readCase(tx, ctx, c);
@@ -179,7 +189,7 @@ export const PartyInput = z.object({
 }).strict();
 
 export async function addTradeParty(ctx: TenantContext, caseId: string, input: z.input<typeof PartyInput>, idempotencyKey: string) {
-  requireTrade(ctx, "trade_prepare");
+  await requireTrade(ctx, "trade_prepare");
   const v = PartyInput.parse(input);
   const key = IdempotencyKey.parse(idempotencyKey);
   return tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "trade_party_add", caseId, ...v }, async () => {
@@ -221,7 +231,7 @@ async function insertTerms(tx: Tx, ctx: TenantContext, caseId: string, terms: Lc
 }
 
 export async function saveManualTerms(ctx: TenantContext, caseId: string, input: z.input<typeof ManualTerms>, idempotencyKey: string) {
-  requireTrade(ctx, "trade_prepare");
+  await requireTrade(ctx, "trade_prepare");
   const v = ManualTerms.parse(input);
   const key = IdempotencyKey.parse(idempotencyKey);
   let amountMinor: bigint;
@@ -292,7 +302,7 @@ export const DocumentUpload = z.object({ docType: z.enum(PRESENTED_TYPES as unkn
 
 export async function uploadTradeDocument(ctx: TenantContext, caseId: string, input: { docType: string; fields?: Record<string, string>; fileName: string; bytes: Uint8Array }, idempotencyKey: string,
   storage: UploadStorage = uploadStorage({ tenant: ctx })) {
-  requireTrade(ctx, "trade_prepare");
+  await requireTrade(ctx, "trade_prepare");
   const v = DocumentUpload.parse({ docType: input.docType, fields: input.fields ?? {} });
   const key = IdempotencyKey.parse(idempotencyKey);
   const mediaType = checkFile(input.bytes);
@@ -318,7 +328,7 @@ export async function uploadTradeDocument(ctx: TenantContext, caseId: string, in
 
 /** An MT700 text file: parsed (refused with every problem listed, nothing stored, when it cannot be read), then kept as the credit's document, its terms and parties. */
 export async function importMt700(ctx: TenantContext, caseId: string, input: { fileName: string; bytes: Uint8Array }, idempotencyKey: string, storage: UploadStorage = uploadStorage({ tenant: ctx })) {
-  requireTrade(ctx, "trade_prepare");
+  await requireTrade(ctx, "trade_prepare");
   const key = IdempotencyKey.parse(idempotencyKey);
   if (input.bytes.byteLength === 0) throw new RequestRefused(422, "FILE_EMPTY", "The file is empty.");
   const parsed = parseMt700(input.bytes);
@@ -342,7 +352,7 @@ export async function importMt700(ctx: TenantContext, caseId: string, input: { f
 
 /** One stored version's bytes, checked against its recorded hash before they are handed out. */
 export async function tradeDocumentFile(ctx: TenantContext, documentId: string, storage: UploadStorage = uploadStorage({ tenant: ctx })) {
-  requireTrade(ctx);
+  await requireTrade(ctx);
   const id = caseIdOf(documentId);
   return tenantTx(ctx, async (tx) => {
     const [d] = await tx.select().from(t.tradeDocuments).where(and(eq(t.tradeDocuments.orgId, ctx.orgId), eq(t.tradeDocuments.id, id)));
@@ -359,7 +369,7 @@ export async function tradeDocumentFile(ctx: TenantContext, documentId: string, 
 export const RunCheck = z.object({ presentationDate: isoDate.nullable().default(null) }).strict();
 
 export async function runTradeCrossCheck(ctx: TenantContext, caseId: string, input: z.input<typeof RunCheck>, idempotencyKey: string) {
-  requireTrade(ctx, "trade_prepare");
+  await requireTrade(ctx, "trade_prepare");
   const v = RunCheck.parse(input);
   const key = IdempotencyKey.parse(idempotencyKey);
   return tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "trade_cross_check", caseId, ...v }, async () => {
@@ -388,7 +398,7 @@ export async function runTradeCrossCheck(ctx: TenantContext, caseId: string, inp
 export const FindingDecision = z.object({ decision: z.enum(["accept", "reject"]), reason: z.string().trim().min(3).max(1000) }).strict();
 
 export async function decideTradeFinding(ctx: TenantContext, findingId: string, input: z.input<typeof FindingDecision>, idempotencyKey: string) {
-  requireTrade(ctx, "trade_examine");
+  await requireTrade(ctx, "trade_examine");
   const v = FindingDecision.parse(input);
   const key = IdempotencyKey.parse(idempotencyKey);
   const id = caseIdOf(findingId);
@@ -416,7 +426,7 @@ export const PaymentLink = z.discriminatedUnion("kind", [
 ]);
 
 export async function linkTradePayment(ctx: TenantContext, caseId: string, input: z.input<typeof PaymentLink>, idempotencyKey: string) {
-  requireTrade(ctx, "trade_prepare");
+  await requireTrade(ctx, "trade_prepare");
   const v = PaymentLink.parse(input);
   const key = IdempotencyKey.parse(idempotencyKey);
   return tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "trade_payment_link", caseId, ...v }, async () => {

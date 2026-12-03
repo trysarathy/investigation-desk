@@ -31,6 +31,8 @@ export const GLOBAL_TABLES: Record<string, string> = {
   ops_worker_heartbeats: "one row per job worker process (worker id, start, last seen, passes): no organisation, member or data (e4)",
   // v1/email-access part C (0097)
   org_invitation_batches: "a multi-organisation invitation's token hash, creator (a platform operator) and expiry: no organisation, email or data (the person and each organisation are on org_invitations)",
+  // v1/email-access part B
+  sample_companies: "one row per platform-operator-created SAMPLE company (fictional data only, drizzle/0098); a merchant's own organisation never has one",
 };
 
 export const MARKER = "Zephyrine";

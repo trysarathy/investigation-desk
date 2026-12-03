@@ -80,3 +80,9 @@ memberships: each organisation's row is an ordinary pending invitation.
   `src/components/merchant/SampleNote.tsx`.
 - Tests: `tests/control/invitation-batches.test.ts`, `tests/email-access/orgs-switch.test.ts`,
   `tests/e2e-merchant/org-switch.spec.ts` (and the screen check's sample-company state).
+
+## Invitations and a reset sample company (drizzle/0099)
+When the platform operator resets the sample company, the old one is retired. From then on it is left out of the
+"Invite a person" list, no new invitation to it can be written, and any invitation to it that was still waiting is
+revoked (audited in the old company). People who had already accepted are moved to the new sample company with the
+same role. Anyone whose invitation was revoked this way is simply invited again.

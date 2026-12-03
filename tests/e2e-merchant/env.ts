@@ -46,6 +46,8 @@ export function merchantServerEnv(): Record<string, string> {
     // v1/email-access: the design gate shows the sign-in page with "Email me a sign-in code" on (local outbox; Google
     // stays off here because "Sign in with Google" would also match the suites' "Sign in" button)
     ...(process.env.CLEARLINE_SCREENS === "1" ? { CLEARLINE_EMAIL_SENDER: "outbox" } : {}),
+    // v1/email-access part B: the platform console and its sample company, when the suite runs with CLEARLINE_SAMPLE_COMPANY=1
+    ...(process.env.CLEARLINE_SAMPLE_COMPANY === "1" ? { CLEARLINE_PLATFORM_CONSOLE: "1" } : {}),
     // v1 #165: a production server refuses to start without it
     CLEARLINE_DEPLOY_ENV: testDeployEnv(),
   };

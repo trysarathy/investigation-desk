@@ -60,7 +60,7 @@ export default async function AccountingPage({ searchParams }: { searchParams: P
 
       <section className={s.section} aria-labelledby="preview">
         <h2 className={s.h2} id="preview">Journal preview ({js.length})</h2>
-        <p className={s.row}><Chip tone={shell.dataMode === "sample" ? "amber" : "info"}>{shell.label}</Chip><span className={s.small}>{shell.dataMode === "demo" ? "Proposed from the reconciled demo data (fictional); nothing is posted to a ledger." : shell.dataMode === "live" ? "Proposed from your reconciled data; nothing is posted to a ledger." : "Fictional entries from the illustrative cases."}</span></p>
+        <p className={s.row}><Chip tone={shell.dataMode === "sample" ? "amber" : "info"}>{shell.label}</Chip><span className={s.small}>{shell.dataMode === "demo" ? "Proposed from the reconciled demo data (fictional); nothing is posted to a ledger." : shell.dataMode === "live" ? "Proposed from your reconciled data; nothing is posted to a ledger." : shell.dataMode === "sample_company" ? "Proposed from the sample company's reconciled data (fictional); nothing is posted to a ledger." : "Fictional entries from the illustrative cases."}</span></p>
         {pages > 1 ? <p className={s.small} data-testid="journal-range">Showing entries {first + 1}–{Math.min(first + PER, js.length)} of {js.length}.</p> : null}
         {js.length === 0 ? <Empty>No journal proposals for {entity.id} in {month}. Run reconciliation from the daily report first.</Empty> : shown.map((j, i) => {
           const ev = j.evidence as Ev;

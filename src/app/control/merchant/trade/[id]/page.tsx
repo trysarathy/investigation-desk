@@ -9,7 +9,7 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import tr from "@/components/trade/trade.module.css";
 import { FlashMessage } from "@/components/control/forms";
-import { Chip, Empty } from "@/components/merchant/ui";
+import { Chip, DataChip, Empty } from "@/components/merchant/ui";
 import { CopyButton } from "@/components/ui";
 import { CrossCheckForm, DecisionForm, DocumentForm, ManualTermsForm, Mt700Form, PartyForm, PaymentLinkForm } from "@/components/trade/forms";
 import { displayTradeAmount } from "@/lib/trade/money";
@@ -24,7 +24,7 @@ const when = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 const SEVERITY: Record<string, "warn" | "amber" | "plain"> = { high: "warn", medium: "amber", low: "plain" };
 
 export default async function TradeCasePage({ params }: { params: Promise<{ id: string }> }) {
-  const { ctx } = await tradeMember();
+  const { ctx, shell } = await tradeMember();
   const d = await orNotFound(tradeCaseDetail(ctx, decodeURIComponent((await params).id)));
   const prepare = can(ctx.role, "trade_prepare");
   const examine = can(ctx.role, "trade_examine");
@@ -39,6 +39,7 @@ export default async function TradeCasePage({ params }: { params: Promise<{ id: 
     <>
       <p className={s.small}><a href="/control/merchant/trade">← All trade cases</a></p>
       <h1 className={s.title}>Trade case {d.case.reference}</h1>
+      {shell.dataMode === "sample_company" ? <p className={s.row} data-testid="trade-sample-label"><DataChip label={shell.label} /><span className={s.small}>A fictional trade case of the sample company.</span></p> : null}
       <p className={s.lede}>{d.case.title} · opened by {d.case.createdBy} on {d.case.createdAt.slice(0, 10)}</p>
       <p className={m.badges} data-testid="trade-summary">
         <Chip tone={d.run === null ? "plain" : open ? "amber" : "ok"} wrap>{d.run === null ? "Not cross-checked yet" : `${open} possible discrepanc${open === 1 ? "y" : "ies"} to examine of ${d.findings.length}`}</Chip>{" "}
