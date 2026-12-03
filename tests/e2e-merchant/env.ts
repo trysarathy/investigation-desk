@@ -11,6 +11,9 @@ export const MERCHANT_E2E = {
   origin: `http://127.0.0.1:${PORT}`,
   ownerUrl: process.env.CLEARLINE_MERCHANT_E2E_OWNER_URL ?? "postgres://clearline_owner:devowner_pw@127.0.0.1:54329/clearline_e2e_rc6u",
   runtimeUrl: process.env.CLEARLINE_MERCHANT_E2E_RUNTIME_URL ?? "postgres://clearline_runtime:devruntime_pw@127.0.0.1:54329/clearline_e2e_rc6u",
+  /** v1/email-access part C: the provisioning login (invitation acceptance), on the same database as the runtime URL. */
+  provisioningUrl: process.env.CLEARLINE_MERCHANT_E2E_PROVISIONING_URL
+    ?? (process.env.CLEARLINE_MERCHANT_E2E_RUNTIME_URL ?? "postgres://clearline_runtime:devruntime_pw@127.0.0.1:54329/clearline_e2e_rc6u").replace(/\/\/clearline_runtime:[^@]*@/, "//clearline_provisioning:devprov_pw@"),
   /** Test-only Better Auth secret (40 characters). Never use it outside this suite. */
   authSecret: "test-only-e2e-secret-not-for-deploy-0001",
   password: process.env.CLEARLINE_E2E_PASSWORD ?? "fictional-e2e-pass-01",
@@ -28,6 +31,7 @@ export function merchantServerEnv(): Record<string, string> {
   return {
     CLEARLINE_CONTROL_PILOT: "1",
     DATABASE_URL: MERCHANT_E2E.runtimeUrl,
+    DATABASE_PROVISIONING_URL: MERCHANT_E2E.provisioningUrl,
     BETTER_AUTH_SECRET: MERCHANT_E2E.authSecret,
     CLEARLINE_ORIGIN: MERCHANT_E2E.origin,
     NEXT_TELEMETRY_DISABLED: "1",
