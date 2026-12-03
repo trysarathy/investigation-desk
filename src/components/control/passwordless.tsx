@@ -41,7 +41,7 @@ export function PasswordlessSignIn({ google, emailCode, googleError }: { google:
 
   if (!google && !emailCode) return null;
   return (
-    <section className={p.methods} aria-label="Sign in without a password" data-testid="passwordless">
+    <section className={p.methods} data-testid="passwordless">
       {error ? <p role="alert" className={`${s.result} ${s.resultError}`} data-testid="passwordless-error">{error}</p> : null}
       {google ? (
         <button type="button" className={`${s.button} ${s.buttonSecondary} ${p.wide}`} onClick={withGoogle} disabled={busy} aria-disabled={busy} data-testid="google-sign-in">
@@ -88,7 +88,7 @@ function EmailCodeForm({ onCancel }: { onCancel: () => void }) {
   }
 
   if (!step) return (
-    <form method="post" className={s.form} autoComplete="off" onSubmit={send} aria-label="Email me a sign-in code" data-testid="email-code-request">
+    <form method="post" className={s.form} autoComplete="off" onSubmit={send} aria-label="Ask for a sign-in code" data-testid="email-code-request">
       <div className={s.field}>
         <label className={s.label} htmlFor="code-address">E-mail address</label>
         <input className={s.input} id="code-address" name="address" type="email" autoComplete="username" required maxLength={254} />
