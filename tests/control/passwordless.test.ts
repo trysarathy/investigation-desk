@@ -398,7 +398,7 @@ describe("MFA stays mandatory after a passwordless sign-in", () => {
     expect(stale.status).toBe(403);
     expect(await errorCode(stale)).toBe("REAUTHENTICATION_REQUIRED");
     await ownerDb().execute(sql`update sessions set created_at = now() where user_id = ${u.id}`);
-    const fresh = await auth("/two-factor/enable", { password: "ignored-for-passwordless" }, { cookie });
+    const fresh = await auth("/two-factor/enable", { password: "ignored" }, { cookie });
     expect(fresh.status, await fresh.clone().text()).toBe(200);
     const uri = ((await fresh.json()) as { totpURI: string }).totpURI;
     const secret = new URL(uri).searchParams.get("secret")!;

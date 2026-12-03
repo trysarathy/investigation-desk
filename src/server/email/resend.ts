@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { safeFetcher } from "@/lib/net/safe-fetch";
 import { validMessage, type EmailMessage, type EmailSender } from "./sender";
 
 /**
@@ -38,7 +39,8 @@ export function resendSender(o: ResendOptions): EmailSender {
   if (!key) throw new Error("clearline-email: RESEND_API_KEY is empty");
   const from = (o.from ?? DEFAULT_EMAIL_FROM).trim();
   if (!FROM_RE.test(from)) throw new Error("clearline-email: CLEARLINE_EMAIL_FROM is not a valid sender (\"Name <address>\" or an address)");
-  const doFetch = o.fetch ?? fetch;
+  // the SSRF-safe client (src/lib/net/safe-fetch.ts): exactly api.resend.com over https, no redirects
+  const doFetch = o.fetch ?? safeFetcher({ name: "resend", hosts: ["api.resend.com"] });
   const timeoutMs = o.timeoutMs ?? 8_000;
   return {
     async send(m) {
