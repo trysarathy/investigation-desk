@@ -3,12 +3,14 @@ import type { Tx } from "../db/client";
 import type { ProvTx } from "../db/provisioning";
 import { disabledSender, type EmailSender } from "./sender";
 import { outboxSender, outboxSenderIn, outboxSenderInProvisioning } from "./outbox";
+import { resendFromEnv } from "./resend";
 
 export type { EmailMessage, EmailSender } from "./sender";
 
 /**
- * The one e-mail sender. CLEARLINE_EMAIL_SENDER=outbox selects the local `email_outbox` table; nothing else is wired
- * (no paid or external service is called from this build). Unconfigured:
+ * The one e-mail sender. CLEARLINE_EMAIL_SENDER=outbox selects the local `email_outbox` table (it wins, so local runs
+ * and tests never send); otherwise RESEND_API_KEY selects Resend (./resend.ts, v1/email-access), which sends from
+ * CLEARLINE_EMAIL_FROM. Unconfigured:
  *   - by default messages are dropped with a warning (password reset and e-mail verification answer the same either
  *     way, so a caller learns nothing);
  *   - with `required: true` the sender refuses (EmailNotConfigured), so an invitation is never created that nobody
@@ -29,6 +31,10 @@ export function setEmailSenderForTests(s: EmailSender | undefined) { override = 
 export function emailSender(opts: { required?: boolean; tx?: Pick<Tx, "insert">; prov?: ProvTx } = {}): EmailSender {
   if (override) return override;
   if (process.env.CLEARLINE_EMAIL_SENDER === "outbox") return opts.prov ? outboxSenderInProvisioning(opts.prov) : opts.tx ? outboxSenderIn(opts.tx) : outboxSender;
+  // Resend is not transactional: inside a transaction the email is sent before the commit, and a refusal throws, so
+  // the invitation rolls back with it (an invitation is never created that nobody was told about).
+  const resend = resendFromEnv();
+  if (resend) return resend;
   if (opts.required) throw new EmailNotConfigured();
   return disabledSender;
 }
@@ -36,6 +42,6 @@ export function emailSender(opts: { required?: boolean; tx?: Pick<Tx, "insert">;
 /** The sender for an invitation, or null when none is configured (the invitation is then delivered as a copyable link). */
 export function invitationSender(opts: { tx?: Pick<Tx, "insert">; prov?: ProvTx } = {}): EmailSender | null {
   if (override) return override;
-  if (process.env.CLEARLINE_EMAIL_SENDER === "outbox") return emailSender({ ...opts, required: true });
+  if (process.env.CLEARLINE_EMAIL_SENDER === "outbox" || resendFromEnv()) return emailSender({ ...opts, required: true });
   return null;
 }

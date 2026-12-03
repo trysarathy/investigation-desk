@@ -25,21 +25,31 @@ export interface FieldDef {
   pattern?: string;
 }
 
-type IssuedLink = { link: string; expiresAt: string };
-const issuedLink = (d: Record<string, unknown> | null): IssuedLink | null =>
-  d?.delivery === "link" && typeof d.link === "string" && typeof d.expiresAt === "string" ? { link: d.link, expiresAt: d.expiresAt } : null;
+type IssuedLink = { link: string; expiresAt: string; emailedTo?: string };
+/** v1/email-access: an emailed invitation also returns its link once (delivery "email"); without a sender, only the link. */
+const issuedLink = (d: Record<string, unknown> | null, to?: string): IssuedLink | null =>
+  (d?.delivery === "link" || d?.delivery === "email") && typeof d.link === "string" && typeof d.expiresAt === "string"
+    ? { link: d.link, expiresAt: d.expiresAt, ...(d.delivery === "email" ? { emailedTo: to ?? "the invitee" } : {}) } : null;
 
 /**
- * A one-time invitation link the server returned because no email provider is configured. It is shown ONCE, here, in
- * memory only (never in the flash storage, the address bar or a log): the server keeps only its SHA-256. "Done" reloads.
+ * A one-time invitation link the server returned (with no email provider it is the only delivery; with one, the
+ * invitation was emailed too). It is shown ONCE, here, in memory only (never in the flash storage, the address bar or
+ * a log): the server keeps only its SHA-256. "Done" reloads.
  */
-export function OneTimeLink({ issued, onDone }: { issued: IssuedLink; onDone: () => void }) {
+export function OneTimeLink({ issued, onDone, sent }: { issued: IssuedLink; onDone: () => void; sent?: string }) {
   const id = useId();
   const [copied, setCopied] = useState<"idle" | "ok" | "failed">("idle");
   const expires = `${issued.expiresAt.slice(0, 16).replace("T", " ")} UTC`;
   return (
     <div role="status" className={x.linkPanel} data-testid="one-time-link">
-      <p><strong>Invitation created. Copy this link now: it is shown only once.</strong> Send it to the person yourself (no email was sent). It works once and expires on <span className={x.mono}>{expires}</span>.</p>
+      {issued.emailedTo ? (
+        <>
+          {sent ? <p>{sent}</p> : null}
+          <p data-testid="invitation-emailed"><strong>Emailed to <span className={x.mono}>{issued.emailedTo}</span>. You can also copy the link: it is shown only once.</strong> It works once and expires on <span className={x.mono}>{expires}</span>.</p>
+        </>
+      ) : (
+        <p><strong>Invitation created. Copy this link now: it is shown only once.</strong> Send it to the person yourself (no email was sent). It works once and expires on <span className={x.mono}>{expires}</span>.</p>
+      )}
       <label className={s.label} htmlFor={`${id}-link`}>One-time invitation link</label>
       <input className={`${s.input} ${x.mono}`} id={`${id}-link`} type="text" readOnly value={issued.link} onFocus={(e) => e.currentTarget.select()} data-testid="one-time-link-value" />
       <p className={s.row}>
@@ -64,7 +74,7 @@ export function JsonForm({ flashKey, url, fields, submit, success, extra, varian
   const x = useMutation(flashKey);
   const id = useId();
   const [issued, setIssued] = useState<IssuedLink | null>(null);
-  if (issued) return <OneTimeLink issued={issued} onDone={() => { setIssued(null); window.location.reload(); }} />;
+  if (issued) return <OneTimeLink issued={issued} sent={success} onDone={() => { setIssued(null); window.location.reload(); }} />;
   return (
     <form method="post" className={s.form} autoComplete="off" onSubmit={(ev) => {
       ev.preventDefault();
@@ -74,7 +84,7 @@ export function JsonForm({ flashKey, url, fields, submit, success, extra, varian
         const v = String(f.get(d.name) ?? "").trim();
         if (v !== "" || d.required) body[d.name] = v;
       }
-      void x.run("POST", url, body, () => success, (d) => { const l = issuedLink(d); if (l) setIssued(l); return !!l; });
+      void x.run("POST", url, body, () => success, (d) => { const l = issuedLink(d, body.email ?? body.adminEmail); if (l) setIssued(l); return !!l; });
     }}>
       {fields.map((d) => {
         const fid = `${id}-${d.name}`;

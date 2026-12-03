@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, ne } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { auth, type SessionInfo } from "./auth";
 import { freshlyAuthenticated } from "./auth-constants";
@@ -54,6 +54,8 @@ export async function revokeMyOtherSessions(s: SessionInfo): Promise<number> {
 export interface SecurityStatus {
   email: string; emailVerified: boolean;
   mfaEnrolled: boolean; mfaVerifiedThisSession: boolean; fresh: boolean;
+  /** v1/email-access: false for a person who only ever signed in with Google or an e-mail code (no password to ask for). */
+  hasPassword: boolean;
   /** Organisations where this user must have MFA (by role, or the organisation requires it for everyone). */
   requiredIn: { slug: string; name: string; reason: "role" | "organisation" }[];
   passkeys: { id: string; name: string; createdAt: Date; lastUsedAt: Date | null }[];
@@ -73,9 +75,10 @@ export async function requiredIn(s: SessionInfo): Promise<SecurityStatus["requir
 export async function securityStatus(s: SessionInfo): Promise<SecurityStatus> {
   const [u] = await database().select({ email: t.users.email, verified: t.users.emailVerified }).from(t.users).where(eq(t.users.id, s.principal.userId));
   const pk = await database().select({ id: t.passkeys.id, name: t.passkeys.name, createdAt: t.passkeys.createdAt, lastUsedAt: t.passkeys.lastUsedAt }).from(t.passkeys).where(eq(t.passkeys.userId, s.principal.userId)).orderBy(t.passkeys.createdAt);
+  const cred = await database().select({ id: t.accounts.id }).from(t.accounts).where(and(eq(t.accounts.userId, s.principal.userId), eq(t.accounts.providerId, "credential"), isNotNull(t.accounts.password))).limit(1);
   return {
     email: u?.email ?? s.principal.email, emailVerified: !!u?.verified,
-    mfaEnrolled: s.mfaEnrolled, mfaVerifiedThisSession: !!s.mfaVerifiedAt, fresh: freshlyAuthenticated(s),
+    mfaEnrolled: s.mfaEnrolled, mfaVerifiedThisSession: !!s.mfaVerifiedAt, fresh: freshlyAuthenticated(s), hasPassword: cred.length > 0,
     requiredIn: await requiredIn(s), passkeys: pk,
   };
 }
