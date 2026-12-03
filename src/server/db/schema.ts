@@ -446,3 +446,4 @@ export * from "./crypto-schema";
 export * from "./trade-schema";
 export * from "./evidence-schema";
 export * from "./integrity-schema";
+export * from "./sample-schema";

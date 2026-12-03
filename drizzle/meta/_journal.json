@@ -554,6 +554,13 @@
       "when": 1796960000000,
       "tag": "0095_sample_company_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796990000000,
+      "tag": "0098_sample_company",
+      "breakpoints": true
     }
   ]
 }
