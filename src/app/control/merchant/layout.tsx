@@ -10,6 +10,7 @@ import { CommandPalette, LiveRefresh, ShortcutSheet, ThemeToggle } from "@/compo
 import { NavPendingFrame } from "@/components/ui/NavPending";
 import { DataChip } from "@/components/merchant/ui";
 import { DemoBar } from "@/components/merchant/DemoBar";
+import { HeaderOrgSwitcher } from "@/components/control/HeaderOrgSwitcher";
 import m from "@/components/merchant/merchant.module.css";
 
 /**
@@ -37,6 +38,7 @@ export default async function MerchantLayout({ children }: { children: ReactNode
             </div>
           </div>
           <div className={m.brandTools}>
+            <HeaderOrgSwitcher who={ctx} currentSlug={ctx.orgSlug} />
             {shell.kind === "merchant" ? <CommandPalette pages={nav} actions={merchantActionsFor(ctx, nav)} searchUrl="/api/control/merchant/search" buttonClassName={m.brandButton} /> : <CommandPalette pages={nav} buttonClassName={m.brandButton} />}
             <LiveRefresh />
             <ThemeToggle className={m.brandIcon} />
