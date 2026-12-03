@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectNoAxeViolations, settled, signIn, signOut } from "./helpers";
 import { MERCHANT_E2E } from "./env";
 import { MERCHANT_PAGES, reconciledDemo } from "./setup";
+import { twoOrgPerson } from "./org-switch-setup";
 
 /*
  * design-fluid quality gate (runs only with CLEARLINE_SCREENS=1): every merchant workspace screen, in the light and the
@@ -62,6 +63,12 @@ for (const theme of ["light", "dark"] as const) {
     }
     await signIn(page, "admin@straits-demo.example", info);
     for (const p of ADMIN_PAGES) await check(page, theme, p, failures);
+    await signOut(page);
+    // v1/email-access part C: the header's organisation switcher and the sample company's landing note
+    await twoOrgPerson("screens-two-orgs@org-switch.example");
+    await page.context().clearCookies({ name: "clearline_org" });
+    await signIn(page, "screens-two-orgs@org-switch.example", info);
+    await check(page, theme, "/control/merchant", failures, "sample-company-switcher");
     await signOut(page);
     info.attachments.push({ name: `failures-${theme}`, contentType: "text/plain", body: Buffer.from(failures.join("\n") || "none") });
     expect(failures, failures.join("\n")).toEqual([]);
