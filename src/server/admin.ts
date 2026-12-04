@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { emptyWorkspace, type Workspace } from "@/lib/clearline";
 import { pilotSeedWorkspace } from "./seed";
+import type { SampleWorkspaceOptions } from "@/lib/clearline/sample";
 import type { Db, Tx } from "./db/client";
 import * as t from "./db/schema";
 import { saveWorkspaceDiff } from "./engine-store";
@@ -20,10 +21,11 @@ import type { DataMode } from "@/lib/clearline/data-mode";
  * merchant's own uploads, labelled "Your data". A live organisation is never seeded with sample data. "demo" (demo
  * build, `npm run demo` only): empty here too, then filled with the fictional demo world by src/server/demo-seed.ts.
  */
-export async function createOrganization(db: Db, input: { slug: string; name: string; seed: "sample" | "empty"; dataMode?: DataMode }): Promise<string> {
+/** `sampleOptions` (test worlds only, the Control test harness): passed to the sample seed; the admin CLI never sets it. */
+export async function createOrganization(db: Db, input: { slug: string; name: string; seed: "sample" | "empty"; dataMode?: DataMode; sampleOptions?: SampleWorkspaceOptions }): Promise<string> {
   const dataMode = input.dataMode ?? "sample";
   if ((dataMode === "live" || dataMode === "demo") && input.seed !== "empty") throw new Error(`a ${dataMode} organisation starts empty`);
-  const ws: Workspace = input.seed === "sample" ? pilotSeedWorkspace() : emptyWorkspace();
+  const ws: Workspace = input.seed === "sample" ? pilotSeedWorkspace(input.sampleOptions) : emptyWorkspace();
   return db.transaction(async (tx) => {
     const [org] = await tx.insert(t.organizations).values({ slug: input.slug, name: input.name, timezone: ws.organization.timezone, fictional: dataMode !== "live", dataMode }).returning({ id: t.organizations.id });
     await saveWorkspaceDiff(tx, org.id, null, ws, { provenance: "seed_fictional", actorUserId: null, seedActors: ws.actors });

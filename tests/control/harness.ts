@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "../../src/server/db/schema";
 import type { Db } from "../../src/server/db/client";
+import { TEST_WORLD_SEED } from "./test-world";
 
 process.env.DATABASE_URL = process.env.CLEARLINE_TEST_RUNTIME_URL;
 process.env.BETTER_AUTH_SECRET ??= "test-only-secret-not-for-deployment-0123456789";
@@ -43,8 +44,9 @@ export async function resetAndSeed() {
   const db = ownerDb();
   await resetBlank();
   const { createOrganization, createUser, grantMembership } = await import("../../src/server/admin");
-  await createOrganization(db, { slug: "lumen-demo", name: "Lumen (fictional)", seed: "sample" });
-  await createOrganization(db, { slug: "harbour-demo", name: "Harbour (fictional)", seed: "sample" });
+  // the sample with the test world's accounting period (tests/control/test-world.ts): green on any day
+  await createOrganization(db, { slug: "lumen-demo", name: "Lumen (fictional)", seed: "sample", sampleOptions: TEST_WORLD_SEED });
+  await createOrganization(db, { slug: "harbour-demo", name: "Harbour (fictional)", seed: "sample", sampleOptions: TEST_WORLD_SEED });
   const users = [
     ["ops@lumen.example", "lumen-demo", "payment_ops"], ["approver@lumen.example", "lumen-demo", "approver"],
     ["approver2@lumen.example", "lumen-demo", "approver"], ["finance@lumen.example", "lumen-demo", "finance"],

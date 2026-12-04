@@ -2,6 +2,7 @@ import {
   applyAction, sampleWorkspace, sandboxWebhookSecret, signSandboxWebhook,
   type Workspace, type WorkspaceAction,
 } from "@/lib/clearline";
+import type { SampleWorkspaceOptions } from "@/lib/clearline/sample";
 
 /**
  * FICTIONAL pilot seed. The engine's sample workspace plus the mandatory Redwood Supplies acceptance case, built
@@ -14,8 +15,9 @@ import {
  */
 export const REDWOOD_REFERENCE = "INV-2026-188";
 
-export function pilotSeedWorkspace(): Workspace {
-  let ws = sampleWorkspace();
+/** `opts`: test worlds only (see SampleWorkspaceOptions); every production caller passes nothing. */
+export function pilotSeedWorkspace(opts: SampleWorkspaceOptions = {}): Workspace {
+  let ws = sampleWorkspace(opts);
   let t = Date.parse(ws.asOf);
   const run = (actorId: string, action: WorkspaceAction) => {
     t += 3 * 60_000;
