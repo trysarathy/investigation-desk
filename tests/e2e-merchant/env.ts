@@ -50,6 +50,8 @@ export function merchantServerEnv(): Record<string, string> {
     ...(process.env.CLEARLINE_SAMPLE_COMPANY === "1" ? { CLEARLINE_PLATFORM_CONSOLE: "1" } : {}),
     // v1/self-serve part A: "Create your account", when the suite runs with CLEARLINE_SELF_SIGNUP=1 (codes via the outbox)
     ...(process.env.CLEARLINE_SELF_SIGNUP === "1" ? { CLEARLINE_SELF_SIGNUP: "1", CLEARLINE_EMAIL_SENDER: "outbox" } : {}),
+    // v1/self-serve part B: the Settings meters and the console's Sign-ups section in the design gate (CLEARLINE_SELF_SERVE_SCREENS=1)
+    ...(process.env.CLEARLINE_SELF_SERVE_SCREENS === "1" ? { CLEARLINE_PLATFORM_CONSOLE: "1" } : {}),
     // v1 #165: a production server refuses to start without it
     CLEARLINE_DEPLOY_ENV: testDeployEnv(),
   };

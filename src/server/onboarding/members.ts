@@ -8,6 +8,7 @@ import { RequestRefused } from "../errors";
 import { AccessDenied, requireUnscoped, type TenantContext } from "../tenant";
 import { Email, invitationEmail, inviteAndDeliver } from "./invitations";
 import { MEMBER_ROLES } from "./wizard";
+import { assertMemberRoom } from "../self-serve/workspace";
 
 /**
  * Overnight (invite links): the merchant Admin's members page (/control/merchant/admin), after setup as well as during
@@ -47,6 +48,8 @@ export const MemberInviteInput = z.object({ email: Email, role: z.enum(MEMBER_RO
 export async function inviteMemberByLink(ctx: TenantContext, input: z.input<typeof MemberInviteInput>) {
   requireMemberAdmin(ctx);
   const v = MemberInviteInput.parse(input);
+  // v1/self-serve: a self-serve workspace's member limit (members + pending invitations; drizzle/0102 checks it again)
+  await assertMemberRoom(ctx);
   return prov(ctx, async (tx) => inviteAndDeliver(
     async (tk) => ({ invitationId: String((await tx.call("prov_member_invite", [v.email, v.role, tk.sha256, tk.expiresAt]))[0].prov_member_invite), role: v.role, roleLabel: ROLE_LABELS[v.role] }),
     (tk) => invitationEmail({ to: v.email, orgName: ctx.orgName, role: v.role, token: tk.token, expiresAt: tk.expiresAt }),

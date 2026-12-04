@@ -17,6 +17,8 @@ import { ORG_COOKIE } from "@/server/control-http";
 import { PlatformInvitePerson } from "@/components/onboarding/PlatformInvitePerson";
 import { sampleCompanies } from "@/server/sample-company/platform";
 import { SampleCompanySection } from "@/components/platform/SampleCompanySection";
+import { SignupsSection } from "@/components/platform/SignupsSection";
+import { selfServeDaily, selfSignupEnabled, signupsSectionShown } from "@/server/self-serve/platform";
 
 export const metadata: Metadata = { title: "Platform console" };
 
@@ -30,6 +32,12 @@ export default async function PlatformPage() {
   if (!p) redirect("/control/sign-in");
   let orgs: PlatformOrg[];
   try { orgs = await platformOrgs(p); } catch (e) { if (e instanceof AccessDenied) notFound(); throw e; }
+  // v1/self-serve part B: the Sign-ups section (only with self sign-up on or any self-serve organisation); a deleted
+  // self-serve organisation leaves the console's other lists
+  const signups = await signupsSectionShown(p);
+  const daily = signups.shown ? await selfServeDaily(p, 30) : [];
+  const deleted = new Set(signups.orgs.filter((o) => o.deletedAt).map((o) => o.orgId));
+  if (deleted.size) orgs = orgs.filter((o) => !deleted.has(o.id));
   // v1/email-access part B: sample companies have their own section (the live list stays live-only)
   const samples = (await sampleCompanies(p)).map((c) => ({ orgId: c.orgId, name: c.name, slug: c.slug, createdAt: c.createdAt, unitsDone: c.unitsDone, unitsTotal: c.unitsTotal,
     progress: c.progress, finished: c.finishedAt !== null, retired: c.retiredAt !== null, replaces: c.replaces, realMembers: c.realMembers }));
@@ -92,7 +100,7 @@ export default async function PlatformPage() {
           ) : null}
         </div>
 
-        <PlatformInvitePerson who={p} />
+        <PlatformInvitePerson who={p} exclude={[...deleted]} />
 
         <section className={x.section} aria-labelledby="orgs-h">
           <div className={x.sectionHead}>
@@ -103,6 +111,8 @@ export default async function PlatformPage() {
         </section>
 
         <SampleCompanySection companies={samples} />
+
+        {signups.shown ? <SignupsSection rows={signups.orgs} daily={daily} signupOn={selfSignupEnabled()} /> : null}
       </main>
     </>
   );

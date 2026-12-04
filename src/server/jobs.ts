@@ -60,7 +60,8 @@ interface DueSchedule {
 export async function enqueueDue(db: Conn, now: Date, ruleSetVersion = RULE_SET_VERSION): Promise<ScheduleResult> {
   // Every enabled schedule with its entity's offset, the last run that did not fail and the current policy revision
   // (the same reads as runState, through the jobs login's one function).
-  const due = (await db.execute(sql`select * from jobs_due_schedules()`)).rows as unknown as DueSchedule[];
+  // v1/self-serve: a suspended or deleted self-serve organisation is not scheduled (drizzle/0102; any other: unchanged)
+  const due = (await db.execute(sql`select d.* from jobs_due_schedules() d where not self_serve_org_paused(d.org_id)`)).rows as unknown as DueSchedule[];
   const out: ScheduleResult = { daily: 0, ruleChange: 0 };
   for (const s of due) {
     const base = { orgId: s.org_id, entityId: s.entity_id, runAs: s.run_as, runAfter: now };

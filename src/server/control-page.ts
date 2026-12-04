@@ -7,6 +7,7 @@ import { assertMfaGate, MfaRequired } from "./mfa-gate";
 import { ORG_COOKIE } from "./control-http";
 import { rememberSession } from "./session-proof";
 import { AccessDenied, resolveTenant, type TenantContext } from "./tenant";
+import { noteActivity } from "./self-serve/workspace";
 
 /**
  * The tenant context for a /control page, once per request. No session → redirect to sign-in. The `clearline_org`
@@ -35,6 +36,8 @@ export const pageContext = cache(async (): Promise<TenantContext> => {
     throw e;
   }
   rememberSession(ctx, s);
+  // v1/self-serve: a member's use of a self-serve workspace keeps it (last activity, at most hourly; nothing for others)
+  await noteActivity(ctx);
   return ctx;
 });
 

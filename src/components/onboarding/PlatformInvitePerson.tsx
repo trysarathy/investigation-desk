@@ -8,8 +8,9 @@ import { InvitePersonForm } from "./InvitePersonForm";
  * v1/email-access part C: the platform console's "Invite a person" section (its own component, so the console's
  * other sections stay separate). Live organisations and sample companies, sample companies first.
  */
-export async function PlatformInvitePerson({ who }: { who: Principal }) {
-  const targets = await inviteTargets(who);
+export async function PlatformInvitePerson({ who, exclude = [] }: { who: Principal; exclude?: string[] }) {
+  // v1/self-serve part B: a deleted self-serve organisation is never offered (the database refuses it anyway)
+  const targets = (await inviteTargets(who)).filter((t) => !exclude.includes(t.id));
   return (
     <section className={x.section} aria-labelledby="invite-person-h" data-testid="invite-person">
       <div className={x.sectionHead}><h2 id="invite-person-h">Invite a person</h2></div>
