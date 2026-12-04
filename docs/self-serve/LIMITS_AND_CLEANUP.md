@@ -77,7 +77,7 @@ Colour is never the only signal. The "near" bar is also striped. Members read th
 
 A platform operator can suspend a self-serve workspace (`suspended_at`).
 
-- **Sign-in and reads still work.** Members can sign in, browse and download their data. Every page shows "This workspace
+- **Sign-in and reads still work.** Members can sign in, browse and download what is there (a download that records something new, such as an accounting export file, is a write and is refused). Every page shows "This workspace
   is suspended" with the reason to contact Clearline.
 - **Writes are refused.** A statement trigger on every table with an `org_id` column refuses INSERT, UPDATE and DELETE
   while the transaction's organisation (`app.org_id`) is suspended. That covers 95 tables at 0102.

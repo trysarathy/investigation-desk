@@ -78,6 +78,9 @@ async function selfServe(page: Page, theme: string, failures: string[]) {
   await ownerQuery("insert into platform_operators (user_id) select id from users where email = 'admin@straits-demo.example' on conflict do nothing");
   await ownerQuery(`insert into self_serve_orgs (org_id, owner_user_id, country, base_currency, last_active_at, inactivity_warned_at)
     select o.id, u.id, 'SG', 'SGD', now() - interval '31 days', now() from organizations o, users u where o.slug = 'straits-demo-sg' and u.email = 'admin@straits-demo.example'`);
+  // the Admin also belongs to the sample company (when it was built): select the demo merchant explicitly
+  const origin = new URL(MERCHANT_E2E.origin);
+  await page.context().addCookies([{ name: "clearline_org", value: "straits-demo-sg", domain: origin.hostname, path: "/" }]);
   try {
     await check(page, theme, "/control/merchant/settings", failures, "self-serve");
     await expect(page.getByTestId("usage-meters")).toBeVisible();
@@ -96,6 +99,7 @@ async function selfServe(page: Page, theme: string, failures: string[]) {
       if (o.scroll > o.client) failures.push(`${theme} ${w} signups open: horizontal scroll ${o.scroll} > ${o.client}`);
     }
   } finally {
+    await page.context().clearCookies({ name: "clearline_org" });
     await ownerQuery("delete from self_serve_activity_days where org_id = (select id from organizations where slug = 'straits-demo-sg')");
     await ownerQuery("delete from self_serve_orgs where org_id = (select id from organizations where slug = 'straits-demo-sg')");
   }

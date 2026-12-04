@@ -8,7 +8,7 @@
 .meterNumbers { font-variant-numeric: tabular-nums; }
 .bar { height: 8px; border-radius: 4px; background: var(--cl-sunk); border: 1px solid var(--cl-border-strong); overflow: hidden; }
 .fill { display: block; height: 100%; background: var(--cl-st-matched-fg); }
-.near .fill { background: var(--cl-st-exception-fg); background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgb(255 255 255 / 0.35) 4px 8px); }
+.near .fill { background: var(--cl-st-exception-fg); background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--cl-st-exception-bg) 4px 8px); }
 .full .fill { background: var(--cl-st-exception-fg); }
 .state { font-size: 13px; color: var(--cl-muted); }
 .full .state, .near .state { color: var(--cl-st-exception-fg); font-weight: 650; }

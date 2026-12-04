@@ -47,7 +47,7 @@ writes are then refused until usage is under the limit again.
 ### Suspend / unsuspend
 
 **Suspend:**
-- members can still sign in and read and download their data;
+- members can still sign in and read their data (a download that records something new, such as an accounting export file, is refused);
 - every change, upload, import and invitation is refused, and every page says the workspace is suspended;
 - scheduled jobs and the inactivity clean-up skip it.
 
