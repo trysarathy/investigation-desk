@@ -35,6 +35,8 @@ export const GLOBAL_TABLES: Record<string, string> = {
   sample_companies: "one row per platform-operator-created SAMPLE company (fictional data only, drizzle/0098); a merchant's own organisation never has one",
   // v1/self-serve foundation (0100); the parts that write these tables replace these entries with real seeding where a merchant has a trace
   self_serve_orgs: "one row per SELF-SERVE organisation (self sign-up, drizzle/0100); an invited merchant's organisation never has one",
+  // v1/self-serve part B (0102)
+  self_serve_erasures: "the receipt that a deleted SELF-SERVE organisation's data was erased (receipt id and counts only; written after the erasure, never for an invited merchant)",
   terms_acceptances: "one row per acceptance of the Terms and Privacy Policy by a self sign-up (drizzle/0100); an invited merchant's people have none",
 };
 
@@ -182,6 +184,8 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   // things held about A's members as people (outside A's own tables)
   await db.insert(t.sessions).values({ id: randomUUID(), token: hex(), userId: fin, expiresAt: later, createdAt: now, updatedAt: now, ipAddress: "198.51.100.7", userAgent: `${MARKER}-browser` });
   await db.insert(t.passkeys).values({ userId: fin, credentialId: `cred${MARKER}0123456789`, publicKeySpki: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE", alg: -7, name: `${MARKER} key` });
+  // v1/self-serve part B (0102): a day on which a member used the organisation (written for self-serve organisations; erased with it)
+  await raw(db, "self_serve_activity_days", sql`insert into self_serve_activity_days (org_id, day) values (${A}, current_date)`);
   await raw(db, "auth_tokens", sql`insert into auth_tokens (purpose, token_sha256, user_id, email, expires_at) values ('verify_email', ${hex()}, ${fin}, ${aEmails[0]}, now() + interval '1 hour')`);
   await db.insert(t.verifications).values({ id: randomUUID(), identifier: aEmails[0], value: fin, expiresAt: later });
   await db.insert(t.loginFailures).values({ emailSha256: createHash("sha256").update(aEmails[0]).digest("hex") });

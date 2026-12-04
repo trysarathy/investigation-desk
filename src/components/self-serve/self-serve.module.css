@@ -1,0 +1,21 @@
+/* v1/self-serve part B: the workspace notices, the usage meters and the operator's Sign-ups section. */
+.notice { margin: 0 0 16px; }
+.notice h2 { font-size: 15px; margin: 0 0 4px; }
+.meters { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 14px; max-width: 560px; }
+.meter { display: grid; gap: 4px; }
+.meterHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 14px; }
+.meterLabel { font-weight: 650; }
+.meterNumbers { font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 4px; background: var(--cl-sunk); border: 1px solid var(--cl-border-strong); overflow: hidden; }
+.fill { display: block; height: 100%; background: var(--cl-st-matched-fg); }
+.near .fill { background: var(--cl-st-exception-fg); background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgb(255 255 255 / 0.35) 4px 8px); }
+.full .fill { background: var(--cl-st-exception-fg); }
+.state { font-size: 13px; color: var(--cl-muted); }
+.full .state, .near .state { color: var(--cl-st-exception-fg); font-weight: 650; }
+.compact { list-style: none; margin: 0; padding: 0; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.compact .full { font-weight: 650; }
+.orgCell { min-width: 12ch; }
+.actions { display: grid; gap: 8px; min-width: 16ch; }
+.actions details > summary { cursor: pointer; font-size: 13px; }
+.actions details[open] { padding: 8px 0; }
+.limitsGrid { display: grid; gap: 8px; }

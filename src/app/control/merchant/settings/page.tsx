@@ -12,6 +12,9 @@ import m from "@/components/merchant/merchant.module.css";
 import x from "@/components/control/screens.module.css";
 import { GrantForm, PolicyForm } from "@/components/merchant/forms";
 import { Chip, Empty, fiat, whenIn } from "@/components/merchant/ui";
+import { UsageMeters } from "@/components/self-serve/Workspace";
+import { selfServeWorkspace, supportContact } from "@/server/self-serve/workspace";
+import { longDate } from "@/lib/clearline/self-serve/limits";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -22,6 +25,8 @@ export default async function MerchantSettingsPage() {
   const up = await uploadsOverview(ctx);
   const isAdmin = can(ctx.role, "manage_policy");
   const prop = v.proposal?.policyDefaults ?? null;
+  // v1/self-serve part B: a self-serve workspace's limits and usage (null for every other organisation: nothing shown)
+  const ws = await selfServeWorkspace(ctx);
   return (
     <>
       <div className={x.head}>
@@ -30,6 +35,20 @@ export default async function MerchantSettingsPage() {
           <p>Matching policy per entity and what your provider may see. Only your organisation&rsquo;s Admin changes them; you are {ROLE_LABELS[ctx.role]}.</p>
         </div>
       </div>
+
+      {ws ? (
+        <section className={x.section} aria-labelledby="limits" data-testid="workspace-limits">
+          <div className={x.sectionHead}>
+            <h2 id="limits">Workspace limits</h2>
+            <p>What this workspace may hold. Payment rows are orders and invoices, provider payment records, settlement lines, bank statement lines and accounting-ledger invoices, however they arrived; members count people with access and pending invitations.</p>
+          </div>
+          <div className={`${x.card} ${x.formCard}`}>
+            <UsageMeters usage={ws.usage} limits={ws.limits} />
+            <p className={x.note}>When a limit is reached, the upload, import or invitation that would pass it is refused and nothing else changes. To raise a limit, contact Clearline: {supportContact()}.</p>
+            <p className={x.note} data-testid="workspace-activity">A workspace nobody signs in to for 30 days gets a warning, and is deleted with all its data 45 days after the last sign-in. Last sign-in: {longDate(ws.lastActiveAt)}.</p>
+          </div>
+        </section>
+      ) : null}
 
       <section className={x.section} aria-labelledby="policy">
         <div className={x.sectionHead}>
