@@ -33,6 +33,9 @@ export const GLOBAL_TABLES: Record<string, string> = {
   org_invitation_batches: "a multi-organisation invitation's token hash, creator (a platform operator) and expiry: no organisation, email or data (the person and each organisation are on org_invitations)",
   // v1/email-access part B
   sample_companies: "one row per platform-operator-created SAMPLE company (fictional data only, drizzle/0098); a merchant's own organisation never has one",
+  // v1/self-serve foundation (0100); the parts that write these tables replace these entries with real seeding where a merchant has a trace
+  self_serve_orgs: "one row per SELF-SERVE organisation (self sign-up, drizzle/0100); an invited merchant's organisation never has one",
+  terms_acceptances: "one row per acceptance of the Terms and Privacy Policy by a self sign-up (drizzle/0100); an invited merchant's people have none",
 };
 
 export const MARKER = "Zephyrine";
