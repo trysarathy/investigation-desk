@@ -6,6 +6,7 @@ import { MERCHANT_E2E } from "./env";
 import { MERCHANT_PAGES, reconciledDemo } from "./setup";
 import { twoOrgPerson } from "./org-switch-setup";
 import { ownerQuery } from "./db";
+import { readOutbox } from "../support/email-outbox";
 
 /*
  * design-fluid quality gate (runs only with CLEARLINE_SCREENS=1): every merchant workspace screen, in the light and the
@@ -31,6 +32,22 @@ const PUBLIC_PAGES = ["/control/sign-in", "/control/verify"];
 // the operator builds one through it), and the sample company's own screens (its Admin is the operator)
 const SAMPLE = process.env.CLEARLINE_SAMPLE_COMPANY === "1";
 const SAMPLE_PAGES = ["/control/merchant/overview", "/control/merchant", "/control/merchant/exceptions", "/control/merchant/trade", "/control/merchant/trade/WW-2026-0471"];
+
+// v1/self-serve part A (CLEARLINE_SELF_SIGNUP=1): the sign-up page, and a new self-serve organisation's Get started and
+// Security pages during its 24-hour two-factor grace period (the banner and the passkey-first set-up)
+const SELF_SIGNUP = process.env.CLEARLINE_SELF_SIGNUP === "1";
+if (SELF_SIGNUP) PUBLIC_PAGES.push("/control/sign-in/create-account");
+
+/** Signs a new fictional company up through the real endpoints (code from the local outbox); the context is then signed in. */
+async function selfServeOwner(page: Page, theme: string) {
+  const email = `screens-${theme}@self-serve-screens.example`;
+  const headers = { origin: MERCHANT_E2E.origin, "content-type": "application/json" };
+  const start = await page.request.post("/api/auth/clearline/create-account/start", { headers, data: { method: "code", email, name: `Screens ${theme} (fictional)`, company: `Self-serve screens ${theme} (fictional)`, country: "SG", timezone: "Asia/Singapore", currency: "SGD", terms: true } });
+  expect(start.status(), await start.text()).toBe(200);
+  const m = (await readOutbox(MERCHANT_E2E.ownerUrl, email)).filter((x) => x.kind === "sign_up_code").at(-1);
+  const verify = await page.request.post("/api/auth/clearline/create-account/verify", { headers, data: { code: /code is ([0-9]{6})\./.exec(m!.text)![1] } });
+  expect(verify.status(), await verify.text()).toBe(200);
+}
 
 const slug = (p: string) => p.replace(/^\/control\/?/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "control";
 
@@ -96,6 +113,14 @@ for (const theme of ["light", "dark"] as const) {
     await signIn(page, "screens-two-orgs@org-switch.example", info);
     await check(page, theme, "/control/merchant", failures, "sample-company-switcher");
     await signOut(page);
+    if (SELF_SIGNUP) {
+      await page.context().clearCookies({ name: "clearline_org" });
+      await selfServeOwner(page, theme);
+      await check(page, theme, "/control/merchant/getting-started", failures, "self-serve-grace");
+      await check(page, theme, "/control/security", failures, "self-serve-grace");
+      await page.goto("/control/merchant/getting-started");
+      await signOut(page);
+    }
     info.attachments.push({ name: `failures-${theme}`, contentType: "text/plain", body: Buffer.from(failures.join("\n") || "none") });
     expect(failures, failures.join("\n")).toEqual([]);
   });

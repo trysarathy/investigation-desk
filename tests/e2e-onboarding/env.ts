@@ -24,6 +24,8 @@ export function onboardingServerEnv(): Record<string, string> {
     CLEARLINE_ORIGIN: ONBOARDING_E2E.origin,
     CLEARLINE_PLATFORM_CONSOLE: "1",
     CLEARLINE_EMAIL_SENDER: "outbox",
+    // v1/self-serve part A: "Create your account" is on in this suite (tests/e2e-onboarding/self-signup.spec.ts)
+    CLEARLINE_SELF_SIGNUP: "1",
     NEXT_TELEMETRY_DISABLED: "1",
   };
 }

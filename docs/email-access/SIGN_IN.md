@@ -11,7 +11,9 @@ the sign-in page and the API are the same as before Part A.
 
 ## It is invite-only
 
-Nobody can sign up. An address may sign in without a password only when the database says so
+Nobody can sign up here. (v1/self-serve: where a deployment turns self sign-up on, "Create your account" is a separate,
+explicit page with its own checks; signing in stays exactly as described here. See `docs/self-serve/SIGN_UP.md`.)
+An address may sign in without a password only when the database says so
 (`prov_signin_eligible`, migration `0096_passwordless_sign_in.sql`):
 
 - the address has a pending, unexpired invitation, or

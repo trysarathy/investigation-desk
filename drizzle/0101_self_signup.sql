@@ -115,3 +115,22 @@ END $$;
 REVOKE ALL ON FUNCTION prov_selfserve_signup(text, text, text, text, text, text, text, text, text, text, timestamptz, jsonb) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION prov_selfserve_signup(text, text, text, text, text, text, text, text, text, text, timestamptz, jsonb) TO clearline_provisioning;
+--> statement-breakpoint
+-- terms_acceptances (0100) carries an org_id but no auditor policies, so the auditor guard (tests/control/auditor.test.ts:
+-- "every organisation table with row-level security carries the auditor policies") fails. The runtime has no grant or
+-- policy on it, so these restrictive policies change nothing in practice; they only keep the guard true. Created only
+-- when missing, so another migration adding the same four cannot collide.
+DO $$
+DECLARE p text;
+BEGIN
+  FOREACH p IN ARRAY ARRAY['auditor_read', 'auditor_no_insert', 'auditor_no_update', 'auditor_no_delete'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_policy WHERE polrelid = 'public.terms_acceptances'::regclass AND polname = p) THEN
+      EXECUTE CASE p
+        WHEN 'auditor_read' THEN 'CREATE POLICY auditor_read ON public.terms_acceptances AS RESTRICTIVE FOR SELECT TO clearline_app USING ((SELECT app_auditor_period()) IS NULL OR false)'
+        WHEN 'auditor_no_insert' THEN 'CREATE POLICY auditor_no_insert ON public.terms_acceptances AS RESTRICTIVE FOR INSERT TO clearline_app WITH CHECK (NOT (SELECT app_is_auditor()))'
+        WHEN 'auditor_no_update' THEN 'CREATE POLICY auditor_no_update ON public.terms_acceptances AS RESTRICTIVE FOR UPDATE TO clearline_app USING (NOT (SELECT app_is_auditor()))'
+        ELSE 'CREATE POLICY auditor_no_delete ON public.terms_acceptances AS RESTRICTIVE FOR DELETE TO clearline_app USING (NOT (SELECT app_is_auditor()))'
+      END;
+    END IF;
+  END LOOP;
+END $$;
