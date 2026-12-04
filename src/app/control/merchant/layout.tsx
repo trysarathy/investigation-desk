@@ -12,6 +12,9 @@ import { DataChip, SampleNotice } from "@/components/merchant/ui";
 import { sampleStatus } from "@/server/sample-company/shell";
 import { DemoBar } from "@/components/merchant/DemoBar";
 import { HeaderOrgSwitcher } from "@/components/control/HeaderOrgSwitcher";
+import { mfaGraceOf } from "@/server/mfa-gate";
+import { WorkspaceNotices } from "@/components/self-serve/Workspace";
+import { supportContact, workspaceNotice } from "@/server/self-serve/workspace";
 import m from "@/components/merchant/merchant.module.css";
 
 /**
@@ -27,6 +30,11 @@ export default async function MerchantLayout({ children }: { children: ReactNode
   const nav = merchantNavFor(ctx, shell.kind, { sampleCompany: shell.dataMode === "sample_company" });
   const sample = shell.dataMode === "sample_company" ? await sampleStatus(ctx) : null;
   const unread = shell.kind === "merchant" ? await unreadCount(ctx) : 0;
+  // v1/self-serve: the creator of a self-serve organisation may work for 24 hours before setting up MFA (mfa-gate.ts)
+  const grace = mfaGraceOf(ctx);
+  const graceHours = grace ? Math.max(1, Math.ceil((grace.getTime() - Date.now()) / 3600_000)) : 0;
+  // v1/self-serve part B: suspended / inactivity notices for a self-serve workspace (null, nothing shown, for any other)
+  const selfServe = await workspaceNotice(ctx);
   return (
     <div className={m.mroot} style={vars}>
       <a className={m.skip} href="#main">Skip to content</a>
@@ -49,8 +57,13 @@ export default async function MerchantLayout({ children }: { children: ReactNode
         </div>
       </header>
       <aside className={m.demo} aria-label="Data notice"><DataChip label={shell.label} />{sample ? <SampleNotice status={sample} /> : null}<DemoBar dataMode={shell.dataMode} who={{ userId: ctx.userId, name: ctx.name, email: ctx.email }} /></aside>
+      {grace ? (
+        <aside className={m.grace} aria-label="Two-factor sign-in" data-testid="mfa-grace">
+          <p className={m.graceInner}>Set up two-factor sign-in (a passkey or an authenticator app) within {graceHours === 1 ? "the next hour" : `${graceHours} hours`}. After that, Clearline asks for it before you can continue. <a href="/control/security">Set up now</a></p>
+        </aside>
+      ) : null}
       <MerchantNav items={nav} label={shell.kind === "provider" ? "Provider console" : "Merchant reconciliation"} />
-      <main className={m.mmain} id="main"><NavPendingFrame>{children}</NavPendingFrame></main>
+      <main className={m.mmain} id="main"><WorkspaceNotices notice={selfServe} contact={supportContact()} /><NavPendingFrame>{children}</NavPendingFrame></main>
       <ShortcutSheet />
       <footer className={m.mfooter}>
         <p>Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof{shell.dataMode === "demo" ? "; imported bank statements are not bank-authenticated; chain data in this demo build is recorded (fictional)" : shell.dataMode === "sample_company" ? "; this is a fictional sample company: its chain data is fictional sample data, not chain-verified, and its packs are never signed" : shell.dataMode === "live" ? "; imported bank statements are not bank-authenticated" : "; chain data in this pilot is a recorded fixture"}. {shell.label}.</p>

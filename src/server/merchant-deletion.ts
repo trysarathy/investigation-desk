@@ -139,11 +139,18 @@ async function retainedRows(tx: Tx, orgId: string, needles: MerchantNeedles, now
   return { rows, others };
 }
 
-/** Everything held about deleted people outside the organisation's own tables. Returns counts per table. */
-async function deletePeople(tx: Tx, needles: MerchantNeedles): Promise<Record<string, number>> {
+/**
+ * Everything held about deleted people outside the organisation's own tables. Returns counts per table. v1/self-serve:
+ * a person in `keepUserIds` (a self-serve organisation's owner, whom its surviving self_serve_orgs row names) keeps a
+ * user row with nothing personal left in it (name "Deleted user", an unusable .invalid address); everything else about
+ * them goes as for anyone.
+ */
+async function deletePeople(tx: Tx, needles: MerchantNeedles, keepUserIds: readonly string[] = []): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   const add = (k: string, n: number | null | undefined) => { if (n) out[k] = (out[k] ?? 0) + n; };
   const ids = needles.userIds, emails = needles.emails;
+  // v1/self-serve: the record of a deleted person's acceptance of the Terms goes with them (drizzle/0100)
+  if (ids.length) add("terms_acceptances", (await tx.execute(sql`delete from terms_acceptances where user_id in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)).rowCount);
   if (ids.length) {
     add("sessions", (await tx.delete(t.sessions).where(inArray(t.sessions.userId, ids)).returning({ id: t.sessions.id })).length);
     add("accounts", (await tx.delete(t.accounts).where(inArray(t.accounts.userId, ids)).returning({ id: t.accounts.id })).length);
@@ -166,7 +173,14 @@ async function deletePeople(tx: Tx, needles: MerchantNeedles): Promise<Record<st
   // the local stand-in e-mail outbox: mail to a deleted person, or naming the merchant
   const mail = [needles.orgId, needles.slug, needles.name, ...emails].filter((x) => x.length >= 6);
   add("email_outbox", (await tx.execute(sql`delete from email_outbox x where lower(to_address) in (${sql.join((emails.length ? emails : [""]).map((e) => sql`${e}`), sql`, `)}) or ${mentionsAny(mail)} returning 1`)).rowCount);
-  if (ids.length) add("users", (await tx.delete(t.users).where(inArray(t.users.id, ids)).returning({ id: t.users.id })).length);
+  const gone = ids.filter((i) => !keepUserIds.includes(i)), kept = ids.filter((i) => keepUserIds.includes(i));
+  if (gone.length) add("users", (await tx.delete(t.users).where(inArray(t.users.id, gone)).returning({ id: t.users.id })).length);
+  for (const id of kept) {
+    const mark = createHash("sha256").update(`clearline-deleted-user|${id}`).digest("hex").slice(0, 24);
+    await tx.execute(sql`update users set name = 'Deleted user', email = ${`deleted-${mark}@deleted.invalid`}, email_verified = false, image = null,
+      two_factor_enabled = false, last_sign_in_at = null, updated_at = now() where id = ${id}`);
+    add("users_scrubbed", 1);
+  }
   return out;
 }
 
@@ -174,14 +188,29 @@ async function deletePeople(tx: Tx, needles: MerchantNeedles): Promise<Record<st
  * Delete the merchant. `confirm` must repeat the slug exactly. Storage is cleaned after the database commit (a file
  * without its row is unreachable; a row without its file never exists), then everything is scanned for residue.
  */
-export async function deleteMerchant(db: Db, slug: string, confirm: string, opts: { storage?: UploadStorage; now?: Date } = {}): Promise<DeletionResult> {
+/**
+ * v1/self-serve: delete everything as above but keep a TOMBSTONE, so the surviving self-serve record can name the
+ * organisation: the organisations row stays with its name and slug replaced ("Deleted workspace", deleted-<digest>),
+ * the rows of `keepTables` stay (self_serve_orgs), the users in `keepUserIds` stay without anything personal, and
+ * `within` writes the surviving record in the same transaction. The tombstone and what `within` writes are left out of
+ * the residue (`expected` per table); anything else found is reported as usual.
+ */
+export interface Tombstone {
+  keepTables: readonly string[];
+  keepUserIds: readonly string[];
+  within: (tx: Tx, done: { deletionId: string; tables: Record<string, number>; users: number; retained: number }) => Promise<Record<string, number>>;
+}
+
+export async function deleteMerchant(db: Db, slug: string, confirm: string, opts: { storage?: UploadStorage; now?: Date; tombstone?: Tombstone } = {}): Promise<DeletionResult> {
   if (confirm !== slug) throw new DeletionRefused("Confirmation does not match: repeat the organisation's slug exactly to delete it.");
   const org = await merchantOf(db, slug);
   const now = opts.now ?? new Date();
   const storage = opts.storage ?? uploadStorage({ owner: db });
   const keys = (await db.select({ k: t.uploads.storageKey }).from(t.uploads).where(and(eq(t.uploads.orgId, org.id), isNotNull(t.uploads.storageKey)))).map((x) => x.k!);
-  const scoped = await orgScopedTables(db);
+  const tomb = opts.tombstone;
+  const scoped = (await orgScopedTables(db)).filter((x) => !tomb?.keepTables.includes(x.table));
   const tables: Record<string, number> = {};
+  let expected: Record<string, number> = {};
   const deletionId = randomUUID();
   let users = 0, retained = 0;
   let needles: MerchantNeedles | undefined;
@@ -215,9 +244,12 @@ export async function deleteMerchant(db: Db, slug: string, confirm: string, opts
       if (next.length === pending.length) throw new Error(`deletion blocked by foreign keys on ${next.map((x) => x.table).join(", ")}`);
       pending = next;
     }
-    await tx.delete(t.organizations).where(eq(t.organizations.id, org.id));
+    if (tomb) {
+      const mark = createHash("sha256").update(`clearline-deleted-org|${org.id}`).digest("hex").slice(0, 16);
+      await tx.update(t.organizations).set({ name: "Deleted workspace", slug: `deleted-${mark}`, theme: null }).where(eq(t.organizations.id, org.id));
+    } else await tx.delete(t.organizations).where(eq(t.organizations.id, org.id));
     tables.organizations = 1;
-    const people = await deletePeople(tx, needles);
+    const people = await deletePeople(tx, needles, tomb?.keepUserIds ?? []);
     users = people.users ?? 0;
     delete people.users;
     for (const [k, n] of Object.entries(people)) tables[k] = (tables[k] ?? 0) + n;
@@ -226,11 +258,19 @@ export async function deleteMerchant(db: Db, slug: string, confirm: string, opts
     await tx.insert(t.merchantDeletions).values({ id: deletionId, orgRef: orgRef(org.id), deletedAt: now, counts: { ...tables, users }, retained });
     for (let i = 0; i < keep.rows.length; i += 500) await tx.insert(t.retainedRecords).values(keep.rows.slice(i, i + 500).map((r) => ({ deletionId, ...r })));
     for (const n of names) await tx.execute(sql`alter table ${ident(n)} enable trigger user`);
+    if (tomb) {
+      const written = await tomb.within(tx, { deletionId, tables, users, retained });
+      expected = { organizations: 1, ...written };
+      for (const k of tomb.keepTables) expected[k] = (expected[k] ?? 0) + Number((await tx.execute(sql`select count(*)::int as n from ${ident(k)} where org_id = ${org.id}`)).rows[0].n);
+      if (people.users_scrubbed) expected.users = (expected.users ?? 0) + people.users_scrubbed;
+    }
   });
   let files = 0;
   for (const k of keys) if (await storage.delete(org.id, k)) files++;
   files += (await storage.deleteOrganisation?.(org.id)) ?? 0;
   const residue = await findMerchantTraces(db, needles!, { storage });
+  // a tombstone's own rows are expected; anything beyond them is still residue
+  for (const [k, n] of Object.entries(expected)) { if (residue[k] !== undefined) { residue[k] -= n; if (residue[k] <= 0) delete residue[k]; } }
   return { deletionId, orgIdSha256: createHash("sha256").update(org.id).digest("hex"), tables, users, files, retained, residue };
 }
 

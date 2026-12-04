@@ -229,3 +229,8 @@
 /* a long queue (over 300 rows) is windowed: every row keeps one fixed height, and the reason and next step show their
    first two lines (the full text stays in the page and on the exception) */
 table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* v1/self-serve: the MFA grace banner (the creator of a self-serve organisation, first 24 hours, no second factor yet) */
+.grace { max-width: 1240px; margin: 8px auto 0; padding: 0 24px; }
+.graceInner { margin: 0; padding: 8px 12px; border: 1px solid var(--amber); background: var(--amber-bg); color: var(--amber); border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; }
+.graceInner a { color: inherit; font-weight: 600; }
+@media (max-width: 600px) { .grace { padding: 0 16px; } }

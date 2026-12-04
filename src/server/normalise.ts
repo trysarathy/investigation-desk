@@ -15,6 +15,7 @@ import { RequestRefused } from "./errors";
 import { analyseUpload, loadUpload, type AnalysedRow, type UploadRow } from "./uploads";
 import { uploadStorage, type UploadStorage } from "./storage";
 import { stampNow } from "./live-clock";
+import { assertPaymentRowsRoom } from "./self-serve/workspace";
 import { ENCRYPTED_TABLES, isEncryptedTable, openOne, sealOne, type EncryptedTable } from "./crypto/fields";
 import type { OrgCipher } from "./crypto/envelope";
 import { cipherFor } from "./crypto/org-keys";
@@ -365,6 +366,8 @@ export async function normaliseUpload(ctx: TenantContext, uploadId: string, idem
     const u = await loadUpload(tx, ctx, uploadId, true);
     if (u.status === "normalised") return { status: 200, body: { uploadId, status: "normalised", changed: false, counts: (u.normalisedCounts as { rows: Record<Outcome, number> }).rows } as NormaliseResult };
     if (u.status !== "confirmed") throw new RequestRefused(409, "UPLOAD_NOT_CONFIRMED", `This upload is ${u.status}; only a confirmed upload is normalised.`);
+    // v1/self-serve: a full self-serve workspace is refused before the file is read (drizzle/0102 counts every row written)
+    await assertPaymentRowsRoom(tx);
     const analysis = await analyseUpload(tx, u, await storage.get(ctx.orgId, u.storageKey!));
     const stored = await tx.select().from(t.uploadRows).where(and(eq(t.uploadRows.orgId, ctx.orgId), eq(t.uploadRows.uploadId, uploadId)));
     const byRow = new Map(stored.map((r) => [r.rowNumber, r]));

@@ -134,7 +134,20 @@ class Builder {
   }
 }
 
-export function sampleWorkspace(): Workspace {
+/** The sample's one accounting period: November 2026, [from, to) in the organisation's (Asia/Singapore) calendar dates. */
+export const SAMPLE_ACCOUNTING_PERIOD = { name: "2026-11", from: "2026-11-01", to: "2026-12-01" } as const;
+
+export interface SampleWorkspaceOptions {
+  /**
+   * TEST WORLDS ONLY (tests/control/test-world.ts, through the Control test harness). The sample's open accounting
+   * period, in place of SAMPLE_ACCOUNTING_PERIOD, so that evidence the tests record at the real clock (later than the
+   * sample's November) still falls in an open period on any day. Production and every other caller pass nothing and
+   * get the sample exactly as before; the period is opened as the last step, so no other id, time or fingerprint moves.
+   */
+  accountingPeriod?: { name: string; from: string; to: string };
+}
+
+export function sampleWorkspace(opts: SampleWorkspaceOptions = {}): Workspace {
   const b = new Builder();
 
   // 1. Successful payment
@@ -198,7 +211,7 @@ export function sampleWorkspace(): Workspace {
   // s3 (held, no bank line) and s4 (chain transfer not yet final) give none. Every step runs at SAMPLE_AS_OF, after
   // all earlier steps, so the five cases' ids, times and fingerprints are unchanged; nothing is approved or posted.
   b.atClock("usr_maya", { type: "set_account_mapping", entries: DEFAULT_SAMPLE_MAPPING.map((e) => ({ ...e })) });
-  b.atClock("usr_maya", { type: "open_accounting_period", name: "2026-11", from: "2026-11-01", to: "2026-12-01" });
+  b.atClock("usr_maya", { type: "open_accounting_period", ...(opts.accountingPeriod ?? SAMPLE_ACCOUNTING_PERIOD) });
   b.atClock("usr_maya", { type: "propose_journal_entries" });
   return b.ws;
 }

@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "build:prod-check": "node scripts/build/prod-check.mjs",
+    "signup:refresh-disposable": "node scripts/self-serve/refresh-disposable-domains.mjs",
     "build:demo-check": "node scripts/build/prod-check.mjs --demo",
     "start": "next start",
     "test": "vitest run",
@@ -43,6 +44,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.132.0",
+    "@better-auth/passkey": "1.7.18",
     "@fontsource/inter": "5.2.8",
     "@fontsource/jetbrains-mono": "5.2.8",
     "@noble/hashes": "1.8.0",

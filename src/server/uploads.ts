@@ -23,6 +23,7 @@ import { StorageRefused, uploadStorage, type UploadStorage } from "./storage";
 import { ScanUnavailable, malwareScanner, scanRequired, type MalwareScanner, type ScanResult } from "./malware";
 import { purgeDerivedRows } from "./upload-retention";
 import { stampNow } from "./live-clock";
+import { assertUploadRoom } from "./self-serve/workspace";
 
 /**
  * rc7 uploads: a merchant's own files → storage → mapping → validation report → confirmation. The file's bytes live
@@ -352,6 +353,8 @@ export async function createUpload(ctx: TenantContext, input: z.input<typeof Cre
       await serverAudit(tx, ctx, "upload_duplicate", "upload", dup.id, "Duplicate upload refused (same file, entity and file type)", { existingUploadId: dup.id, contentSha256 });
       throw new RequestRefused(409, "DUPLICATE_UPLOAD", `This file was already uploaded for ${v.entityId} as a ${v.fileType.replace("_", " ")} (upload ${dup.id}, ${dup.status}). Nothing was stored again.`);
     }
+    // v1/self-serve: a self-serve workspace's upload limit, before the file is written (drizzle/0102 checks it again)
+    await assertUploadRoom(tx, bytes.byteLength);
     const days = await retentionDays(tx, ctx.orgId);
     const stored = await storage.put(ctx.orgId, bytes).catch((e) => {
       if (e instanceof StorageRefused) throw new RequestRefused(409, "STORAGE_REFUSED", e.message);

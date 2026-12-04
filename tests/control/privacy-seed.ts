@@ -33,6 +33,9 @@ export const GLOBAL_TABLES: Record<string, string> = {
   org_invitation_batches: "a multi-organisation invitation's token hash, creator (a platform operator) and expiry: no organisation, email or data (the person and each organisation are on org_invitations)",
   // v1/email-access part B
   sample_companies: "one row per platform-operator-created SAMPLE company (fictional data only, drizzle/0098); a merchant's own organisation never has one",
+  // v1/self-serve: self_serve_orgs and terms_acceptances (0100, written by self sign-up, 0101) are seeded for merchant A below
+  // v1/self-serve part B (0102)
+  self_serve_erasures: "the receipt that a deleted SELF-SERVE organisation's data was erased (receipt id and counts only; written after the erasure, never for an invited merchant)",
 };
 
 export const MARKER = "Zephyrine";
@@ -179,6 +182,8 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   // things held about A's members as people (outside A's own tables)
   await db.insert(t.sessions).values({ id: randomUUID(), token: hex(), userId: fin, expiresAt: later, createdAt: now, updatedAt: now, ipAddress: "198.51.100.7", userAgent: `${MARKER}-browser` });
   await db.insert(t.passkeys).values({ userId: fin, credentialId: `cred${MARKER}0123456789`, publicKeySpki: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE", alg: -7, name: `${MARKER} key` });
+  // v1/self-serve part B (0102): a day on which a member used the organisation (written for self-serve organisations; erased with it)
+  await raw(db, "self_serve_activity_days", sql`insert into self_serve_activity_days (org_id, day) values (${A}, current_date)`);
   await raw(db, "auth_tokens", sql`insert into auth_tokens (purpose, token_sha256, user_id, email, expires_at) values ('verify_email', ${hex()}, ${fin}, ${aEmails[0]}, now() + interval '1 hour')`);
   await db.insert(t.verifications).values({ id: randomUUID(), identifier: aEmails[0], value: fin, expiresAt: later });
   await db.insert(t.loginFailures).values({ emailSha256: createHash("sha256").update(aEmails[0]).digest("hex") });
@@ -187,6 +192,10 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   // a provider's own audit event about merchant A (it names A): kept only in minimal form after the deletion
   await db.insert(t.auditEvents).values({ orgId: P, source: "server", action: "merchant_invited", entityType: "organization", entityId: A, actorUserId: providerAdmin,
     summary: `Invited Merchant A (fictional) admin ${aEmails[5]}`, at: now, details: { invitations: 1, email: aEmails[5] } });
+  // v1/self-serve: merchant A as if it had been created by self sign-up (its owner, country and base currency) and its
+  // owner's acceptance of the Terms (prov_selfserve_signup writes both; raw inserts here, as for the other tables)
+  await raw(db, "self_serve_orgs", sql`insert into self_serve_orgs (org_id, owner_user_id, country, base_currency) values (${A}, ${admin}, 'SG', 'SGD')`);
+  await raw(db, "terms_acceptances", sql`insert into terms_acceptances (user_id, org_id, policy_version, pilot_data_clause) values (${admin}, ${A}, '2026-12-04-draft', true)`);
   void approver2; void viewer;
   return { s, live, aUsers, aEmails, aNames, bUpload };
 }

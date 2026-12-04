@@ -7,6 +7,7 @@ import { orgKind } from "@/server/merchant-ui";
 import { myOrgs } from "@/server/my-orgs";
 import { ORG_COOKIE_MAX_AGE, orgCookieSecure } from "@/server/org-cookie";
 import { landingOrg } from "@/lib/clearline/sample/orgs";
+import { ownSelfServeLanding } from "@/server/self-signup/org";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +21,16 @@ const isNotFound = (e: unknown) => typeof (e as { digest?: unknown })?.digest ==
 export async function GET() {
   // v1/email-access part C: with no organisation selected (a fresh sign-in), a person who belongs to a sample company
   // AND a live organisation lands in the sample company, whose overview shows the note pointing to the live one.
+  // v1/self-serve: a person who created their own organisation by self sign-up lands in IT (never the sample company
+  // first), on Get started until it has its first entity.
   const jar = await cookies();
   if (!jar.get(ORG_COOKIE)?.value) {
     const s = await currentSession(await headers());
+    const own = s ? await ownSelfServeLanding(s.principal) : null;
+    if (own) {
+      jar.set(ORG_COOKIE, own.slug, { path: "/", httpOnly: true, sameSite: "strict", maxAge: ORG_COOKIE_MAX_AGE, secure: orgCookieSecure() });
+      redirect(own.getStarted ? "/control/merchant/getting-started" : "/control/merchant");
+    }
     const slug = s ? landingOrg(await myOrgs(s.principal)) : null;
     if (slug) {
       jar.set(ORG_COOKIE, slug, { path: "/", httpOnly: true, sameSite: "strict", maxAge: ORG_COOKIE_MAX_AGE, secure: orgCookieSecure() });

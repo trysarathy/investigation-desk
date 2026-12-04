@@ -106,11 +106,13 @@ describe("the provisioning role holds only its function grants", () => {
     expect((await rows(sql`select has_schema_privilege('clearline_provisioning', 'public', 'CREATE') as c`))[0].c).toBe(false);
   });
 
-  it("may execute exactly the 28 prov_* entry points (the internal helpers are not executable), besides what PUBLIC may execute", async () => {
+  it("may execute exactly the 34 prov_* entry points (the internal helpers are not executable), besides what PUBLIC may execute", async () => {
     const fns = (await rows(sql`select p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname like 'prov\\_%' and has_function_privilege('clearline_provisioning', p.oid, 'EXECUTE') order by 1`)).map((r) => r.f);
     // v1/email-access: 0096 (prov_accept_pending_invitations, prov_signin_eligible) and 0097 (batch invitations) and 0098 (the sample company)
-    expect(fns).toEqual(["prov_accept_invitation", "prov_accept_invitation_batch", "prov_accept_pending_invitations", "prov_add_bank_account", "prov_add_entity", "prov_add_mapping_template", "prov_invite_member", "prov_is_platform_operator", "prov_link_provider", "prov_mark_step", "prov_member_deactivate", "prov_member_invite", "prov_member_revoke_invitation", "prov_platform_create_org", "prov_platform_invite_admin", "prov_platform_invite_person", "prov_platform_invite_targets", "prov_platform_orgs", "prov_queue_invitation_email", "prov_revoke_invitation", "prov_sample_companies", "prov_sample_create", "prov_sample_lease", "prov_sample_people", "prov_sample_progress", "prov_set_entity_ledger", "prov_setup_state", "prov_signin_eligible"]);
+    // v1/self-serve: 0101 (prov_selfserve_signup, self sign-up)
+    // v1/self-serve part B: 0102 (the platform console's Sign-ups section: prov_selfserve_*; prov_selfserve_audit is internal)
+    expect(fns).toEqual(["prov_accept_invitation", "prov_accept_invitation_batch", "prov_accept_pending_invitations", "prov_add_bank_account", "prov_add_entity", "prov_add_mapping_template", "prov_invite_member", "prov_is_platform_operator", "prov_link_provider", "prov_mark_step", "prov_member_deactivate", "prov_member_invite", "prov_member_revoke_invitation", "prov_platform_create_org", "prov_platform_invite_admin", "prov_platform_invite_person", "prov_platform_invite_targets", "prov_platform_orgs", "prov_queue_invitation_email", "prov_revoke_invitation", "prov_sample_companies", "prov_sample_create", "prov_sample_lease", "prov_sample_people", "prov_sample_progress", "prov_selfserve_daily", "prov_selfserve_delete", "prov_selfserve_orgs", "prov_selfserve_set_limits", "prov_selfserve_set_suspended", "prov_selfserve_signup", "prov_set_entity_ledger", "prov_setup_state", "prov_signin_eligible"]);
     // everything else it may execute, PUBLIC (hence the runtime role) may execute too: nothing extra was granted
     expect(await rows(sql`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname not like 'prov\\_%'
       and has_function_privilege('clearline_provisioning', p.oid, 'EXECUTE') and not has_function_privilege('clearline_runtime', p.oid, 'EXECUTE')`)).toEqual([]);
@@ -141,6 +143,10 @@ describe("the provisioning role holds only its function grants", () => {
     await refused(asProvisioningLogin("select prov_setup_state()", { userId: ids["admin@xb1-a.example"], orgId: orgs.prov }), /only an Admin/);
     // the platform functions need a platform operator
     await refused(asProvisioningLogin("select * from prov_platform_orgs()", { userId: ids["admin@xb1-a.example"] }), /only a platform operator/);
+    // v1/self-serve part B: the Sign-ups functions check the operator too; the audit helper is not executable
+    for (const q of ["select * from prov_selfserve_orgs()", "select * from prov_selfserve_daily(30)", `select prov_selfserve_set_limits('${orgs.b}', 104857600, 30000, 8)`,
+      `select prov_selfserve_set_suspended('${orgs.b}', true)`, `select prov_selfserve_delete('${orgs.b}', 'x')`]) await refused(asProvisioningLogin(q, { userId: ids["admin@xb1-a.example"] }), /only a platform operator/);
+    await refused(asProvisioningLogin(`select prov_selfserve_audit('${orgs.b}', 'x', 'x', '{}')`, { userId: ids["admin@xb1-a.example"] }), /permission denied/);
     await refused(asProvisioningLogin(`select prov_platform_invite_admin('${orgs.b}', 'x@xb1-b.example', repeat('c', 64), now() + interval '1 day')`, { userId: ids["admin@xb1-a.example"] }), /only a platform operator/);
     expect((await rows(sql`select count(*)::int as n from org_invitations`))[0].n).toBe(0);
   });

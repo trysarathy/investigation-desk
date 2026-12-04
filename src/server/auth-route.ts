@@ -2,7 +2,7 @@ import "server-only";
 import { toNextJsHandler } from "better-auth/next-js";
 import { after } from "next/server";
 import { and, eq, isNotNull } from "drizzle-orm";
-import { auth, currentSession, pendingSecondFactorUser, type SessionInfo } from "./auth";
+import { auth, currentSession, pendingSecondFactorUser, readSignedCookie, type SessionInfo } from "./auth";
 import { freshlyAuthenticated, TRUSTED_IP_HEADER } from "./auth-constants";
 import { clientIp } from "./client-ip";
 import { database } from "./db/client";
@@ -12,6 +12,8 @@ import { GENERIC_CODE_ERROR, NEUTRAL_CODE_SENT, normaliseEmail, signInEligible }
 import { json, sameOriginOrNull } from "./http";
 import { clear, count, underLimit } from "./rate-limit";
 import { recordSignInResult, signInAllowed } from "./signin-limit";
+import { selfSignupEnabled, SIGN_UP_PATH } from "@/lib/clearline/self-signup/config";
+import { orgSelectionCookie } from "./org-cookie";
 
 /**
  * Every request to /api/auth/* (v1 phase 1.2). In order:
@@ -29,6 +31,11 @@ import { recordSignInResult, signInAllowed } from "./signin-limit";
  *   POST /sign-in/email-otp                                     one generic refusal for every failure;
  *   POST /sign-in/social                   (provider google only, fixed callback URLs)
  *   GET  /callback/google
+ *
+ * v1/self-serve: "Create your account" (src/server/self-signup) is on the allow-list ONLY while self sign-up is on
+ * (CLEARLINE_SELF_SIGNUP=1 and at least one way to sign up can work); otherwise both paths are 404s:
+ *   POST /clearline/create-account/start    the form; its own limits, Turnstile, a neutral answer for an address
+ *   POST /clearline/create-account/verify   the e-mailed code; creates the account and the organisation, then the session
  */
 const BASE = "/api/auth";
 const MAX_BODY = 64 * 1024;
@@ -48,10 +55,11 @@ const GET_ALLOWED = new Set(["/ok"]);
 const CODE_PATHS = new Set(["/email-otp/send-verification-otp", "/sign-in/email-otp"]);
 const GOOGLE_POST = "/sign-in/social";
 const GOOGLE_GET = "/callback/google";
+const SIGN_UP_PATHS = new Set(["/clearline/create-account/start", "/clearline/create-account/verify"]);
 const postAllowed = (path: string) => {
   if (POST_ALLOWED.has(path)) return true;
   const m = signInMethods();
-  return (m.emailCode && CODE_PATHS.has(path)) || (m.google && path === GOOGLE_POST);
+  return (m.emailCode && CODE_PATHS.has(path)) || (m.google && path === GOOGLE_POST) || (SIGN_UP_PATHS.has(path) && selfSignupEnabled());
 };
 const getAllowed = (path: string) => GET_ALLOWED.has(path) || (path === GOOGLE_GET && signInMethods().google);
 const codeRefused = () => json(400, { error: { code: "INVALID_CODE", message: GENERIC_CODE_ERROR } });
@@ -199,13 +207,26 @@ export async function authPOST(req: Request): Promise<Response> {
     return codeRefused();
   }
 
+  // ---- v1/self-serve: Create your account (the form, then the e-mailed code) ---------------------------------------
+  if (SIGN_UP_PATHS.has(path)) {
+    const res = await call();
+    // after the code: the new organisation is selected (the same selection cookie as /api/control/org)
+    if (path === "/clearline/create-account/verify" && res.status === 200) {
+      const slug = ((await res.clone().json().catch(() => null)) as { orgSlug?: unknown } | null)?.orgSlug;
+      if (typeof slug === "string" && /^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)) res.headers.append("set-cookie", orgSelectionCookie(slug));
+    }
+    return res;
+  }
+
   // ---- v1/email-access: Sign in with Google (the start; the provider returns to GET /callback/google) ------------
   if (path === GOOGLE_POST) {
     if (!(await underLimit("google_start_ip", ip))) return tooMany("Too many sign-in attempts from this network. Try again in 15 minutes.");
     await count("google_start_ip", ip);
     const origin = (process.env.CLEARLINE_ORIGIN ?? "").replace(/\/$/, "");
+    // v1/self-serve: a failed Google sign-UP (this browser carries a sign-up ticket) comes back to the sign-up page.
+    const signingUp = selfSignupEnabled() && !!readSignedCookie(req.headers, "signup");
     // Fixed body: Google only, Clearline's own pages only, no id-token sign-in, no extra scopes, no sign-up request.
-    return call({ provider: "google", callbackURL: `${origin}/control/sign-in/continue`, errorCallbackURL: `${origin}/control/sign-in?error=google`, disableRedirect: false });
+    return call({ provider: "google", callbackURL: `${origin}/control/sign-in/continue`, errorCallbackURL: `${origin}${signingUp ? `${SIGN_UP_PATH}?error=google` : "/control/sign-in?error=google"}`, disableRedirect: false });
   }
 
   // Everything below acts for a known user: the session's, or the one waiting for a second factor.
@@ -254,6 +275,14 @@ export async function authPOST(req: Request): Promise<Response> {
       await count("mfa_account", userId);
       await count("mfa_ip", ip);
     }
+    return res;
+  }
+
+  // v1/self-serve: the FIRST passkey of a user with no second factor yet makes this session MFA-verified (the ceremony
+  // required user verification, exactly like confirming a new authenticator app with its first code).
+  if (path === "/clearline/passkey/register" && session) {
+    const res = await call();
+    if (res.status === 200 && !session.mfaEnrolled) await stampStepUp(session);
     return res;
   }
 

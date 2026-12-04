@@ -3,12 +3,12 @@ import { and, desc, eq, gt, isNotNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { auth, type SessionInfo } from "./auth";
 import { freshlyAuthenticated } from "./auth-constants";
-import { can } from "./authz";
+import { can, type AppRole } from "./authz";
 import { serverAudit } from "./control";
 import { database } from "./db/client";
 import * as t from "./db/schema";
 import { RequestRefused } from "./errors";
-import { assertRecentAuth, MFA_REQUIRED_ROLES } from "./mfa-gate";
+import { assertRecentAuth, MFA_REQUIRED_ROLES, selfServeMfaGrace } from "./mfa-gate";
 import { recordSignInResult, signInAllowed } from "./signin-limit";
 import { AccessDenied, membershipsFor, withTenant, type TenantContext } from "./tenant";
 
@@ -54,6 +54,13 @@ export async function revokeMyOtherSessions(s: SessionInfo): Promise<number> {
 export interface SecurityStatus {
   email: string; emailVerified: boolean;
   mfaEnrolled: boolean; mfaVerifiedThisSession: boolean; fresh: boolean;
+  /** v1/self-serve: an authenticator app (with recovery codes) is set up; false for a passkey-only user. */
+  totpEnabled: boolean;
+  /**
+   * v1/self-serve: while MFA is not set up yet, the end of the grace period when EVERY organisation that requires MFA of
+   * this user is their own self-serve organisation still within its first 24 hours (src/server/mfa-gate.ts); else null.
+   */
+  graceUntil: Date | null;
   /** v1/email-access: false for a person who only ever signed in with Google or an e-mail code (no password to ask for). */
   hasPassword: boolean;
   /** Organisations where this user must have MFA (by role, or the organisation requires it for everyone). */
@@ -62,12 +69,16 @@ export interface SecurityStatus {
 }
 
 export async function requiredIn(s: SessionInfo): Promise<SecurityStatus["requiredIn"]> {
+  return (await requiredMemberships(s)).map(({ slug, name, reason }) => ({ slug, name, reason }));
+}
+
+async function requiredMemberships(s: SessionInfo) {
   const ms = await membershipsFor(s.principal);
-  const out: SecurityStatus["requiredIn"] = [];
+  const out: (SecurityStatus["requiredIn"][number] & { orgId: string; role: typeof ms[number]["role"] })[] = [];
   for (const m of ms) {
-    if ((MFA_REQUIRED_ROLES as readonly string[]).includes(m.role)) { out.push({ slug: m.slug, name: m.name, reason: "role" }); continue; }
+    if ((MFA_REQUIRED_ROLES as readonly string[]).includes(m.role)) { out.push({ slug: m.slug, name: m.name, reason: "role", orgId: m.orgId, role: m.role }); continue; }
     const rows = await withTenant({ userId: s.principal.userId, orgId: m.orgId }, (tx) => tx.select({ all: t.orgSecuritySettings.requireMfaAll }).from(t.orgSecuritySettings).where(eq(t.orgSecuritySettings.orgId, m.orgId)), { read: true });
-    if (rows[0]?.all) out.push({ slug: m.slug, name: m.name, reason: "organisation" });
+    if (rows[0]?.all) out.push({ slug: m.slug, name: m.name, reason: "organisation", orgId: m.orgId, role: m.role });
   }
   return out;
 }
@@ -76,10 +87,17 @@ export async function securityStatus(s: SessionInfo): Promise<SecurityStatus> {
   const [u] = await database().select({ email: t.users.email, verified: t.users.emailVerified }).from(t.users).where(eq(t.users.id, s.principal.userId));
   const pk = await database().select({ id: t.passkeys.id, name: t.passkeys.name, createdAt: t.passkeys.createdAt, lastUsedAt: t.passkeys.lastUsedAt }).from(t.passkeys).where(eq(t.passkeys.userId, s.principal.userId)).orderBy(t.passkeys.createdAt);
   const cred = await database().select({ id: t.accounts.id }).from(t.accounts).where(and(eq(t.accounts.userId, s.principal.userId), eq(t.accounts.providerId, "credential"), isNotNull(t.accounts.password))).limit(1);
+  const required = await requiredMemberships(s);
+  let graceUntil: Date | null = null;
+  if (!s.mfaEnrolled && required.length > 0) {
+    const ends = await Promise.all(required.map((m) => selfServeMfaGrace({ userId: s.principal.userId, orgId: m.orgId, role: m.role as AppRole })));
+    if (ends.every((e) => e)) graceUntil = new Date(Math.min(...ends.map((e) => e!.getTime())));
+  }
   return {
     email: u?.email ?? s.principal.email, emailVerified: !!u?.verified,
     mfaEnrolled: s.mfaEnrolled, mfaVerifiedThisSession: !!s.mfaVerifiedAt, fresh: freshlyAuthenticated(s), hasPassword: cred.length > 0,
-    requiredIn: await requiredIn(s), passkeys: pk,
+    totpEnabled: s.totpEnabled ?? s.mfaEnrolled, graceUntil,
+    requiredIn: required.map(({ slug, name, reason }) => ({ slug, name, reason })), passkeys: pk,
   };
 }
 
@@ -116,11 +134,21 @@ export async function disableMfa(s: SessionInfo): Promise<void> {
   });
 }
 
-/** Remove one of the caller's passkeys (fresh step-up). */
+/**
+ * Remove one of the caller's passkeys (fresh step-up). v1/self-serve: a passkey can be the only second factor, so the
+ * LAST passkey of a user without an authenticator app is refused while any organisation requires MFA of them.
+ */
 export async function removePasskey(s: SessionInfo, id: unknown): Promise<void> {
   assertRecentAuth(s);
   const pid = z.uuid().safeParse(id);
   if (!pid.success) throw new AccessDenied(404, "Not found.");
+  if (!(s.totpEnabled ?? true)) {
+    const mine = await database().select({ id: t.passkeys.id }).from(t.passkeys).where(eq(t.passkeys.userId, s.principal.userId));
+    if (mine.length === 1 && mine[0].id === pid.data) {
+      const req = await requiredIn(s);
+      if (req.length > 0) throw new RequestRefused(409, "MFA_REQUIRED", `This is your only second factor and multi-factor authentication is required for you in ${req.map((r) => r.name).join(", ")}. Set up an authenticator app or add another passkey first.`);
+    }
+  }
   const gone = await database().delete(t.passkeys).where(and(eq(t.passkeys.id, pid.data), eq(t.passkeys.userId, s.principal.userId))).returning({ id: t.passkeys.id });
   if (gone.length !== 1) throw new AccessDenied(404, "Not found.");
 }

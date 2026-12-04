@@ -14,9 +14,12 @@ import { b64url, verifyAssertion, verifyRegistration, WebAuthnError, type Assert
 /**
  * Clearline's Better Auth plugin (v1 phase 1.2): passkeys (WebAuthn, src/server/webauthn.ts) as a second factor.
  *
- * - A passkey is added on top of a verified TOTP authenticator (which also gives the recovery codes), only within a
- *   fresh step-up, and at most 10 per user.
- * - Sign-in: after a correct password the two-factor plugin issues its signed `two_factor` challenge cookie; a valid
+ * - v1/self-serve: a passkey may be the FIRST second factor (Face ID, Touch ID, Windows Hello, a security key), on its
+ *   own or next to an authenticator app (which also gives the recovery codes). The first one needs a sign-in (or a
+ *   password step-up) in the last 10 minutes, any later one a fresh second factor; at most 10 per user. Registering
+ *   the first one marks the session MFA-verified (src/server/auth-route.ts): the ceremony required user verification.
+ * - Sign-in: after a correct password the two-factor plugin issues its signed `two_factor` challenge cookie (for a user
+ *   with an authenticator app; a passkey-only user's session proves its passkey by a step-up, before anything else); a valid
  *   passkey assertion for THAT user spends the challenge and creates the session (marked MFA-verified by the
  *   session hook in src/server/auth.ts, because the path is in SECOND_FACTOR_PATHS).
  * - Step-up: an assertion within an existing session (the auth route stamps the session on success).
@@ -107,10 +110,10 @@ async function checkAssertion(ctx: Ctx, userId: string, credential: unknown): Pr
 }
 
 type SessionCtx = Ctx & { context: { session: { user: { id: string; email: string; name: string; twoFactorEnabled?: boolean | null }; session: { id: string; createdAt: Date; mfaVerifiedAt?: Date | null; reauthenticatedAt?: Date | null } } } };
-const sessionFacts = (ctx: SessionCtx) => {
+const sessionFacts = (ctx: SessionCtx, hasPasskey: boolean) => {
   const { user, session } = ctx.context.session;
   const d = (v: Date | string | null | undefined) => (v ? new Date(v) : null);
-  return { mfaEnrolled: user.twoFactorEnabled === true, createdAt: new Date(session.createdAt), mfaVerifiedAt: d(session.mfaVerifiedAt), reauthenticatedAt: d(session.reauthenticatedAt) };
+  return { mfaEnrolled: user.twoFactorEnabled === true || hasPasskey, createdAt: new Date(session.createdAt), mfaVerifiedAt: d(session.mfaVerifiedAt), reauthenticatedAt: d(session.reauthenticatedAt) };
 };
 
 export const clearlineSecurityPlugin = () => ({
@@ -119,10 +122,10 @@ export const clearlineSecurityPlugin = () => ({
     passkeyRegisterOptions: createAuthEndpoint("/clearline/passkey/register-options", { method: "POST", use: [sessionMiddleware] }, async (raw) => {
       const ctx = raw as unknown as SessionCtx;
       const { user } = ctx.context.session;
-      const facts = sessionFacts(ctx);
-      if (!facts.mfaEnrolled) throw APIError.from("BAD_REQUEST", { code: "TOTP_REQUIRED_FIRST", message: "Set up an authenticator app first; a passkey is added on top of it." });
-      if (!freshlyAuthenticated(facts)) throw APIError.from("FORBIDDEN", { code: "REAUTHENTICATION_REQUIRED", message: "Confirm it is you first." });
       const existing = await database().select({ id: passkeys.credentialId }).from(passkeys).where(eq(passkeys.userId, user.id));
+      // v1/self-serve: a passkey may be the FIRST second factor (no authenticator app needed). Without one yet, a
+      // sign-in (or password step-up) in the last 10 minutes proves it is them; with one, a fresh second factor.
+      if (!freshlyAuthenticated(sessionFacts(ctx, existing.length > 0))) throw APIError.from("FORBIDDEN", { code: "REAUTHENTICATION_REQUIRED", message: "Confirm it is you first." });
       if (existing.length >= MAX_PASSKEYS) throw APIError.from("BAD_REQUEST", { code: "TOO_MANY_PASSKEYS", message: `At most ${MAX_PASSKEYS} passkeys per account.` });
       const challenge = await issueChallenge(raw, "register", user.id);
       const { rpId } = rp();
@@ -141,9 +144,8 @@ export const clearlineSecurityPlugin = () => ({
     }, async (raw) => {
       const ctx = raw as unknown as SessionCtx & { body: { name: string; credential: unknown } };
       const { user } = ctx.context.session;
-      const facts = sessionFacts(ctx);
-      if (!facts.mfaEnrolled) throw APIError.from("BAD_REQUEST", { code: "TOTP_REQUIRED_FIRST", message: "Set up an authenticator app first." });
-      if (!freshlyAuthenticated(facts)) throw APIError.from("FORBIDDEN", { code: "REAUTHENTICATION_REQUIRED", message: "Confirm it is you first." });
+      const [{ n: had }] = await database().select({ n: countRows() }).from(passkeys).where(eq(passkeys.userId, user.id));
+      if (!freshlyAuthenticated(sessionFacts(ctx, had > 0))) throw APIError.from("FORBIDDEN", { code: "REAUTHENTICATION_REQUIRED", message: "Confirm it is you first." });
       const reg = ctx.body.credential as unknown as RegistrationResponse;
       if (!reg.response.attestationObject) throw refuse();
       const challenge = challengeOf(reg.response.clientDataJSON);

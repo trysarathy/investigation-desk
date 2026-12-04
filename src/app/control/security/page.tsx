@@ -25,6 +25,9 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
   await searchParams; // ?required=enrol|verify only explains the redirect; the page re-derives the state itself
   const mustEnrol = !st.mfaEnrolled && st.requiredIn.length > 0;
   const mustVerify = st.mfaEnrolled && !st.mfaVerifiedThisSession;
+  // v1/self-serve: the creator of a self-serve organisation may work for its first 24 hours without MFA (src/server/mfa-gate.ts)
+  const grace = mustEnrol && st.graceUntil ? st.graceUntil : null;
+  const graceHours = grace ? Math.max(1, Math.ceil((grace.getTime() - Date.now()) / 3600_000)) : 0;
   return (
     <>
       <header className={x.bar}>
@@ -46,7 +49,12 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
             <p>Your second factor, your e-mail address and where you are signed in.</p>
           </div>
         </div>
-        {mustEnrol ? (
+        {grace ? (
+          <div className={`${x.callout} ${x.calloutWarn}`} role="status" data-testid="mfa-grace-security">
+            <IconAlert />
+            <p><strong>Set up multi-factor sign-in within {graceHours === 1 ? "the next hour" : `${graceHours} hours`}.</strong> It is required for you in {st.requiredIn.map((r) => r.name).join(", ")}. Until then you can work without it; after that, Clearline Control stays closed to this account until it is on.</p>
+          </div>
+        ) : mustEnrol ? (
           <div className={`${x.callout} ${x.calloutWarn}`} role="alert" data-testid="mfa-required">
             <IconAlert />
             <p><strong>Set up multi-factor sign-in to continue.</strong> It is required for you in {st.requiredIn.map((r) => `${r.name} (${r.reason === "role" ? "your role" : "the organisation’s policy"})`).join(", ")}. Until it is on, Clearline Control stays closed to this account.</p>
@@ -59,19 +67,33 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
           <div className={x.sectionHead}><h2 id="mfa">Multi-factor sign-in</h2>{st.requiredIn.length ? <p>Required for you in {st.requiredIn.map((r) => r.name).join(", ")}.</p> : null}</div>
           {!st.mfaEnrolled ? (
             <>
-              <div className={`${x.card} ${x.formCard}`}>
-                <p><MemberStatus state="deactivated" label="Off" /> Turn it on with an authenticator app (any app that shows 6-digit codes). You also get 10 one-time recovery codes. Passkeys can be added afterwards.</p>
+              <p className={x.row}><MemberStatus state="deactivated" label="Off" /><span data-testid="mfa-status">Off.</span></p>
+              <div className={`${x.card} ${x.formCard}`} data-testid="enrol-passkey">
+                <h3 className={x.h3}>Use a passkey (recommended)</h3>
+                <p className={x.note}>Face ID, Touch ID, Windows Hello, your phone or a security key. Nothing to type, and it cannot be phished.</p>
+                {st.fresh ? <AddPasskey first /> : st.hasPassword ? (
+                  <>
+                    <p className={x.note}>First confirm it is you (good for 10 minutes).</p>
+                    <div className={x.otp}><StepUp mfaEnrolled={false} hasPasskey={false} /></div>
+                  </>
+                ) : <p className={x.note} data-testid="enrol-passkey-stale">You signed in more than 10 minutes ago. Sign out and sign in again, then set up your passkey straight away.</p>}
+              </div>
+              <div className={`${x.card} ${x.formCard}`} data-testid="enrol-totp">
+                <h3 className={x.h3}>Or use an authenticator app</h3>
+                <p className={x.note}>Any app that shows 6-digit codes. You also get 10 one-time recovery codes.</p>
                 <div className={x.otp}><EnrolTotp hasPassword={st.hasPassword} /></div>
               </div>
             </>
           ) : (
             <>
-              <p className={x.row}><MemberStatus state="active" label="On" /><span data-testid="mfa-status">On: authenticator app{st.passkeys.length ? ` and ${st.passkeys.length} passkey${st.passkeys.length > 1 ? "s" : ""}` : ""}.</span></p>
+              <p className={x.row}><MemberStatus state="active" label="On" /><span data-testid="mfa-status">{st.totpEnabled
+                ? `On: authenticator app${st.passkeys.length ? ` and ${st.passkeys.length} passkey${st.passkeys.length > 1 ? "s" : ""}` : ""}.`
+                : `On: ${st.passkeys.length} passkey${st.passkeys.length > 1 ? "s" : ""}.`}</span></p>
               {!st.fresh || mustVerify ? (
                 <div className={`${x.card} ${x.formCard} ${x.otp}`}>
                   <h3 className={x.h3}>Confirm it is you</h3>
                   <p className={x.note}>Needed before changing your second factors (good for 10 minutes).</p>
-                  <StepUp mfaEnrolled hasPasskey={st.passkeys.length > 0} />
+                  <StepUp mfaEnrolled hasPasskey={st.passkeys.length > 0} hasTotp={st.totpEnabled} />
                 </div>
               ) : (
                 <div className={x.card}>
@@ -88,8 +110,18 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
                     </TableRegion>
                   ) : <p className={x.note}>No passkeys yet.</p>}
                   <AddPasskey />
-                  <h3 className={x.h3}>Recovery codes</h3>
-                  <RegenerateCodes hasPassword={st.hasPassword} />
+                  {st.totpEnabled ? (
+                    <>
+                      <h3 className={x.h3}>Recovery codes</h3>
+                      <RegenerateCodes hasPassword={st.hasPassword} />
+                    </>
+                  ) : (
+                    <>
+                      <h3 className={x.h3}>Add an authenticator app as a backup</h3>
+                      <p className={x.note}>If you lose your passkey, an authenticator app and its recovery codes let you sign in. Without a backup, an Admin of your organisation (or Clearline support) has to help you.</p>
+                      <div className={x.otp}><EnrolTotp hasPassword={st.hasPassword} /></div>
+                    </>
+                  )}
                   {st.requiredIn.length === 0 ? (
                     <p><ActionButton url="/api/control/security/disable-mfa" label="Turn off multi-factor sign-in" done="Multi-factor sign-in is off." flashKey="mfa-off" variant="danger" confirmText="Turn off multi-factor sign-in and remove your passkeys?" /></p>
                   ) : <p className={x.note}>Multi-factor sign-in cannot be turned off: it is required for you in {st.requiredIn.map((r) => r.name).join(", ")}.</p>}
@@ -124,7 +156,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
           <div className={x.after}><ActionButton url="/api/control/security/revoke-other-sessions" label="Sign out all other sessions" done="Every other session is signed out." flashKey="sessions" variant="secondary" /></div>
         </section>
 
-        {!mustEnrol && !mustVerify ? <p><a className={x.linkButton} href="/control/home">Continue to Clearline Control</a></p> : null}
+        {(!mustEnrol || grace) && !mustVerify ? <p><a className={x.linkButton} href="/control/home">Continue to Clearline Control</a></p> : null}
       </main>
     </>
   );

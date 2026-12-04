@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { AccessDenied } from "../tenant";
 import { RequestRefused } from "../errors";
 import { neonLoginUrl } from "./neon-logins";
+import { workspaceRefusal } from "../self-serve/workspace";
 
 /**
  * v1 phase 1.1: the PROVISIONING connection (DATABASE_PROVISIONING_URL, the `clearline_provisioning` login of
@@ -60,10 +61,18 @@ export type ProvFunction =
   // v1/email-access part C (drizzle/0097): one invitation to several organisations
   | "prov_platform_invite_targets" | "prov_platform_invite_person" | "prov_accept_invitation_batch"
   // v1/email-access part B (drizzle/0098): the sample company
-  | "prov_sample_create" | "prov_sample_companies" | "prov_sample_people" | "prov_sample_lease" | "prov_sample_progress";
+  | "prov_sample_create" | "prov_sample_companies" | "prov_sample_people" | "prov_sample_lease" | "prov_sample_progress"
+  // v1/self-serve part A (drizzle/0101): self sign-up creates the person's own organisation
+  | "prov_selfserve_signup"
+
+  // v1/self-serve part B (drizzle/0102): the platform console's Sign-ups section
+  | "prov_selfserve_orgs" | "prov_selfserve_set_limits" | "prov_selfserve_set_suspended" | "prov_selfserve_delete" | "prov_selfserve_daily";
 
 /** The database's own refusal ("provisioning: …" / "provisioning refused: …") as a request error; anything else is rethrown. */
 export function provisioningRefusal(e: unknown): Error {
+  // v1/self-serve: a self-serve workspace's member limit, suspension or deletion (drizzle/0102 triggers)
+  const w = workspaceRefusal(e);
+  if (w) return w;
   const err = e as { message?: string; code?: string; cause?: { message?: string; code?: string } };
   const msg = err.cause?.message ?? err.message ?? "";
   const code = err.cause?.code ?? err.code;

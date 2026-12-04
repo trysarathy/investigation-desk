@@ -55,3 +55,10 @@ export const LEDGER_CONNECT_POLICY: OutboundPolicy = {
 export function aiPolicy(env: Readonly<Record<string, string | undefined>> = process.env): OutboundPolicy {
   return policyWithUrls("ai", ["api.anthropic.com"], [env.ANTHROPIC_BASE_URL]);
 }
+
+/**
+ * v1/self-serve: Cloudflare Turnstile's siteverify (src/server/self-signup/turnstile.ts), called only when the
+ * deployment sets both CLEARLINE_TURNSTILE_* keys. The widget's script and frame load in the BROWSER (CSP on the
+ * sign-up page only); the server fetches nothing else from Cloudflare.
+ */
+export const TURNSTILE_POLICY: OutboundPolicy = { name: "turnstile", hosts: ["challenges.cloudflare.com"] };

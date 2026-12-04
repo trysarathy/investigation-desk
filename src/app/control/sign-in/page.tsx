@@ -5,17 +5,20 @@ import { currentPrincipal } from "@/server/auth";
 import { SignInForm } from "@/components/control/forms";
 import { PasswordlessSignIn } from "@/components/control/passwordless";
 import { AuthFrame } from "@/components/control/AuthFrame";
+import styles from "@/components/control/passwordless.module.css";
 import { demoBuild } from "@/server/demo-build";
 import { signInMethods } from "@/server/auth-methods";
 import { GOOGLE_ERROR } from "@/server/passwordless";
 import { DEMO_DATA_LABEL } from "@/lib/clearline/data-mode";
+import { selfSignupEnabled, SIGN_UP_PATH } from "@/lib/clearline/self-signup/config";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 /**
  * Accounts are created by an administrator or by an invitation; there is no sign-up. v1/email-access: where the
  * deployment has them on, an invited person can also sign in with Google or an e-mail code (src/server/auth-methods.ts);
- * with neither on, this page is exactly as before.
+ * with neither on, this page is exactly as before. v1/self-serve: while self sign-up is on (CLEARLINE_SELF_SIGNUP=1 and a
+ * way to sign up works), a secondary "Create your account" link leads to its own page; signing in here is unchanged.
  */
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string | string[] }> }) {
   if (await currentPrincipal(await headers())) redirect("/control");
@@ -30,6 +33,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       </>}>
       {m.google || m.emailCode ? <PasswordlessSignIn google={m.google} emailCode={m.emailCode} googleError={googleError} /> : null}
       <SignInForm />
+      {selfSignupEnabled() ? <p className={styles.signUp} data-testid="create-account-link">New to Clearline? <a href={SIGN_UP_PATH}>Create your account</a></p> : null}
     </AuthFrame>
   );
 }

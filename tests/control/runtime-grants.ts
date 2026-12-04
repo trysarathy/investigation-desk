@@ -15,7 +15,9 @@
  * columns, its six policies, and EXECUTE on the SECURITY DEFINER evidence_held_elsewhere; 14 added, 0 removed), and for
  * 0092/0093 (the audit chain, daily roots, disclosure salts, approval statements: SELECT on 5 tables, INSERT on 3, their 25
  * isolation and Auditor policies, and 3 SECURITY DEFINER functions; 36 added, 0 removed), and for 0098 (v1/email-access
- * part B, sample_companies: SELECT, its isolation and four Auditor policies, and EXECUTE on is_sample_company; 7 added, 0 removed);
+ * part B, sample_companies: SELECT, its isolation and four Auditor policies, and EXECUTE on is_sample_company; 7 added, 0 removed), and for 0100 (v1/self-serve, self_serve_orgs: SELECT, its isolation and four Auditor policies; 6 added, 0 removed), and for
+ * 0102 (v1/self-serve part B: EXECUTE on the SECURITY DEFINER self_serve_touch and self_serve_my_workspace, and the four
+ * Auditor policies on each of self_serve_activity_days and self_serve_erasures, which the runtime has no grant on; 10 added, 0 removed);
  * tests/control/provisioning.test.ts compares it with the fully migrated database. Regenerate it ONLY when a reviewed migration intentionally changes the runtime grants:
  *   CLEARLINE_TEST_OWNER_URL=... npx tsx tests/control/runtime-grants.ts > tests/control/fixtures/runtime-grants.json
  */

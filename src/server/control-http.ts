@@ -7,6 +7,7 @@ import { LIMITS } from "@/lib/clearline/ingest/limits";
 import { RequestRefused } from "./errors";
 import { errorResponse, sameOriginOrNull } from "./http";
 import { AccessDenied, resolveTenant, type Principal, type TenantContext } from "./tenant";
+import { noteActivity } from "./self-serve/workspace";
 
 /**
  * Request plumbing shared by every /api/control route handler.
@@ -51,6 +52,8 @@ export async function tenantFrom(req: Request): Promise<TenantContext> {
   const ctx = await resolveTenant(s.principal, readCookie(req.headers, ORG_COOKIE) || undefined);
   await assertMfaGate(s, ctx);
   rememberSession(ctx, s);
+  // v1/self-serve: a member's use of a self-serve workspace keeps it (last activity, at most hourly; nothing for others)
+  await noteActivity(ctx);
   return ctx;
 }
 

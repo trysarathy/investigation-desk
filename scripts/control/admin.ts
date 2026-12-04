@@ -38,6 +38,12 @@
  *                                            [ASSUMPTION], deleted merchants' minimal records past retain_until; recorded
  *                                            in retention_runs; idempotent. --dry-run counts and changes nothing.
  *                                            Long-running form: npm run jobs:retention. Prints counts only)
+ *   self-serve-cleanup [--dry-run] [--as-of <ISO date-time>]
+ *                                           (v1/self-serve part B: one inactivity clean-up pass over SELF-SERVE organisations
+ *                                            only — warn after 30 days without a sign-in (and email the Admins once when
+ *                                            email is configured), mark deleted at 45 days, erase every deleted one keeping
+ *                                            a tombstone and the audit record. Idempotent; --dry-run changes nothing;
+ *                                            --as-of sets the clock. Also run by npm run jobs:retention. Counts only)
  *   export-merchant <org-slug> --out <file>
  *                                           (v1 5.6: everything Clearline holds for ONE merchant — every row of every table
  *                                            that holds its data, its members' profiles, its audit log and approvals, its
@@ -110,6 +116,7 @@ import { runPickup } from "../../src/server/upload-pickup";
 import { deleteMerchant, planMerchantDeletion } from "../../src/server/merchant-deletion";
 import { exportMerchant } from "../../src/server/privacy/export";
 import { runRetention } from "../../src/server/privacy/retention";
+import { runSelfServeCleanup } from "../../src/server/self-serve/cleanup";
 import { openExport, passphraseFrom, publicKeyFrom, signingKeyFrom, untar, type ExportSignature } from "../../src/server/privacy/archive";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -265,6 +272,14 @@ async function main() {
     case "retention": {
       const r = await runRetention(db, { now: new Date(), dryRun: a.includes("--dry-run") });
       console.log(JSON.stringify({ retention: r }));
+      break;
+    }
+    case "self-serve-cleanup": {
+      const { f } = flags(a.filter((x) => x !== "--dry-run"));
+      const now = f["as-of"] ? new Date(f["as-of"]) : new Date();
+      if (Number.isNaN(now.getTime())) throw new Error("--as-of takes an ISO date-time");
+      const r = await runSelfServeCleanup(db, { now, dryRun: a.includes("--dry-run") });
+      console.log(JSON.stringify({ selfServeCleanup: r }));
       break;
     }
     case "export-merchant": {

@@ -11,7 +11,9 @@
 // its request bodies (middlewareClientMaxBodySize is 21 MB for the legacy upload routes). Those routes
 // call deploymentGate() + gateResponse() themselves, before reading any body, so the gates cannot drift.
 
+import { SIGN_UP_PATH, TURNSTILE_ORIGIN, turnstileOn } from "@/lib/clearline/self-signup/config";
 import { NextResponse, type NextRequest } from "next/server";
+import { PRIVACY_PATH, TERMS_PATH } from "./lib/clearline/legal";
 
 // Compares every character so the time taken doesn't reveal how much of a guess was right.
 function same(a: string, b: string): boolean {
@@ -34,8 +36,14 @@ export type GateDecision =
 
 const isConsolePath = (p: string) => p === "/mentor-demo" || p === "/clearline" || p.startsWith("/clearline/");
 
+/**
+ * v1/self-serve part 4: the public Terms of Use and Privacy Policy (drafts). Served by a Control (pilot) deployment to
+ * anyone, signed in or not, with or without CLEARLINE_SELF_SIGNUP; every other deployment answers 404, like the pilot paths.
+ */
+export const LEGAL_PAGE_PATHS: readonly string[] = [TERMS_PATH, PRIVACY_PATH];
+
 const isPilotPath = (p: string) =>
-  p === "/control" || p.startsWith("/control/") || p.startsWith("/api/control/") || p === "/api/control" || p.startsWith("/api/auth/");
+  p === "/control" || p.startsWith("/control/") || p.startsWith("/api/control/") || p === "/api/control" || p.startsWith("/api/auth/") || LEGAL_PAGE_PATHS.includes(p);
 
 /**
  * v1 phase 5.5: the uptime checks and the public status page (src/server/ops). They show ok/fail per component and the
@@ -114,11 +122,14 @@ export function gateResponse(decision: GateDecision, requestUrl: string): Respon
 // ATTRIBUTES keep 'unsafe-inline' via style-src-attr, because React renders `style={...}` props as inline
 // style attributes in the server HTML, which a nonce cannot cover. A style attribute cannot run script.
 // base-uri is 'none' (nothing uses <base>), and frame-src/worker-src/manifest-src are pinned explicitly.
-export function nonceContentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV !== "production"): string {
+export function nonceContentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV !== "production", o: { turnstile?: boolean } = {}): string {
+  const shared = sharedCspDirectives(dev);
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
-    ...sharedCspDirectives(dev),
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${o.turnstile ? ` ${TURNSTILE_ORIGIN}` : ""}${dev ? " 'unsafe-eval'" : ""}`,
+    // v1/self-serve: on the sign-up page only, and only while Turnstile is on, Cloudflare's challenge frame. Its script
+    // is the nonce'd <script> on that page ('strict-dynamic'; the origin is listed for browsers without it).
+    ...(o.turnstile ? shared.map((d) => (d === "frame-src 'none'" ? `frame-src ${TURNSTILE_ORIGIN}` : d)) : shared),
   ].join("; ");
 }
 
@@ -171,11 +182,11 @@ export function middleware(req: NextRequest) {
   }
   if (decision.action !== "next") return NextResponse.next(); // unreachable: gateResponse handled it
   const nonce = newNonce();
-  const csp = nonceContentSecurityPolicy(nonce);
+  const csp = nonceContentSecurityPolicy(nonce, undefined, { turnstile: req.nextUrl.pathname === SIGN_UP_PATH && turnstileOn() });
   const h = new Headers(req.headers);
   if (decision.consoleShell) h.set("x-clearline-mentor-demo-route", "1");
   // v1 design-fluid: the root layout applies the Control theme (cookie or system preference) only to /control pages.
-  const controlPath = req.nextUrl.pathname === "/control" || req.nextUrl.pathname.startsWith("/control/");
+  const controlPath = req.nextUrl.pathname === "/control" || req.nextUrl.pathname.startsWith("/control/") || LEGAL_PAGE_PATHS.includes(req.nextUrl.pathname);
   if (controlPath) h.set("x-clearline-control-theme", "1"); else h.delete("x-clearline-control-theme");
   // Next reads the nonce from the request's CSP header and puts it on its own scripts; the root layout
   // reads x-nonce for its inline theme script.
