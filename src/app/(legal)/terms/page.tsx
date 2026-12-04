@@ -23,7 +23,7 @@ export default function TermsPage() {
 
       <h2>1. Who we are</h2>
       <p>Clearline is provided by <ToComplete>legal entity name</ToComplete>, <ToComplete>registered address</ToComplete> (“we”,
-        “us”). You can contact us at <ToComplete>contact email</ToComplete>.</p>
+        “us”). You can contact us at <a href="mailto:aashmiin@gmail.com">aashmiin@gmail.com</a>.</p>
 
       <h2>2. Clearline is a pilot</h2>
       <p>Clearline is an early, pilot version of a reconciliation tool. It is still being built and tested. Features may
@@ -52,7 +52,7 @@ export default function TermsPage() {
       <h2>6. Your data</h2>
       <p>The data you upload stays yours. You let us store and process it only to run Clearline for you, as the Privacy
         Policy describes. You can ask us to delete your account or your workspace at any time by emailing{" "}
-        <ToComplete>contact email</ToComplete>.</p>
+        <a href="mailto:aashmiin@gmail.com">aashmiin@gmail.com</a>.</p>
       <p>Self-serve workspaces that nobody signs in to are cleaned up: after 30 days without a sign-in we warn the owner by
         email, and after 45 days without a sign-in we delete the workspace and its data, keeping only a minimal audit
         record that the deletion happened.</p>
