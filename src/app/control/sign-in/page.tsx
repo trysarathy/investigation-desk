@@ -11,6 +11,7 @@ import { signInMethods } from "@/server/auth-methods";
 import { GOOGLE_ERROR } from "@/server/passwordless";
 import { DEMO_DATA_LABEL } from "@/lib/clearline/data-mode";
 import { selfSignupEnabled, SIGN_UP_PATH } from "@/lib/clearline/self-signup/config";
+import { FICTIONAL_DEPLOYMENT_NOTE, fictionalDeployment } from "@/server/environment-notice";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -28,7 +29,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <AuthFrame title="Clearline Control" eyebrow="Sign in" lede={m.google || m.emailCode ? "Sign in with the address your invitation was sent to, or with the account your administrator created for you." : "Sign in with the account your administrator created for you."}
       foot={<>
-        <p>Private staging. Every organisation, person and payment here is fictional.</p>
+        {fictionalDeployment() ? <p data-testid="fictional-notice">{FICTIONAL_DEPLOYMENT_NOTE}</p> : null}
         {demoBuild() ? <p data-testid="data-label">{DEMO_DATA_LABEL}: sign in with one of the demo logins that <code>npm run demo</code> printed.</p> : null}
       </>}>
       {m.google || m.emailCode ? <PasswordlessSignIn google={m.google} emailCode={m.emailCode} googleError={googleError} /> : null}
