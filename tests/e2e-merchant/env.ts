@@ -48,6 +48,8 @@ export function merchantServerEnv(): Record<string, string> {
     ...(process.env.CLEARLINE_SCREENS === "1" ? { CLEARLINE_EMAIL_SENDER: "outbox" } : {}),
     // v1/email-access part B: the platform console and its sample company, when the suite runs with CLEARLINE_SAMPLE_COMPANY=1
     ...(process.env.CLEARLINE_SAMPLE_COMPANY === "1" ? { CLEARLINE_PLATFORM_CONSOLE: "1" } : {}),
+    // v1/self-serve part 4: the Terms and Privacy footer links, when the suite runs with CLEARLINE_SELF_SIGNUP=1
+    ...(process.env.CLEARLINE_SELF_SIGNUP === "1" ? { CLEARLINE_SELF_SIGNUP: "1" } : {}),
     // v1 #165: a production server refuses to start without it
     CLEARLINE_DEPLOY_ENV: testDeployEnv(),
   };

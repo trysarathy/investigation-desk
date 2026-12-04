@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import s from "@/components/control/control.module.css";
+import { LegalFooter } from "@/components/control/LegalFooter";
 
 // Every Control page is rendered per request (session, organisation and the CSP nonce are per request).
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export default function ControlRootLayout({ children }: { children: ReactNode })
     <div className={s.root}>
       <aside className={s.staging} aria-label="Environment notice"><p className={s.stagingText} data-testid="staging-label">{label()}</p></aside>
       {children}
+      <LegalFooter />
     </div>
   );
 }

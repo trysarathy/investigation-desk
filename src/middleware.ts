@@ -12,6 +12,7 @@
 // call deploymentGate() + gateResponse() themselves, before reading any body, so the gates cannot drift.
 
 import { NextResponse, type NextRequest } from "next/server";
+import { PRIVACY_PATH, TERMS_PATH } from "./lib/clearline/legal";
 
 // Compares every character so the time taken doesn't reveal how much of a guess was right.
 function same(a: string, b: string): boolean {
@@ -34,8 +35,14 @@ export type GateDecision =
 
 const isConsolePath = (p: string) => p === "/mentor-demo" || p === "/clearline" || p.startsWith("/clearline/");
 
+/**
+ * v1/self-serve part 4: the public Terms of Use and Privacy Policy (drafts). Served by a Control (pilot) deployment to
+ * anyone, signed in or not, with or without CLEARLINE_SELF_SIGNUP; every other deployment answers 404, like the pilot paths.
+ */
+export const LEGAL_PAGE_PATHS: readonly string[] = [TERMS_PATH, PRIVACY_PATH];
+
 const isPilotPath = (p: string) =>
-  p === "/control" || p.startsWith("/control/") || p.startsWith("/api/control/") || p === "/api/control" || p.startsWith("/api/auth/");
+  p === "/control" || p.startsWith("/control/") || p.startsWith("/api/control/") || p === "/api/control" || p.startsWith("/api/auth/") || LEGAL_PAGE_PATHS.includes(p);
 
 /**
  * v1 phase 5.5: the uptime checks and the public status page (src/server/ops). They show ok/fail per component and the
@@ -175,7 +182,7 @@ export function middleware(req: NextRequest) {
   const h = new Headers(req.headers);
   if (decision.consoleShell) h.set("x-clearline-mentor-demo-route", "1");
   // v1 design-fluid: the root layout applies the Control theme (cookie or system preference) only to /control pages.
-  const controlPath = req.nextUrl.pathname === "/control" || req.nextUrl.pathname.startsWith("/control/");
+  const controlPath = req.nextUrl.pathname === "/control" || req.nextUrl.pathname.startsWith("/control/") || LEGAL_PAGE_PATHS.includes(req.nextUrl.pathname);
   if (controlPath) h.set("x-clearline-control-theme", "1"); else h.delete("x-clearline-control-theme");
   // Next reads the nonce from the request's CSP header and puts it on its own scripts; the root layout
   // reads x-nonce for its inline theme script.

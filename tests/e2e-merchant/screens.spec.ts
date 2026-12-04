@@ -26,7 +26,9 @@ const TRADE = process.env.CLEARLINE_TRADE_FINANCE === "1";
 if (TRADE) FINANCE_PAGES.push("/control/merchant/trade", "/control/merchant/trade/WW-2026-0471", "/control/merchant/trade/WW-2026-0471-C");
 const EXAMINER_PAGES = TRADE ? ["/control/merchant/trade/WW-2026-0471"] : [];
 const ADMIN_PAGES = ["/control/merchant/admin", "/control/merchant/setup", "/control/merchant/access-review", "/control/merchant/settings"];
-const PUBLIC_PAGES = ["/control/sign-in", "/control/verify"];
+// v1/self-serve part 4: with CLEARLINE_SELF_SIGNUP=1 (the footer links show on every screen) the public Terms and
+// Privacy drafts are checked too. The pages are always served; the flag keeps the default design gate unchanged.
+const PUBLIC_PAGES = ["/control/sign-in", "/control/verify", ...(process.env.CLEARLINE_SELF_SIGNUP === "1" ? ["/terms", "/privacy"] : [])];
 // v1/email-access part B (CLEARLINE_SAMPLE_COMPANY=1): the platform console's sample company section (before and after
 // the operator builds one through it), and the sample company's own screens (its Admin is the operator)
 const SAMPLE = process.env.CLEARLINE_SAMPLE_COMPANY === "1";
