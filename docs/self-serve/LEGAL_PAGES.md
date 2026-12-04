@@ -26,7 +26,9 @@ To show the links everywhere, make `legalLinksShown()` return `true`; it is the 
 
 ## Before the text is final (founder and lawyer)
 
-1. Fill in: legal entity name, registered address, contact e-mail, database region, transfer safeguards, liability
+1. Filled in (2026-12-05-draft): contact e-mail (aashmiin@gmail.com), database region (Singapore, AWS ap-southeast-1,
+   through Neon); hosting is Vercel. Still to fill in: legal entity name (the registered name of the sole
+   proprietorship), registered address, transfer safeguards, liability
    wording, governing law, response time for requests, audit-record retention period.
 2. Check the provider list against what production really uses. It names only what the repository shows: **Vercel**
    (hosting; `docs/email-access/SETUP_GUIDE.md`), **Neon** (database, and uploaded files, which on Neon are kept in the

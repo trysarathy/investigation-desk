@@ -35,7 +35,8 @@ describe("the pages", () => {
       expect(t).toContain(name);
       // placeholders, never invented entity details
       expect(t).toContain("[legal entity name: to be completed]");
-      expect(t).toContain("[contact email: to be completed]");
+      expect(t).not.toContain("[contact email: to be completed]");
+      expect(html).toContain('<a href="mailto:aashmiin@gmail.com">aashmiin@gmail.com</a>');
       expect(t).not.toMatch(/\b(UEN|company number|registration no\.?)\s*[:#]?\s*\d/i);
       expect(t).not.toMatch(/@clearlineconnect\.org/);
       // no compliance claims citing a law
@@ -54,7 +55,11 @@ describe("the pages", () => {
     expect(t).toMatch(/Resend : delivers our emails .* only where email sending is switched on/);
     expect(t).toMatch(/Google : only if you choose “Sign in with Google”/);
     expect(t).toMatch(/Cloudflare Turnstile : only where the bot check on the sign-up page is switched on/);
-    for (const p of ["AWS", "Amazon", "Sentry", "Stripe", "Mailchimp"]) expect(t).not.toContain(p);
+    expect(t).toContain("Region: Singapore (AWS ap-southeast-1, through Neon).");
+    expect(t).not.toContain("[database region: to be completed]");
+    // AWS appears only as the region Neon runs the database in, never as a provider of its own
+    const withoutRegion = t.replace("Region: Singapore (AWS ap-southeast-1, through Neon).", "");
+    for (const p of ["AWS", "Amazon", "Sentry", "Stripe", "Mailchimp"]) expect(withoutRegion).not.toContain(p);
     for (const w of ["your name and email address", "organisation", "files and records you add", "audit", "passkeys", "authenticator"]) expect(t.toLowerCase()).toContain(w);
   });
 });

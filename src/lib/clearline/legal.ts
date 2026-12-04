@@ -6,7 +6,7 @@
 export const TERMS_PATH = "/terms";
 export const PRIVACY_PATH = "/privacy";
 /** The version of both documents, stored with each acceptance. The "-draft" suffix marks text not yet legally reviewed. */
-export const POLICY_VERSION = "2026-12-04-draft";
+export const POLICY_VERSION = "2026-12-05-draft";
 /** The tick-box sign-up requires, word for word. */
 export const TERMS_ACCEPTANCE_TEXT =
   "I agree to the Terms and Privacy Policy. This is a pilot: I will upload only sample or anonymised data until a data agreement is signed.";

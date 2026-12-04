@@ -24,7 +24,7 @@ export default function PrivacyPage() {
 
       <h2>1. Who is responsible</h2>
       <p><ToComplete>legal entity name</ToComplete>, <ToComplete>registered address</ToComplete>. Contact for anything about your
-        data: <ToComplete>contact email</ToComplete>.</p>
+        data: <a href="mailto:aashmiin@gmail.com">aashmiin@gmail.com</a>.</p>
 
       <h2>2. A pilot: sample or anonymised data only</h2>
       <p>Clearline is a pilot. Until a data agreement is signed with your organisation, upload only sample or anonymised
@@ -59,7 +59,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Vercel</strong>: hosts the Clearline application.</li>
         <li><strong>Neon</strong>: hosts the Clearline database, where your account, workspace, records and uploaded
-          files are kept. Region: <ToComplete>database region</ToComplete>.</li>
+          files are kept. Region: Singapore (AWS ap-southeast-1, through Neon).</li>
         <li><strong>Resend</strong>: delivers our emails (sign-in codes, invitations, warnings), only where email sending
           is switched on.</li>
         <li><strong>Google</strong>: only if you choose “Sign in with Google”; Google then tells us your name and email
@@ -89,7 +89,7 @@ export default function PrivacyPage() {
         <li>delete your account, or your organisation’s workspace and its data;</li>
         <li>stop using your data for a purpose you object to.</li>
       </ul>
-      <p>To do any of these, email <ToComplete>contact email</ToComplete> from the address on your account. We will reply
+      <p>To do any of these, email <a href="mailto:aashmiin@gmail.com">aashmiin@gmail.com</a> from the address on your account. We will reply
         within <ToComplete>response time</ToComplete>. If someone else’s organisation uploaded data about you, we will pass
         your request to them. You can also complain to your local data protection authority.</p>
 
