@@ -246,8 +246,11 @@ export function EnrolTotp({ hasPassword = true }: { hasPassword?: boolean }) {
   );
 }
 
-/** Confirm it is you: a second factor if you have one, otherwise your password. */
-export function StepUp({ mfaEnrolled, hasPasskey }: { mfaEnrolled: boolean; hasPasskey: boolean }) {
+/**
+ * Confirm it is you: a second factor if you have one, otherwise your password. v1/self-serve: a user whose only second
+ * factor is a passkey (hasTotp false) confirms with the passkey alone.
+ */
+export function StepUp({ mfaEnrolled, hasPasskey, hasTotp = true }: { mfaEnrolled: boolean; hasPasskey: boolean; hasTotp?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [recovery, setRecovery] = useState(false);
@@ -270,6 +273,12 @@ export function StepUp({ mfaEnrolled, hasPasskey }: { mfaEnrolled: boolean; hasP
     catch (e) { setError(e instanceof Error ? e.message : "The passkey was not used."); setBusy(false); }
   }
   const label = !mfaEnrolled ? "Your password" : recovery ? "Recovery code" : "6-digit code from your authenticator app";
+  if (mfaEnrolled && hasPasskey && !hasTotp) return (
+    <div className={s.form} data-testid="step-up-passkey-only">
+      <div><button type="button" className={s.button} onClick={passkey} disabled={busy} aria-disabled={busy}>{busy ? "Waiting for your passkey…" : "Use your passkey"}</button></div>
+      <p role="alert" className={`${s.result} ${s.resultError}`}>{error ?? ""}</p>
+    </div>
+  );
   return (
     <form method="post" className={s.form} onSubmit={onSubmit} aria-label="Confirm it is you">
       <div className={s.field}>
@@ -315,7 +324,8 @@ export function RegenerateCodes({ hasPassword = true }: { hasPassword?: boolean 
   );
 }
 
-export function AddPasskey() {
+/** Add a passkey. v1/self-serve: `first` when it would be the user's first second factor (the recommended way). */
+export function AddPasskey({ first = false }: { first?: boolean }) {
   const m = useMutation("passkey-add");
   const [error, setError] = useState<string | null>(null);
   async function onSubmit(ev: FormEvent<HTMLFormElement>) {
@@ -338,7 +348,7 @@ export function AddPasskey() {
         <label className={s.label} htmlFor="pk-name">Name for this passkey</label>
         <input className={s.input} id="pk-name" name="name" required maxLength={60} placeholder="Work laptop" />
       </div>
-      <div><Submit busy={m.busy} variant="secondary">Add a passkey</Submit></div>
+      <div><Submit busy={m.busy} variant={first ? undefined : "secondary"}>{first ? "Set up a passkey" : "Add a passkey"}</Submit></div>
       {error ? <p role="alert" className={`${s.result} ${s.resultError}`}>{error}</p> : <Result outcome={m.outcome} />}
     </form>
   );

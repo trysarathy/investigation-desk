@@ -71,6 +71,8 @@ const { GET: paymentsGET } = await import("../../src/app/api/control/payments/ro
 const { GET: securityGET } = await import("../../src/app/api/control/security/route");
 const { POST: securityPOST } = await import("../../src/app/api/control/security/[action]/route");
 const { NEUTRAL_SIGN_UP_SENT, GENERIC_SIGN_UP_CODE_ERROR, setSignUpFloorForTests } = await import("../../src/server/self-signup/signup");
+// siteverify goes through the SSRF-safe client: a fixed, public, fictional DNS answer (no lookup leaves the machine)
+(await import("../../src/server/self-signup/turnstile")).setTurnstileDepsForTests({ lookup: async () => [{ address: "104.16.0.1", family: 4 }] });
 const { NEUTRAL_CODE_SENT } = await import("../../src/server/passwordless");
 const { POLICY_VERSION } = await import("../../src/lib/clearline/legal");
 const { currentSession } = await import("../../src/server/auth");

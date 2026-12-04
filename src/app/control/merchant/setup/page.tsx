@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { can, ROLE_LABELS, isAppRole } from "@/server/authz";
 import { merchantMember } from "@/server/merchant-page";
+import { selfServeOrgOf } from "@/server/self-signup/org";
 import { orNotFound } from "@/server/control-page";
 import { MEMBER_ROLES, setupView, STEP_LABELS, TEMPLATE_FILE_TYPES, WIZARD_STEPS, type SetupView } from "@/server/onboarding/wizard";
 import type { SetupStep } from "@/server/db/onboarding-schema";
@@ -36,6 +37,8 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
     return (<><div className={x.head}><div className={x.headText}><h1 className={s.title}>Setup</h1></div></div><Empty>Setup is not available on this deployment: your operator sets up the organisation with the administration command.</Empty></>);
   }
   const v = await orNotFound(setupView(ctx));
+  // v1/self-serve: the FIRST entity of a self-serve organisation starts from the base currency and time zone given at sign-up
+  const signedUp = v.entities.length === 0 ? await selfServeOrgOf(ctx) : null;
   const asked = one((await searchParams).step);
   const step: SetupStep = (WIZARD_STEPS as readonly string[]).includes(asked ?? "") ? asked as SetupStep : WIZARD_STEPS.find((k) => !v.steps[k]) ?? "finish";
   const doneCount = WIZARD_STEPS.filter((k) => k !== "finish" && v.steps[k]).length;
@@ -68,7 +71,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
 
       <section className={x.section} aria-labelledby="step-h" data-testid={`step-${step}`}>
         <div className={x.sectionHead}><h2 id="step-h">Step {i + 1}: {STEP_LABELS[step]}</h2></div>
-        <Step step={step} v={v} />
+        <Step step={step} v={v} signedUp={signedUp} />
         {!v.finished && step !== "finish" ? (
           <div className={x.row}>
             {v.steps[step] ? <p className={x.note}><Chip tone="ok">Done</Chip> on <span className={x.mono}>{when(v.steps[step])}</span></p>
@@ -81,7 +84,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function Step({ step, v }: { step: SetupStep; v: SetupView }) {
+function Step({ step, v, signedUp }: { step: SetupStep; v: SetupView; signedUp?: { baseCurrency: string; timezone: string } | null }) {
   const open = !v.finished;
   const entityOptions = v.entities.map((e) => ({ value: e.id, label: `${e.id} · ${e.name} (${e.currency})` }));
   switch (step) {
@@ -93,8 +96,8 @@ function Step({ step, v }: { step: SetupStep; v: SetupView }) {
           fields={[
             { name: "entityId", label: "Entity code", required: true, maxLength: 64, hint: "Letters, digits, dashes or underscores, e.g. SG-OPS. It never changes." },
             { name: "name", label: "Legal name", required: true, maxLength: 200 },
-            { name: "currency", label: "Functional currency", type: "select", required: true, options: CURRENCIES },
-            { name: "timezone", label: "Time zone", required: true, defaultValue: "Asia/Singapore", hint: "An IANA time zone; the entity's business day follows its UTC offset." },
+            { name: "currency", label: "Functional currency", type: "select", required: true, options: CURRENCIES, defaultValue: signedUp?.baseCurrency },
+            { name: "timezone", label: "Time zone", required: true, defaultValue: signedUp?.timezone ?? "Asia/Singapore", hint: "An IANA time zone; the entity's business day follows its UTC offset." },
             { name: "utcOffset", label: "Fixed UTC offset", maxLength: 10, hint: "e.g. +08:00. Leave empty to use the time zone's current offset." },
           ]} /></div> : null}
       </>
