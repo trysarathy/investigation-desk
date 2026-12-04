@@ -45,6 +45,14 @@ export const LIMITS = {
   code_verify_ip: { max: 30, windowSeconds: 15 * 60 },
   /** "Sign in with Google" starts from one address. */
   google_start_ip: { max: 30, windowSeconds: 15 * 60 },
+  /**
+   * v1/self-serve: self sign-up ("Create your account") attempts from one network (every attempt counts, whatever its
+   * outcome), and sign-up codes asked for one address (over it: the same neutral answer, no e-mail).
+   */
+  signup_start_ip: { max: 10, windowSeconds: 60 * 60 },
+  signup_start_account: { max: 3, windowSeconds: 60 * 60 },
+  /** Failed sign-up code entries from one network (each sign-up also dies after 3 wrong codes). */
+  signup_verify_ip: { max: 30, windowSeconds: 15 * 60 },
 } as const satisfies Record<string, Rule>;
 export type Scope = keyof typeof LIMITS;
 

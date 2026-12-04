@@ -33,9 +33,7 @@ export const GLOBAL_TABLES: Record<string, string> = {
   org_invitation_batches: "a multi-organisation invitation's token hash, creator (a platform operator) and expiry: no organisation, email or data (the person and each organisation are on org_invitations)",
   // v1/email-access part B
   sample_companies: "one row per platform-operator-created SAMPLE company (fictional data only, drizzle/0098); a merchant's own organisation never has one",
-  // v1/self-serve foundation (0100); the parts that write these tables replace these entries with real seeding where a merchant has a trace
-  self_serve_orgs: "one row per SELF-SERVE organisation (self sign-up, drizzle/0100); an invited merchant's organisation never has one",
-  terms_acceptances: "one row per acceptance of the Terms and Privacy Policy by a self sign-up (drizzle/0100); an invited merchant's people have none",
+  // v1/self-serve: self_serve_orgs and terms_acceptances (0100, written by self sign-up, 0101) are seeded for merchant A below
 };
 
 export const MARKER = "Zephyrine";
@@ -190,6 +188,10 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   // a provider's own audit event about merchant A (it names A): kept only in minimal form after the deletion
   await db.insert(t.auditEvents).values({ orgId: P, source: "server", action: "merchant_invited", entityType: "organization", entityId: A, actorUserId: providerAdmin,
     summary: `Invited Merchant A (fictional) admin ${aEmails[5]}`, at: now, details: { invitations: 1, email: aEmails[5] } });
+  // v1/self-serve: merchant A as if it had been created by self sign-up (its owner, country and base currency) and its
+  // owner's acceptance of the Terms (prov_selfserve_signup writes both; raw inserts here, as for the other tables)
+  await raw(db, "self_serve_orgs", sql`insert into self_serve_orgs (org_id, owner_user_id, country, base_currency) values (${A}, ${admin}, 'SG', 'SGD')`);
+  await raw(db, "terms_acceptances", sql`insert into terms_acceptances (user_id, org_id, policy_version, pilot_data_clause) values (${admin}, ${A}, '2026-12-04-draft', true)`);
   void approver2; void viewer;
   return { s, live, aUsers, aEmails, aNames, bUpload };
 }

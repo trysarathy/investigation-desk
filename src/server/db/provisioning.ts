@@ -60,7 +60,9 @@ export type ProvFunction =
   // v1/email-access part C (drizzle/0097): one invitation to several organisations
   | "prov_platform_invite_targets" | "prov_platform_invite_person" | "prov_accept_invitation_batch"
   // v1/email-access part B (drizzle/0098): the sample company
-  | "prov_sample_create" | "prov_sample_companies" | "prov_sample_people" | "prov_sample_lease" | "prov_sample_progress";
+  | "prov_sample_create" | "prov_sample_companies" | "prov_sample_people" | "prov_sample_lease" | "prov_sample_progress"
+  // v1/self-serve part A (drizzle/0101): self sign-up creates the person's own organisation
+  | "prov_selfserve_signup";
 
 /** The database's own refusal ("provisioning: …" / "provisioning refused: …") as a request error; anything else is rethrown. */
 export function provisioningRefusal(e: unknown): Error {

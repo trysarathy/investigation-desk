@@ -17,6 +17,9 @@ import { sendPasswordResetEmail } from "./password-reset";
 import { SECOND_FACTOR_PATHS, TRUSTED_IP_HEADER } from "./auth-constants";
 import { signInMethods } from "./auth-methods";
 import { acceptPendingInvitations, isPasswordlessPath, normaliseEmail, sendSignInCode, SIGN_IN_CODE_ATTEMPTS, SIGN_IN_CODE_LENGTH, SIGN_IN_CODE_MINUTES, signInEligible } from "./passwordless";
+import { selfSignupEnabled, selfSignupFlag } from "@/lib/clearline/self-signup/config";
+import { finishGoogleSignUp, googleSignUpOf, selfSignupPlugin } from "./self-signup/signup";
+import { isDisposableEmail } from "./self-signup/disposable";
 
 /**
  * Session lifetime: ABSOLUTE 8 h from sign-in (enforced in currentSession: Better Auth's refresh would otherwise
@@ -77,8 +80,16 @@ function build() {
             if (!ctx?.path) return;
             if (!how || !passwordless) throw refuse();
             const email = normaliseEmail(user.email);
-            if (!email || (how === "google" && user.emailVerified !== true) || !(await signInEligible(email))) throw refuse();
-            const name = (typeof user.name === "string" ? user.name.trim() : "").slice(0, 200) || email.split("@")[0];
+            if (!email || (how === "google" && user.emailVerified !== true)) throw refuse();
+            let name = (typeof user.name === "string" ? user.name.trim() : "").slice(0, 200) || email.split("@")[0];
+            if (!(await signInEligible(email))) {
+              // v1/self-serve: a NEW person only on the explicit sign-up path, "Create your account" then "Continue with
+              // Google": this browser must carry a valid, unspent Google sign-up ticket (src/server/self-signup), and
+              // Google must have verified the address (checked above). Otherwise: the same refusal as before.
+              const signUp = how === "google" && selfSignupEnabled() ? await googleSignUpOf(ctx) : null;
+              if (!signUp || isDisposableEmail(email)) throw refuse();
+              name = signUp.p.name;
+            }
             return { data: { ...user, email, name, emailVerified: true, image: null } };
           },
         },
@@ -91,7 +102,16 @@ function build() {
           before: async (session, ctx) => {
             if (passwordless && isPasswordlessPath(ctx?.path)) {
               const u = await (await auth().$context).internalAdapter.findUserById(session.userId);
-              if (!u || !(await signInEligible(u.email))) throw refuse();
+              if (!u) throw refuse();
+              // v1/self-serve: after "Create your account" with Google, the organisation is created before the first
+              // session (a person who already belongs to an organisation simply signs in; nothing is created).
+              if (isPasswordlessPath(ctx?.path) === "google" && selfSignupEnabled()) {
+                try { await finishGoogleSignUp(ctx, u); } catch (e) {
+                  console.error(JSON.stringify({ event: "self_signup_refused", via: "google", error: (e as Error).message?.startsWith("provisioning") ? "provisioning" : e instanceof Error ? e.name : "unknown" }));
+                  throw refuse();
+                }
+              }
+              if (!(await signInEligible(u.email))) throw refuse();
               await acceptPendingInvitations(session.userId);
             }
             const proved = !!ctx?.path && SECOND_FACTOR_PATHS.has(ctx.path);
@@ -139,6 +159,8 @@ function build() {
         "/sign-in/email-otp": (req) => (knownIp(req) ? { window: 15 * 60, max: 40 } : false),
         "/sign-in/social": (req) => (knownIp(req) ? { window: 15 * 60, max: 30 } : false),
         "/callback/*": (req) => (knownIp(req) ? { window: 15 * 60, max: 30 } : false),
+        // v1/self-serve: the same as (or wider than) the database limits in src/server/self-signup/signup.ts
+        "/clearline/create-account/*": (req) => (knownIp(req) ? { window: 15 * 60, max: 40 } : false),
         "/**": (req, current) => (knownIp(req) ? current : false),
       },
     },
@@ -180,6 +202,8 @@ function build() {
         sendVerificationOTP: (data) => sendSignInCode(data),
       })] : []),
       clearlineSecurityPlugin(),
+      // v1/self-serve: "Create your account" (CLEARLINE_SELF_SIGNUP=1); absent otherwise, and the route answers 404 too.
+      ...(selfSignupFlag() ? [selfSignupPlugin()] : []),
       nextCookies(),
     ],
   });
@@ -197,8 +221,10 @@ export interface SessionInfo {
   principal: Principal;
   sessionId: string;
   createdAt: Date;
-  /** The user has a verified second factor (TOTP; passkeys are added on top of it). */
+  /** The user has a verified second factor: an authenticator app (TOTP) or, v1/self-serve, at least one passkey. */
   mfaEnrolled: boolean;
+  /** The user has an authenticator app (TOTP, with its recovery codes). Absent in contexts made by tests: read as mfaEnrolled. */
+  totpEnabled?: boolean;
   mfaVerifiedAt: Date | null;
   reauthenticatedAt: Date | null;
 }
@@ -213,14 +239,21 @@ export async function currentSession(h?: Headers): Promise<SessionInfo | null> {
   }
   const sess = s.session as typeof s.session & { mfaVerifiedAt?: Date | string | null; reauthenticatedAt?: Date | string | null };
   const d = (v: Date | string | null | undefined) => (v ? new Date(v) : null);
+  const totpEnabled = (s.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled === true;
   return {
     principal: { userId: s.user.id, name: s.user.name, email: s.user.email },
     sessionId: s.session.id,
     createdAt: new Date(s.session.createdAt),
-    mfaEnrolled: (s.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled === true,
+    mfaEnrolled: totpEnabled || (await hasPasskey(s.user.id)), // the passkey query only runs without TOTP
+    totpEnabled,
     mfaVerifiedAt: d(sess.mfaVerifiedAt),
     reauthenticatedAt: d(sess.reauthenticatedAt),
   };
+}
+
+/** Whether the user has registered at least one passkey (a passkey alone is a second factor, v1/self-serve). */
+export async function hasPasskey(userId: string): Promise<boolean> {
+  return (await database().select({ id: schema.passkeys.id }).from(schema.passkeys).where(eq(schema.passkeys.userId, userId)).limit(1)).length > 0;
 }
 
 /** The signed-in user for this request, from the session cookie only. */

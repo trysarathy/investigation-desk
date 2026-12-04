@@ -589,6 +589,13 @@
       "when": 1797010000000,
       "tag": "0100_self_serve_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1797020000000,
+      "tag": "0101_self_signup",
+      "breakpoints": true
     }
   ]
 }
