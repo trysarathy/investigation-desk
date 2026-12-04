@@ -70,7 +70,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {!canWrite ? <Empty>Inviting and deactivating members is not available on this deployment (no provisioning connection). The operator&rsquo;s administration command grants roles.</Empty> : (
               <>
                 <div className={`${x.card} ${x.formCard}`}>
-                  <p className={x.note}>The person gets a one-time link to choose their name and password. With no email provider on this deployment, the link is shown to you once, right after you submit: copy it and send it to them yourself. It works once and expires after 72 hours.</p>
+                  <p className={x.note}>The person gets a one-time link to choose their name and password (or, where it is on, they can sign in with Google or an email code using the invited address). When this deployment sends email, the invitation is emailed and the link is also shown to you once to copy; with no email provider, the link is shown to you once, right after you submit: copy it and send it to them yourself. It works once and expires after 72 hours.</p>
                   <p className={x.note}>Choose the least role that fits: Finance prepares, an Approver approves (never their own request), a Viewer only reads.</p>
                   <JsonForm flashKey="admin:invite" url={`${API}/invite`} submit="Create invitation link" success="Sent: the invitation email is on its way."
                     fields={[

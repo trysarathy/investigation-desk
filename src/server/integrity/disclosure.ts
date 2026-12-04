@@ -10,6 +10,8 @@ import { serverAudit } from "../control";
 import { packData } from "../merchant-ui";
 import { AccessDenied, type TenantContext, withTenant } from "../tenant";
 import { ensureDailyRoot, utcDay } from "./roots";
+import { isSampleOrg, SAMPLE_NOT_SIGNED } from "./sample";
+import { RequestRefused } from "../errors";
 
 /**
  * ledger-grade part 5: prove one payment without revealing anything else (hash-based selective disclosure; NOT a
@@ -46,6 +48,8 @@ export async function disclosedPaymentRecord(ctx: TenantContext, tx: Parameters<
 export async function paymentProof(ctx: TenantContext, orderId: string, now = new Date()): Promise<{ proof: RecordProof; fileName: string }> {
   if (!can(ctx.role, "merchant_export")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow exports.`);
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    // v1/email-access: a sample company has no daily roots, so it has no shareable proofs either
+    if (await isSampleOrg(tx, ctx.orgId)) throw new RequestRefused(409, "SAMPLE_COMPANY", `${SAMPLE_NOT_SIGNED}: a sample company has no daily roots, so it makes no shareable proofs.`);
     const record = await disclosedPaymentRecord(ctx, tx, orderId);
     const text = canonicalJson(record);
     const salt = randomBytes(32).toString("hex");

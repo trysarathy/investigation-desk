@@ -4,6 +4,7 @@ import { Amount } from "@/components/ui";
 import type { PartsSummary } from "@/server/merchant-ui";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
+import { SAMPLE_COMPANY_LABEL } from "@/lib/clearline/sample/labels";
 
 /** Presentational pieces for the merchant reconciliation screens (server components). Test mode · illustrative data. */
 
@@ -50,7 +51,24 @@ export function DemoChip() {
 /** rc7: the organisation's data label: the demo label for sample data, "Your data" for a live merchant (never both). */
 export function DataChip({ label }: { label: string }) {
   if (label === DEMO_LABEL) return <DemoChip />;
+  // v1/email-access: a sample company's label wears the notice colours, like the demo label (it is fictional data too)
+  if (label === SAMPLE_COMPANY_LABEL) return <span className={m.demoChip} data-testid="data-label">{label}</span>;
   return <span className={m.liveChip} data-testid="data-label">{label}</span>;
+}
+
+/**
+ * v1/email-access part B: next to the label in a sample company: what it is, and while the operator's build runs,
+ * that it is still being prepared and where the build is ("Day 12 of 30").
+ */
+export function SampleNotice({ status }: { status: { ready: boolean; unitsDone: number; unitsTotal: number; progress: string; retired: boolean } }) {
+  return (
+    <span className={m.sampleNote} data-testid="sample-notice">
+      {status.retired ? "This sample company was replaced by a newer one. " : null}
+      {status.ready
+        ? "Everything here is fictional: the company, its people, payments, bank lines and chain data. Its packs are never signed."
+        : <>Still being prepared ({status.progress}, {status.unitsDone} of {status.unitsTotal} steps). What you see is incomplete until it is ready.</>}
+    </span>
+  );
 }
 
 export function PendingSignOff() {

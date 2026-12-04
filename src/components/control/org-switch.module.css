@@ -1,0 +1,46 @@
+/*
+ * v1/email-access part C: the organisation switcher in the app headers and the sample company's landing note. The
+ * switcher takes its colours from the header it sits in (currentColor: the on-brand text colour of the merchant and
+ * Control headers), so it follows the provider theme and both colour schemes; the note uses the notice tokens.
+ */
+.switcher { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; min-width: 0; max-width: 100%; font-size: 13px; color: inherit; }
+.label { font-size: 12px; font-weight: 500; color: inherit; white-space: nowrap; }
+.select {
+  font: inherit; font-size: 13px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px;
+  min-height: 28px; padding: 2px 6px; min-width: 0; max-width: min(100%, 20rem); text-overflow: ellipsis;
+}
+.select option { color: var(--cl-text); background: var(--cl-surface); }
+.button {
+  font: inherit; font-size: 13px; font-weight: 600; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px;
+  min-height: 28px; padding: 2px 10px; cursor: pointer; transition: background-color var(--cl-dur) var(--cl-ease);
+}
+.button:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+.button:disabled { cursor: progress; opacity: 0.8; }
+.error { flex-basis: 100%; margin: 0; font-size: 12px; font-weight: 600; color: inherit; }
+
+.note {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 16px; padding: 10px 14px;
+  border: 1px solid var(--cl-notice-fg); border-left-width: 4px; border-radius: var(--cl-radius); background: var(--cl-notice-bg); color: var(--cl-notice-fg);
+  font-size: 14px; min-width: 0;
+}
+.note p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.noteButton {
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--cl-notice-fg); background: transparent; border: 1px solid var(--cl-notice-fg);
+  border-radius: 6px; padding: 6px 12px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left;
+}
+.noteButton:hover { background: color-mix(in srgb, var(--cl-notice-fg) 12%, transparent); }
+.noteButton:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
+.noteButton:disabled { cursor: progress; opacity: 0.8; }
+
+/* The platform console's "Invite a person": one row per organisation (a checkbox and the role in it). */
+.orgRows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); }
+.orgRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 10px; border-top: 1px solid var(--cl-border); min-width: 0; }
+.orgRow:first-child { border-top: 0; }
+.orgCheck { display: flex; gap: 8px; align-items: flex-start; min-width: 0; flex: 1 1 14rem; font-size: 14px; }
+.orgCheck input { margin-top: 3px; flex: none; }
+.orgCheck span { min-width: 0; overflow-wrap: anywhere; }
+.orgMeta { display: block; font-size: 12px; color: var(--cl-muted); }
+.orgRole { display: flex; align-items: center; gap: 6px; flex: 0 1 14rem; min-width: 0; font-size: 13px; }
+.orgRole select { min-width: 0; }
+.fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.legend { font-size: 13px; font-weight: 600; padding: 0; margin: 0 0 6px; }

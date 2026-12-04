@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { currentPrincipal } from "@/server/auth";
 import { AccessDenied } from "@/server/tenant";
@@ -12,6 +12,11 @@ import { ProductMark } from "@/components/control/member-status";
 import { OrgsTable } from "@/components/merchant/admin-tables";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { when } from "@/components/control/ui";
+import { HeaderOrgSwitcher } from "@/components/control/HeaderOrgSwitcher";
+import { ORG_COOKIE } from "@/server/control-http";
+import { PlatformInvitePerson } from "@/components/onboarding/PlatformInvitePerson";
+import { sampleCompanies } from "@/server/sample-company/platform";
+import { SampleCompanySection } from "@/components/platform/SampleCompanySection";
 
 export const metadata: Metadata = { title: "Platform console" };
 
@@ -25,6 +30,9 @@ export default async function PlatformPage() {
   if (!p) redirect("/control/sign-in");
   let orgs: PlatformOrg[];
   try { orgs = await platformOrgs(p); } catch (e) { if (e instanceof AccessDenied) notFound(); throw e; }
+  // v1/email-access part B: sample companies have their own section (the live list stays live-only)
+  const samples = (await sampleCompanies(p)).map((c) => ({ orgId: c.orgId, name: c.name, slug: c.slug, createdAt: c.createdAt, unitsDone: c.unitsDone, unitsTotal: c.unitsTotal,
+    progress: c.progress, finished: c.finishedAt !== null, retired: c.retiredAt !== null, replaces: c.replaces, realMembers: c.realMembers }));
   const providers = orgs.filter((o) => o.kind === "provider");
   const unfinished = orgs.filter((o) => o.kind !== "provider" && !o.setupFinished).length;
   return (
@@ -36,6 +44,7 @@ export default async function PlatformPage() {
             <p className={x.product}><span>Clearline Control<span className={x.barSub}>Platform console</span></span></p>
           </div>
           <div className={x.barRight}>
+            <HeaderOrgSwitcher who={p} currentSlug={(await cookies()).get(ORG_COOKIE)?.value ?? null} />
             <ThemeToggle />
             <p data-testid="signed-in-as">Signed in as <strong>{p.name}</strong> (<span className={x.mono}>{p.email}</span>) · Platform operator · <SignOutButton /></p>
           </div>
@@ -53,7 +62,7 @@ export default async function PlatformPage() {
           <section className={x.section} aria-labelledby="create-h">
             <div className={x.sectionHead}><h2 id="create-h">New organisation</h2></div>
             <div className={x.card}>
-              <p className={x.note}>When this deployment sends no email, the first admin&rsquo;s one-time invitation link is shown to you once, right after you submit: copy it and send it to them yourself. It works once and expires after 72 hours.</p>
+              <p className={x.note}>The first admin&rsquo;s invitation is emailed when this deployment sends email; either way its one-time link is shown to you once, right after you submit (with no email provider, copy it and send it to them yourself). It works once and expires after 72 hours.</p>
               <JsonForm flashKey="platform:create" url="/api/control/platform/organizations" submit="Create and send invitation"
                 success="Created. The invitation email is on its way to the first admin."
                 fields={[
@@ -83,6 +92,8 @@ export default async function PlatformPage() {
           ) : null}
         </div>
 
+        <PlatformInvitePerson who={p} />
+
         <section className={x.section} aria-labelledby="orgs-h">
           <div className={x.sectionHead}>
             <h2 id="orgs-h">Live organisations <span className={x.count}>({orgs.length})</span></h2>
@@ -90,6 +101,8 @@ export default async function PlatformPage() {
           </div>
           <OrgsTable rows={orgs.map((o) => ({ id: o.id, name: o.name, slug: o.slug, kind: o.kind === "provider" ? "Provider" : "Merchant", created: when(o.createdAt), admins: o.admins, pending: o.pendingInvitations, setup: o.kind === "provider" ? "—" : o.setupFinished ? "Finished" : "Not finished" }))} />
         </section>
+
+        <SampleCompanySection companies={samples} />
       </main>
     </>
   );

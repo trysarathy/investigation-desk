@@ -15,6 +15,7 @@ import { MissingEntity, loadReconcileInput } from "./merchant-store";
 import { memberNames, orgLabel, packData } from "./merchant-ui";
 import { RULE_SET_VERSION, runState } from "./runs";
 import { packIntegrity, sealPack } from "./integrity/pack";
+import { isSampleOrg, SAMPLE_NOT_SIGNED, SAMPLE_NOT_SIGNED_REASON, sampleIntegrity } from "./integrity/sample";
 import { AccessDenied, requireEntity, type TenantContext, withTenant } from "./tenant";
 
 /**
@@ -164,11 +165,14 @@ export async function monthEndSignedPack(ctx: TenantContext, entityId: string, m
     const { files, manifest, ups, evidence } = await monthEndFiles(tx, ctx, entityId, m);
     const { files: _listed, ...base } = manifest;
     void _listed;
-    const integ = await packIntegrity(tx, ctx.orgId, { auditSeqs: evidence.auditTrail.map((a) => a.seq), uploadIds: ups.map((u) => u.id) });
-    const sealed = sealPack(files.map(([name, data]) => ({ name, data })), { type: "clearline.month-end-pack", organisationId: ctx.orgId, ...base }, integ, lastDay(m));
-    await serverAudit(tx, ctx, "merchant_month_end_pack_exported", "merchant_entity", entityId, `Signed month-end pack for ${entityId} ${m}: ${integ.records.length} record(s) with inclusion proofs, ${integ.roots.length} daily root(s), ${sealed.signed ? `signed (${sealed.keyId})` : "UNSIGNED (no signing key configured)"} (sha256 ${sealed.sha256.slice(0, 12)}…)`,
+    // v1/email-access: a sample company's pack is unsigned, without daily roots (fictional data is never signed)
+    const sample = await isSampleOrg(tx, ctx.orgId);
+    const integ = sample ? sampleIntegrity(ctx.orgId) : await packIntegrity(tx, ctx.orgId, { auditSeqs: evidence.auditTrail.map((a) => a.seq), uploadIds: ups.map((u) => u.id) });
+    const sealed = sealPack(files.map(([name, data]) => ({ name, data })), { type: "clearline.month-end-pack", organisationId: ctx.orgId, ...base }, integ, lastDay(m),
+      sample ? { unsignedReason: SAMPLE_NOT_SIGNED_REASON } : {});
+    await serverAudit(tx, ctx, "merchant_month_end_pack_exported", "merchant_entity", entityId, `Signed month-end pack for ${entityId} ${m}: ${integ.records.length} record(s) with inclusion proofs, ${integ.roots.length} daily root(s), ${sealed.signed ? `signed (${sealed.keyId})` : sample ? SAMPLE_NOT_SIGNED : "UNSIGNED (no signing key configured)"} (sha256 ${sealed.sha256.slice(0, 12)}…)`,
       { month: m, format: "signed", sha256: sealed.sha256, signed: sealed.signed, keyId: sealed.keyId, records: integ.records.length, roots: integ.roots.length });
-    return { body: sealed.body, sha256: sealed.sha256, signed: sealed.signed, fileName: `clearline-month-end-${ctx.orgSlug}-${entityId}-${m}-signed.zip`, contentType: "application/zip", manifest: sealed.manifest };
+    return { body: sealed.body, sha256: sealed.sha256, signed: sealed.signed, fileName: `clearline-month-end-${ctx.orgSlug}-${entityId}-${m}-${sample ? "unsigned" : "signed"}.zip`, contentType: "application/zip", manifest: sealed.manifest };
   });
 }
 

@@ -66,21 +66,23 @@ export async function packIntegrity(conn: Db | Tx, orgId: string, recs: PackReco
 export interface SealedPack { body: Uint8Array; sha256: string; signed: boolean; keyId: string | null; manifest: Record<string, unknown> }
 
 /** The ZIP: manifest.json (with every file's SHA-256, integrity.json included), the files, integrity.json, signature.json. */
-export function sealPack(files: { name: string; data: Uint8Array | string }[], manifestBase: Record<string, unknown>, integrity: PackIntegrity & { unchained?: number }, zipDate: string): SealedPack {
+export function sealPack(files: { name: string; data: Uint8Array | string }[], manifestBase: Record<string, unknown>, integrity: PackIntegrity & { unchained?: number }, zipDate: string,
+  opts: { unsignedReason?: string } = {}): SealedPack {
   const { unchained, ...integ } = integrity;
   const integrityJson = JSON.stringify(integ, null, 2) + "\n";
   const all = [...files, { name: "integrity.json", data: integrityJson }];
-  const key = signingKey();
+  // v1/email-access: a sample company's pack is never signed, whatever key is configured (opts.unsignedReason)
+  const key = opts.unsignedReason ? null : signingKey();
   const manifest = {
     ...manifestBase,
     hashAlg: HASH_ALG,
     integrity: { file: "integrity.json", roots: integ.roots.length, records: integ.records.length, recordsWithoutProof: unchained ?? 0,
-      signature: key ? { status: "signed", keyId: key.keyId, file: "signature.json" } : { status: "UNSIGNED", file: "signature.json" },
+      signature: key ? { status: "signed", keyId: key.keyId, file: "signature.json" } : { status: "UNSIGNED", file: "signature.json", ...(opts.unsignedReason ? { reason: opts.unsignedReason } : {}) },
       verify: "Check on /verify, or offline: node scripts/verify-pack.mjs <pack.zip> --public-key <clearline-public-key.pem>" },
     files: all.map((f) => ({ name: f.name, sha256: sha256HexOf(typeof f.data === "string" ? utf8(f.data) : f.data), sha256Alg: HASH_ALG })),
   };
   const manifestJson = JSON.stringify(manifest, null, 2) + "\n";
-  const sigFile: PackSignatureFile = { type: "clearline.pack-signature", v: 1, signedFile: "manifest.json", sha256: sha256HexOf(manifestJson), hashAlg: HASH_ALG, signature: signBytes(utf8(manifestJson), key) };
+  const sigFile: PackSignatureFile = { type: "clearline.pack-signature", v: 1, signedFile: "manifest.json", sha256: sha256HexOf(manifestJson), hashAlg: HASH_ALG, signature: opts.unsignedReason ? { status: "UNSIGNED", reason: opts.unsignedReason } : signBytes(utf8(manifestJson), key) };
   const body = storeZip([{ name: "manifest.json", data: manifestJson }, ...all, { name: "signature.json", data: JSON.stringify(sigFile, null, 2) + "\n" }], zipDate);
   return { body, sha256: sha256HexOf(body), signed: !!key, keyId: key?.keyId ?? null, manifest };
 }

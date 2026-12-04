@@ -14,7 +14,7 @@ export default async function OverviewPage() {
   const k = await orgKind(ctx);
   // v1 overnight: a live merchant with no provider (a company onboarded directly) also works there; the rc5 sample
   // workspaces (data mode "sample") keep these read-only pages
-  if (k.kind === "merchant" && (k.hasProvider || k.live)) redirect("/control/merchant");
+  if (k.kind === "merchant" && (k.hasProvider || k.live || k.sampleCompany)) redirect("/control/merchant");
   if (k.kind === "provider") redirect("/control/merchant/provider");
   const [o, q] = await Promise.all([overview(ctx), workQueue(ctx)]);
   const openExceptions = q.exceptions.filter((e) => e.status !== "resolved");

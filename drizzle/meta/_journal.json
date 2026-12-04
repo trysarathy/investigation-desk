@@ -547,6 +547,41 @@
       "when": 1796950000000,
       "tag": "0094_trade_finance",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796960000000,
+      "tag": "0095_sample_company_mode",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796970000000,
+      "tag": "0096_passwordless_sign_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796980000000,
+      "tag": "0097_invitation_batches",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796990000000,
+      "tag": "0098_sample_company",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0099_sample_invitation_guard",
+      "breakpoints": true
     }
   ]
 }

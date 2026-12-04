@@ -188,7 +188,11 @@ function Codes({ codes }: { codes: string[] }) {
   );
 }
 
-export function EnrolTotp() {
+/**
+ * v1/email-access: `hasPassword` false (signed in only with Google or an e-mail code): no password is asked; the server
+ * accepts a sign-in from the last 10 minutes instead.
+ */
+export function EnrolTotp({ hasPassword = true }: { hasPassword?: boolean }) {
   const [step, setStep] = useState<{ uri: string; secret: string; qr: string; codes: string[] } | null>(null);
   const [saved, setSaved] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -197,8 +201,8 @@ export function EnrolTotp() {
     ev.preventDefault();
     setBusy(true); setError(null);
     try {
-      const r = await post("/api/auth/two-factor/enable", { password: String(new FormData(ev.currentTarget).get("password") ?? "") });
-      if (!r.ok) { setError(/PASSWORD/.test(JSON.stringify(r.data)) ? "That password is not right." : message(r, "Set-up was refused.")); setBusy(false); return; }
+      const r = await post("/api/auth/two-factor/enable", hasPassword ? { password: String(new FormData(ev.currentTarget).get("password") ?? "") } : {});
+      if (!r.ok) { setError(hasPassword && /PASSWORD/.test(JSON.stringify(r.data)) ? "That password is not right." : message(r, "Set-up was refused.")); setBusy(false); return; }
       const uri = String(r.data?.totpURI ?? "");
       setStep({ uri, secret: new URL(uri).searchParams.get("secret") ?? "", qr: await QRCode.toDataURL(uri, { margin: 1, width: 200 }), codes: (r.data?.backupCodes as string[]) ?? [] });
     } catch { setError("The server could not be reached."); }
@@ -217,10 +221,12 @@ export function EnrolTotp() {
   if (saved) return <Codes codes={saved} />;
   if (!step) return (
     <form method="post" className={s.form} onSubmit={start} aria-label="Set up an authenticator app">
-      <div className={s.field}>
-        <label className={s.label} htmlFor="enrol-password">Your password</label>
-        <input className={s.input} id="enrol-password" name="password" type="password" autoComplete="current-password" required />
-      </div>
+      {hasPassword ? (
+        <div className={s.field}>
+          <label className={s.label} htmlFor="enrol-password">Your password</label>
+          <input className={s.input} id="enrol-password" name="password" type="password" autoComplete="current-password" required />
+        </div>
+      ) : <p className={s.small} data-testid="enrol-no-password">You signed in without a password, so none is asked for. Set this up within 10 minutes of signing in; after that, sign out and sign in again first.</p>}
       <div><Submit busy={busy}>{busy ? "Starting…" : "Set up an authenticator app"}</Submit></div>
       <p role="alert" className={`${s.result} ${s.resultError}`}>{error ?? ""}</p>
     </form>
@@ -280,7 +286,7 @@ export function StepUp({ mfaEnrolled, hasPasskey }: { mfaEnrolled: boolean; hasP
   );
 }
 
-export function RegenerateCodes() {
+export function RegenerateCodes({ hasPassword = true }: { hasPassword?: boolean }) {
   const [codes, setCodes] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -288,7 +294,7 @@ export function RegenerateCodes() {
     ev.preventDefault();
     setBusy(true); setError(null);
     try {
-      const r = await post("/api/auth/two-factor/generate-backup-codes", { password: String(new FormData(ev.currentTarget).get("password") ?? "") });
+      const r = await post("/api/auth/two-factor/generate-backup-codes", hasPassword ? { password: String(new FormData(ev.currentTarget).get("password") ?? "") } : {});
       if (r.ok) setCodes((r.data?.backupCodes as string[]) ?? []);
       else setError(/PASSWORD/.test(JSON.stringify(r.data)) ? "That password is not right." : message(r, "Refused."));
     } catch { setError("The server could not be reached."); }
@@ -297,10 +303,12 @@ export function RegenerateCodes() {
   if (codes) return <Codes codes={codes} />;
   return (
     <form method="post" className={s.form} onSubmit={onSubmit} aria-label="New recovery codes">
-      <div className={s.field}>
-        <label className={s.label} htmlFor="codes-password">Your password</label>
-        <input className={s.input} id="codes-password" name="password" type="password" autoComplete="current-password" required />
-      </div>
+      {hasPassword ? (
+        <div className={s.field}>
+          <label className={s.label} htmlFor="codes-password">Your password</label>
+          <input className={s.input} id="codes-password" name="password" type="password" autoComplete="current-password" required />
+        </div>
+      ) : null}
       <div><Submit busy={busy} variant="secondary">{busy ? "Working…" : "Replace my recovery codes"}</Submit></div>
       <p role="alert" className={`${s.result} ${s.resultError}`}>{error ?? ""}</p>
     </form>

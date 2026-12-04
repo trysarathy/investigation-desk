@@ -1,6 +1,12 @@
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { currentSession } from "@/server/auth";
+import { ORG_COOKIE } from "@/server/control-http";
 import { pageContext } from "@/server/control-page";
 import { orgKind } from "@/server/merchant-ui";
+import { myOrgs } from "@/server/my-orgs";
+import { ORG_COOKIE_MAX_AGE, orgCookieSecure } from "@/server/org-cookie";
+import { landingOrg } from "@/lib/clearline/sample/orgs";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +18,17 @@ const isNotFound = (e: unknown) => typeof (e as { digest?: unknown })?.digest ==
  * redirect (the root loading skeleton would otherwise stream a page's redirect late, after a 200).
  */
 export async function GET() {
+  // v1/email-access part C: with no organisation selected (a fresh sign-in), a person who belongs to a sample company
+  // AND a live organisation lands in the sample company, whose overview shows the note pointing to the live one.
+  const jar = await cookies();
+  if (!jar.get(ORG_COOKIE)?.value) {
+    const s = await currentSession(await headers());
+    const slug = s ? landingOrg(await myOrgs(s.principal)) : null;
+    if (slug) {
+      jar.set(ORG_COOKIE, slug, { path: "/", httpOnly: true, sameSite: "strict", maxAge: ORG_COOKIE_MAX_AGE, secure: orgCookieSecure() });
+      redirect("/control/merchant");
+    }
+  }
   let k: Awaited<ReturnType<typeof orgKind>>;
   try {
     k = await orgKind(await pageContext());
@@ -19,7 +36,7 @@ export async function GET() {
     if (isNotFound(e)) redirect("/control");
     throw e;
   }
-  if (k.kind === "merchant" && (k.hasProvider || k.live)) redirect("/control/merchant");
+  if (k.kind === "merchant" && (k.hasProvider || k.live || k.sampleCompany)) redirect("/control/merchant");
   if (k.kind === "provider") redirect("/control/merchant/provider");
   redirect("/control");
 }

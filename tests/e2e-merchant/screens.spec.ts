@@ -4,6 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectNoAxeViolations, settled, signIn, signOut } from "./helpers";
 import { MERCHANT_E2E } from "./env";
 import { MERCHANT_PAGES, reconciledDemo } from "./setup";
+import { twoOrgPerson } from "./org-switch-setup";
+import { ownerQuery } from "./db";
 
 /*
  * design-fluid quality gate (runs only with CLEARLINE_SCREENS=1): every merchant workspace screen, in the light and the
@@ -25,6 +27,10 @@ if (TRADE) FINANCE_PAGES.push("/control/merchant/trade", "/control/merchant/trad
 const EXAMINER_PAGES = TRADE ? ["/control/merchant/trade/WW-2026-0471"] : [];
 const ADMIN_PAGES = ["/control/merchant/admin", "/control/merchant/setup", "/control/merchant/access-review", "/control/merchant/settings"];
 const PUBLIC_PAGES = ["/control/sign-in", "/control/verify"];
+// v1/email-access part B (CLEARLINE_SAMPLE_COMPANY=1): the platform console's sample company section (before and after
+// the operator builds one through it), and the sample company's own screens (its Admin is the operator)
+const SAMPLE = process.env.CLEARLINE_SAMPLE_COMPANY === "1";
+const SAMPLE_PAGES = ["/control/merchant/overview", "/control/merchant", "/control/merchant/exceptions", "/control/merchant/trade", "/control/merchant/trade/WW-2026-0471"];
 
 const slug = (p: string) => p.replace(/^\/control\/?/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "control";
 
@@ -40,6 +46,26 @@ async function check(page: Page, theme: string, p: string, failures: string[], a
     try { await expectNoAxeViolations(page, `${theme} ${w} ${p}`); } catch (e) { failures.push(`${theme} ${w} ${p}: ${(e as Error).message.split("\n").slice(0, 6).join(" | ")}`); }
     await page.screenshot({ path: path.join(OUT, `${theme}-${w}-${slug(p)}${as ? `-${as}` : ""}.jpg`), fullPage: false, type: "jpeg", quality: 70 });
   }
+}
+
+/** The operator (the fictional Admin, made a platform operator) creates the sample company from the console once, then each theme checks its screens. */
+async function sampleCompany(page: Page, theme: string, failures: string[]) {
+  await ownerQuery("insert into platform_operators (user_id) select id from users where email = 'admin@straits-demo.example' on conflict do nothing");
+  if (theme === "light") {
+    await check(page, theme, "/control/platform", failures, "empty");
+    await page.getByRole("button", { name: "Create sample company" }).click();
+    await expect(page.getByTestId("sample-company-progress")).toContainText(/Day \d+ of 30|Setting up/, { timeout: 60_000 });
+    await expect(page.getByTestId("sample-company-row")).toContainText("Ready", { timeout: 600_000 });
+  }
+  await check(page, theme, "/control/platform", failures);
+  const [org] = await ownerQuery<{ slug: string }>("select o.slug from sample_companies s join organizations o on o.id = s.org_id where s.retired_at is null");
+  const origin = new URL(MERCHANT_E2E.origin);
+  await page.context().addCookies([{ name: "clearline_org", value: org.slug, domain: origin.hostname, path: "/" }]);
+  for (const p of SAMPLE_PAGES) {
+    await check(page, theme, p, failures, "sample");
+    await expect(page.getByRole("complementary", { name: "Data notice" }).getByTestId("data-label")).toHaveText("Sample · fictional data");
+  }
+  await page.context().clearCookies({ name: "clearline_org" });
 }
 
 for (const theme of ["light", "dark"] as const) {
@@ -62,6 +88,13 @@ for (const theme of ["light", "dark"] as const) {
     }
     await signIn(page, "admin@straits-demo.example", info);
     for (const p of ADMIN_PAGES) await check(page, theme, p, failures);
+    if (SAMPLE) await sampleCompany(page, theme, failures);
+    await signOut(page);
+    // v1/email-access part C: the header's organisation switcher and the sample company's landing note
+    await twoOrgPerson("screens-two-orgs@org-switch.example");
+    await page.context().clearCookies({ name: "clearline_org" });
+    await signIn(page, "screens-two-orgs@org-switch.example", info);
+    await check(page, theme, "/control/merchant", failures, "sample-company-switcher");
     await signOut(page);
     info.attachments.push({ name: `failures-${theme}`, contentType: "text/plain", body: Buffer.from(failures.join("\n") || "none") });
     expect(failures, failures.join("\n")).toEqual([]);

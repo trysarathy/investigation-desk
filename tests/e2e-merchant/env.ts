@@ -11,6 +11,9 @@ export const MERCHANT_E2E = {
   origin: `http://127.0.0.1:${PORT}`,
   ownerUrl: process.env.CLEARLINE_MERCHANT_E2E_OWNER_URL ?? "postgres://clearline_owner:devowner_pw@127.0.0.1:54329/clearline_e2e_rc6u",
   runtimeUrl: process.env.CLEARLINE_MERCHANT_E2E_RUNTIME_URL ?? "postgres://clearline_runtime:devruntime_pw@127.0.0.1:54329/clearline_e2e_rc6u",
+  /** v1/email-access part C: the provisioning login (invitation acceptance), on the same database as the runtime URL. */
+  provisioningUrl: process.env.CLEARLINE_MERCHANT_E2E_PROVISIONING_URL
+    ?? (process.env.CLEARLINE_MERCHANT_E2E_RUNTIME_URL ?? "postgres://clearline_runtime:devruntime_pw@127.0.0.1:54329/clearline_e2e_rc6u").replace(/\/\/clearline_runtime:[^@]*@/, "//clearline_provisioning:devprov_pw@"),
   /** Test-only Better Auth secret (40 characters). Never use it outside this suite. */
   authSecret: "test-only-e2e-secret-not-for-deploy-0001",
   password: process.env.CLEARLINE_E2E_PASSWORD ?? "fictional-e2e-pass-01",
@@ -28,6 +31,7 @@ export function merchantServerEnv(): Record<string, string> {
   return {
     CLEARLINE_CONTROL_PILOT: "1",
     DATABASE_URL: MERCHANT_E2E.runtimeUrl,
+    DATABASE_PROVISIONING_URL: MERCHANT_E2E.provisioningUrl,
     BETTER_AUTH_SECRET: MERCHANT_E2E.authSecret,
     CLEARLINE_ORIGIN: MERCHANT_E2E.origin,
     NEXT_TELEMETRY_DISABLED: "1",
@@ -39,6 +43,11 @@ export function merchantServerEnv(): Record<string, string> {
     CLEARLINE_CHAIN_RECORDING: MERCHANT_E2E.chainRecording,
     // v1/ledger-grade part 6: the trade finance module, when the suite runs with it (CLEARLINE_TRADE_FINANCE=1)
     ...(process.env.CLEARLINE_TRADE_FINANCE === "1" ? { CLEARLINE_TRADE_FINANCE: "1" } : {}),
+    // v1/email-access: the design gate shows the sign-in page with "Email me a sign-in code" on (local outbox; Google
+    // stays off here because "Sign in with Google" would also match the suites' "Sign in" button)
+    ...(process.env.CLEARLINE_SCREENS === "1" ? { CLEARLINE_EMAIL_SENDER: "outbox" } : {}),
+    // v1/email-access part B: the platform console and its sample company, when the suite runs with CLEARLINE_SAMPLE_COMPANY=1
+    ...(process.env.CLEARLINE_SAMPLE_COMPANY === "1" ? { CLEARLINE_PLATFORM_CONSOLE: "1" } : {}),
     // v1 #165: a production server refuses to start without it
     CLEARLINE_DEPLOY_ENV: testDeployEnv(),
   };

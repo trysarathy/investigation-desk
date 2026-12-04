@@ -34,6 +34,17 @@ export const LIMITS = {
   totp_used: { max: 1, windowSeconds: 120 },
   /** v1 phase 2.2: refused provider webhook deliveries from one address (an accepted one is never counted). */
   provider_webhook_ip: { max: 30, windowSeconds: 15 * 60 },
+  /**
+   * v1/email-access: sign-in codes requested (every request counts, invited or not). Over the per-address-of-mail limit
+   * the answer is unchanged and nothing is sent; over the network limit the answer is a plain 429.
+   */
+  code_send_account: { max: 5, windowSeconds: 60 * 60 },
+  code_send_ip: { max: 20, windowSeconds: 60 * 60 },
+  /** Failed sign-in code entries (each code also dies after 3 wrong guesses). */
+  code_verify_account: { max: 10, windowSeconds: 15 * 60 },
+  code_verify_ip: { max: 30, windowSeconds: 15 * 60 },
+  /** "Sign in with Google" starts from one address. */
+  google_start_ip: { max: 30, windowSeconds: 15 * 60 },
 } as const satisfies Record<string, Rule>;
 export type Scope = keyof typeof LIMITS;
 

@@ -32,6 +32,7 @@ import type { RunTrigger } from "./db/ops-schema";
 import { MERCHANT_ENGINE_VERSION, RULE_SET_VERSION, closedOrders, errorCodeOf, newOutcome, outcomeKey, runCounts, runState, storedOutcome, type RunCounts } from "./runs";
 import { stampAt, stampNow } from "./live-clock";
 import { heldForRun, writeEvidencePlan } from "./evidence-ledger";
+import { sampleChainClientFor } from "./sample-company/chain";
 
 /**
  * rc6 Merchant Reconciliation services. Every function takes a TenantContext built on the server from the session
@@ -122,12 +123,13 @@ export async function entityOnly(tx: Tx, ctx: TenantContext, entityId: string) {
 // ---------------------------------------------------------------------------------------------
 
 /** Store adapter output for one entity (fictional or recorded data only). Facts are insert-only. */
-export async function ingestAdapterOutput(ctx: TenantContext, entityId: string, parts: IngestParts, idempotencyKey: string, opts: { finalised?: (x: NonNullable<IngestParts["transfers"]>[number]) => boolean } = {}) {
+export async function ingestAdapterOutput(ctx: TenantContext, entityId: string, parts: IngestParts, idempotencyKey: string, opts: { finalised?: (x: NonNullable<IngestParts["transfers"]>[number]) => boolean;
+  /** v1/email-access: the sample company's simulated bank feed is stored as 'seed_fictional' (as the demo and rc6 seeds do). */ bankSource?: "seed_fictional" } = {}) {
   require(ctx, "merchant_reconcile");
   requireEntity(ctx, entityId);
   const key = IdempotencyKey.parse(idempotencyKey);
   return tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "merchant_ingest", entityId, parts: plain(parts) }, async () => {
-    const written = await writeIngested(tx, ctx.orgId, entityId, parts, { chainSource: "recorded_fixture", ...(opts.finalised ? { finalised: opts.finalised } : {}) })
+    const written = await writeIngested(tx, ctx.orgId, entityId, parts, { chainSource: "recorded_fixture", ...(opts.finalised ? { finalised: opts.finalised } : {}), ...(opts.bankSource ? { bankSource: opts.bankSource } : {}) })
       .catch((e) => { if (e instanceof MissingEntity) throw new AccessDenied(404, "Not found."); throw e; });
     await serverAudit(tx, ctx, "merchant_data_ingested", "merchant_entity", entityId, `Ingested ${Object.entries(written).map(([k, v]) => `${v} ${k}`).join(", ") || "nothing new"}`, written);
     return { status: 200, body: { label: await orgLabel(tx, ctx.orgId), entityId, written } };
@@ -169,7 +171,11 @@ export async function runReconciliation(ctx: TenantContext, entityId: string, id
     // Demo build: a demo organisation goes through the same verification, against the recorded chain file, at the
     // demo clock (src/lib/clearline/demo/clock.ts); verifyClientFromEnv refuses the recording for any other org.
     const mode = await orgDataMode(ctx);
-    if (isDataMode(mode) && usesUploadPipeline(mode)) await staged(opts, "chain_verify", () => verifyChainForEntity(ctx, entityId, opts.chain ?? verifyClientFromEnv(process.env, mode), mode === "demo" ? { now: opts.now ?? demoNow() } : opts.now ? { now: opts.now } : {}));
+    // v1/email-access: a sample company verifies against the sample pack's transfers only (never a real chain, never
+    // a client a caller passes in); sampleChainClientFor reads the data mode from the database again and refuses any
+    // other organisation, so a live organisation can never be given fictional chain data.
+    if (mode === "sample_company") await staged(opts, "chain_verify", async () => verifyChainForEntity(ctx, entityId, await sampleChainClientFor(ctx, opts.now ?? new Date()), opts.now ? { now: opts.now } : {}));
+    else if (isDataMode(mode) && usesUploadPipeline(mode)) await staged(opts, "chain_verify", () => verifyChainForEntity(ctx, entityId, opts.chain ?? verifyClientFromEnv(process.env, mode), mode === "demo" ? { now: opts.now ?? demoNow() } : opts.now ? { now: opts.now } : {}));
     const r = await tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "merchant_reconcile", entityId }, () => reconcileInTx(tx, ctx, entityId, { trigger, version, startedAt, jobId: opts.jobId ?? null }, opts)));
     await opts.onStage?.("done");
     return r;

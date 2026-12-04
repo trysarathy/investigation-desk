@@ -46,7 +46,7 @@ export default async function OverviewPage() {
               <h3 className={m.flowTitle}>{x.title}</h3>
               <p className={s.small}><strong>From:</strong> {x.from}</p>
               <p className={s.small}>{x.what}</p>
-              <p className={s.small}><span className={m.flowCount}>{n(c[x.key])}</span> {x.independent ? "on file · independent evidence" : "on file · not independent"}</p>
+              <p className={s.small}><span className={m.flowCount}>{n(c[x.key])}</span> {shell.dataMode === "sample_company" ? "on file · fictional sample data" : x.independent ? "on file · independent evidence" : "on file · not independent"}</p>
             </li>
           ))}
         </ol>

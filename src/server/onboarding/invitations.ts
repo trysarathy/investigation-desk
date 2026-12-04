@@ -6,6 +6,7 @@ import { ROLE_LABELS, type AppRole } from "../authz";
 import type { EmailSender } from "../email";
 import { withProvisioning } from "../db/provisioning";
 import { RequestRefused } from "../errors";
+import { invitationSignInLines } from "../passwordless";
 
 /**
  * v1 phase 1.1 invitations: invite-only onboarding. An invitation is a one-time token (32 random bytes) whose
@@ -28,8 +29,13 @@ export function invitationLink(token: string, origin = process.env.CLEARLINE_ORI
   return `${origin.replace(/\/$/, "")}/control/invite#token=${token}`;
 }
 
-/** The invitation email: plain text, no tracking, the organisation's name and the role only. */
+/**
+ * The invitation email: plain text, no tracking, the organisation's name and the role only. v1/email-access: when
+ * "Sign in with Google" or "Email me a sign-in code" is on, it also says the invitee can simply sign in with this
+ * address (the invitation is accepted at that sign-in); the link to set a password always works too.
+ */
 export function invitationEmail(input: { to: string; orgName: string; role: AppRole; token: string; expiresAt: Date }) {
+  const passwordless = invitationSignInLines();
   return {
     to: input.to,
     kind: "invitation",
@@ -37,7 +43,8 @@ export function invitationEmail(input: { to: string; orgName: string; role: AppR
     text: [
       `You have been invited to join ${input.orgName} on Clearline as ${ROLE_LABELS[input.role]}.`,
       "",
-      "Open this link to choose your password and accept the invitation:",
+      ...passwordless,
+      passwordless.length ? "Or open this link to choose a password and accept the invitation:" : "Open this link to choose your password and accept the invitation:",
       invitationLink(input.token),
       "",
       `The link works once and expires on ${input.expiresAt.toISOString().slice(0, 16).replace("T", " ")} UTC.`,
@@ -59,16 +66,26 @@ export async function inviteAndSend<T>(create: (t: NewToken) => Promise<T>, mail
   return out;
 }
 
-/** How an invitation reached its invitee: by email, or as a one-time link returned to the inviter ONCE (never stored). */
-export type InvitationDelivery = { delivery: "email" } | { delivery: "link"; link: string; expiresAt: string };
+/**
+ * How an invitation reached its invitee: by email (v1/email-access: the same one-time link is ALSO returned to the
+ * inviter once, to copy if the email is slow or filtered), or only as that link (no sender). Never stored.
+ */
+export type InvitationDelivery = { delivery: "email"; link: string; expiresAt: string } | { delivery: "link"; link: string; expiresAt: string };
 
 /**
- * Overnight (no email provider): like `inviteAndSend`, but with no sender configured (`sender` null) the absolute
- * one-time link is returned to the inviter, to copy and pass on. Only the token's SHA-256 is stored, as before; the
- * link exists only in this response (never in a log, the audit row or an idempotency record), so it is shown once.
+ * Like `inviteAndSend`, and the absolute one-time link is returned to the inviter ONCE in both cases: with a sender the
+ * invitation is also emailed (delivery "email"); with none (`sender` null) the link is the only delivery ("link"), to
+ * copy and pass on. Only the token's SHA-256 is stored, as before; the link exists only in this response (never in a
+ * log, the audit row or an idempotency record), so it is shown once.
  */
 export async function inviteAndDeliver<T extends object>(create: (t: NewToken) => Promise<T>, mail: (t: NewToken) => ReturnType<typeof invitationEmail>, sender: EmailSender | null): Promise<T & InvitationDelivery> {
-  if (sender) return { ...(await inviteAndSend(create, mail, sender)), delivery: "email" as const };
+  if (sender) {
+    const t = newInvitationToken();
+    const link = invitationLink(t.token); // refused before anything is written when CLEARLINE_ORIGIN is not set
+    const out = await create(t);
+    await sender.send(mail(t));
+    return { ...out, delivery: "email" as const, link, expiresAt: t.expiresAt.toISOString() };
+  }
   const t = newInvitationToken();
   const link = invitationLink(t.token); // refused before anything is written when CLEARLINE_ORIGIN is not set
   const out = await create(t);

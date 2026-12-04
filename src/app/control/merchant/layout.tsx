@@ -8,8 +8,10 @@ import { MerchantNav } from "@/components/merchant/Nav";
 import { merchantActionsFor, merchantNavFor } from "@/server/merchant-nav";
 import { CommandPalette, LiveRefresh, ShortcutSheet, ThemeToggle } from "@/components/ui";
 import { NavPendingFrame } from "@/components/ui/NavPending";
-import { DataChip } from "@/components/merchant/ui";
+import { DataChip, SampleNotice } from "@/components/merchant/ui";
+import { sampleStatus } from "@/server/sample-company/shell";
 import { DemoBar } from "@/components/merchant/DemoBar";
+import { HeaderOrgSwitcher } from "@/components/control/HeaderOrgSwitcher";
 import m from "@/components/merchant/merchant.module.css";
 
 /**
@@ -22,7 +24,8 @@ export default async function MerchantLayout({ children }: { children: ReactNode
   const { ctx, shell } = await merchantPage();
   const t = shell.theme;
   const vars = themeVars(t) as CSSProperties;
-  const nav = merchantNavFor(ctx, shell.kind);
+  const nav = merchantNavFor(ctx, shell.kind, { sampleCompany: shell.dataMode === "sample_company" });
+  const sample = shell.dataMode === "sample_company" ? await sampleStatus(ctx) : null;
   const unread = shell.kind === "merchant" ? await unreadCount(ctx) : 0;
   return (
     <div className={m.mroot} style={vars}>
@@ -37,6 +40,7 @@ export default async function MerchantLayout({ children }: { children: ReactNode
             </div>
           </div>
           <div className={m.brandTools}>
+            <HeaderOrgSwitcher who={ctx} currentSlug={ctx.orgSlug} />
             {shell.kind === "merchant" ? <CommandPalette pages={nav} actions={merchantActionsFor(ctx, nav)} searchUrl="/api/control/merchant/search" buttonClassName={m.brandButton} /> : <CommandPalette pages={nav} buttonClassName={m.brandButton} />}
             <LiveRefresh />
             <ThemeToggle className={m.brandIcon} />
@@ -44,12 +48,12 @@ export default async function MerchantLayout({ children }: { children: ReactNode
           <p className={m.brandWho} data-testid="signed-in-as">Signed in as <strong>{ctx.name}</strong> ({ctx.email}) · {ROLE_LABELS[ctx.role]}{ctx.entityScope !== null ? <span data-testid="entity-scope"> for {ctx.entityScope.length ? ctx.entityScope.join(", ") : "no entity"} only</span> : null} · {shell.kind === "merchant" ? <><a className={m.bell} href="/control/merchant/notifications" data-testid="bell">Notifications <span className={m.bellCount}>{unread}</span><span className={m.srOnly}> unread</span></a> · </> : null}<a href="/control/security">Security</a> · <SignOutButton /></p>
         </div>
       </header>
-      <aside className={m.demo} aria-label="Data notice"><DataChip label={shell.label} /><DemoBar dataMode={shell.dataMode} who={{ userId: ctx.userId, name: ctx.name, email: ctx.email }} /></aside>
+      <aside className={m.demo} aria-label="Data notice"><DataChip label={shell.label} />{sample ? <SampleNotice status={sample} /> : null}<DemoBar dataMode={shell.dataMode} who={{ userId: ctx.userId, name: ctx.name, email: ctx.email }} /></aside>
       <MerchantNav items={nav} label={shell.kind === "provider" ? "Provider console" : "Merchant reconciliation"} />
       <main className={m.mmain} id="main"><NavPendingFrame>{children}</NavPendingFrame></main>
       <ShortcutSheet />
       <footer className={m.mfooter}>
-        <p>Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof{shell.dataMode === "demo" ? "; imported bank statements are not bank-authenticated; chain data in this demo build is recorded (fictional)" : shell.dataMode === "live" ? "; imported bank statements are not bank-authenticated" : "; chain data in this pilot is a recorded fixture"}. {shell.label}.</p>
+        <p>Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof{shell.dataMode === "demo" ? "; imported bank statements are not bank-authenticated; chain data in this demo build is recorded (fictional)" : shell.dataMode === "sample_company" ? "; this is a fictional sample company: its chain data is fictional sample data, not chain-verified, and its packs are never signed" : shell.dataMode === "live" ? "; imported bank statements are not bank-authenticated" : "; chain data in this pilot is a recorded fixture"}. {shell.label}.</p>
         <p className={m.powered}>powered by Clearline</p>
       </footer>
     </div>

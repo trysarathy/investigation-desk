@@ -19,7 +19,8 @@ import { Decision, IdempotencyKey, canonical, idempotent, serverAudit } from "./
 import { decideWriteoff, entityOnly, monthEnd } from "./merchant";
 import { MissingEntity, loadReconcileInput } from "./merchant-store";
 import { dataModeOf } from "./mapping-templates";
-import { DEMO_DATA_LABEL, labelUsesUploadPipeline, type DataLabel, type DataMode } from "@/lib/clearline/data-mode";
+import { SAMPLE_CHAIN_HOST, SAMPLE_CHAIN_VERIFICATION } from "@/lib/clearline/sample/chain-label";
+import { DEMO_DATA_LABEL, SAMPLE_COMPANY_LABEL, labelUsesUploadPipeline, type DataLabel, type DataMode } from "@/lib/clearline/data-mode";
 import { AccessDenied, inEntityScope, requireEntity, type TenantContext, withTenant } from "./tenant";
 import { RequestRefused } from "./errors";
 import { stampNow } from "./live-clock";
@@ -39,7 +40,9 @@ export function chainStatusOf(c: { network: string; finalised: boolean; confirma
   const network = c.network === "arbitrum-one" ? "arbitrum_one" : c.network;
   const rule = c.finalised ? `final by ${FINALITY_RULE_LABEL[c.finalityRule ?? ""] ?? "confirmation depth"}` : `awaiting finality: ${finalityPolicyFor(network, required(network), process.env).rule}`;
   const hosts = c.source === "chain_client" ? [c.evidenceHost, c.sourceCount === 2 ? c.secondEvidenceHost : null].filter((h): h is string => !!h) : [];
-  return { finality: finalityStateLabel(st), finalityState: st.state, rule, verification: verificationLabel(c), sourceCount: c.source === "chain_client" ? (c.sourceCount === 2 ? 2 : 1) : null, sourceHosts: hosts };
+  // v1/email-access: a fact served by the sample chain source (sample company only) is never called chain-verified
+  const verification = hosts.includes(SAMPLE_CHAIN_HOST) ? SAMPLE_CHAIN_VERIFICATION : verificationLabel(c);
+  return { finality: finalityStateLabel(st), finalityState: st.state, rule, verification, sourceCount: c.source === "chain_client" ? (c.sourceCount === 2 ? 2 : 1) : null, sourceHosts: hosts };
 }
 async function requiredConfirmations(tx: Tx): Promise<(network: string) => number> {
   const rows = await tx.select().from(t.networkConfig);
@@ -277,7 +280,7 @@ export async function paymentContext(ctx: TenantContext, orderId: string) {
     const label = await orgLabel(tx, ctx.orgId);
     for (const x of p.chain.transfers) {
       const row = chainRows.find((c) => c.txHash === x.txHash && c.logIndex === x.logIndex);
-      tl.push({ at: x.timestamp, kind: "chain", title: `On-chain transfer on ${x.network}`, detail: `${x.txHash} · ${x.confirmations} confirmations${row ? (row.finalised ? " · final" : " · not final") : ""}${labelUsesUploadPipeline(label) ? ` · ${row?.source ?? "chain data"}` : " · recorded fixture"}`, independent: true });
+      tl.push({ at: x.timestamp, kind: "chain", title: `On-chain transfer on ${x.network}`, detail: `${x.txHash} · ${x.confirmations} confirmations${row ? (row.finalised ? " · final" : " · not final") : ""}${label === SAMPLE_COMPANY_LABEL ? ` · ${SAMPLE_CHAIN_HOST}` : labelUsesUploadPipeline(label) ? ` · ${row?.source ?? "chain data"}` : " · recorded fixture"}`, independent: label !== SAMPLE_COMPANY_LABEL });
     }
     for (const r of p.provider.records) tl.push({ at: m.computedAt.toISOString(), kind: "provider", title: `Provider record ${r.providerPaymentId}`, detail: `Provider claims "${r.statusClaim}"${r.displayedStatus ? ` (shown as "${r.displayedStatus}")` : ""}; credited ${money(r.creditedMinor, inv.currency)}. A claim, not proof.`, independent: false });
     for (const b of batches) tl.push({ at: b.dayEnd.toISOString(), kind: "settlement", title: `Settlement batch ${b.batchId}`, detail: `Provider day ${b.dayStart.toISOString().slice(0, 10)} (provider day = UTC); net ${money(b.netMinor, b.currency)}. Provider report, not proof.`, independent: false });
@@ -613,6 +616,9 @@ export function csvCell(v: unknown): string {
 }
 const csv = (rows: unknown[][]) => rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 
+/** v1/email-access: the evidence note of a sample company's packs (fictional data; chain facts from the sample pack). */
+export const SAMPLE_PACK_NOTE = "Sample · fictional data. Read-only evidence of a fictional company: chain facts are sample chain data (fictional), never read from a chain; provider statuses are claims, not proof; nothing moves money.";
+
 export type PackScope = { kind: "payment"; orderId: string } | { kind: "month"; entityId: string; month: string };
 export const PackFormat = z.enum(["json", "csv", "pdf"]);
 
@@ -667,7 +673,7 @@ export async function packData(tx: Tx, ctx: TenantContext, scope: PackScope) {
   return {
     label, organisation: ctx.orgName, entity: { id: ent.id, name: ent.name, currency: ent.functionalCurrency, timezone: ent.timezone, ledger: ent.ledger },
     scope, cutOffNote: "provider day = UTC",
-    note: labelUsesUploadPipeline(label) ? "Read-only evidence. Provider statuses are claims, not proof; each chain fact names its source; imported bank statements are not bank-authenticated; nothing moves money."
+    note: label === SAMPLE_COMPANY_LABEL ? SAMPLE_PACK_NOTE : labelUsesUploadPipeline(label) ? "Read-only evidence. Provider statuses are claims, not proof; each chain fact names its source; imported bank statements are not bank-authenticated; nothing moves money."
       : "Read-only evidence. Provider statuses are claims, not proof; chain data is a recorded fixture; nothing moves money.",
     payments: parts.map(({ m, p }) => ({ orderId: m.orderId, decision: m.decision, decidingStep: m.decidingStep, ruleId: m.ruleId, bankEvidence: p.bank.evidence, bankEvidenceLabel: p.bank.evidenceLabel, settled: p.bank.settled, engineVersion: m.engineVersion, inputSha256: m.inputSha256, ledger: ledgerWire(p.ledger), bank: p.bank,
       explanation: { history: p.explanation.history, differences: p.explanation.differences.map((d) => (differenceNeedsRate(d.type, p.ledger) ? { ...d, amountMinor: null, fiatValueStatus: NEEDS_RATE_STATUS } : d)) } })),
@@ -733,7 +739,7 @@ async function packPdf(p: Pack): Promise<Uint8Array> {
   const LABEL = p.label;
   doc.setTitle(`Clearline evidence pack — ${LABEL}`);
   doc.setSubject(LABEL);
-  doc.setProducer(LABEL === DEMO_DATA_LABEL ? "Clearline (demo build)" : labelUsesUploadPipeline(LABEL) ? "Clearline" : "Clearline (test mode)");
+  doc.setProducer(LABEL === DEMO_DATA_LABEL ? "Clearline (demo build)" : LABEL === SAMPLE_COMPANY_LABEL ? "Clearline (sample company, fictional data)" : labelUsesUploadPipeline(LABEL) ? "Clearline" : "Clearline (test mode)");
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const W = 595, H = 842, M = 48;
@@ -763,7 +769,7 @@ async function packPdf(p: Pack): Promise<Uint8Array> {
   const head = (s: string) => { y -= 4; line(s, { b: true, size: 11, gap: 2 }); };
   head(`Payments (${p.payments.length})`);
   for (const x of p.payments) line(`${x.orderId}: ${x.decision} at step ${x.decidingStep} (rule ${x.ruleId}); invoice ${x.ledger.invoice.amountMinor === null ? `priced in a token, fiat value ${NEEDS_A_RATE}` : money(x.ledger.invoice.amountMinor, x.ledger.invoice.currency)}, credited ${money(x.ledger.creditedMinor, x.ledger.invoice.currency)}, ${x.ledger.balanceLabel}; bank ${x.bank.status}${x.bank.batchTied ? ", batch tied" : ""}; ${x.bankEvidenceLabel}; ${x.settled ? "settled" : "not settled"}.`);
-  head(`Chain proof (${p.chainProof.length})${labelUsesUploadPipeline(LABEL) ? "" : " — recorded fixture"}`);
+  head(`Chain proof (${p.chainProof.length})${LABEL === SAMPLE_COMPANY_LABEL ? ` — ${SAMPLE_CHAIN_HOST}` : labelUsesUploadPipeline(LABEL) ? "" : " — recorded fixture"}`);
   for (const c of p.chainProof.slice(0, 60)) line(`${c.network} ${c.txHash} log ${c.logIndex}, block ${c.block}, ${c.blockTime}, ${c.confirmations} confirmations${c.finalised ? " (final)" : " (not final)"}, to ${c.to}; ${c.finality}, ${c.verification}`);
   if (p.chainProof.length > 60) line(`… ${p.chainProof.length - 60} more in the CSV and JSON files.`);
   head(`Provider records (${p.providerRecords.length}) — claims, not proof`);
@@ -850,12 +856,13 @@ export async function journalExport(ctx: TenantContext, entityId: string, month:
 // Organisation kind (where a signed-in member lands) and the payments list with the five parts kept apart
 // ---------------------------------------------------------------------------------------------
 
-export async function orgKind(ctx: TenantContext): Promise<{ kind: "merchant" | "provider"; hasProvider: boolean; live: boolean }> {
+export async function orgKind(ctx: TenantContext): Promise<{ kind: "merchant" | "provider"; hasProvider: boolean; live: boolean; sampleCompany: boolean }> {
   return tenantRead(ctx, async (tx) => {
     const r = (await tx.execute(sql`select provider_name, org_kind from merchant_provider_theme()`)).rows[0] as { provider_name?: string | null; org_kind?: string } | undefined;
-    // a live merchant (made by merchant setup, data mode "live") works in the merchant workspace even with no provider
+    // a live merchant (made by merchant setup, data mode "live") works in the merchant workspace even with no provider;
+    // so does a sample company (v1/email-access: never linked to a provider)
     const m = (await tx.execute(sql`select data_mode from organizations where id = ${ctx.orgId}`)).rows[0] as { data_mode?: string } | undefined;
-    return { kind: r?.org_kind === "provider" ? "provider" : "merchant", hasProvider: r?.org_kind === "merchant" && !!r.provider_name, live: m?.data_mode === "live" };
+    return { kind: r?.org_kind === "provider" ? "provider" : "merchant", hasProvider: r?.org_kind === "merchant" && !!r.provider_name, live: m?.data_mode === "live", sampleCompany: m?.data_mode === "sample_company" };
   });
 }
 
