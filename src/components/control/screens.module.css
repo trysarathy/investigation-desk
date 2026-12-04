@@ -117,3 +117,9 @@
 .actions button { min-height: 28px; padding: 3px 10px; font-size: 13px; }
 .card form { max-width: 520px; }
 .after { margin-top: 10px; }
+
+/* v1/self-serve part 4: the Terms and Privacy links under every Control screen (only with CLEARLINE_SELF_SIGNUP=1) */
+.legalFoot { max-width: 1200px; margin: 0 auto; padding: 0 24px 24px; font-size: 13px; color: var(--cl-muted); text-align: center; }
+.legalFoot nav { display: inline-block; }
+.legalFoot a { display: inline-block; padding: 6px 2px; }
+@media (max-width: 640px) { .legalFoot { padding-left: 16px; padding-right: 16px; } }

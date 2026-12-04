@@ -146,14 +146,21 @@ test("Case 2 (one settlement, many payments): the bridge ties, the held payment 
 
   await signIn(page, "finance@straits-demo.example", info);
   await nav(page, "Month-end");
+  // The month is chosen explicitly: Case 2's data is November 2026. Left to the default, the month picker starts from
+  // the first entity's latest month, and ENT-SG-01 (not reconciled in this journey) has none, so it falls back to the
+  // current calendar month: the test then failed on any day after November 2026.
   await page.getByLabel("Entity", { exact: true }).selectOption("ENT-SG-02");
+  await page.getByLabel("Month", { exact: true }).selectOption("2026-11");
   await page.getByRole("button", { name: "Show" }).click();
+  await expect(page).toHaveURL(/entity=ENT-SG-02&month=2026-11/);
   await expect(page.getByRole("region", { name: "Receivable from the provider table" })).toContainText("BK-24871");
   await check(page, info, "month-end");
   await shot(page, info, "05-month-end", { fullPage: true });
   await nav(page, "Accounting export");
   await page.getByLabel("Entity", { exact: true }).selectOption("ENT-SG-02");
+  await page.getByLabel("Month", { exact: true }).selectOption("2026-11");
   await page.getByRole("button", { name: "Show" }).click();
+  await expect(page).toHaveURL(/entity=ENT-SG-02&month=2026-11/);
   await expect(page.getByTestId("sandbox-note")).toContainText("Sandbox/demo company only; posting rules pending sign-off.");
   const entries = page.getByTestId("journal-entry");
   await expect(entries.first()).toBeVisible();

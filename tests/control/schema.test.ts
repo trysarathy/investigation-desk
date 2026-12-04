@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { Pool } from "pg";
 import { closeOwner, ownerDb, resetAndSeed } from "./harness";
 import { pilotSeedWorkspace } from "../../src/server/seed";
+import { TEST_WORLD_SEED } from "./test-world";
 import { readWorkspace } from "../../src/server/engine-store";
 import { withTenant } from "../../src/server/tenant";
 import { closeDatabase } from "../../src/server/db/client";
@@ -74,7 +75,7 @@ describe("migrations and database roles", () => {
   it("the stored organisation reloads into exactly the seeded engine workspace (round trip)", async () => {
     const [org] = (await ownerDb().execute(sql.raw(`select id from organizations where slug = 'lumen-demo'`))).rows as { id: string }[];
     const ws = await withTenant({ userId: ids["ops@lumen.example"], orgId: org.id }, (tx) => readWorkspace(tx, org.id));
-    const seed = pilotSeedWorkspace();
+    const seed = pilotSeedWorkspace(TEST_WORLD_SEED); // the harness seeds the test world's period (test-world.ts)
     for (const k of ["intents", "providerEvents", "statementLines", "chainObservations", "allocations", "exceptions", "cases", "advances", "obligations", "repaymentAllocations", "quotes", "instructions", "holds", "audit"] as const) {
       expect(ws[k], k).toEqual(seed[k]);
     }
