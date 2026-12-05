@@ -14,7 +14,7 @@ import { RunReconciliationLive } from "@/components/merchant/run-progress";
 import { RUN_STAGES } from "@/server/merchant";
 import { DeleteUpload, NormaliseUpload, UploadDecisionForm, ValidateUpload } from "@/components/merchant/upload-review-forms";
 import { Chip, Empty, one, q } from "@/components/merchant/ui";
-import { fieldOf, type Mapping } from "@/lib/clearline/mapping";
+import { droppedPayments, fieldOf, type Mapping } from "@/lib/clearline/mapping";
 import { DELIMITER_WORDS, ENCODING_WORDS, FILE_TYPE_LABELS, FORMAT_LABELS, bankAccountLabel, isStatementFormat, reasonText, statusLabel, warningText } from "@/lib/clearline/upload-words";
 
 export const metadata: Metadata = { title: "Upload" };
@@ -192,6 +192,18 @@ export default async function UploadPage({ params, searchParams }: { params: Pro
           </div>
         ) : u.status === "normalised" ? (
           <div className={s.panel} data-testid="in-reconciliation">
+            {u.normalised ? (
+              <ul className={m.kpis} data-testid="normalise-counts" aria-label="What bringing it into reconciliation did">
+                <li className={m.kpi}><span className={m.kpiValue}>{u.normalised.rows.created}</span><span className={m.kpiLabel}>Rows added</span></li>
+                <li className={m.kpi}><span className={m.kpiValue}>{u.normalised.rows.existing}</span><span className={m.kpiLabel}>Already present</span></li>
+                <li className={m.kpi}><span className={m.kpiValue}>{u.normalised.rows.skipped}</span><span className={m.kpiLabel}>Skipped</span></li>
+                <li className={m.kpi}><span className={m.kpiValue}>{u.normalised.rows.conflict}</span><span className={m.kpiLabel}>In conflict</span></li>
+              </ul>
+            ) : null}
+            {u.normalised?.rows.skipped ? <p className={s.small} data-testid="skipped-note">Skipped rows belong to another entity (the file&rsquo;s entity column names another one, or, with no entity column, the row is in another currency than {w.entity.currency || "this entity's"}), or repeat a row with nothing earlier to confirm.</p> : null}
+            {droppedPayments(u.mapping) ? (
+              <p data-testid="no-payments-note"><strong>No payments came in from this file:</strong> Payment ID was not mapped, so its received amounts and transactions are not in reconciliation and runs show no payments for them. To bring them in, upload a new export of this report and map Payment ID (this exact file is already uploaded, so it would be refused); what is already in is kept.</p>
+            ) : null}
             <p>In reconciliation{w.confirmedByName ? ` (confirmed by ${w.confirmedByName})` : ""}. Run reconciliation for {w.entity.name} to match it with the other records, then read the <a href={`/control/merchant${q({ entity: u.entityId })}`}>daily report</a> or the <a href={`/control/merchant/payments${q({ entity: u.entityId })}`}>payments</a>.</p>
             {can(ctx.role, "merchant_reconcile") ? <RunReconciliationLive entityId={u.entityId} entityName={w.entity.name} steps={RUN_STAGES} /> : <p className={s.small}>Payment Operations or Finance run reconciliation.</p>}
           </div>
