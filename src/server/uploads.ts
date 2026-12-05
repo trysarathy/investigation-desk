@@ -240,12 +240,15 @@ export interface UploadSummary {
   uploadedBy: string; confirmedBy: string | null; deleteAfter: string; createdAt: string;
   /** v1 phase 2.1: the pickup source the file came from (absent when a person uploaded it). */
   pickupSourceId?: string;
+  /** What bringing it into reconciliation did: rows added, already present, skipped and in conflict, and rows added per table (absent until then). */
+  normalised?: { rows: { created: number; existing: number; conflict: number; skipped: number }; targets: Record<string, number> };
 }
 export const summary = (u: UploadRow): UploadSummary => ({
   id: u.id, entityId: u.entityId, bankAccountId: u.bankAccountId ?? null, fileType: u.fileType as FileType, fileFormat: u.fileFormat, originalName: u.originalName, byteSize: u.byteSize, contentSha256: u.contentSha256,
   encrypted: u.encrypted, jsonList: u.jsonList ?? null, status: u.status, templateId: u.templateId, templateVersion: u.templateVersion, mapping: (u.mapping as Mapping | null) ?? null, rowsSha256: u.rowsSha256,
   counts: { rows: u.rowCount, accepted: u.acceptedCount, rejected: u.rejectedCount, warning: u.warningCount, duplicate: u.duplicateCount }, notes: u.notes as string[],
   uploadedBy: u.uploadedBy, confirmedBy: u.confirmedBy, deleteAfter: u.deleteAfter.toISOString(), createdAt: u.createdAt.toISOString(), ...(u.pickupSourceId ? { pickupSourceId: u.pickupSourceId } : {}),
+  ...(u.normalisedCounts ? { normalised: u.normalisedCounts as NonNullable<UploadSummary["normalised"]> } : {}),
 });
 const counts = (u: UploadSummary) => ({ ...u.counts });
 

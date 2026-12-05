@@ -6,7 +6,7 @@ export {
   CATALOGUE, FIELD_KINDS, FILE_TYPES, SETTLEMENT_REQUIRED, SETTLEMENT_SHAPES, STATUS_TARGETS, fieldOf, fieldsOf,
   type FieldDef, type FieldKind, type FileType, type SettlementShape,
 } from "./catalogue";
-export { ColumnMapping, Mapping, NETWORK_IDS, headersOf, requiredFields, validateMapping, type MappingCheck, type MappingIssue } from "./mapping";
+export { ColumnMapping, Mapping, NETWORK_IDS, droppedPayments, headersOf, requiredFields, validateMapping, type MappingCheck, type MappingIssue } from "./mapping";
 export { headerTokens, suggestMapping, type FieldSuggestion, type HeaderCandidate, type MappingSuggestion } from "./suggest";
 export { applyMapping, type AppliedRow, type ApplyOptions, type ApplyResult, type ColumnIssue, type MappedValue, type RowIssue, type TableLike } from "./apply";
 

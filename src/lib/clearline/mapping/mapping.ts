@@ -54,6 +54,17 @@ export type MappingCheck = { ok: true; mapping: Mapping } | { ok: false; issues:
 const sources = (c: ColumnMapping) => [c.header, c.headers, c.constant, c.derive].filter((x) => x !== undefined).length;
 export const headersOf = (c: ColumnMapping): string[] => (c.header !== undefined ? [c.header] : c.headers ?? []);
 
+/** A provider export's payment facts: mapped, they need the payment ID to be kept. */
+const PAYMENT_FACTS = ["received_token_amount", "credited_fiat", "executed_rate", "tx_hash"] as const;
+
+/**
+ * A provider export mapping with payment facts but no Payment ID (refused since; earlier uploads were brought in so):
+ * none of the file's payments came in.
+ */
+export function droppedPayments(m: { fileType: string; columns: Record<string, unknown> } | null | undefined): boolean {
+  return !!m && m.fileType === "provider_export" && !m.columns.payment_id && PAYMENT_FACTS.some((k) => m.columns[k]);
+}
+
 /** The fields a mapping of this type (and settlement shape) must map. */
 export function requiredFields(fileType: FileType, shape?: SettlementShape): string[] {
   const base = fieldsOf(fileType).filter((x) => x.required).map((x) => x.key);
@@ -78,6 +89,13 @@ export function validateMapping(input: unknown, fileHeaders?: readonly string[])
   if (m.fileType === "orders_invoices") {
     if (!m.columns.invoice_amount && !m.columns.price_token_amount) add("required_field_unmapped", "Invoice amount (or a token price) must be mapped.", { field: "invoice_amount" });
     if (m.columns.price_token_amount) for (const key of ["network", "token_contract"]) if (!m.columns[key]) add("required_field_unmapped", `${fieldOf(m.fileType, key)!.label} must be mapped with a token price.`, { field: key });
+  }
+  // A provider export's payments are kept by the provider's payment ID. Mapped payment facts without it were dropped
+  // when the file was brought in (only the quotes and claimed transfers were kept), and every run of the entity then
+  // reported 0 payments. Refused here, where the person can still map the column.
+  if (droppedPayments(m)) {
+    const facts = PAYMENT_FACTS.filter((k) => m.columns[k]);
+    add("payment_id_unmapped", `Payment ID must be mapped: this file has payments (${facts.map((k) => fieldOf(m.fileType, k)!.label.toLowerCase()).join(", ")}), and without the provider's payment ID none of them can be reconciled.`, { field: "payment_id" });
   }
   const used = new Map<string, string[]>();
   for (const [key, c] of Object.entries(m.columns)) {
