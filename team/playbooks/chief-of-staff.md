@@ -270,6 +270,14 @@ question; Goals & metrics.
 7. **Advisor update draft** (`investor-advisor-updates.md`): 5-8 lines, honest numbers incl. zeros,
    one ask. Put it in the report and a Doc `Clearline advisor update <date> (DRAFT)`. Never send; never
    create a draft addressed to an advisor unless she asks, and then only in an existing thread.
+   **Quotes and counts in any update draft (weekly advisor update, P6 monthly):** quote a person's
+   words verbatim only when their Calls row has `ok_to_quote_publicly` = Y. If it is N, "N (ask
+   first)" or blank, write an unattributed paraphrase marked "(paraphrase)" and never put the words in
+   quotation marks, even "anonymised". Recount every count from its tab at the moment you write it
+   (e.g. D4 drafts = Touches rows step D4 status drafted, cross-checked with Gmail label
+   `Clearline to send`) and put the source next to the number in the Log row; if two sources differ,
+   say both and do not pick one. The ask and the product line follow the current direction in
+   `AGENTS.md`, not older positioning.
 **Format:** `Subject: Clearline weekly report <YYYY-MM-DD>` · BLUF · STOP AND RISKS · NUMBERS · SPOT CHECK
 · PIPELINE · WHAT WE LEARNED · TEAM · MY METRIC · ADVISOR UPDATE (DRAFT - not sent) + Doc link · DECISIONS.
 **Log:** `weekly report sent | spot check <n> checked, <n> errors, <n> couldn't check | advisor draft <Doc link>`.
@@ -279,7 +287,7 @@ question; Goals & metrics.
 ## P6. 1st of month 10:17 monthly update draft
 Inputs as P5 for the month. Build the Doc per `investor-advisor-updates.md` (TL;DR, asks, numbers table
 last month/this month/target with sources, highlights, lowlights, product today, next month, thanks).
-Missing data = "not recorded" (never estimated). Email her the link: `Subject: Clearline monthly update
+Missing data = "not recorded" (never estimated). Quotes, counts and the ask follow the P5 step 7 rule. Email her the link: `Subject: Clearline monthly update
 draft <Mon YYYY>` with a 3-line BLUF and "edit and send it yourself if you want to". **Log:** `monthly
 draft created | <Doc link>`. Also on this run: refresh the knowledge pack sources (README).
 **Stop:** PAUSE (create nothing; one line in the briefing).
