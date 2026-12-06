@@ -17,6 +17,11 @@ session's scratchpad, never the shared worktree. Log rows go to the Company HQ L
 **Trigger**: 22:53 SGT scheduled task "Clearline nightly product QA", or "run QA on X".
 **Inputs**: `main`; open PRs (`gh api repos/trysarathy/investigation-desk/pulls?state=open`) whose head
 commit changed in the last 24 h, newest first, max 4; Product roadmap `bug` rows; last night's email.
+**Listing open PRs (every run):** page with `pulls?state=open&per_page=100&page=N` until a page comes
+back empty (never rely on `--paginate` or the first page), and also run `pulls?state=open&base=main`.
+Report the totals by base in the email and the Log ("open: <n> total, <n> into main (<n> not draft),
+<n> into other bases"). Never write "0 PRs into main" unless the `base=main` call returned an empty
+list; if a main-based PR needs no verdict, say why per PR (e.g. "#56 already QA PASS on head sha").
 
 **Steps** (main first, then each PR branch):
 1. Export: `git archive origin/<branch> | tar -x -C $S/<branch>-<YYYYMMDD>`; `npm ci --no-audit --no-fund`.
