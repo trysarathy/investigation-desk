@@ -22,6 +22,7 @@ const HEAD = 24_000_000;
 const HEAD_TS = Math.floor(Date.UTC(2026, 11, 6) / 1000);
 const tsOf = (n: number) => HEAD_TS - (HEAD - n) * 12;
 const hex = (n: number) => `0x${n.toString(16)}`;
+const reasonOf = (o: object): string | undefined => ("reason" in o && typeof o.reason === "string" ? o.reason : undefined);
 
 /** A free-tier JSON-RPC endpoint: 20 ms a request; eth_getLogs over more than 10 blocks is refused. */
 function freeTier() {
@@ -75,14 +76,14 @@ describe("a live run's chain reads finish within the run's budget", () => {
     const took = Date.now() - t0;
 
     expect(took).toBeLessThan(2_000 + 1_000); // the total, plus scheduling slack: never the ~80 s per address it was
-    expect(eth.every((o) => o.status === "unavailable" && o.reason?.startsWith(CHAIN_RETRIED_NEXT_RUN))).toBe(true);
-    expect(eth.some((o) => o.reason?.includes("took longer than"))).toBe(true); // cut off at its deadline
-    expect(eth.some((o) => o.reason?.includes("were used up"))).toBe(true); // not attempted: the run's chain time was used
+    expect(eth.every((o) => o.status === "unavailable" && reasonOf(o)?.startsWith(CHAIN_RETRIED_NEXT_RUN))).toBe(true);
+    expect(eth.some((o) => reasonOf(o)?.includes("took longer than"))).toBe(true); // cut off at its deadline
+    expect(eth.some((o) => reasonOf(o)?.includes("were used up"))).toBe(true); // not attempted: the run's chain time was used
     expect(budgeted.stats.timedOut).toBeGreaterThan(0);
     expect(budgeted.stats.notAttempted).toBeGreaterThan(0);
     // a missing TRON reader: an immediate unavailable with its own reason, never a wait
     expect(tron.every((o) => o.status === "unavailable")).toBe(true);
-    expect(tron.filter((o) => o.reason === "TRONGRID_API_KEY is not set").length + tron.filter((o) => o.reason?.startsWith(CHAIN_RETRIED_NEXT_RUN)).length).toBe(19);
+    expect(tron.filter((o) => reasonOf(o) === "TRONGRID_API_KEY is not set").length + tron.filter((o) => reasonOf(o)?.startsWith(CHAIN_RETRIED_NEXT_RUN)).length).toBe(19);
   }, 15_000);
 
   it("a read cut off at its deadline stops sending requests", async () => {
