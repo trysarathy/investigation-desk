@@ -5,7 +5,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { NETWORKS, normAddress } from "@/lib/clearline/merchant/config";
 import type { NetworkId } from "@/lib/clearline/merchant/types";
 import {
-  NoChainClient, RecordingChainClient, liveChainClientFromEnv,
+  BudgetedChainClient, DEFAULT_CHAIN_BUDGET, LIVE_REQUEST_TIMEOUT_MS, NoChainClient, RecordingChainClient, liveChainClientFromEnv, type ChainBudget,
   type ChainTransferFact, type Evidence, type NonMatchingTokenFact, type VerifyChainClient, finalityPolicyFor,
 } from "@/lib/clearline/merchant/chain";
 import type { Env } from "@/lib/clearline/merchant/chain/guard";
@@ -71,7 +71,8 @@ const hashKey = (network: string, h: string) => `${network}|${network === "tron"
  * flag drops that branch and its marker.
  */
 export function verifyClientFromEnv(env: Env = process.env, dataMode?: string): VerifyChainClient {
-  if (env.CLEARLINE_CHAIN_LIVE === "1") return liveChainClientFromEnv(env); // refused under tests / CI by its guard
+  // refused under tests / CI by its guard; each HTTP request and each provider call has a short deadline (budget.ts)
+  if (env.CLEARLINE_CHAIN_LIVE === "1") return liveChainClientFromEnv(env, { timeoutMs: LIVE_REQUEST_TIMEOUT_MS, callTimeoutMs: DEFAULT_CHAIN_BUDGET.callMs });
   if (env.CLEARLINE_CHAIN_RECORDING) {
     if (process.env.CLEARLINE_NEXT_BUILD === "1" ? process.env.CLEARLINE_TEST_BUILD === "1" : process.env.VITEST === "true") {
       let recording: unknown;
@@ -133,10 +134,12 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string) {
  * Read the chain for one entity and store the facts and reads. Never matches anything itself: run reconciliation
  * afterwards (runReconciliation does both).
  */
-export async function verifyChainForEntity(ctx: TenantContext, entityId: string, client: VerifyChainClient = verifyClientFromEnv(), opts: { now?: Date; env?: Env } = {}): Promise<VerifyResult> {
+export async function verifyChainForEntity(ctx: TenantContext, entityId: string, chain: VerifyChainClient = verifyClientFromEnv(), opts: { now?: Date; env?: Env; budget?: ChainBudget } = {}): Promise<VerifyResult> {
   if (!can(ctx.role, "merchant_reconcile")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   requireEntity(ctx, entityId);
   const tenant = { userId: ctx.userId, orgId: ctx.orgId };
+  // every chain read of this run shares one time budget: what it cannot read in time is "unavailable", retried next run
+  const client = new BudgetedChainClient(chain, opts.budget ?? DEFAULT_CHAIN_BUDGET);
   const now = opts.now ?? new Date();
   const env = opts.env ?? process.env;
   const { addresses, claims, stored, orderOf } = await withTenant(tenant, async (tx) => {

@@ -27,7 +27,7 @@ import type { DataLabel } from "@/lib/clearline/data-mode";
 import { REORG_EXCEPTION_PREFIX, orgDataMode, verifyChainForEntity, verifyClientFromEnv } from "./chain-verify";
 import { usesUploadPipeline, isDataMode } from "@/lib/clearline/data-mode";
 import { demoNow } from "@/lib/clearline/demo/clock";
-import type { VerifyChainClient } from "@/lib/clearline/merchant/chain";
+import type { ChainBudget, VerifyChainClient } from "@/lib/clearline/merchant/chain";
 import type { RunTrigger } from "./db/ops-schema";
 import { MERCHANT_ENGINE_VERSION, RULE_SET_VERSION, closedOrders, errorCodeOf, newOutcome, outcomeKey, runCounts, runState, storedOutcome, type RunCounts } from "./runs";
 import { stampAt, stampNow } from "./live-clock";
@@ -138,7 +138,7 @@ export async function ingestAdapterOutput(ctx: TenantContext, entityId: string, 
 
 /** Options of a run. `ruleSetVersion` replaces the code's version only in tests (to show a rule change re-runs). */
 export interface RunOptions {
-  chain?: VerifyChainClient; trigger?: RunTrigger; jobId?: string; ruleSetVersion?: string; /** The instant chain reads are made at (default: now; the demo clock for a demo organisation). */ now?: Date;
+  chain?: VerifyChainClient; /** The run's chain-read time budget (default DEFAULT_CHAIN_BUDGET; tests pass a small one). */ chainBudget?: ChainBudget; trigger?: RunTrigger; jobId?: string; ruleSetVersion?: string; /** The instant chain reads are made at (default: now; the demo clock for a demo organisation). */ now?: Date;
   /** v1 phase 3: milliseconds per stage of this run, filled in for the caller (benchmarks, the worker's progress). */
   timings?: Record<string, number>;
   /** v1 phase 3: called as each stage starts (the worker records it as the job's progress). Stage names only. */
@@ -175,7 +175,8 @@ export async function runReconciliation(ctx: TenantContext, entityId: string, id
     // a client a caller passes in); sampleChainClientFor reads the data mode from the database again and refuses any
     // other organisation, so a live organisation can never be given fictional chain data.
     if (mode === "sample_company") await staged(opts, "chain_verify", async () => verifyChainForEntity(ctx, entityId, await sampleChainClientFor(ctx, opts.now ?? new Date()), opts.now ? { now: opts.now } : {}));
-    else if (isDataMode(mode) && usesUploadPipeline(mode)) await staged(opts, "chain_verify", () => verifyChainForEntity(ctx, entityId, opts.chain ?? verifyClientFromEnv(process.env, mode), mode === "demo" ? { now: opts.now ?? demoNow() } : opts.now ? { now: opts.now } : {}));
+    else if (isDataMode(mode) && usesUploadPipeline(mode)) await staged(opts, "chain_verify", () => verifyChainForEntity(ctx, entityId, opts.chain ?? verifyClientFromEnv(process.env, mode),
+      { ...(mode === "demo" ? { now: opts.now ?? demoNow() } : opts.now ? { now: opts.now } : {}), ...(opts.chainBudget ? { budget: opts.chainBudget } : {}) }));
     const r = await tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "merchant_reconcile", entityId }, () => reconcileInTx(tx, ctx, entityId, { trigger, version, startedAt, jobId: opts.jobId ?? null }, opts)));
     await opts.onStage?.("done");
     return r;
