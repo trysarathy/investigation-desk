@@ -51,7 +51,7 @@ async function monthJournals(tx: Tx, ctx: TenantContext, entityId: string, month
     ne(t.merchantJournalProposals.status, "superseded"))).orderBy(asc(t.merchantJournalProposals.id));
   type Ev = { entryDate?: string | null; memo?: string; orderIds?: string[]; requiresApprovalOf?: string | null };
   const month_ = js.filter((j) => { const d = (j.evidenceRefs as Ev).entryDate; return d === null || d === undefined || d.startsWith(month); });
-  const approval = await reconciliationApprovals(tx, ctx, month_.map((j) => j.evidenceRefs as Ev));
+  const approval = await reconciliationApprovals(tx, ctx, entityId, month_.map((j) => j.evidenceRefs as Ev));
   return month_.map((j) => {
     const ev = j.evidenceRefs as Ev;
     return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"], approval: approval(ev) };
@@ -65,13 +65,15 @@ const RECONCILED = ["matched", "matched_with_difference"];
  * and a journal that waits for an approval ("(on approval)" lines) waits for a write-off the second person approved.
  * A re-quote sent for review (resolution:<order>) is never approved here. Read-only.
  */
-async function reconciliationApprovals(tx: Tx, ctx: TenantContext, evs: { orderIds?: string[]; requiresApprovalOf?: string | null }[]) {
-  const orders = [...new Set(evs.flatMap((e) => e.orderIds ?? []))];
+async function reconciliationApprovals(tx: Tx, ctx: TenantContext, entityId: string, evs: { orderIds?: string[]; requiresApprovalOf?: string | null }[]) {
   const wos = [...new Set(evs.map((e) => e.requiresApprovalOf).filter((x): x is string => !!x))];
+  // only the payments these journals name, by primary key (org_id, order_id): no join, so the plan never depends on
+  // table statistics (a join by entity timed out on a large, unanalysed test database)
+  const orders = [...new Set(evs.flatMap((e) => e.orderIds ?? []))];
   const decided = new Map(orders.length ? (await tx.select({ o: t.matchRecords.orderId, d: t.matchRecords.decision }).from(t.matchRecords)
     .where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, orders)))).map((r) => [r.o, r.d]) : []);
-  const openEx = new Set(orders.length ? (await tx.select({ o: t.reconExceptions.orderId }).from(t.reconExceptions)
-    .where(and(eq(t.reconExceptions.orgId, ctx.orgId), inArray(t.reconExceptions.orderId, orders), ne(t.reconExceptions.status, "resolved")))).map((r) => r.o) : []);
+  const openEx = new Set((await tx.select({ o: t.reconExceptions.orderId }).from(t.reconExceptions)
+    .where(and(eq(t.reconExceptions.orgId, ctx.orgId), eq(t.reconExceptions.entityId, entityId), ne(t.reconExceptions.status, "resolved")))).map((r) => r.o));
   const woStatus = new Map(wos.length ? (await tx.select({ id: t.writeoffProposals.id, s: t.writeoffProposals.status }).from(t.writeoffProposals)
     .where(and(eq(t.writeoffProposals.orgId, ctx.orgId), inArray(t.writeoffProposals.id, wos)))).map((r) => [r.id, r.s]) : []);
   return (ev: { orderIds?: string[]; requiresApprovalOf?: string | null }): { approved: boolean; reason?: string } => {
