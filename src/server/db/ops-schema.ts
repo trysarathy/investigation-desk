@@ -90,3 +90,19 @@ export const opsWorkerHeartbeats = pgTable("ops_worker_heartbeats", {
   workerId: text("worker_id").primaryKey(), startedAt: ts("started_at").notNull().defaultNow(),
   lastSeenAt: ts("last_seen_at").notNull().defaultNow(), passes: bigint("passes", { mode: "number" }).notNull().default(0),
 });
+
+/**
+ * feat/chain-live (drizzle/0103): one chain check per payment, queued by "Run reconciliation" when live chain reads are
+ * on, and done by the chain-check worker (src/server/chain-checks.ts) in short batches. Row-level security as every
+ * merchant table; the runtime reads, inserts and updates, never deletes.
+ */
+export type ChainCheckStatus = "queued" | "running" | "done" | "failed";
+export const chainCheckJobs = pgTable("chain_check_jobs", {
+  orgId: org(), id: uuid("id").notNull().defaultRandom(), entityId: text("entity_id").notNull(), orderId: text("order_id").notNull(),
+  batchId: uuid("batch_id").notNull(), requestedBy: text("requested_by").notNull().references(() => users.id),
+  status: text("status").$type<ChainCheckStatus>().notNull().default("queued"),
+  attempts: integer("attempts").notNull().default(0), maxAttempts: integer("max_attempts").notNull().default(4),
+  lastError: text("last_error"), runAfter: ts("run_after").notNull().defaultNow(), lockedAt: ts("locked_at"),
+  createdAt: ts("created_at").notNull().defaultNow(), finishedAt: ts("finished_at"), reconciledAt: ts("reconciled_at"),
+  result: jsonb("result"),
+}, (t) => [primaryKey({ columns: [t.orgId, t.id] })]);

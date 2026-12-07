@@ -105,6 +105,7 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   await raw(db, "rule_change_acks", sql`insert into rule_change_acks (org_id, notice_id, acked_by, note) values (${A}, ${noticeId}, ${fin}, ${`${MARKER} seen`})`);
   await raw(db, "notification_reads", sql`insert into notification_reads (org_id, notification_id, user_id) values (${A}, ${notif}, ${fin})`);
   await raw(db, "jobs", sql`insert into jobs (org_id, entity_id, trigger, dedupe_key, run_as, run_after) values (${A}, ${ent}, 'schedule', 'day:2026-11-25', ${ops}, now())`);
+  await raw(db, "chain_check_jobs", sql`insert into chain_check_jobs (org_id, entity_id, order_id, batch_id, requested_by, last_error) values (${A}, ${ent}, ${order}, gen_random_uuid(), ${ops}, ${`${MARKER} chain check`})`);
   await raw(db, "reconciliation_schedules", sql`insert into reconciliation_schedules (org_id, entity_id, run_as) values (${A}, ${ent}, ${ops})`);
   await raw(db, "mapping_templates", sql`insert into mapping_templates (org_id, file_type, name, version, header_signature, mapping, created_by) values (${A}, 'orders_invoices', ${`${MARKER} orders`}, 1, ${hex()}, '{}'::jsonb, ${fin})`);
   await raw(db, "merchant_data_settings", sql`insert into merchant_data_settings (org_id, retention_days, updated_by) values (${A}, 30, ${admin})`);
