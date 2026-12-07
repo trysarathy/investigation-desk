@@ -80,3 +80,12 @@ Rotating `CLEARLINE_LEDGER_TOKEN_KEY` makes every stored token unopenable. Each 
 
 The older file-based Xero connection (`src/lib/accounting/providers/xero-auth.ts`, `/api/accounting/xero/*`, the
 stablecoin experiment) and the rc7 read-only pull (`CLEARLINE_LEDGER_PULL`) are unchanged.
+
+## Posting (platform plan C5)
+Posting goes through one interface, `LedgerPoster` (`src/lib/accounting/post/poster.ts`): an approved entry with an
+idempotency key, a date already in the ledger organisation's timezone, and amounts as decimal strings
+(`docs/POSTING_RULES.md` §11).
+- **Xero:** not built. The poster refuses with `AWAITING_SIGN_OFF` until §11 is signed and C3 is built.
+- **QuickBooks Online:** an interface only. The poster refuses with `NOT_BUILT`, and nothing is posted. Use the
+  accounting export file. Building it means a QuickBooks sandbox, its own posting rules and its own sign-off.
+
