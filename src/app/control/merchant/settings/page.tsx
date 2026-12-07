@@ -15,6 +15,8 @@ import { Chip, Empty, fiat, whenIn } from "@/components/merchant/ui";
 import { UsageMeters } from "@/components/self-serve/Workspace";
 import { selfServeWorkspace, supportContact } from "@/server/self-serve/workspace";
 import { longDate } from "@/lib/clearline/self-serve/limits";
+import { connectorPanel } from "@/server/provider-api";
+import { ConnectConnector, PullNow, ReplaceConnectorCredentials, SaveConnectorMapping } from "@/components/merchant/provider-connector-forms";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -27,6 +29,9 @@ export default async function MerchantSettingsPage() {
   const prop = v.proposal?.policyDefaults ?? null;
   // v1/self-serve part B: a self-serve workspace's limits and usage (null for every other organisation: nothing shown)
   const ws = await selfServeWorkspace(ctx);
+  // feat/bvnk: the BVNK connector (shown only while the provider API is on: CLEARLINE_PROVIDER_API=1)
+  const bvnk = await connectorPanel(ctx, "bvnk");
+  const today = new Date().toISOString().slice(0, 10);
   return (
     <>
       <div className={x.head}>
@@ -79,6 +84,63 @@ export default async function MerchantSettingsPage() {
           ))}</div>
         )}
       </section>
+
+      {bvnk.enabled ? (
+        <section className={x.section} aria-labelledby="bvnk" data-testid="connector-bvnk">
+          <div className={x.sectionHead}>
+            <h2 id="bvnk">BVNK connection</h2>
+            <p>Import BVNK transactions without a file: Pull now reads a date range from BVNK&rsquo;s API into an upload you review and confirm, like a CSV. A transaction already imported, by CSV or an earlier pull, is not added twice. Clearline only reads; it never moves money.</p>
+          </div>
+          {!bvnk.kmsConfigured ? <p className={x.note} role="status">This server has no encryption key for provider credentials (CLEARLINE_KMS_KEYS), so BVNK cannot be connected yet.</p> : null}
+          {!bvnk.templateSaved ? (
+            <div className={x.card}>
+              <p>First, Finance or Payment Operations saves the BVNK mapping (which BVNK field fills which Clearline field). It can be corrected later as a new version on the Uploads page.</p>
+              {can(ctx.role, "merchant_upload") ? <SaveConnectorMapping connector="bvnk" label="BVNK" /> : <p className={x.note}>Finance or Payment Operations does this.</p>}
+            </div>
+          ) : <p className={x.note}>BVNK mapping: version <span className={x.mono}>{bvnk.templateVersion}</span>.</p>}
+          {bvnk.connections.map((c) => (
+            <article className={x.card} key={c.id} aria-labelledby={`bvnk-${c.id}`}>
+              <div className={x.cardHead}>
+                <h3 id={`bvnk-${c.id}`}>{c.name} <span className={x.mono}>{c.entityId}</span></h3>
+                {c.status === "active" ? <Chip tone="info">Connected</Chip> : <Chip>Disabled</Chip>}
+              </div>
+              <dl className={x.kv}>
+                <dt>Last sync</dt><dd data-testid="bvnk-last-sync">{c.lastPull ? <>{c.lastPull.status === "failed" ? <Chip tone="warn">Failed</Chip> : <Chip tone="info">{c.lastPull.status === "unchanged" ? "Nothing new" : "Succeeded"}</Chip>} {c.lastPull.finishedAt ?? c.lastPull.startedAt}</> : "Never"}</dd>
+                <dt>Last successful sync</dt><dd>{c.lastSuccess ?? "None yet"}</dd>
+                <dt>Credentials</dt><dd>{c.credentials?.set ? `Stored encrypted${c.credentials.setAt ? `, set ${c.credentials.setAt}` : ""}` : "Not set"}</dd>
+                <dt>Webhook</dt><dd>{c.credentials?.webhookSecretSet ? <>On. In BVNK, send transaction events to <span className={x.mono}>{c.webhookPath}</span> on this site.</> : "Off (no webhook public key)."}</dd>
+              </dl>
+              {c.status === "active" && can(ctx.role, "merchant_upload") ? <PullNow connectionId={c.id} today={today} /> : null}
+              <div className={s.tableWrap}>
+                <table className={s.table} data-testid="bvnk-sync-log">
+                  <caption>Sync log (last 20 pulls)</caption>
+                  <thead><tr><th>Started</th><th>Range</th><th>Status</th><th className={s.num}>Records</th><th className={s.num}>Webhook events</th><th>Upload</th><th>Error</th></tr></thead>
+                  <tbody>
+                    {c.pulls.length === 0 ? <tr><td colSpan={7}>No pulls yet.</td></tr> : c.pulls.map((p) => (
+                      <tr key={p.id}>
+                        <td className={x.mono}>{p.startedAt}</td>
+                        <td>{p.rangeFrom && p.rangeTo ? `${p.rangeFrom} to ${p.rangeTo}` : "—"}</td>
+                        <td>{p.status}</td>
+                        <td className={s.num}>{p.records}</td>
+                        <td className={s.num}>{p.eventsConsumed}</td>
+                        <td>{p.uploadId ? <Link href={`/control/merchant/uploads/${p.uploadId}`}>Review</Link> : "—"}</td>
+                        <td>{p.errorMessage ?? ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {isAdmin && c.status === "active" ? <details><summary>Replace credentials</summary><ReplaceConnectorCredentials connectionId={c.id} label="BVNK" /></details> : null}
+            </article>
+          ))}
+          {bvnk.templateSaved && bvnk.kmsConfigured && can(ctx.role, "manage_provider_api") ? (
+            <details className={x.card}>
+              <summary>Connect BVNK{bvnk.connections.length ? " for another entity" : ""}</summary>
+              <ConnectConnector connector="bvnk" label="BVNK" entities={v.policies.map((p) => ({ id: p.entityId, name: p.name }))} />
+            </details>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className={x.section} aria-labelledby="theme">
         <div className={x.sectionHead}><h2 id="theme">Your provider&rsquo;s theme</h2></div>

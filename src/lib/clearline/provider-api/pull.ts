@@ -13,6 +13,7 @@ import { z } from "zod";
 import { IngestError, LIMITS } from "@/lib/clearline/ingest";
 import { JsonNumber, parseJson, type JsonValue } from "@/lib/clearline/ingest/json";
 import { isAllowlistHost, safeGet, SafeHttpError, type SafeHttpOptions, type SafeResponse } from "./safe-http";
+import { hawkHeader, type HawkCredentials } from "./hawk";
 
 const PATH_RE = /^[A-Za-z0-9_-]{1,64}(?:\.[A-Za-z0-9_-]{1,64}){0,7}$/;
 const PARAM_RE = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -38,7 +39,11 @@ export const PullConfig = z.object({
   auth: z.discriminatedUnion("scheme", [
     z.object({ scheme: z.literal("bearer") }).strict(),
     z.object({ scheme: z.literal("header"), header: z.string().regex(HEADER_RE).refine((h) => !FORBIDDEN_HEADERS.has(h.toLowerCase()), "this header cannot carry the key") }).strict(),
+    /** feat/bvnk: Hawk 1.x request signing (a fresh ts and nonce per request); the credential is { hawkId, hawkKey }. */
+    z.object({ scheme: z.literal("hawk") }).strict(),
   ]),
+  /** feat/bvnk: the query parameters a pull's date range is sent in (YYYY-MM-DD values); absent = no date range. */
+  dateRange: z.object({ fromParam: z.string().regex(PARAM_RE), toParam: z.string().regex(PARAM_RE) }).strict().optional(),
   /** Minimum spacing between two requests of this connection. */
   minIntervalMs: z.number().int().min(0).max(60_000).default(250),
   maxRetries: z.number().int().min(0).max(8).default(4),
@@ -52,6 +57,7 @@ export const PullConfig = z.object({
     if (u.username || u.password || u.search || u.hash) ctx.addIssue({ code: "custom", path: ["baseUrl"], message: "The base URL has no credentials, query or fragment." });
     if (!c.allowedHosts.includes(u.hostname.toLowerCase())) ctx.addIssue({ code: "custom", path: ["baseUrl"], message: "The base URL's host must be on the allowed hosts." });
   }
+  if (c.dateRange) for (const p of [c.dateRange.fromParam, c.dateRange.toParam]) if (p in c.query) ctx.addIssue({ code: "custom", path: ["query"], message: "A fixed query parameter cannot also be a date-range parameter." });
   const pageParams = c.pagination.kind === "cursor" ? [c.pagination.cursorParam, c.pagination.pageSizeParam] : [c.pagination.pageParam, c.pagination.pageSizeParam];
   for (const p of pageParams) if (p && p in c.query) ctx.addIssue({ code: "custom", path: ["query"], message: "A fixed query parameter cannot also be a paging parameter." });
 });
@@ -128,9 +134,18 @@ export function stringifyExact(v: JsonValue): string {
 /** The records as one JSON array file: what the upload pipeline stores, maps and validates. */
 export const recordsFile = (records: JsonValue[]) => new TextEncoder().encode(`[${records.map(stringifyExact).join(",\n")}]\n`);
 
-function pageUrl(c: PullConfig, cursor: string | null, page: number): string {
+/** feat/bvnk: a pull's date range (inclusive calendar days, UTC). */
+export interface PullRange { from: string; to: string }
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const validRange = (r: PullRange) => DAY.test(r.from) && DAY.test(r.to) && !Number.isNaN(Date.parse(`${r.from}T00:00:00Z`)) && !Number.isNaN(Date.parse(`${r.to}T00:00:00Z`)) && r.from <= r.to;
+
+/** What a pull authenticates with: an API key (bearer / header schemes) or Hawk credentials (hawk scheme). */
+export type PullCredential = string | HawkCredentials;
+
+function pageUrl(c: PullConfig, cursor: string | null, page: number, range?: PullRange): string {
   const u = new URL(c.baseUrl.replace(/\/+$/, "") + c.path);
   for (const [k, v] of Object.entries(c.query)) u.searchParams.set(k, v);
+  if (c.dateRange && range) { u.searchParams.set(c.dateRange.fromParam, range.from); u.searchParams.set(c.dateRange.toParam, range.to); }
   if (c.pagination.kind === "cursor") {
     if (c.pagination.pageSizeParam) u.searchParams.set(c.pagination.pageSizeParam, String(c.pageSize));
     if (cursor !== null) u.searchParams.set(c.pagination.cursorParam, cursor);
@@ -145,9 +160,11 @@ function pageUrl(c: PullConfig, cursor: string | null, page: number): string {
  * Read every page from `startCursor` (cursor paging; null = from the beginning) to the end. Throws PullError with a
  * code only. `apiKey` goes into one request header and nowhere else.
  */
-export async function pullRecords(config: PullConfig, apiKey: string, startCursor: string | null, deps: PullDeps = {}): Promise<PullResult> {
+export async function pullRecords(config: PullConfig, apiKey: PullCredential, startCursor: string | null, deps: PullDeps = {}, range?: PullRange): Promise<PullResult> {
   const c = PullConfig.parse(config);
-  if (!apiKey || /[\r\n]/.test(apiKey)) throw new PullError("unauthorised", 0);
+  const bad = (v: string) => !v || /[\r\n"]/.test(v);
+  if (c.auth.scheme === "hawk" ? typeof apiKey === "string" || bad(apiKey.hawkId) || bad(apiKey.hawkKey) : typeof apiKey !== "string" || bad(apiKey)) throw new PullError("unauthorised", 0);
+  if (range && !validRange(range)) throw new PullError("client_error", 0);
   const get = deps.get ?? ((url, headers, o) => safeGet({ url, headers }, o));
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const random = deps.random ?? Math.random;
@@ -156,7 +173,9 @@ export async function pullRecords(config: PullConfig, apiKey: string, startCurso
   const maxRecords = deps.maxRecords ?? LIMITS.maxDataRows;
   const maxTotalBytes = deps.maxTotalBytes ?? LIMITS.maxFileBytes;
   const http: SafeHttpOptions = { ...deps.http, allowedHosts: c.allowedHosts };
-  const authHeaders = c.auth.scheme === "bearer" ? { authorization: `Bearer ${apiKey}` } : { [c.auth.header.toLowerCase()]: apiKey };
+  const auth = c.auth;
+  const authHeaders = (url: string): Record<string, string> => auth.scheme === "hawk" ? { authorization: hawkHeader(apiKey as HawkCredentials, "GET", url, { ts: Math.floor(now() / 1000) }) }
+    : auth.scheme === "bearer" ? { authorization: `Bearer ${apiKey as string}` } : { [auth.header.toLowerCase()]: apiKey as string };
 
   const records: JsonValue[] = [];
   let pages = 0, requests = 0, retries = 0, bytes = 0, lastRequestAt = -Infinity;
@@ -166,7 +185,7 @@ export async function pullRecords(config: PullConfig, apiKey: string, startCurso
 
   for (;;) {
     if (pages >= c.maxPages) throw new PullError("too_many_pages", pages);
-    const url = pageUrl(c, cursor, page);
+    const url = pageUrl(c, cursor, page, range);
     let res: SafeResponse | undefined;
     for (let attempt = 0; ; attempt++) {
       const wait = lastRequestAt + c.minIntervalMs - now();
@@ -176,7 +195,7 @@ export async function pullRecords(config: PullConfig, apiKey: string, startCurso
       requests++;
       let retryable = false, hint: number | undefined;
       try {
-        res = await get(url, authHeaders, http);
+        res = await get(url, authHeaders(url), http);
         if (res.status === 429 || res.status >= 500) { retryable = true; hint = retryAfterMs(res.headers["retry-after"], now()); }
       } catch (e) {
         if (!(e instanceof SafeHttpError)) throw new PullError("http_network_error", pages);

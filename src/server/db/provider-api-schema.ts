@@ -4,7 +4,7 @@
  * never the body.
  */
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { organizations, users } from "./schema";
 import { merchantEntities } from "./merchant-schema";
 import { mappingTemplates, uploads } from "./upload-schema";
@@ -20,8 +20,11 @@ export const providerApiConnections = pgTable("provider_api_connections", {
   fileType: text("file_type").notNull(),
   templateName: text("template_name").notNull(),
   config: jsonb("config").notNull(),
-  apiKeyRef: text("api_key_ref").notNull(),
+  /** feat/bvnk (0103): null for a named connector (its credentials are in provider_api_credentials, encrypted). */
+  apiKeyRef: text("api_key_ref"),
   webhookSecretRef: text("webhook_secret_ref"),
+  /** feat/bvnk (0103): 'generic' (configuration + secret references) or a named connector ('bvnk'). */
+  connector: text("connector").notNull().default("generic"),
   status: text("status").notNull().default("active"),
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: ts("created_at").notNull().defaultNow(),
@@ -53,6 +56,9 @@ export const providerPulls = pgTable("provider_pulls", {
   eventsConsumed: integer("events_consumed").notNull().default(0),
   uploadId: uuid("upload_id"),
   errorCode: text("error_code"),
+  /** feat/bvnk (0103): the date range a person asked for (inclusive days), when the connector reads one. */
+  rangeFrom: date("range_from", { mode: "string" }),
+  rangeTo: date("range_to", { mode: "string" }),
   startedBy: text("started_by").notNull().references(() => users.id),
   startedAt: ts("started_at").notNull().defaultNow(),
   finishedAt: ts("finished_at"),
@@ -75,8 +81,30 @@ export const providerWebhookEvents = pgTable("provider_webhook_events", {
   signedAt: ts("signed_at").notNull(),
   receivedAt: ts("received_at").notNull().defaultNow(),
   pullId: uuid("pull_id"),
+  /** feat/bvnk (0103): a named connector's verified delivery, encrypted under the KMS master key (never plaintext). */
+  payloadKekId: text("payload_kek_id"),
+  payloadSealed: text("payload_sealed"),
 }, (t) => [
   primaryKey({ name: "provider_webhook_events_pk", columns: [t.orgId, t.connectionId, t.eventId] }),
   foreignKey({ name: "provider_webhook_events_connection_fk", columns: [t.orgId, t.connectionId], foreignColumns: [providerApiConnections.orgId, providerApiConnections.id] }),
   foreignKey({ name: "provider_webhook_events_pull_fk", columns: [t.orgId, t.pullId], foreignColumns: [providerPulls.orgId, providerPulls.id] }),
+]);
+
+/**
+ * feat/bvnk (0103): a named connector's credentials, per merchant connection: one JSON object encrypted under the KMS
+ * master key (CLEARLINE_KMS_KEYS; the context binds organisation + connection), so the stored value is never readable
+ * without the key. Set and replaced by the merchant Admin only; never returned by any API.
+ */
+export const providerApiCredentials = pgTable("provider_api_credentials", {
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  connectionId: uuid("connection_id").notNull(),
+  entityId: text("entity_id").notNull(),
+  kekId: text("kek_id").notNull(),
+  sealed: text("sealed").notNull(),
+  webhookSecretSet: boolean("webhook_secret_set").notNull(),
+  setBy: text("set_by").notNull().references(() => users.id),
+  setAt: ts("set_at").notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "provider_api_credentials_pk", columns: [t.orgId, t.connectionId] }),
+  foreignKey({ name: "provider_api_credentials_connection_fk", columns: [t.orgId, t.connectionId], foreignColumns: [providerApiConnections.orgId, providerApiConnections.id] }),
 ]);

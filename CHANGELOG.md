@@ -6,6 +6,8 @@ anything they need to do.
 
 ## Unreleased
 
+- **BVNK connection (draft PR, not merged; not yet tested against BVNK).** Import BVNK transactions without a file. An Admin connects BVNK with its Hawk Auth ID and Key (stored encrypted, never shown again). Finance or Payment Operations chooses a date range and presses *Pull now*; the transactions arrive as an upload you review and confirm like a CSV. A payment already imported by CSV or an earlier pull is not added twice. BVNK webhooks are accepted only with a valid signature and are processed by the next pull. Settings shows the last sync, counts and any error. Several BVNK field names are assumptions until we have sandbox keys (docs/integrations/BVNK.md). Needs `CLEARLINE_KMS_KEYS` and `CLEARLINE_PROVIDER_API=1`; migration 0103.
+
 - **Clearline rc7: reconcile your own files from any payment provider (draft PRs #139–#156 plus the docs PR, not merged).** Reviews were not independent.
   - **Upload your own files:** provider exports as CSV, Excel (.xlsx) or JSON; settlement reports; order lists; and bank statements as CSV, Excel, MT940 or camt.053. Amounts are read exactly; anything unclear (date order, decimal separator) is asked, never guessed.
   - **Map once, reuse:** you match a file's columns to Clearline's fields once and save the mapping. Suggestions are never confirmed for you.

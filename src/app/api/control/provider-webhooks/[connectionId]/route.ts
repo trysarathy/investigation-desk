@@ -31,7 +31,8 @@ async function boundedBody(req: Request, max: number): Promise<Uint8Array | null
 
 /**
  * A provider's webhook delivery for one connection: no session, no cookie; the delivery proves itself with its HMAC
- * signature (src/lib/clearline/provider-api/webhook.ts). Every refusal gets the same answer. Refusals are counted per
+ * signature (src/lib/clearline/provider-api/webhook.ts; a named connector's own scheme, e.g. BVNK's x-signature, in
+ * src/lib/clearline/provider-api/bvnk.ts). Every refusal gets the same answer. Refusals are counted per
  * client address (src/server/rate-limit.ts); past the limit nothing is checked or recorded.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ connectionId: string }> }) {
@@ -39,7 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ connect
     const ip = clientIp(req.headers);
     if (!(await underLimit("provider_webhook_ip", ip))) return json(429, { error: "Refused." });
     const body = await boundedBody(req, WEBHOOK_MAX_BYTES);
-    const answer = body === null ? null : await receiveProviderWebhook((await params).connectionId, { signature: req.headers.get(SIGNATURE_HEADER), body });
+    const answer = body === null ? null : await receiveProviderWebhook((await params).connectionId, { signature: req.headers.get(SIGNATURE_HEADER), body, header: (name) => req.headers.get(name) });
     if (!answer || answer.status !== 200) { await count("provider_webhook_ip", ip); return refused(); }
     return json(answer.status, answer.body);
   } catch (e) {
