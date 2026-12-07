@@ -1,5 +1,7 @@
 import "server-only";
-import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, lt, or } from "drizzle-orm";
+import { ALLOCATION_OPEN_DAYS } from "@/lib/clearline/merchant/allocate";
+import { stampNow } from "./live-clock";
 import { anyOf } from "./db/bulk";
 import {
   NETWORKS, localDate, toFiatMinor,
@@ -166,6 +168,12 @@ export async function loadReconcileInput(tx: Tx, orgId: string, entityId: string
   const al = await tx.select().from(t.paymentAllocations).where(and(eq(t.paymentAllocations.orgId, orgId), eq(t.paymentAllocations.entityId, entityId), eq(t.paymentAllocations.status, "confirmed")))
     .orderBy(asc(t.paymentAllocations.paymentKey), asc(t.paymentAllocations.orderId));
   const allocations = al.map((a) => ({ paymentKey: a.paymentKey, orderId: a.orderId, amountBaseUnits: BigInt(a.amountBaseUnits), amountMinor: BigInt(a.amountMinor) }));
+  // B4: proposed allocations still not confirmed after ALLOCATION_OPEN_DAYS. Decided here, at load time, so the input
+  // (and its hash) changes on the run where one becomes overdue, and the engine stays pure.
+  const overdueBefore = new Date(stampNow().getTime() - ALLOCATION_OPEN_DAYS * 86_400_000);
+  const od = await tx.select().from(t.paymentAllocations).where(and(eq(t.paymentAllocations.orgId, orgId), eq(t.paymentAllocations.entityId, entityId), eq(t.paymentAllocations.status, "proposed"), lt(t.paymentAllocations.proposedAt, overdueBefore)))
+    .orderBy(asc(t.paymentAllocations.paymentKey), asc(t.paymentAllocations.orderId));
+  const overdueAllocations = od.map((a) => ({ paymentKey: a.paymentKey, orderId: a.orderId, amountMinor: BigInt(a.amountMinor), proposedAt: a.proposedAt.toISOString() }));
   const af = await openRows(tx, orgId, "address_facts", await tx.select().from(t.addressFacts).where(eq(t.addressFacts.orgId, orgId)).orderBy(asc(t.addressFacts.network), asc(t.addressFacts.address), asc(t.addressFacts.fact)), cipher);
   return {
     label: TEST_MODE_LABEL, entity, policy, networks, tokens, invoices, quotes, paymentLinks, transfers, providerRecords, batches, batchLines,
@@ -175,6 +183,7 @@ export async function loadReconcileInput(tx: Tx, orgId: string, entityId: string
     addressFacts: af.map((a) => ({ network: dbNetwork(a.network), address: a.address, fact: a.fact as ReconcileInput["addressFacts"][number]["fact"] })),
     ...(chainUnavailable.length ? { chainUnavailable } : {}),
     ...(allocations.length ? { allocations } : {}),
+    ...(overdueAllocations.length ? { overdueAllocations } : {}),
   };
 }
 

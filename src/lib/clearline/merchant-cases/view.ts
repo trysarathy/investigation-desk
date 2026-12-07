@@ -92,6 +92,7 @@ export const DIFFERENCE_TEXT: Record<DifferenceType, string> = {
   unexplained: "Unexplained",
   price_token_mismatch: "Paid in another token than the invoice's",
   price_token_amount: "Token amount differs from the invoice's",
+  allocation_remainder: "Part of a split payment or invoice is left", over_allocated: "Allocated beyond the invoice", allocation_open: "Split proposed, not confirmed in time",
 };
 
 export const FACT_TEXT: Record<AddressFact["fact"], string> = {

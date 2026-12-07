@@ -192,7 +192,11 @@ One payment can settle several invoices, and one invoice several payments, throu
   - steps 1-4 failed on the **amount alone** (nothing arrived at this order's address, or an over- or underpayment).
 
   It never overrides a chain, token, reference, provider or batch finding. The explanation lists each payment and its part.
-- **`M4.allocation.not_applied`.** A confirmed allocation that can't settle the invoice adds a failed step saying why. The decision stays what steps 1-4 found. Typed exceptions for remainders, over-allocation and allocations left open come in B4.
+- **`M4.allocation.not_applied`.** A confirmed allocation that can't settle the invoice adds a failed step saying why. The decision stays what steps 1-4 found, unless one of the typed findings below applies.
+- **Typed differences (B4).** Each opens an exception with an owner and only ever makes a decision stricter:
+  - **`M4.allocation.over_allocated`** (`over_allocated`): confirmed parts settle more than the invoice. Exception, owned by the Finance Controller. Never capped silently.
+  - **`M4.allocation.remainder`** (`allocation_remainder`): part of an invoice is not covered by confirmed parts, or part of a split payment is allocated to no invoice (the latter is shown on the order whose address received it, in the token and at its quote's rate). Review, owned by Payment Operations. When the confirmed parts explain what arrived (every check but the sum passed, and steps 1-4 failed on the amount alone), the open part replaces the amount-only finding: the invoice is part paid, not "nothing arrived".
+  - **`M4.allocation.open`** (`allocation_open`): a split was proposed and not confirmed within 3 days (`ALLOCATION_OPEN_DAYS`) [ASSUMPTION: 3 days]. Review, owned by the Finance Controller. The loader decides "overdue" when it loads, so the engine stays pure and the run's input changes on the day a split becomes overdue.
 - **Suggestions** (`suggestAllocations`, `src/lib/clearline/merchant/allocate.ts`) only propose a split:
   - Order of preference: the invoice whose deposit address the payment reached, then the fewest open invoices in the same token and currency whose quoted amounts add up to the payment within the tolerance band, then the oldest invoices.
   - When two splits fit equally well, nothing is suggested.

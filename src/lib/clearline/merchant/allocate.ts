@@ -10,9 +10,9 @@
  *    reference, provider or batch finding, and never lowers a decision on its own say-so.
  * Amounts are integers throughout: token base units and fiat minor units.
  */
-import { abs, bpsOf, fmtFiat, maxBig, minBig, sum, toFiatMinor } from "./amounts";
+import { abs, bpsOf, fmtFiat, fmtToken, maxBig, minBig, sum, toFiatMinor } from "./amounts";
 import { active } from "./rules";
-import type { ConfirmedAllocation, DifferenceType, FiatCurrency, MatchRecord, MerchantPolicy, ReconcileInput, TokenRef } from "./types";
+import type { Attention, ConfirmedAllocation, Decision, DifferenceType, ExceptionItem, FiatCurrency, MatchRecord, MerchantPolicy, ReconcileInput, TokenRef } from "./types";
 
 export const paymentKeyOf = (t: { network: string; txHash: string; logIndex: number }) => `${t.network}|${t.txHash}|${t.logIndex}`;
 
@@ -86,12 +86,12 @@ const AMOUNT_ONLY = new Set<string>(["M2.reference.no_chain_transfer", "M4.toler
   "M4.tolerance.underpayment_beyond_band", "M4.partial.balance_link_open", "M4.tolerance.within_band", "M4.tolerance.writeoff_threshold"]);
 const AMOUNT_DIFFERENCES = new Set<DifferenceType>(["overpayment", "underpayment", "sender_side_fee", "partial_payment_open"]);
 
-/** Why the confirmed allocations of a record cannot settle it, or undefined when they can. */
-function blocker(rec: MatchRecord, mine: readonly ConfirmedAllocation[], input: ReconcileInput): string | undefined {
+/** Why the confirmed allocations of a record cannot settle it, or undefined when they can (`anySum`: ignoring whether they add up). */
+function blocker(rec: MatchRecord, mine: readonly ConfirmedAllocation[], input: ReconcileInput, anySum = false): string | undefined {
   const settled = sum(mine.map((a) => a.amountMinor));
   const inv = rec.ledger.invoice;
   if (inv.price) return "the invoice is priced in a token; split payments cover fiat invoices only";
-  if (settled !== inv.amountMinor) return `the confirmed parts settle ${fmtFiat(settled, inv.currency)} of ${fmtFiat(inv.amountMinor, inv.currency)}`;
+  if (settled !== inv.amountMinor && !anySum) return `the confirmed parts settle ${fmtFiat(settled, inv.currency)} of ${fmtFiat(inv.amountMinor, inv.currency)}`;
   for (const a of mine) {
     const t = input.transfers.find((x) => paymentKeyOf(x) === a.paymentKey);
     if (!t || t.source !== "chain_client") return `payment ${a.paymentKey} is not a transfer Clearline read on chain`;
@@ -131,4 +131,67 @@ export function applyAllocations(records: MatchRecord[], input: ReconcileInput):
     }
   }
   return changed;
+}
+
+/** B4: a proposed allocation not confirmed within this many days is reported (allocation_open). [ASSUMPTION: 3 days] */
+export const ALLOCATION_OPEN_DAYS = 3;
+const RANK: Record<Decision, number> = { matched: 0, matched_with_difference: 1, suggested_for_review: 2, exception: 3 };
+/** `explains`: the confirmed split explains what arrived (every check but the sum passed), so its finding replaces an amount-only one. */
+type Raise = { type: DifferenceType; amountMinor: bigint; decision: Decision; ruleId: "M4.allocation.over_allocated" | "M4.allocation.remainder" | "M4.allocation.open"; reason: string; attention: Attention; explains?: true; token?: NonNullable<MatchRecord["explanation"]["differences"][number]["token"]> };
+
+/**
+ * B4: the typed differences of split payments, each with an owner and an exception. Only ever makes a decision
+ * stricter: over-allocated → exception; part of an invoice or a payment left, or a split waiting too long → review.
+ * One exception: where a confirmed split explains what arrived and steps 1-4 failed on the amount alone (as for
+ * M4.allocation.confirmed), the part left of the invoice replaces that amount-only finding (review, not "nothing arrived").
+ * `replaced` lists the orders whose engine exception that finding replaces.
+ */
+export function allocationExceptions(records: MatchRecord[], input: ReconcileInput): { exceptions: ExceptionItem[]; replaced: Set<string> } {
+  const all = input.allocations ?? [], overdue = input.overdueAllocations ?? [];
+  const out: ExceptionItem[] = [], replaced = new Set<string>();
+  if (!all.length && !overdue.length) return { exceptions: out, replaced };
+  const byPayment = new Map<string, bigint>();
+  for (const a of all) byPayment.set(a.paymentKey, (byPayment.get(a.paymentKey) ?? 0n) + a.amountBaseUnits);
+  for (const rec of records) {
+    const inv = rec.ledger.invoice, cur = inv.currency;
+    if (inv.price) continue;
+    const mine = all.filter((a) => a.orderId === rec.orderId);
+    const settled = sum(mine.map((a) => a.amountMinor));
+    const raises: Raise[] = [];
+    if (settled > inv.amountMinor && active("M4.allocation.over_allocated")) raises.push({ type: "over_allocated", amountMinor: settled - inv.amountMinor, decision: "exception", ruleId: "M4.allocation.over_allocated",
+      reason: `Confirmed allocations settle ${fmtFiat(settled, cur)} of a ${fmtFiat(inv.amountMinor, cur)} invoice: ${fmtFiat(settled - inv.amountMinor, cur)} too much.`,
+      attention: { owner: "Finance Controller", reason: `${rec.orderId} is allocated ${fmtFiat(settled - inv.amountMinor, cur)} more than the invoice.`, nextStep: "Release the wrong allocation and propose the right split; another person confirms it." } });
+    else if (settled > 0n && settled < inv.amountMinor && rec.explanation.decision !== "matched" && blocker(rec, mine, input, true) === undefined && active("M4.allocation.remainder")) raises.push({ type: "allocation_remainder", amountMinor: settled - inv.amountMinor, decision: "suggested_for_review", ruleId: "M4.allocation.remainder", explains: true,
+      reason: `Confirmed allocations settle ${fmtFiat(settled, cur)}; ${fmtFiat(inv.amountMinor - settled, cur)} of the invoice is still open.`,
+      attention: { owner: "Payment Operations", reason: `${fmtFiat(inv.amountMinor - settled, cur)} of ${rec.orderId} is not covered by any confirmed allocation.`, nextStep: "Find the payment for the rest and propose its allocation, or chase the customer." } });
+    // a payment this order received, only partly allocated: the rest is the customer's money with no invoice yet
+    const quote = input.quotes.find((q) => q.orderId === rec.orderId && !q.unknown?.length);
+    for (const t of rec.chain.transfers) {
+      const k = paymentKeyOf(t), used = byPayment.get(k);
+      if (used === undefined || used >= t.amountBaseUnits || !active("M4.allocation.remainder")) continue;
+      const left = t.amountBaseUnits - used;
+      raises.push({ type: "allocation_remainder", amountMinor: quote ? toFiatMinor(left, t.decimals, quote.rate, cur) : 0n, decision: "suggested_for_review", ruleId: "M4.allocation.remainder",
+        token: { network: t.network, contract: t.tokenContract, symbol: t.symbol, decimals: t.decimals, baseUnits: left },
+        reason: `Payment ${k} is split, but ${fmtToken(left, t.decimals, t.symbol)} of it is not allocated to any invoice.`,
+        attention: { owner: "Payment Operations", reason: `${fmtToken(left, t.decimals, t.symbol)} of a split payment ${rec.orderId} received is not allocated.`, nextStep: "Allocate the rest to the invoice it pays, or record it as a customer overpayment." } });
+    }
+    for (const o of overdue.filter((x) => x.orderId === rec.orderId)) if (active("M4.allocation.open")) raises.push({ type: "allocation_open", amountMinor: o.amountMinor, decision: "suggested_for_review", ruleId: "M4.allocation.open",
+      reason: `${fmtFiat(o.amountMinor, cur)} from ${o.paymentKey} was proposed ${o.proposedAt.slice(0, 10)} and is still not confirmed after ${ALLOCATION_OPEN_DAYS} days.`,
+      attention: { owner: "Finance Controller", reason: `A split of ${o.paymentKey} for ${rec.orderId} has waited more than ${ALLOCATION_OPEN_DAYS} days for confirmation.`, nextStep: "An Approver (not the person who proposed it) confirms or releases it." } });
+    if (!raises.length) continue;
+    const differences = [...rec.explanation.differences];
+    for (const r of raises) differences.push({ id: `${rec.orderId}.A${differences.length + 1}`, type: r.type, amountMinor: r.amountMinor, currency: cur, reason: r.reason, ruleId: r.ruleId, ...(r.token ? { token: r.token } : {}) });
+    const top = raises.reduce((a, b) => (RANK[b.decision] > RANK[a.decision] ? b : a));
+    // over-allocation names itself over an equally strict finding; an explaining remainder replaces an amount-only one
+    const explained = top.explains === true;
+    const stricter = RANK[top.decision] > RANK[rec.explanation.decision] || (top.type === "over_allocated" && RANK[top.decision] === RANK[rec.explanation.decision]) || explained;
+    if (explained && rec.explanation.decision === "exception") replaced.add(rec.orderId);
+    if (explained) differences.splice(0, rec.explanation.differences.length); // the amount-only differences the split explains
+    rec.explanation = { ...rec.explanation, differences, ...(stricter ? { decision: top.decision, decidingStep: 4 as const, ruleId: top.ruleId } : {}),
+      history: [...rec.explanation.history, ...raises.map((r) => ({ step: 4 as const, ruleId: r.ruleId, outcome: "fail" as const, detail: r.reason }))] };
+    if (stricter || !rec.attention) rec.attention = top.attention;
+    if (explained) rec.ledger = { ...rec.ledger, creditedMinor: settled, openBalanceMinor: inv.amountMinor - settled, customerOverpaymentMinor: 0n, balanceState: "part_paid", balanceLabel: "part paid" };
+    for (const r of raises) out.push({ id: `EX-${rec.orderId}-${r.type}${r.token ? "-payment" : ""}`, step: 4, ruleId: r.ruleId, orderId: rec.orderId, ...r.attention });
+  }
+  return { exceptions: out, replaced };
 }

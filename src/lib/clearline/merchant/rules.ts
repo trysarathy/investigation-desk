@@ -58,6 +58,9 @@ export const RULES = {
   "M5.batch.tied_verified": { step: 5, text: "An exact payment in a tied, verified batch is matched at step 5." },
   // B2: split payments (src/lib/clearline/merchant/allocate.ts, drizzle/0103). Only allocations two people confirmed count.
   "M4.allocation.confirmed": { step: 4, text: "A payment split across invoices: the confirmed parts that settle this invoice add up exactly to it, and every payment they come from is a final transfer Clearline read on chain. Applies only where steps 1-4 failed on the amount alone (nothing arrived at this order's address, or an over- or underpayment); it never overrides a chain, token, reference, provider or batch finding." },
+  "M4.allocation.over_allocated": { step: 4, text: "Confirmed allocations settle more than the invoice (over_allocated): exception, owner Finance Controller. Never capped silently." },
+  "M4.allocation.remainder": { step: 4, text: "Part of an invoice is not covered by confirmed allocations, or part of a split payment is allocated to no invoice (allocation_remainder): review, owner Payment Operations." },
+  "M4.allocation.open": { step: 4, text: "An allocation was proposed and not confirmed within ALLOCATION_OPEN_DAYS (allocation_open): review, owner Finance Controller." },
   "M4.allocation.not_applied": { step: 4, text: "A confirmed allocation names this invoice but cannot settle it: the parts do not add up to the invoice, a payment is not a final transfer Clearline read, or steps 1-4 stopped on something other than the amount. Held for review with the reason." },
 } as const satisfies Record<string, { step: Step; text: string }>;
 

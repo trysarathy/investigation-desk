@@ -44,9 +44,10 @@ describe("the engine uses only confirmed allocations", () => {
   it("[M4.allocation.not_applied] parts that do not add up to the invoice settle nothing and say why", () => {
     const r = reconcile({ ...split(), allocations: [{ ...both[0], amountMinor: 100_000n }, both[1]] });
     const a = r.records.find((x) => x.orderId === A)!;
-    expect([a.explanation.decision, a.explanation.ruleId]).toEqual(["exception", "M2.reference.no_chain_transfer"]);
-    expect(a.explanation.history.at(-1)).toMatchObject({ ruleId: "M4.allocation.not_applied", outcome: "fail" });
-    expect(a.explanation.history.at(-1)!.detail).toContain("settle SGD 1,000.00 of SGD 1,350.00");
+    expect(a.explanation.decision).not.toBe("matched"); // B4: the part left is then M4.allocation.remainder (review)
+    const h = a.explanation.history.find((x) => x.ruleId === "M4.allocation.not_applied")!;
+    expect(h.outcome).toBe("fail");
+    expect(h.detail).toContain("settle SGD 1,000.00 of SGD 1,350.00");
   });
 
   it("a payment that is not final, or not read by Clearline, settles nothing", () => {

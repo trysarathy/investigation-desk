@@ -382,7 +382,7 @@ export const matchRecords = pgTable("match_records", {
 export const DIFFERENCE_TYPES = ["sender_side_fee", "underpayment", "overpayment", "requote_after_expiry", "rate_difference", "provider_fee",
   "refund_netted", "timing_prior_batch", "timing_next_batch", "held_by_provider", "partial_payment_open", "unexplained",
   // v1 (migration 0040): token-priced invoices
-  "price_token_mismatch", "price_token_amount"] as const;
+  "price_token_mismatch", "price_token_amount", "allocation_remainder", "over_allocated", "allocation_open"] as const;
 
 export const differences = pgTable("differences", {
   orgId: org(), id: text("id").notNull(), orderId: text("order_id").notNull(),

@@ -289,10 +289,14 @@ export interface ReconcileInput {
   chainUnavailable?: readonly ChainUnavailable[];
   /** B2: allocations of a payment to invoices that two people confirmed (optional; absent = none, the engine behaves exactly as before). */
   allocations?: readonly ConfirmedAllocation[];
+  /** B4: proposed allocations not confirmed in time (optional; absent = none). */
+  overdueAllocations?: readonly OverdueAllocation[];
 }
 
 /** B2: a confirmed part of a payment (network|txHash|logIndex) that settles an invoice. Proposed or released ones are never passed. */
 export interface ConfirmedAllocation { paymentKey: string; orderId: string; amountBaseUnits: bigint; amountMinor: bigint }
+/** B4: an allocation proposed and still not confirmed after ALLOCATION_OPEN_DAYS (the loader decides "overdue" at load time). */
+export interface OverdueAllocation { paymentKey: string; orderId: string; amountMinor: bigint; proposedAt: string }
 
 // ---------- outputs ----------
 
@@ -303,7 +307,10 @@ export type DifferenceType =
   | "sender_side_fee" | "underpayment" | "overpayment" | "requote_after_expiry" | "rate_difference" | "provider_fee"
   | "refund_netted" | "timing_prior_batch" | "timing_next_batch" | "held_by_provider" | "partial_payment_open" | "unexplained"
   // v1: a token-priced invoice paid in another token (or on another network), or with a different token amount
-  | "price_token_mismatch" | "price_token_amount";
+  | "price_token_mismatch" | "price_token_amount"
+  // B4: split payments. Part of a payment or an invoice left after confirmed allocations; an invoice allocated more than
+  // its amount; an allocation proposed and not confirmed within ALLOCATION_OPEN_DAYS
+  | "allocation_remainder" | "over_allocated" | "allocation_open";
 
 export interface Difference {
   id: string; type: DifferenceType; amountMinor: bigint; currency: FiatCurrency; reason: string; ruleId: string;

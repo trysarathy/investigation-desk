@@ -3,7 +3,7 @@ import { indexesOf } from "./indexes";
 import { resolveClaimedTransfers } from "./claims";
 import { buildBridges, type BatchBridge, type ProposedGrouping } from "./bridge";
 import { matchPayments, type MatchOutput } from "./match";
-import { applyAllocations } from "./allocate";
+import { allocationExceptions, applyAllocations } from "./allocate";
 import { active, type RuleId } from "./rules";
 import { EVIDENCE_KINDS, SINGLE_USE_RULE, batchClaims, heldOfKinds, mergePlans, paymentClaims, planConsumers, type EvidencePlan, type HeldConsumption } from "./evidence-use";
 import { BANK_EVIDENCE_LABEL, TEST_MODE_LABEL, minEvidence, type Attention, type BankEvidenceLevel, type Decision, type HistoryEntry, type MatchRecord, type ReconcileInput, type TestModeLabel } from "./types";
@@ -141,6 +141,10 @@ export function reconcile(raw: ReconcileInput, opts: ReconcileOptions = {}): Rec
   // B2: confirmed split payments settle invoices that steps 1-4 failed on the amount alone (allocate.ts)
   const allocated = applyAllocations(matched.records, input);
   for (let i = exceptions.length - 1; i >= 0; i--) if (exceptions[i].orderId && allocated.has(exceptions[i].orderId!)) exceptions.splice(i, 1);
+  // B4: typed differences of split payments (over-allocated, part left, waiting too long), each with an exception
+  const ax = allocationExceptions(matched.records, input);
+  for (let i = exceptions.length - 1; i >= 0; i--) if (exceptions[i].id === `EX-${exceptions[i].orderId}` && ax.replaced.has(exceptions[i].orderId!)) exceptions.splice(i, 1);
+  exceptions.push(...ax.exceptions);
   // v1/ledger-grade part 3, phase 2: a closing payment consumes its chain transfers and settlement lines once; a
   // payment refused any of them is an exception (never matched), with the reuse said in plain words
   const p2 = active(SINGLE_USE_RULE) ? planConsumers(paymentClaims(input, matched.records), heldOfKinds(held, EVIDENCE_KINDS.filter((k) => k !== "bank_line"))) : planConsumers([]);
