@@ -94,6 +94,8 @@ BEGIN
   RETURN NEW;
 END $$;
 --> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION payment_allocation_guard() FROM PUBLIC;
+--> statement-breakpoint
 CREATE TRIGGER payment_allocations_guard BEFORE INSERT OR UPDATE OR DELETE ON payment_allocations FOR EACH ROW EXECUTE FUNCTION payment_allocation_guard();
 --> statement-breakpoint
 ALTER TABLE payment_allocations ENABLE ROW LEVEL SECURITY;
@@ -137,3 +139,6 @@ ALTER POLICY entity_scope ON approval_requests
        OR (approval_requests.subject_kind = 'merchant_writeoff' AND EXISTS (SELECT 1 FROM writeoff_proposals p WHERE p.org_id = approval_requests.org_id AND p.id = approval_requests.subject_id))
        OR (approval_requests.subject_kind = 'merchant_resolution' AND EXISTS (SELECT 1 FROM recon_exceptions p WHERE p.org_id = approval_requests.org_id AND p.id = approval_requests.subject_id))
        OR (approval_requests.subject_kind = 'merchant_allocation' AND EXISTS (SELECT 1 FROM payment_allocations p WHERE p.org_id = approval_requests.org_id AND p.provider_payment_id = approval_requests.subject_id))));
+--> statement-breakpoint
+-- Like every org-scoped table (0102): no write in a deleted or suspended self-serve workspace.
+CREATE TRIGGER payment_allocations_self_serve_writable BEFORE INSERT OR UPDATE OR DELETE ON payment_allocations FOR EACH STATEMENT EXECUTE FUNCTION self_serve_writable();
