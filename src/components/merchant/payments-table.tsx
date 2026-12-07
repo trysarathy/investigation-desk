@@ -8,7 +8,7 @@ import s from "@/components/control/control.module.css";
 import { BankChip, ChainChip, DecisionChip, FiatAmount, LedgerChip, ProviderChip, decisionLabel, differenceLabel } from "./ui";
 
 /** One page of payments (server paging and filters), with client sort, filter and column hiding on the rows shown. */
-export type PaymentsTableRow = MerchantPaymentRow & { parts: PartsSummary | null };
+export type PaymentsTableRow = MerchantPaymentRow & { parts: PartsSummary | null; /** A1: a background run is reading this entity's chain data. */ checking?: boolean };
 
 const DECISION_ORDER: Record<string, number> = { exception: 0, suggested_for_review: 1, matched_with_difference: 2, matched: 3 };
 const href = (r: PaymentsTableRow) => `/control/merchant/payments/${encodeURIComponent(r.orderId)}`;
@@ -26,7 +26,7 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
       ? (r.fiatValueMinor !== null ? <><FiatAmount minor={r.fiatValueMinor} currency={r.currency} /> <span className={s.muted}>(priced in a token)</span></> : <>{NEEDS_A_RATE} <span className={s.muted}>(priced in a token)</span></>)
       : <FiatAmount minor={r.invoiceMinor} currency={r.currency} />}</span> },
   { id: "explanation", header: "Explanation", sortValue: (r) => DECISION_ORDER[r.decision] ?? 9, filterValue: (r) => decisionLabel(r.decision), cell: (r) => <DecisionChip decision={r.decision} /> },
-  { id: "chain", header: "Chain", sortValue: (r) => r.parts?.chain.transfers ?? null, filterValue: (r) => r.networks.join(" "), cell: (r) => <ChainChip p={r.parts ?? undefined} /> },
+  { id: "chain", header: "Chain", sortValue: (r) => r.parts?.chain.transfers ?? null, filterValue: (r) => r.networks.join(" "), cell: (r) => (r.checking ? <span role="status" data-testid="checking-chain">Checking chain…</span> : <ChainChip p={r.parts ?? undefined} />) },
   { id: "provider", header: "Provider", sortValue: (r) => r.parts?.provider.claims.join(",") ?? null, cell: (r) => <ProviderChip p={r.parts ?? undefined} /> },
   { id: "bank", header: "Bank", sortValue: (r) => r.parts?.bank.status ?? null, filterValue: (r) => `${r.parts?.bank.status ?? ""} ${r.batchIds.join(" ")}`, cell: (r) => <BankChip p={r.parts ?? undefined} /> },
   { id: "ledger", header: "Ledger", sortValue: (r) => r.parts?.ledger.label ?? null, cell: (r) => <LedgerChip p={r.parts ?? undefined} /> },

@@ -62,16 +62,24 @@ export class BudgetedChainClient implements VerifyChainClient {
     this.mode = inner.mode;
     this.started = clock.now();
   }
+  /**
+   * How the last read ended: "run" when the run's time cut it (not attempted, or stopped because the run's time ran out
+   * before its own deadline), "call" when its own deadline did, "none" otherwise. A background job reads a target cut
+   * by the run again in its next slice.
+   */
+  lastCut: "none" | "call" | "run" = "none";
   incoming(network: NetworkId, address: string, fromMs: number, toMs: number) { return this.guard(() => this.inner.incoming(network, address, fromMs, toMs)); }
   transfer(network: NetworkId, txHash: string) { return this.guard(() => this.inner.transfer(network, txHash)); }
 
   private async guard<T extends Outcome>(read: () => Promise<T>): Promise<T> {
     const left = this.budget.totalMs - (this.clock.now() - this.started);
     if (left <= 0) {
+      this.lastCut = "run";
       this.stats.notAttempted++;
       return { status: "unavailable", reason: `${CHAIN_RETRIED_NEXT_RUN} (this run's ${Math.round(this.budget.totalMs / 1000)} s of chain reads were used up)`, evidence: [] } as unknown as T;
     }
     const ms = Math.min(this.budget.callMs, left);
+    this.lastCut = "none";
     this.stats.reads++;
     const store = { cancelled: false };
     const timer = this.clock.after(ms);
@@ -82,6 +90,7 @@ export class BudgetedChainClient implements VerifyChainClient {
       const out: T | typeof LATE = await Promise.race([pending, timer.done.then((): typeof LATE => LATE)]);
       if (out === LATE) {
         store.cancelled = true;
+        this.lastCut = ms < this.budget.callMs ? "run" : "call";
         this.stats.timedOut++;
         return { status: "unavailable", reason: `${CHAIN_RETRIED_NEXT_RUN} (the read took longer than ${Math.round(ms / 1000)} s)`, evidence: [] } as unknown as T;
       }

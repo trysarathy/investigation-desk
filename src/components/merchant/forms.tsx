@@ -5,6 +5,7 @@ import { Result, Submit, useMutation } from "@/components/control/forms";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
 import { useExceptionOptimism } from "./exception-optimism";
+import { runMessage } from "./run-progress";
 
 /**
  * Client forms for the merchant screens. Same contract as the rc5 Control forms: each sends the request to
@@ -30,9 +31,7 @@ export function RunReconciliation({ entityId, entityName }: { entityId: string; 
       ev.preventDefault();
       const t0 = Date.now();
       setStarted(t0); setNow(t0);
-      void x.run("POST", `${API}/reconcile`, { entityId }, (d) => d?.changed
-        ? `Reconciled ${String(d.records ?? "?")} payments for ${entityName}: ${String(d.exceptions ?? 0)} exceptions, ${String(d.journals ?? 0)} journal proposals pending sign-off. The run is on the Runs page.`
-        : `Nothing changed for ${entityName}: the same data was already reconciled (input sha256 ${String(d?.inputSha256 ?? "").slice(0, 12)}…).`);
+      void x.run("POST", `${API}/reconcile`, { entityId }, (d) => runMessage(d, entityName));
     }}>
       <Submit busy={x.busy} variant="secondary">Run reconciliation for {entityId}</Submit>
       {x.busy && started !== null ? <p className={s.small} role="status" aria-live="polite" data-testid={`reconcile-progress-${entityId}`}>Reconciling {entityId}: reading the files, verifying the chain transfers, matching and writing the result; running for {secs} s.</p> : null}

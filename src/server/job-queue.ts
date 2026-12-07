@@ -83,3 +83,19 @@ export async function jobDetail(ctx: TenantContext, jobId: string) {
     return { job: { ...view(j, ev.get(j.id) ?? []), mine: j.runAs === ctx.userId, result: j.result } };
   }, { read: true });
 }
+
+/** A1: a background run still reading the chain, with how many of its chain reads are done (none named). */
+export interface ChainCheck { jobId: string; entityId: string; status: string; read: number | null; targets: number | null }
+/** A1: the organisation's background runs that are still reading the chain (members see "Checking chain…"). */
+export async function openChainChecks(ctx: TenantContext): Promise<ChainCheck[]> {
+  if (!can(ctx.role, "read")) return [];
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const rows = await tx.select({ id: t.jobs.id, entityId: t.jobs.entityId, status: t.jobs.status, result: t.jobs.result }).from(t.jobs)
+      .where(and(eq(t.jobs.orgId, ctx.orgId), inArray(t.jobs.status, ["queued", "running"]), sql`${t.jobs.params}->>'chainSlices' = 'true'`)).orderBy(desc(t.jobs.createdAt)).limit(20);
+    return rows.filter((r) => r.entityId !== null && inEntityScope(ctx, r.entityId)).map((r) => {
+      const p = (r.result ?? {}) as { read?: unknown; targets?: unknown };
+      return { jobId: r.id, entityId: r.entityId!, status: r.status, read: typeof p.read === "number" ? p.read : null, targets: typeof p.targets === "number" ? p.targets : null };
+    });
+  }, { read: true });
+}
+

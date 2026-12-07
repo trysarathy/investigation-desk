@@ -33,6 +33,10 @@ import { MERCHANT_ENGINE_VERSION, RULE_SET_VERSION, closedOrders, errorCodeOf, n
 import { stampAt, stampNow } from "./live-clock";
 import { heldForRun, writeEvidencePlan } from "./evidence-ledger";
 import { sampleChainClientFor } from "./sample-company/chain";
+import { enqueueJob } from "./job-queue";
+
+/** A1: the job parameter that marks a run whose chain reads happen in background slices. */
+export const CHAIN_SLICES = "chainSlices";
 
 /**
  * rc6 Merchant Reconciliation services. Every function takes a TenantContext built on the server from the session
@@ -143,6 +147,8 @@ export interface RunOptions {
   timings?: Record<string, number>;
   /** v1 phase 3: called as each stage starts (the worker records it as the job's progress). Stage names only. */
   onStage?: (stage: RunStage) => void | Promise<void>;
+  /** A1: the chain was already read by the background job's slices; only load → engine → write. */
+  skipChainVerify?: boolean;
 }
 export const RUN_STAGES = ["chain_verify", "load", "engine", "write", "done"] as const;
 export type RunStage = (typeof RUN_STAGES)[number];
@@ -170,7 +176,7 @@ export async function runReconciliation(ctx: TenantContext, entityId: string, id
     // its recorded chain facts). Reads happen outside the reconcile transaction; failed reads are stored, not thrown.
     // Demo build: a demo organisation goes through the same verification, against the recorded chain file, at the
     // demo clock (src/lib/clearline/demo/clock.ts); verifyClientFromEnv refuses the recording for any other org.
-    const mode = await orgDataMode(ctx);
+    const mode = opts.skipChainVerify ? undefined : await orgDataMode(ctx);
     // v1/email-access: a sample company verifies against the sample pack's transfers only (never a real chain, never
     // a client a caller passes in); sampleChainClientFor reads the data mode from the database again and refuses any
     // other organisation, so a live organisation can never be given fictional chain data.
@@ -190,6 +196,22 @@ export async function runReconciliation(ctx: TenantContext, entityId: string, id
     }
     throw e;
   }
+}
+
+/**
+ * A1: "Run reconciliation" as members start it. With the live chain on (CLEARLINE_CHAIN_LIVE=1) for an organisation on
+ * the upload pipeline, the chain reads can take longer than a web request may run, so the run is queued as a background
+ * job and the answer is 202 with the job at once: the job reads the chain in slices (job-advance.ts), then reconciles.
+ * Every other case (recorded, sample or no chain data) runs now, as before.
+ */
+export async function startReconciliation(ctx: TenantContext, entityId: string, idempotencyKey: string, opts: RunOptions = {}) {
+  require(ctx, "merchant_reconcile");
+  requireEntity(ctx, entityId);
+  const mode = await orgDataMode(ctx);
+  const live = isDataMode(mode) && usesUploadPipeline(mode) && mode !== "demo" && (opts.chain ?? verifyClientFromEnv(process.env, mode)).mode === "live";
+  if (!live) return { ...(await runReconciliation(ctx, entityId, idempotencyKey, opts)), background: false as const };
+  const q = await enqueueJob(ctx, { entityId, kind: "reconcile", params: { [CHAIN_SLICES]: true } }, idempotencyKey);
+  return { status: q.status, body: q.body, replayed: q.body.replayed, background: true as const };
 }
 
 export type RunBody = {

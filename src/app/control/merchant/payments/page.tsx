@@ -9,6 +9,8 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { Empty, differenceLabel, one } from "@/components/merchant/ui";
 import { PaymentsTable } from "@/components/merchant/payments-table";
+import { ChainCheckDriver } from "@/components/merchant/run-progress";
+import { openChainChecks } from "@/server/job-queue";
 
 export const metadata: Metadata = { title: "Payments" };
 
@@ -37,11 +39,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const { ctx, shell } = await member;
   const asOf = dataAsOf(shell.entities);
   const filters = f.success ? { ...f.data, ...(asOf ? { asOf } : {}) } : {};
-  const [pg, batches] = await Promise.all([pgP, batchIds(ctx)]);
+  const [pg, batches, checks] = await Promise.all([pgP, batchIds(ctx), openChainChecks(ctx)]);
+  const checking = new Set(checks.map((c) => c.entityId));
   const active = Object.values(filters).some((v) => v !== undefined && v !== asOf) || orders.length > 0;
   const { pages, pageNo } = pg;
   const total = pg.total, shownCount = pg.shown;
-  const visible = pg.rows.map((r, i) => ({ ...r, parts: partsSummaryOf(pg.records[i]) }));
+  const visible = pg.rows.map((r, i) => ({ ...r, parts: partsSummaryOf(pg.records[i]), checking: checking.has(r.entityId) }));
   const pageHref = (n: number) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries(sp)) { const x = one(v); if (x && k !== "page") u.set(k, x); }
@@ -75,6 +78,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           <input className={s.input} id="f-search" name="search" type="search" maxLength={200} defaultValue={one(sp.search) ?? ""} /></div>
         <div className={s.row}><button type="submit" className={s.button}>Apply filters</button>{active ? <a href="/control/merchant/payments">Clear</a> : null}</div>
       </form>
+      {checks.length ? (
+        <p role="status" className={s.result} data-testid="chain-checks">
+          {checks.map((c) => `Checking chain… ${c.entityId}: ${c.targets === null ? "starting" : `${c.read ?? 0} of ${c.targets} chain reads done`}.`).join(" ")} The payments of {checks.length === 1 ? "this entity" : "these entities"} show the last finished run until it is done; this page updates itself.
+          <ChainCheckDriver jobIds={checks.map((c) => c.jobId)} />
+        </p>
+      ) : null}
       {!f.success ? <p role="alert" className={`${s.result} ${s.resultError}`}>Some filters were not valid and were ignored.</p> : null}
       <p className={s.small} role="status" data-testid="payments-count">{shownCount} of {total} payments{orders.length ? ` (the ${orders.length} payments behind one bridge line)` : ""}. Age is measured from the latest data ({asOf ? asOf.slice(0, 10) : "none"}){shell.dataMode !== "sample" ? "." : ", so illustrative data ages the same way every day."}</p>
       {shownCount === 0 ? <Empty>{total === 0 && !active ? "No payments are reconciled yet. Run reconciliation from the daily report." : "No payment matches these filters."}</Empty> : (

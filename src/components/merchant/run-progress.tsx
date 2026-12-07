@@ -18,6 +18,37 @@ export const RUN_STEP_WORDS: Record<string, string> = {
   chain_verify: "Verifying chain transfers", load: "Reading the stored rows", engine: "Matching", write: "Writing the results", done: "Done",
 };
 
+/** The confirmation after "Run reconciliation": a finished run, no change, or (live chain) a run continuing in the background. */
+export function runMessage(d: Record<string, unknown> | null | undefined, entityName: string): string {
+  if (d?.background) return `Checking chain… The run for ${entityName} continues in the background: chain reads can take longer than one request may run. Payments show "Checking chain…" until it is done; follow it on the Runs page.`;
+  return d?.changed
+    ? `Reconciled ${String(d.records ?? "?")} payments for ${entityName}: ${String(d.exceptions ?? 0)} exceptions, ${String(d.journals ?? 0)} journal proposals pending sign-off. The run is on the Runs page.`
+    : `Nothing changed for ${entityName}: the same data was already reconciled (input sha256 ${String(d?.inputSha256 ?? "").slice(0, 12)}…).`;
+}
+
+/**
+ * A1: while a background run reads the chain, the page keeps it going (the host has no worker process) and reloads
+ * once it is done, so what is shown is what the database holds. Polls every 10 s; nothing is shown as done early.
+ */
+export function ChainCheckDriver({ jobIds }: { jobIds: string[] }) {
+  useEffect(() => {
+    if (!jobIds.length) return;
+    let stop = false;
+    const tick = async () => {
+      for (const id of jobIds) {
+        await fetch(`${API}/jobs/${encodeURIComponent(id)}/advance`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() }, body: "{}" }).catch(() => undefined);
+      }
+      const r = await fetch(`${API}/jobs?limit=20`, { credentials: "same-origin" }).then((x) => (x.ok ? x.json() : null)).catch(() => null) as { jobs?: { id: string; status: string }[] } | null;
+      const open = r?.jobs?.some((j) => jobIds.includes(j.id) && (j.status === "queued" || j.status === "running"));
+      if (!stop && r && !open) window.location.reload();
+    };
+    const t = window.setInterval(() => { void tick(); }, 10_000);
+    void tick();
+    return () => { stop = true; window.clearInterval(t); };
+  }, [jobIds]);
+  return null;
+}
+
 export function RunReconciliationLive({ entityId, entityName, steps }: { entityId: string; entityName: string; steps: readonly string[] }) {
   const x = useMutation(`reconcile:${entityId}`);
   const [started, setStarted] = useState<number | null>(null);
@@ -34,9 +65,7 @@ export function RunReconciliationLive({ entityId, entityName, steps }: { entityI
       ev.preventDefault();
       const t0 = Date.now();
       setStarted(t0); setNow(t0);
-      void x.run("POST", `${API}/reconcile`, { entityId }, (d) => d?.changed
-        ? `Reconciled ${String(d.records ?? "?")} payments for ${entityName}: ${String(d.exceptions ?? 0)} exceptions, ${String(d.journals ?? 0)} journal proposals pending sign-off. The run is on the Runs page.`
-        : `Nothing changed for ${entityName}: the same data was already reconciled (input sha256 ${String(d?.inputSha256 ?? "").slice(0, 12)}…).`);
+      void x.run("POST", `${API}/reconcile`, { entityId }, (d) => runMessage(d, entityName));
     }}>
       <button type="submit" className={`${s.button} ${s.buttonSecondary}`} disabled={x.busy} aria-disabled={x.busy}>
         {x.busy ? <span className={g.spin} aria-hidden="true" /> : null}Run reconciliation for {entityId}

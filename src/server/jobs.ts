@@ -4,7 +4,9 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Db, Tx } from "./db/client";
 import * as t from "./db/schema";
 import type { JobStatus } from "./db/ops-schema";
-import { runReconciliation, type RunStage } from "./merchant";
+import { CHAIN_SLICES, runReconciliation, type RunStage } from "./merchant";
+import { orgDataMode, verifyChainForEntity, verifyClientFromEnv } from "./chain-verify";
+import { DEFAULT_CHAIN_BUDGET, type ChainBudget, type VerifyChainClient } from "@/lib/clearline/merchant/chain";
 import { RULE_SET_VERSION, errorCodeOf } from "./runs";
 import { AccessDenied, resolveTenant, type TenantContext } from "./tenant";
 import { RequestRefused } from "./errors";
@@ -99,12 +101,13 @@ export async function jobEvent(db: Conn, job: Pick<Job, "id" | "orgId">, event: 
  * Take the next due job (or a running one whose heartbeat stopped longer than the lease ago: its worker vanished).
  * Never returns a job another live worker holds. A job taken back is counted as a recovery, with an event.
  */
-export async function claimJob(db: Conn, workerId: string, now: Date): Promise<Job | null> {
+export async function claimJob(db: Conn, workerId: string, now: Date, only?: string): Promise<Job | null> {
   const stale = new Date(now.getTime() - LEASE_MS);
   const r = await db.execute(sql`
     with next as (
       select id, status as was from jobs
-      where (status = 'queued' and run_after <= ${now}) or (status = 'running' and coalesce(heartbeat_at, locked_at) < ${stale})
+      where ((status = 'queued' and run_after <= ${now}) or (status = 'running' and coalesce(heartbeat_at, locked_at) < ${stale}))
+        ${only ? sql`and id = ${only}::uuid` : sql``}
       order by run_after, created_at, id
       limit 1
       for update skip locked
@@ -137,6 +140,16 @@ export async function completeJob(db: Conn, job: Job, now: Date, outcome: { runI
   if (r.length) await jobEvent(db, job, status === "done" ? "done" : "cancelled", { attempt: job.attempts, ...(outcome.code ? { code: outcome.code } : {}), ...(outcome.counts ? { counts: outcome.counts } : {}) });
 }
 
+/**
+ * A1: a job that did part of its work (a slice of chain reads) goes back to the queue, due now, with its progress in
+ * `result`. Not a failure: the attempt it was claimed with is given back, so slices never use up its retries.
+ */
+export async function yieldJob(db: Conn, job: Job, now: Date, result: unknown, counts?: Record<string, number>) {
+  const r = await db.update(t.jobs).set({ status: "queued", attempts: sql`greatest(${t.jobs.attempts} - 1, 0)`, runAfter: now, lockedAt: null, lockedBy: null, result })
+    .where(mine(job)).returning({ id: t.jobs.id });
+  if (r.length) await jobEvent(db, job, "stage", { stage: "chain_verify", attempt: job.attempts, ...(counts ? { counts } : {}) });
+}
+
 /** Retry later with backoff, or dead after the last attempt (or at once for a failure a retry cannot fix). */
 export async function failJob(db: Conn, job: Job, now: Date, code: string, permanent: boolean): Promise<"queued" | "dead"> {
   const dead = permanent || job.attempts >= job.maxAttempts;
@@ -158,7 +171,7 @@ export async function requeueDeadJob(db: Conn, jobId: string, now: Date): Promis
   return r.length > 0;
 }
 
-export type JobOutcome = { runId: string | null; status: "done" | "cancelled"; code?: string; counts?: Record<string, number>; result?: unknown };
+export type JobOutcome = { runId: string | null; status: "done" | "cancelled" | "yield"; code?: string; counts?: Record<string, number>; result?: unknown };
 /** What a handler may do while it runs: report the stage it starts (an event, and the job's stage for the UI). */
 export interface JobContext { stage: (stage: string) => Promise<void> }
 export type JobHandler = (job: Job, run: JobContext) => Promise<JobOutcome>;
@@ -192,14 +205,42 @@ export async function principalOf(queue: Conn, job: Job): Promise<TenantContext 
  * The reconcile handler: act as the job's member and run. The job id is the run's idempotency key, so a job retried
  * after its run committed replays it instead of writing twice. Each stage of the run becomes a job event.
  */
-export function reconcileHandler(queue: Conn): JobHandler {
+export function reconcileHandler(queue: Conn, o: SliceOptions = {}): JobHandler {
   return async (job, run) => {
     const ctx = await principalOf(queue, job);
     if (ctx === "schedule_changed") return { runId: null, status: "cancelled", code: "SCHEDULE_CHANGED" };
+    if ((job.params as Record<string, unknown> | null)?.[CHAIN_SLICES] === true) return chainSlice(ctx, job, run, o);
     const r = await runReconciliation(ctx, job.entityId!, `job-${job.id}`, { trigger: job.trigger, jobId: job.id, onStage: (s: RunStage) => run.stage(s) });
     const c = r.body.runCounts;
     return { runId: r.body.runId, status: "done", ...(c ? { counts: { ...c } } : {}) };
   };
+}
+
+/** A1: how a sliced run reads the chain (tests pass a client and a small budget). */
+export interface SliceOptions { chain?: VerifyChainClient; budget?: ChainBudget }
+/** A1: chain time per slice, so a slice and the reconciliation after it fit in one 60 s function with room to spare. */
+export const SLICE_BUDGET: ChainBudget = { totalMs: 20_000, callMs: DEFAULT_CHAIN_BUDGET.callMs };
+/** A1: at most this many slices; a target still not tried by then stays "chain unavailable — retried next run". */
+export const MAX_CHAIN_SLICES = 12;
+export interface SliceProgress { done: string[]; targets: number; read: number; slices: number }
+
+/**
+ * A1: one slice of a background run. Reads the targets earlier slices did not reach (an address or transaction is
+ * tried once per run), within the slice's chain time; yields while some are left; then reconciles on what was read.
+ */
+async function chainSlice(ctx: TenantContext, job: Job, run: JobContext, o: SliceOptions): Promise<JobOutcome> {
+  const prev = (job.result ?? {}) as Partial<SliceProgress>;
+  const done = new Set(prev.done ?? []);
+  const slices = (prev.slices ?? 0) + 1;
+  await run.stage("chain_verify");
+  const v = await verifyChainForEntity(ctx, job.entityId!, o.chain ?? verifyClientFromEnv(process.env, await orgDataMode(ctx)), { skip: done, budget: o.budget ?? SLICE_BUDGET });
+  for (const k of v.attempted) done.add(k);
+  const targets = new Set(v.targets).size;
+  const read = v.targets.filter((k, i) => v.targets.indexOf(k) === i && done.has(k)).length;
+  if (read < targets && slices < MAX_CHAIN_SLICES) return { runId: null, status: "yield", result: { done: [...done], targets, read, slices } satisfies SliceProgress, counts: { read, targets } };
+  const r = await runReconciliation(ctx, job.entityId!, `job-${job.id}`, { trigger: job.trigger, jobId: job.id, skipChainVerify: true, onStage: (s: RunStage) => run.stage(s) });
+  const c = r.body.runCounts;
+  return { runId: r.body.runId, status: "done", result: { targets, read, slices }, counts: { read, targets, ...(c ? { ...c } : {}) } };
 }
 
 /** One structured log line: ids, statuses, codes and counts only (never a message, a name or file content). */
@@ -259,7 +300,7 @@ export class JobsLoginRefused extends Error {
 }
 
 /** Run one claimed job with its heartbeat; returns how it ended. */
-async function runOne(o: WorkerOptions, job: Job, handler: JobHandler | undefined, now: () => Date, log: (l: WorkerLog) => void) {
+export async function runOne(o: Pick<WorkerOptions, "queue" | "heartbeatMs">, job: Job, handler: JobHandler | undefined, now: () => Date, log: (l: WorkerLog) => void): Promise<"done" | "cancelled" | "dead" | "retried" | "yielded"> {
   const ids = { jobId: job.id, orgId: job.orgId, ...(job.entityId ? { entityId: job.entityId } : {}), attempt: job.attempts };
   log({ event: "job_claimed", ...ids });
   let beat: Promise<unknown> = Promise.resolve();
@@ -268,7 +309,8 @@ async function runOne(o: WorkerOptions, job: Job, handler: JobHandler | undefine
     if (!handler) throw new RequestRefused(422, "NO_HANDLER", "This worker does not run this kind of job.");
     const r = await handler(job, { stage: async (stage) => { await heartbeat(o.queue, job, now(), stage); await jobEvent(o.queue, job, "stage", { stage, attempt: job.attempts }); } });
     clearInterval(timer); await beat;
-    await completeJob(o.queue, job, now(), r);
+    if (r.status === "yield") { await yieldJob(o.queue, job, now(), r.result, r.counts); return "yielded"; }
+    await completeJob(o.queue, job, now(), { ...r, status: r.status });
     log({ event: r.status === "done" ? "job_done" : "job_cancelled", ...ids, runId: r.runId, status: r.status, ...(r.code ? { code: r.code } : {}), ...(r.counts ? { counts: r.counts } : {}) });
     return r.status === "done" ? "done" : "cancelled";
   } catch (e) {
@@ -289,7 +331,7 @@ export async function runWorkerOnce(o: WorkerOptions) {
   const scheduled = await enqueueDue(o.queue, now());
   const retention = o.retention ? await enqueueRetention(o.queue, now()) : 0;
   if (scheduled.daily || scheduled.ruleChange) log({ event: "scheduled", counts: { ...scheduled } });
-  const summary = { scheduled, retention, done: 0, cancelled: 0, retried: 0, dead: 0 };
+  const summary = { scheduled, retention, done: 0, cancelled: 0, retried: 0, dead: 0, yielded: 0 };
   for (let i = 0; i < (o.maxJobs ?? 100); i++) {
     if (o.shouldStop?.()) break;
     const job = await claimJob(o.queue, workerId, now());

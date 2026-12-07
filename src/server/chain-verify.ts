@@ -98,7 +98,13 @@ interface ChainRead { network: NetworkId; address?: string; txHash?: string; sta
 interface ReorgEvent { network: NetworkId; txHash: string; logIndex: number; toAddress: string; wasFinal: boolean; what: string; signature: string }
 type Fact = { kind: "transfer"; f: ChainTransferFact } | { kind: "lookalike"; f: NonMatchingTokenFact };
 
-export interface VerifyResult { entityId: string; mode: VerifyChainClient["mode"]; addresses: number; transactions: number; cached: number; facts: number; final: number; pending: number; unavailable: number; conflicting: number; reverted: number; reorgs: number }
+/**
+ * A1: one target of a run (an address listing or a claimed transaction), as a short hash: background jobs keep which
+ * targets a slice has read without storing an address in the clear.
+ */
+export const targetKey = (kind: "a" | "t", network: string, value: string) => createHash("sha256").update(`${kind}|${kind === "a" ? `${network}|${normAddress(dbNetwork(network), value)}` : hashKey(network, value)}`).digest("hex").slice(0, 24);
+
+export interface VerifyResult { targets: string[]; attempted: string[]; entityId: string; mode: VerifyChainClient["mode"]; addresses: number; transactions: number; cached: number; facts: number; final: number; pending: number; unavailable: number; conflicting: number; reverted: number; reorgs: number }
 
 const factKey = (f: Fact) => `${f.f.network}|${f.f.txHash}|${f.f.logIndex ?? 0}`;
 
@@ -134,7 +140,7 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string) {
  * Read the chain for one entity and store the facts and reads. Never matches anything itself: run reconciliation
  * afterwards (runReconciliation does both).
  */
-export async function verifyChainForEntity(ctx: TenantContext, entityId: string, chain: VerifyChainClient = verifyClientFromEnv(), opts: { now?: Date; env?: Env; budget?: ChainBudget } = {}): Promise<VerifyResult> {
+export async function verifyChainForEntity(ctx: TenantContext, entityId: string, chain: VerifyChainClient = verifyClientFromEnv(), opts: { now?: Date; env?: Env; budget?: ChainBudget; skip?: ReadonlySet<string> } = {}): Promise<VerifyResult> {
   if (!can(ctx.role, "merchant_reconcile")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   requireEntity(ctx, entityId);
   const tenant = { userId: ctx.userId, orgId: ctx.orgId };
@@ -161,8 +167,18 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
   /** ledger-grade: addresses whose listing this run answered (ok), with their windows */
   const listed = new Map<string, AddressTarget>();
   const keep = (f: Fact) => { if (!facts.has(factKey(f))) facts.set(factKey(f), f); };
+  // A1: every target of this entity, and those this call read or tried (a background job skips them in its next slice)
+  const targets: string[] = [];
+  const attempted: string[] = [];
+  /** Whether to read a target now: not done in an earlier slice. */
+  const take = (k: string) => { targets.push(k); return !opts.skip?.has(k); };
+  /** A read counts as tried unless the run's time cut it (then a later slice reads it). */
+  const tried = (k: string) => { if (client.lastCut !== "run") attempted.push(k); };
   for (const a of addresses) {
+    const ak = targetKey("a", a.network, a.address);
+    if (!take(ak)) continue;
     const o = await client.incoming(a.network, a.address, a.fromMs, now.getTime());
+    tried(ak);
     if (o.status === "unavailable") { reads.push({ network: a.network, address: a.address, status: "unavailable", reason: o.reason, evidence: o.evidence, transfers: 0 }); continue; }
     reads.push({ network: a.network, address: a.address, status: "ok", evidence: o.evidence, transfers: o.transfers.length });
     listed.set(`${a.network}|${normAddress(a.network, a.address)}`, a);
@@ -178,8 +194,11 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
   for (const c of claims) {
     const network = dbNetwork(c.network);
     const k = hashKey(network, c.txHash);
-    if (storedFinal.get(k) === true) { cached++; continue; } // a transaction whose stored facts are all final is not read again
+    const tk = targetKey("t", network, c.txHash);
+    if (!take(tk)) continue;
+    if (storedFinal.get(k) === true) { cached++; attempted.push(tk); continue; } // a transaction whose stored facts are all final is not read again
     const o = await client.transfer(network, c.txHash);
+    tried(tk);
     readTx.add(k);
     if (o.status === "unavailable" || o.status === "not_found" || o.status === "failed_transaction" || o.status === "conflicting") {
       reads.push({ network, txHash: c.txHash, status: o.status, reason: o.reason, evidence: o.evidence, transfers: 0 });
@@ -343,7 +362,7 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
       `Chain verified (${client.mode}): ${addresses.length} address(es), ${readTx.size} transaction(s) read, ${cached} cached final; ${counts.facts} fact(s), ${counts.final} final, ${counts.pending} not final; ${unavailable} read(s) unavailable; ${conflicting} conflicting; ${reverted} final reverted`,
       { mode: client.mode, addresses: addresses.length, transactions: readTx.size, cached, ...counts, unavailable, conflicting, reverted });
   });
-  return { entityId, mode: client.mode, addresses: addresses.length, transactions: readTx.size, cached, ...counts, unavailable: reads.filter((r) => r.status === "unavailable").length, conflicting: reads.filter((r) => r.status === "conflicting").length, reverted, reorgs: reorgs.length };
+  return { targets, attempted, entityId, mode: client.mode, addresses: addresses.length, transactions: readTx.size, cached, ...counts, unavailable: reads.filter((r) => r.status === "unavailable").length, conflicting: reads.filter((r) => r.status === "conflicting").length, reverted, reorgs: reorgs.length };
 }
 
 /** ledger-grade: a read's distinct source hosts (1 or 2; the second one's host), or nothing when it has no evidence. */
