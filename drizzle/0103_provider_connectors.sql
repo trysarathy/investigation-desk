@@ -63,6 +63,15 @@ CREATE POLICY entity_scope ON "provider_api_credentials" AS RESTRICTIVE FOR ALL 
   USING ((SELECT app_entity_scope()) IS NULL OR entity_id = ANY ((SELECT app_entity_scope())::text[]))
   WITH CHECK ((SELECT app_entity_scope()) IS NULL OR entity_id = ANY ((SELECT app_entity_scope())::text[]));
 --> statement-breakpoint
+-- the Auditor policies every organisation table carries (drizzle/0078): an Auditor reads no credential and writes nothing
+CREATE POLICY auditor_read ON provider_api_credentials AS RESTRICTIVE FOR SELECT TO clearline_app USING ((SELECT app_auditor_period()) IS NULL OR false);
+--> statement-breakpoint
+CREATE POLICY auditor_no_insert ON provider_api_credentials AS RESTRICTIVE FOR INSERT TO clearline_app WITH CHECK (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_update ON provider_api_credentials AS RESTRICTIVE FOR UPDATE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_delete ON provider_api_credentials AS RESTRICTIVE FOR DELETE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
 
 CREATE FUNCTION check_provider_api_credentials() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE conn record; app boolean := pg_has_role(session_user, 'clearline_app', 'MEMBER');

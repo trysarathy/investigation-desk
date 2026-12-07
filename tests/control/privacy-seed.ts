@@ -142,6 +142,8 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   await raw(db, "provider_pulls", sql`insert into provider_pulls (org_id, id, connection_id, entity_id, idempotency_key, status, template_id, template_version, started_by, finished_at)
     values (${A}, ${pull}, ${papi}, ${ent}, ${`pull-${MARKER}-1`}, 'succeeded', ${tpl}, 1, ${fin}, now())`);
   await raw(db, "provider_webhook_events", sql`insert into provider_webhook_events (org_id, connection_id, event_id, entity_id, body_sha256, signed_at, pull_id) values (${A}, ${papi}, 'evt-1', ${ent}, ${hex()}, now(), ${pull})`);
+  await raw(db, "provider_api_credentials", sql`insert into provider_api_credentials (org_id, connection_id, entity_id, kek_id, sealed, webhook_secret_set, set_by)
+    values (${A}, ${papi}, ${ent}, 'test-kek', 'lk1.AAAA.BBBB', false, ${admin})`);
   const lconn = randomUUID();
   await raw(db, "ledger_connections", sql`insert into ledger_connections (org_id, id, provider, ledger_env, status, tenant_name, created_by) values (${A}, ${lconn}, 'xero', 'standin', 'needs_reconnect', ${`${MARKER} ledger`}, ${admin})`);
   await raw(db, "ledger_oauth_states", sql`insert into ledger_oauth_states (org_id, state_hash, browser_hash, provider, redirect_uri, created_by, expires_at) values (${A}, ${hex()}, ${hex()}, 'xero', 'http://127.0.0.1/cb', ${admin}, now() + interval '5 minutes')`);
