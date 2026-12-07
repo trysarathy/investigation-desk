@@ -93,7 +93,7 @@ describe("B1: one payment split across two invoices", () => {
   });
 
   it("another organisation sees none of it; a payment Clearline has not read on chain cannot be split", async () => {
-    expect(await allocationsOf(other, E)).toEqual({ allocations: [], payments: [], invoices: [] }); // row-level security
+    expect(await allocationsOf(other, E)).toEqual({ allocations: [], payments: [], invoices: [], units: {} }); // row-level security
     const e = await refused(proposeAllocations(ops, E, { paymentKey: `tron|${"ab".repeat(32)}|0`, parts: [{ orderId: A, amountBaseUnits: "1", amountMinor: "1" }], reason: "Not on chain (fictional)" }, key()));
     expect(e.status).toBe(404);
   });

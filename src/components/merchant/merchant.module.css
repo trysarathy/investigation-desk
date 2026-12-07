@@ -234,3 +234,7 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .graceInner { margin: 0; padding: 8px 12px; border: 1px solid var(--amber); background: var(--amber-bg); color: var(--amber); border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; }
 .graceInner a { color: inherit; font-weight: 600; }
 @media (max-width: 600px) { .grace { padding: 0 16px; } }
+/* B3: split payments. Each row of the split editor on one line where there is room; the history table keeps its
+   columns readable and scrolls inside its frame on a phone. */
+.allocRow { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 12px; align-items: end; padding: 8px 0; border-top: 1px solid var(--hairline); }
+.allocTable { min-width: 680px; }

@@ -9,6 +9,10 @@ import { merchantMember } from "@/server/merchant-page";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { SubmitWriteoff } from "@/components/merchant/forms";
+import { AllocationAction, AllocationEditor } from "@/components/merchant/allocation-editor";
+import { allocationsOf, suggestionFor } from "@/server/allocations";
+import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
+import type { FiatCurrency } from "@/lib/clearline/merchant";
 import { FlashMessage } from "@/components/control/forms";
 import { EvidenceBadge, HashLink, Mono, StatusBadge } from "@/components/ui";
 import { Chip, DecisionChip, STEP_NAMES, bankStatusLabel, differenceLabel, fiat, networkLabel, token, whenIn } from "@/components/merchant/ui";
@@ -54,6 +58,18 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   const gap = BigInt(ledger.openBalanceMinor) - BigInt(ledger.customerOverpaymentMinor);
   const gapSet = parts.length && gap !== 0n ? explainingSet(current.filter((x) => x.type !== "partial_payment_open"), -gap) : null;
   const networks = new Set(parts.map((x) => x.network));
+  // B3: split payments. The allocations naming this invoice or one of its payments; the editor for each payment Clearline read
+  const keyOf = (x: { network: string; txHash: string; logIndex: number }) => `${x.network}|${x.txHash}|${x.logIndex}`;
+  const own = chain.transfers.filter((x) => c.chainRows.some((r) => r.txHash === x.txHash && r.logIndex === x.logIndex && r.source === "chain_client" && r.finalised));
+  const ownKeys = new Set(own.map(keyOf));
+  const al = await allocationsOf(ctx, c.entityId);
+  const mine = al.allocations.filter((a) => a.orderId === orderId || ownKeys.has(a.paymentKey));
+  const left = al.invoices.find((i) => i.orderId === orderId);
+  const mayAllocate = can(ctx.role, "allocation_prepare") && !ledger.invoice.price;
+  const mayConfirm = can(ctx.role, "allocation_confirm");
+  const suggestions = mayAllocate ? await Promise.all(own.map((x) => suggestionFor(ctx, c.entityId, keyOf(x)))) : [];
+  const tokenOf = (key: string) => chain.transfers.find((x) => keyOf(x) === key);
+  const fd = FIAT_DECIMALS[cur as FiatCurrency] ?? 2;
 
   // v1: a token-priced invoice shows its token price (base units), never a fiat amount it does not have
   const price = ledger.invoice.price;
@@ -184,6 +200,53 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
               <>Together they credit {fiat(ledger.creditedMinor, cur)} of the invoice&rsquo;s {fiat(ledger.invoice.amountMinor, cur)}. The {fiat(gap < 0n ? -gap : gap, cur)} {gap > 0n ? "still open" : "paid over"} is {gapSet.map((x, i) => <span key={x.id}>{i ? (i === gapSet.length - 1 ? " and " : ", ") : ""}{differenceLabel(x.type).toLowerCase()} of {fiat(BigInt(x.amountMinor) < 0n ? -BigInt(x.amountMinor) : BigInt(x.amountMinor), x.currency)} ({x.reason.replace(/\.$/, "")})</span>)}. {d.decision === "matched_with_difference" ? "It is inside this entity's tolerance band, so the payment is matched with a difference, not closed silently." : null}</>
             ) : <>Together they credit {fiat(ledger.creditedMinor, cur)} of the invoice&rsquo;s {fiat(ledger.invoice.amountMinor, cur)}; {fiat(gap < 0n ? -gap : gap, cur)} is {gap > 0n ? "still open" : "paid over"}. The differences below explain it.</>}</p>
           </div>
+        </section>
+      ) : null}
+
+      {mine.length || (mayAllocate && own.length) ? (
+        <section className={s.section} aria-labelledby="alloc-h" data-testid="allocations">
+          <h2 className={s.h2} id="alloc-h">Split payments</h2>
+          <p className={s.small}>One payment can settle several invoices, and one invoice several payments. A split is proposed by one person and confirmed by another (an Approver); only confirmed parts count, at the next reconciliation.</p>
+          {left ? <p data-testid="allocation-remaining">Confirmed parts settle {fiat(String(left.settledMinor), cur)} of this invoice{left.remainingMinor === null ? "." : left.remainingMinor < 0n ? `: ${fiat(String(-left.remainingMinor), cur)} more than the invoice.` : `; ${fiat(String(left.remainingMinor), cur)} is left.`}</p> : null}
+          {mine.length ? (
+            <div className={s.tableWrap}>
+              <table className={`${s.table} ${m.allocTable}`}>
+                <caption>Allocations naming this invoice or its payments, released ones kept as history</caption>
+                <thead><tr><th scope="col">Payment</th><th scope="col">Invoice</th><th scope="col" className="num">From the payment</th><th scope="col" className="num">Settles</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+                <tbody>
+                  {mine.map((a) => {
+                    const tk = tokenOf(a.paymentKey);
+                    const what = `${a.orderId}'s part`;
+                    return (
+                      <tr key={a.id} data-testid={`allocation-${a.orderId}`}>
+                        <td><Mono>{a.paymentKey.split("|")[1].slice(0, 10)}…</Mono> <span className={s.small}>{networkLabel(a.paymentKey.split("|")[0])}</span></td>
+                        <td>{a.orderId === orderId ? a.orderId : <a href={`/control/merchant/payments/${encodeURIComponent(a.orderId)}`}>{a.orderId}</a>}</td>
+                        <td className="num">{tk ? token(a.amountBaseUnits, tk.decimals, tk.symbol) : al.units[a.paymentKey] ? token(a.amountBaseUnits, al.units[a.paymentKey].decimals, al.units[a.paymentKey].symbol) : `${a.amountBaseUnits} base units`}</td>
+                        <td className="num">{fiat(a.amountMinor, a.currency)}</td>
+                        <td>{a.status === "confirmed" ? `Confirmed ${when(a.confirmedAt)}` : a.status === "released" ? `Released ${when(a.releasedAt)}: ${a.releaseReason ?? ""}` : `Proposed ${when(a.proposedAt)}${a.source === "suggestion" ? " (from a suggestion)" : ""}, waiting for an Approver`}</td>
+                        <td>
+                          {a.status === "proposed" && mayConfirm && a.proposedBy !== ctx.userId ? <AllocationAction allocationId={a.id} action="confirm" what={what} /> : null}
+                          {a.status === "proposed" && a.proposedBy === ctx.userId ? <p className={s.small}>You proposed it; another person confirms it.</p> : null}
+                          {a.status !== "released" && (mayAllocate || mayConfirm) ? <AllocationAction allocationId={a.id} action="release" what={what} /> : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+          {own.map((x, i) => {
+            const sg = suggestions[i]?.suggestion;
+            const initial = sg?.status === "suggested" ? sg.parts.map((p) => ({ orderId: p.orderId, baseUnits: p.amountBaseUnits.toString(), minor: p.amountMinor.toString() })) : [];
+            return (
+              <div key={keyOf(x)} className={s.form}>
+                <p className={s.small} data-testid="allocation-suggestion">{sg?.status === "suggested" ? `Suggested: ${sg.reason}` : `No suggestion: ${sg?.reason ?? "you may propose a split by hand."}`}</p>
+                <AllocationEditor entityId={c.entityId} paymentKey={keyOf(x)} paymentLabel={`${token(x.amountBaseUnits, x.decimals, x.symbol)} (${x.txHash.slice(0, 10)}…)`} symbol={x.symbol} tokenDecimals={x.decimals}
+                  currency={cur} fiatDecimals={fd} initial={initial} suggested={sg?.status === "suggested"} />
+              </div>
+            );
+          })}
         </section>
       ) : null}
 

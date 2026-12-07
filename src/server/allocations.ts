@@ -136,7 +136,20 @@ export async function allocationsOf(ctx: TenantContext, entityId: string) {
       const settled = active.filter((r) => r.orderId === o && r.status === "confirmed").reduce((a, r) => a + BigInt(r.amountMinor), 0n);
       return { orderId: o, amountMinor: amount, settledMinor: settled, remainingMinor: amount === null ? null : amount - settled };
     });
-    return { allocations: rows, payments: [...payments.values()], invoices };
+    // B3: each payment's token (decimals and symbol), to show its parts as amounts rather than base units
+    const units: Record<string, { decimals: number; symbol: string }> = {};
+    const keys = [...new Set(rows.map((r) => r.paymentKey))];
+    if (keys.length) {
+      const facts = await tx.select({ network: t.chainTransfers.network, txHash: t.chainTransfers.txHash, logIndex: t.chainTransfers.logIndex, decimals: t.chainTransfers.decimals, contract: t.chainTransfers.tokenContract })
+        .from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, ctx.orgId), eq(t.chainTransfers.source, "chain_client"), inArray(t.chainTransfers.txHash, keys.map((k) => k.split("|")[1]))));
+      const tokens = await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract, symbol: t.tokenConfig.symbol }).from(t.tokenConfig);
+      for (const f of facts) {
+        const k = `${f.network}|${f.txHash}|${f.logIndex}`;
+        const sym = tokens.find((x) => x.network === f.network && x.contract.toLowerCase() === f.contract.toLowerCase())?.symbol;
+        if (keys.includes(k) && sym) units[k] = { decimals: f.decimals, symbol: sym };
+      }
+    }
+    return { allocations: rows, payments: [...payments.values()], invoices, units };
   }, { read: true });
 }
 
