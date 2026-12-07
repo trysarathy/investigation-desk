@@ -445,6 +445,7 @@ export * from "./privacy-schema";
 export * from "./crypto-schema";
 export * from "./trade-schema";
 export * from "./evidence-schema";
+export * from "./allocation-schema";
 export * from "./integrity-schema";
 export * from "./sample-schema";
 export * from "./self-serve-schema";

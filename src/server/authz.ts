@@ -64,7 +64,9 @@ export type Permission =
   | "period_close_approve" // v1 phase 3: lock that month (an Admin who did not ask)
   | "trade_prepare"        // v1/ledger-grade part 6 (CLEARLINE_TRADE_FINANCE=1): open a trade case, enter or import the credit's terms,
                            // upload documents, run the cross-check, link payment records
-  | "trade_examine";       // v1/ledger-grade part 6: accept or reject a possible discrepancy (an Approver who uploaded none of the documents)
+  | "trade_examine"        // v1/ledger-grade part 6: accept or reject a possible discrepancy (an Approver who uploaded none of the documents)
+  | "allocation_prepare"   // B1: propose or withdraw which part of a payment settles which invoice
+  | "allocation_confirm";  // B1: confirm another person's allocation (the database refuses one's own)
 
 const MATRIX: Record<Permission, readonly AppRole[]> = {
   read: ["admin", "payment_ops", "finance", "approver", "viewer"],
@@ -98,6 +100,9 @@ const MATRIX: Record<Permission, readonly AppRole[]> = {
   // v1/ledger-grade part 6: the preparer never examines; the database also refuses an examiner who uploaded documents (0094)
   trade_prepare: ["finance", "payment_ops"],
   trade_examine: ["approver"],
+  // B1: split payments: Payment Ops or Finance propose; an Approver confirms (never their own: 0103 refuses it)
+  allocation_prepare: ["payment_ops", "finance"],
+  allocation_confirm: ["approver"],
 };
 
 export const can = (role: AppRole, p: Permission): boolean => MATRIX[p].includes(role);
