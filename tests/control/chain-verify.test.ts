@@ -112,9 +112,11 @@ describe("verifyChainForEntity", () => {
     const { c, calls } = counting(client(50));
     const res = await verifyChainForEntity(ops, sc.SG.entityId, c, { now: new Date(NOW.getTime() + 3_600_000) });
     // 4 address listings; claimed transactions: SG-1001..1003 are stored final (SG-1003 was read by hash while its
-    // address was down) and come from the cache; SG-1004 is read, then read again before it is stored as final
-    expect(res).toMatchObject({ addresses: 4, cached: 3, transactions: 1, unavailable: 0 });
-    expect(calls).toEqual({ incoming: 4, transfer: 2 });
+    // address was down) and come from the cache; SG-1004 is read, then read again before it is stored as final.
+    // A2: the listings start at the last full listing (less 2 hours), so SG-1001 and SG-1002's final facts, now before
+    // the listed blocks, are confirmed by hash (2 reads) instead of by listing the whole order window again
+    expect(res).toMatchObject({ addresses: 4, cached: 3, transactions: 3, unavailable: 0 });
+    expect(calls).toEqual({ incoming: 4, transfer: 4 });
     const { out } = await decisions(ops, sc.SG.entityId);
     expect(out).toMatchObject({ "SG-1003": "exception M4.tolerance.underpayment_beyond_band", "SG-1004": "suggested_for_review M5.grouping.proposed_needs_confirmation" });
     const before = await ownerDb().select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, s.orgs.a), eq(t.chainTransfers.source, "chain_client")));

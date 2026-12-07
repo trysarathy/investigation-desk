@@ -98,7 +98,8 @@ export function verifyClientFromEnv(env: Env = process.env, dataMode?: string): 
   return new NoChainClient();
 }
 
-interface AddressTarget { network: NetworkId; address: string; fromMs: number }
+/** fromMs: where this run's listing starts; startMs: the order window's start (A2: stored facts since then are still checked) */
+interface AddressTarget { network: NetworkId; address: string; fromMs: number; startMs: number }
 interface ChainRead { network: NetworkId; address?: string; txHash?: string; status: "ok" | "unavailable" | "not_found" | "failed_transaction" | "reorged" | "conflicting"; reason?: string; evidence: Evidence[]; transfers: number }
 /** A stored chain fact the chain now contradicts (ledger-grade reorg handling). */
 interface ReorgEvent { network: NetworkId; txHash: string; logIndex: number; toAddress: string; wasFinal: boolean; what: string; signature: string }
@@ -114,7 +115,7 @@ export interface VerifyResult { targets: string[]; attempted: string[]; entityId
 
 const factKey = (f: Fact) => `${f.f.network}|${f.f.txHash}|${f.f.logIndex ?? 0}`;
 
-async function targetsOf(tx: Tx, orgId: string, entityId: string) {
+async function targetsOf(tx: Tx, orgId: string, entityId: string, nowMs: number) {
   const inv = await tx.select({ orderId: t.invoices.orderId, issuedAt: t.invoices.issuedAt }).from(t.invoices)
     .where(and(eq(t.invoices.orgId, orgId), eq(t.invoices.entityId, entityId), ne(t.invoices.status, "void")));
   const issued = new Map(inv.map((i) => [i.orderId, i.issuedAt.getTime()]));
@@ -130,7 +131,8 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string) {
     const fromMs = Math.min(at?.getTime() ?? Infinity, issued.get(orderId) ?? Infinity) - LOOKBACK_MS;
     const k = `${n}|${normAddress(n, address)}`;
     const prev = addresses.get(k);
-    addresses.set(k, { network: n, address, fromMs: Math.min(prev?.fromMs ?? Infinity, Number.isFinite(fromMs) ? fromMs : 0) });
+    const start = Math.min(prev?.fromMs ?? Infinity, Number.isFinite(fromMs) ? fromMs : 0);
+    addresses.set(k, { network: n, address, fromMs: start, startMs: start });
   };
   for (const q of quotes) add(q.network, q.depositAddress, q.createdAt, q.orderId);
   for (const l of links) add(l.network, l.depositAddress, l.createdAt, l.orderId);
@@ -143,7 +145,8 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string) {
     for (const r of done) {
       const k = `${dbNetwork(r.network)}|${normAddress(dbNetwork(r.network), r.address!)}`;
       const a = addresses.get(k);
-      if (a) a.fromMs = Math.max(a.fromMs, r.at.getTime() - LISTED_OVERLAP_MS);
+      // a listing recorded after this run's time says nothing about the blocks before it
+      if (a && r.at.getTime() <= nowMs) a.fromMs = Math.max(a.fromMs, r.at.getTime() - LISTED_OVERLAP_MS);
     }
   }
   const claims = await tx.selectDistinct({ network: t.chainTransfers.network, txHash: t.chainTransfers.txHash }).from(t.chainTransfers)
@@ -158,6 +161,9 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string) {
     // only a configured token's transfer becomes final; a look-alike contract's never does, so it is not re-read
     if (!configured.has(`${dbNetwork(st.network)}|${normAddress(dbNetwork(st.network), st.tokenContract)}`)) continue;
     if (st.finalised || seen.has(hashKey(dbNetwork(st.network), st.txHash))) continue;
+    // a fact inside the blocks this run lists is found by the listing
+    const a = addresses.get(`${dbNetwork(st.network)}|${normAddress(dbNetwork(st.network), st.toAddress)}`);
+    if (a && st.blockTime.getTime() >= a.fromMs) continue;
     seen.add(hashKey(dbNetwork(st.network), st.txHash));
     claims.push({ network: st.network, txHash: st.txHash });
   }
@@ -179,7 +185,7 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
   const { addresses, claims, stored, orderOf } = await withTenant(tenant, async (tx) => {
     const [ent] = await tx.select({ id: t.merchantEntities.id }).from(t.merchantEntities).where(and(eq(t.merchantEntities.orgId, ctx.orgId), eq(t.merchantEntities.id, entityId)));
     if (!ent) throw new AccessDenied(404, "Not found.");
-    return targetsOf(tx, ctx.orgId, entityId);
+    return targetsOf(tx, ctx.orgId, entityId, now.getTime());
   }, { read: true });
   const issued = new Set(addresses.map((a) => `${a.network}|${normAddress(a.network, a.address)}`));
   const toIssued = (network: string, to: string | undefined) => to !== undefined && issued.has(`${network}|${normAddress(network, to)}`);
@@ -253,7 +259,7 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
     }
   }
 
-  // ledger-grade: a stored final fact to an address listed this run (in its window) that the listing did not return,
+  // ledger-grade: a stored final fact to an address listed this run (in its order window) that the listing did not return,
   // and that no read of this run covered, is read again by hash before anything is concluded
   const coveredTx = new Set([...reads.filter((r) => r.txHash).map((r) => hashKey(r.network, r.txHash!)), ...readTx]);
   for (const st of stored) {
@@ -262,7 +268,8 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
     const k = hashKey(network, st.txHash);
     if (!st.finalised || !a || facts.has(`${network}|${st.txHash}|${st.logIndex}`) || coveredTx.has(k)) continue;
     const at = st.blockTime.getTime();
-    if (at < a.fromMs || at > now.getTime()) continue;
+    // A2: the whole order window, not only the blocks this run listed: a final fact listed before is confirmed by hash
+    if (at < a.startMs || at > now.getTime()) continue;
     coveredTx.add(k);
     const o = await client.transfer(network, st.txHash);
     readTx.add(k);
@@ -271,6 +278,17 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
       reads.push({ network, txHash: st.txHash, status: "ok", evidence: o.evidence, transfers: o.transfers.length });
       for (const f of o.transfers) if (toIssued(f.network, f.to)) keep({ kind: "transfer", f });
     } else reads.push({ network, txHash: st.txHash, status: o.status, reason: o.reason, evidence: o.evidence, transfers: 0 });
+  }
+
+  // A2: a listing that no longer covers an earlier transaction cannot mark its address conflicting, so a conflicting
+  // read of that transaction does (the order stays a typed exception, never "nothing arrived")
+  for (const r of reads.filter((x) => x.txHash && x.status === "conflicting")) {
+    for (const st of stored) {
+      const network = dbNetwork(st.network);
+      if (hashKey(network, st.txHash) !== hashKey(r.network, r.txHash!) || !listed.has(`${network}|${normAddress(network, st.toAddress)}`)) continue;
+      if (reads.some((x) => x.address && x.status === "conflicting" && x.network === network && normAddress(network, x.address) === normAddress(network, st.toAddress))) continue;
+      reads.push({ network, address: st.toAddress, status: "conflicting", reason: `1 transaction(s) to this address: ${r.reason}`, evidence: r.evidence, transfers: 0 });
+    }
   }
 
   const required = (n: string) => NETWORKS.find((x) => x.network === n)?.confirmationsRequired ?? Number.MAX_SAFE_INTEGER;

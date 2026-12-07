@@ -73,7 +73,7 @@ function spyChain(pendingTx?: string) {
       if (pendingTx && !given && network === "ethereum") {
         given = true;
         transfers.push({ network: "ethereum", txHash: pendingTx, logIndex: 0, tokenContract: USDT_ETHEREUM, symbol: "USDT", from: "0x00000000000000000000000000000000000000aa", to: address,
-          amountBaseUnits: 1_000_000n, decimals: 6, blockNumber: 24_000_000n, timestamp: new Date(toMs - 60_000).toISOString(), confirmations: 3n, finalised: false, evidence: [] });
+          amountBaseUnits: 1_000_000n, decimals: 6, blockNumber: 24_000_000n, timestamp: new Date(toMs - 3 * 3_600_000).toISOString(), confirmations: 3n, finalised: false, evidence: [] });
       }
       return { status: "ok", transfers, nonMatching: [], unresolved: [], evidence: [] };
     },
