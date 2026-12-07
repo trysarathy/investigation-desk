@@ -554,3 +554,159 @@ The realised FX line is the movement of the token's recorded rate between recogn
 **Not covered (each to a person, as today).** A token amount that differs from the price by any amount (typed `price_token_amount`, review); another token or network (typed `price_token_mismatch`, review; never converted); retranslating an open token-priced receivable at the month-end closing rate (unrealised FX; open question Q-TP2); a rate recorded after the transfer (never used).
 
 **Sign-off needed.** Q-TP1 (the accounting basis), Q-TP2 (month-end retranslation), the account for realised FX (Xero's system `REALISEDCURRENCYGAIN` or an account the organisation chooses), and whether the 24-hour window is right for `R_inv` too.
+
+---
+
+## 11. Platform posting to Xero (v0.3, platform plan C1) — **DRAFT, PENDING SIGN-OFF. NOT BUILT. NOTHING POSTED.**
+
+**Version 0.3** (2026-12-07). Written for the platform plan (`docs/PLATFORM_PLAN.md`, C1) before any posting code (C3).
+**Nothing in this section is approved.** C3 (posting) is not started until Aashmiin signs §11.9. Every built rule is
+then approval-only (`company/OPERATING_MODEL.md` §2).
+
+**What this section is.** The merchant reconciliation engine already *proposes* journals
+(`src/lib/clearline/merchant/journal.ts`, the "Merchant reconciliation patterns" above, all `pending_sign_off`). §11
+says, for each, **which Xero record carries it**, on **which date**, with **which amounts**, and what goes to a person
+instead. It also covers what the platform adds: provider fees from settlements, FX, rounding, refunds, split payments
+(B1–B4), the organisation's timezone and the period lock. §1–§10 (payment requests, the stablecoin clearing account)
+are unchanged and still apply to that product.
+
+Labels as in the header: [VERIFIED: …] = primary source opened; [ASSUMPTION] = not checked. Every [ASSUMPTION] about
+Xero is checked in the **Xero Demo Company** before C3 is merged (§11.8).
+
+### 11.1 Rules for every platform posting
+- **P1 Only approved, only once.** Clearline posts a journal proposal only after (a) the posting-rules catalogue
+  version it came from is signed (`posting-rules.ts`, the sign-off screen), and (b) a named person approves that
+  entry on the exact lines they saw. An "(on approval)" line also waits for its own approval (the write-off or
+  resolution it names). Each posting carries one idempotency key, `clearline:<org>:<proposal id>:<version>`: sent as
+  Xero's `Idempotency-Key` header [ASSUMPTION: Xero honours it on POST for 24 h] and stored unique in Clearline (C4),
+  so a retry never posts twice. A correction is a new approved entry; nothing posted is edited or deleted.
+- **P2 Amounts.** Integer minor units in Clearline; sent to Xero as decimal strings with exactly the currency's
+  decimals (SGD 1,348.65 → `"1348.65"`), never through a float. Each Xero record balances to the cent before it is
+  sent; if it does not, it is not sent and goes to a person.
+- **P3 Date in the organisation's timezone.** Clearline stores every time in UTC. The posting date is the **calendar
+  date in the Xero organisation's timezone** (read from `GET /Organisation`, `Timezone`, in C2), of:
+  - a receipt: the **block time of the final transfer** (the last one, for a payment in parts);
+  - a settlement: the **bank line's value date** (already a date; not converted);
+  - a write-off, resolution or allocation: the date the **second person approved** it.
+
+  Example: block time 2026-11-30 17:30 UTC → Singapore org (UTC+8) posts **2026-12-01**; a London org posts
+  **2026-11-30**. Unknown time → not posted, to a person.
+- **P4 Period lock.** Before posting, Clearline reads Xero's `PeriodLockDate` and `EndOfYearLockDate`
+  [ASSUMPTION: both on `GET /Organisation`] and its own period locks (`period_locks`, v1 phase 3). A date on or before
+  either lock is **never moved by Clearline**. The entry goes to a person, who may approve it again **dated the first
+  open day**, recorded as a correction (`period_corrections`) with the original date in the reference.
+- **P5 Base currency.** Read from `GET /Organisation` (`BaseCurrency`) in C2. If it differs from the entity's
+  functional currency in Clearline, nothing posts for that entity; to a person ("connect the Xero organisation whose
+  base currency is SGD").
+- **P6 Demo Company only** until Aashmiin switches an organisation live (same as R6). Rate limits respected: at most
+  60 calls a minute and 5,000 a day per organisation [ASSUMPTION: Xero's published API limits, not
+  re-read for this draft; checked before C3]; a 429 waits for `Retry-After`.
+- **P7 References.** Every Xero record's `Reference` names the Clearline order or batch and the transaction hash
+  (shortened), so the accountant can trace it back; every line's description says "Clearline" and the rule.
+
+### 11.2 Accounts (mapped per organisation in C2; no defaults)
+| Clearline account (`MERCHANT_ACCOUNTS`) | Xero account the organisation maps | Notes |
+|---|---|---|
+| Provider clearing | A **current asset** with "Enable payments to this account" on; not a bank account | What the provider owes the merchant until settlement. Same reasoning as decision 1 (CLR). |
+| Accounts receivable | Xero's system Accounts Receivable, through the invoice | Never in a manual journal (Xero refuses system accounts there [ASSUMPTION]). |
+| Customer overpayments (liability) | A current liability | |
+| Payment shortfall expense | The organisation's choice (Q-SF1 applies) | Decision 2: no automatic GST; flagged for the accountant. |
+| Re-quote / rate difference | An expense (or other income) account the organisation chooses | |
+| Payment processing fees | An expense account | Provider fees from the settlement report. |
+| Sales refunds | A sales-reduction (revenue contra) account | |
+| Bank | The Xero **bank account** that receives the settlement | One per currency account. |
+| Unrealised / realised FX gain/loss | Xero's system `UNREALISEDCURRENCYGAIN` / `REALISEDCURRENCYGAIN` | Booked by Xero itself where possible (11.5). |
+| Rounding | An account the organisation chooses (Q-R3) | At most 0.01 per invoice (decision 3). |
+
+A mapping that is missing, archived, or of the wrong type blocks posting for that organisation with a plain message.
+
+### 11.3 Receipts and differences (per order)
+| Case (engine decision) | Xero record(s) | Amounts |
+|---|---|---|
+| **Exact** (matched, no difference) | One **Payment** on the ACCREC invoice, `Account` = Provider clearing | The provider's credit = the invoice. |
+| **Partial / under, balance open** (`partial_payment_open`, `underpayment` beyond the band) | One Payment for what was credited | The invoice stays part paid in Xero; nothing else posts until a later payment or an approved write-off. |
+| **Under within the band, closed on approval** (`sender_side_fee`, `underpayment` within band, `writeoff_threshold`) | The Payment for what was credited; **after the write-off approval**, a **credit note** (ACCRECCREDIT) for the difference, line account = Payment shortfall expense, **allocated to the invoice** [ASSUMPTION: Xero allows it; manual journals can't credit AR] | e.g. BK-24817: Payment 1,348.65 + credit note 1.35 → invoice paid. |
+| **Rate difference / re-quote** (`rate_difference`, `requote_after_expiry`) | As above, credit note line account = Re-quote / rate difference, after the resolution approval | e.g. BK-24836: Payment 1,341.00 + credit note 9.00. |
+| **Overpayment** (`overpayment`) | A Payment of the **invoice amount**; a **manual journal** Dr Provider clearing / Cr Customer overpayments for the excess (Q-C5 option (a)) | e.g. BK-24830: Payment 810.00; journal 145.80. |
+| **Rounding** (difference of at most 0.01, decision 3) | Included in the credit note (shortfall) or the journal (excess), line account = Rounding | Never more than 0.01 per invoice. |
+| **Anything else** (exception, review, chain unavailable, wrong network, poisoning, look-alike token, not final) | **Nothing posts.** | To the exceptions queue, as today. |
+
+### 11.4 Settlements, provider fees and refunds (per batch)
+Only a batch that **ties to the cent** and whose bank line is **verified** (not just imported) is posted; an
+imported-only bank line gets no entry, as in the engine today.
+- **Settlement:** a **receive-money bank transaction** on the Bank account dated the bank value date, with two lines:
+  Provider clearing **gross − refunds** and Payment processing fees **− fees** (a negative line), totalling the net
+  bank amount [ASSUMPTION: Xero accepts a negative line in a RECEIVE BankTransaction; if not, a RECEIVE for the
+  gross and a SPEND for the fees on the same date]. e.g. B-1124-001: Provider clearing 6,021.45, fees −60.21 →
+  bank 5,961.24.
+- **Refund netted in a settlement:** a **manual journal** Dr Sales refunds / Cr Provider clearing, dated the
+  settlement's value date. e.g. refund BK-24788: 1,215.00.
+- **Refund paid back to a customer in tokens** (Clearline sends nothing): to a person, as C13.
+- **Invariant (tested in C3):** after a tied, verified settlement is posted, Provider clearing nets to zero for that
+  batch's payments.
+
+### 11.5 Currencies and FX
+- **Invoice in the base currency** (SGD invoice, SGD org): no FX in Xero; the provider's credit is already in SGD.
+- **Invoice in another currency** (USD invoice, SGD org): the Payment is in the invoice currency with
+  `CurrencyRate` left for Xero to fill at its rate for the posting date (decision 4), and Xero books the realised
+  gain or loss itself [ASSUMPTION: as for §4 C15]. Clearline does not post its own realised FX line for these.
+- **Settlement into an other-currency bank account** (decision 9, USD account in an SGD entity): drafted above
+  ("Other-currency bank accounts"), still DRAFT; posting it waits for that sign-off as well.
+- **Token-priced invoices** (realised FX at settlement, IAS 21): drafted above, still DRAFT and not enabled; nothing
+  posts for them until that sign-off.
+- **Month-end revaluation** (`unrealised_fx`): left to Xero's own revaluation; Clearline posts none [Q-P5].
+
+### 11.6 Split payments (B1–B4)
+Only **confirmed** allocations post (proposed by one person, confirmed by an Approver):
+- **Each confirmed part** = one **Payment** on its invoice, `Account` = Provider clearing, amount = the part's
+  `amount_minor`, dated the block time of the payment (P3), reference = the order, the transaction hash and the
+  allocation id. One payment split three ways is three Xero Payments whose sum is what the provider credited for it.
+- **Part of a payment allocated to no invoice** (`allocation_remainder` on the receiving order): a manual journal Dr
+  Provider clearing / Cr Customer overpayments, **only after a person approves it as an overpayment**; until then,
+  nothing.
+- **Over-allocated** (`over_allocated`) or **waiting for confirmation** (`allocation_open`): **nothing posts** for that
+  invoice until it is resolved.
+- **A released allocation** that was already posted: the person reverses it in Xero by an approved entry (Clearline
+  prepares a Payment reversal for approval [ASSUMPTION: Xero `DELETE`-status Payment; checked in the Demo Company]).
+
+### 11.7 What goes to a person instead (summary)
+Unknown block time; a date in a locked period (P4); base currency mismatch (P5); a missing or wrong account mapping;
+any difference above 0.01 not approved; an overpayment not approved; any engine exception or review; over-allocated or
+unconfirmed splits; a Xero refusal (shown in plain words with Xero's message, retried only by a person).
+
+### 11.8 Checks in the Xero Demo Company before C3 merges
+Each [ASSUMPTION] above is tried once in the Demo Company and the result written here, with the date: Idempotency-Key
+on POST; Payment to a non-bank account with payments enabled; credit note allocated to an invoice; negative line on a
+RECEIVE bank transaction; `PeriodLockDate` / `EndOfYearLockDate` and `Timezone` on `GET /Organisation`; manual journal
+refused on AR; Payment reversal.
+
+### 11.9 Sign-off (Aashmiin)
+| Rule | Approved | Change | Question | Her note |
+|---|---|---|---|---|
+| P1 Only approved, only once (idempotency key) | ☐ | ☐ | ☐ | |
+| P2 Amounts as decimal strings, balanced before sending | ☐ | ☐ | ☐ | |
+| P3 Dates in the Xero organisation's timezone (receipt: block time; settlement: value date; approvals: approval date) | ☐ | ☐ | ☐ | |
+| P4 Period lock: never moved by Clearline; a person re-approves on the first open day | ☐ | ☐ | ☐ | |
+| P5 Base currency must match the entity | ☐ | ☐ | ☐ | |
+| P6 Demo Company only; rate limits | ☐ | ☐ | ☐ | |
+| 11.2 Account mapping, no defaults | ☐ | ☐ | ☐ | |
+| 11.3 Exact / partial as Payments | ☐ | ☐ | ☐ | |
+| 11.3 Shortfall and rate difference as an allocated credit note, after approval | ☐ | ☐ | ☐ | Q-P1 |
+| 11.3 Overpayment: Payment of the invoice + journal to Customer overpayments | ☐ | ☐ | ☐ | Q-C5 |
+| 11.4 Settlement as a receive-money bank transaction with a fees line | ☐ | ☐ | ☐ | Q-P2 |
+| 11.4 Refund netted as a manual journal | ☐ | ☐ | ☐ | |
+| 11.5 FX: Xero's own rate and realised FX; no Clearline revaluation | ☐ | ☐ | ☐ | Q-P5 |
+| 11.6 Split payments: one Payment per confirmed part; remainder only after approval | ☐ | ☐ | ☐ | Q-P3 |
+| 11.7 To a person instead | ☐ | ☐ | ☐ | |
+
+Signed: ____________________ Date: __________ SGT
+
+### 11.10 Open questions (none decided here)
+| # | Question | What Clearline does until then |
+|---|---|---|
+| Q-P1 | Shortfall and rate difference: an allocated **credit note** (keeps the invoice's history in Xero, but a credit note may carry tax by default) or a **manual journal** Dr expense / Cr Provider clearing with the Payment for the full invoice (simpler, but the Payment then overstates what was received)? | Credit note, tax type "no tax" (decision 2) |
+| Q-P2 | Settlement fees: one bank transaction with a negative fee line, or a receive for the gross and a spend for the fee? (Depends on the Demo Company check.) | Whichever Xero accepts; one record if it can |
+| Q-P3 | Split payments: one Xero Payment per part (clear per invoice) or Xero's batch payment (one bank-feed match, needs a bank account, which conflicts with decision 1)? | One Payment per part |
+| Q-P4 | The approval date for write-offs and resolutions (P3): or the original payment's date, so the difference lands in the same month as the receipt? | The approval date |
+| Q-P5 | Month-end revaluation of open foreign-currency balances: Xero's own revaluation, or a Clearline-proposed `unrealised_fx` journal? | Xero's own; Clearline posts none |
+| Q-P6 | Which entity's settlements post when one Xero organisation holds several Clearline entities? | One entity per Xero organisation until decided |
