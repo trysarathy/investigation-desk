@@ -83,7 +83,7 @@ describe("address poisoning: same first and last characters, different address â
     expect(POISON).not.toBe(DEPOSIT);
   });
 
-  it("engine: the payment sent to the look-alike is not tied to the order (nothing received from it); the transfer is unattributed", () => {
+  it("engine: the payment sent to the look-alike is not tied to the order (nothing received from it); the transfer is flagged as address poisoning (A3)", () => {
     const input = patchTransfers(world(), { to: POISON });
     const out = reconcile(input);
     const r = out.records.find((x) => x.orderId === ORDER)!;
@@ -91,7 +91,10 @@ describe("address poisoning: same first and last characters, different address â
     expect(r.explanation.decision).not.toBe("matched_with_difference");
     expect(r.chain.transfers).toEqual([]);
     expect(r.ledger.creditedMinor).toBe(0n);
-    expect(out.transferFindings.some((f) => f.ruleId === "M2.reference.unattributed" && f.orderId === undefined)).toBe(true);
+    // A3: named for what it is (it was "unattributed" before), with the look-alike shown the way a wallet shows it
+    const f = out.transferFindings.find((x) => x.ruleId === "M1.identity.address_poisoning" && x.orderId === undefined)!;
+    expect(f.detail).toContain("TQx4cGâ€¦s7Vn9F");
+    expect(f.detail).toMatch(/only at both ends/);
   });
 
   it("engine: on Ethereum the comparison is the whole address too (case is ignored, the middle is not)", () => {
