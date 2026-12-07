@@ -13,7 +13,7 @@
 
 import { SIGN_UP_PATH, TURNSTILE_ORIGIN, turnstileOn } from "@/lib/clearline/self-signup/config";
 import { NextResponse, type NextRequest } from "next/server";
-import { PRIVACY_PATH, TERMS_PATH } from "./lib/clearline/legal";
+import { PRIVACY_PATH, SECURITY_PATH, TERMS_PATH } from "./lib/clearline/legal";
 
 // Compares every character so the time taken doesn't reveal how much of a guess was right.
 function same(a: string, b: string): boolean {
@@ -41,9 +41,11 @@ const isConsolePath = (p: string) => p === "/mentor-demo" || p === "/clearline" 
  * anyone, signed in or not, with or without CLEARLINE_SELF_SIGNUP; every other deployment answers 404, like the pilot paths.
  */
 export const LEGAL_PAGE_PATHS: readonly string[] = [TERMS_PATH, PRIVACY_PATH];
+/** Platform plan E4: every public page a Control deployment serves without sign-in (the legal drafts and /security). */
+export const PUBLIC_PAGE_PATHS: readonly string[] = [...LEGAL_PAGE_PATHS, SECURITY_PATH];
 
 const isPilotPath = (p: string) =>
-  p === "/control" || p.startsWith("/control/") || p.startsWith("/api/control/") || p === "/api/control" || p.startsWith("/api/auth/") || LEGAL_PAGE_PATHS.includes(p);
+  p === "/control" || p.startsWith("/control/") || p.startsWith("/api/control/") || p === "/api/control" || p.startsWith("/api/auth/") || PUBLIC_PAGE_PATHS.includes(p);
 
 /**
  * v1 phase 5.5: the uptime checks and the public status page (src/server/ops). They show ok/fail per component and the
@@ -186,7 +188,7 @@ export function middleware(req: NextRequest) {
   const h = new Headers(req.headers);
   if (decision.consoleShell) h.set("x-clearline-mentor-demo-route", "1");
   // v1 design-fluid: the root layout applies the Control theme (cookie or system preference) only to /control pages.
-  const controlPath = req.nextUrl.pathname === "/control" || req.nextUrl.pathname.startsWith("/control/") || LEGAL_PAGE_PATHS.includes(req.nextUrl.pathname);
+  const controlPath = req.nextUrl.pathname === "/control" || req.nextUrl.pathname.startsWith("/control/") || PUBLIC_PAGE_PATHS.includes(req.nextUrl.pathname);
   if (controlPath) h.set("x-clearline-control-theme", "1"); else h.delete("x-clearline-control-theme");
   // Next reads the nonce from the request's CSP header and puts it on its own scripts; the root layout
   // reads x-nonce for its inline theme script.
