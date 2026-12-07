@@ -8,7 +8,8 @@ import { paymentContext, type StoredBank, type StoredDifference, type StoredExpl
 import { merchantMember } from "@/server/merchant-page";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
-import { SubmitWriteoff } from "@/components/merchant/forms";
+import { RecheckChain, SubmitWriteoff } from "@/components/merchant/forms";
+import { plainChainReason } from "@/lib/clearline/merchant/chain/plain";
 import { FlashMessage } from "@/components/control/forms";
 import { EvidenceBadge, HashLink, Mono, StatusBadge } from "@/components/ui";
 import { Chip, DecisionChip, STEP_NAMES, bankStatusLabel, differenceLabel, fiat, networkLabel, token, whenIn } from "@/components/merchant/ui";
@@ -42,6 +43,8 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   const ex = d.explanation as StoredExplanation;
   const cur = ledger.invoice.currency;
   const mayPropose = can(ctx.role, "propose_writeoff");
+  const mayRun = can(ctx.role, "merchant_reconcile");
+  const waitsOnChain = d.ruleId === "M1.chain.unavailable" || d.ruleId === "M1.chain.conflicting";
   const fin = (r: (typeof c.chainRows)[number] | undefined) => (r ? (r.finalised ? "final" : "not final") : "—");
   const ent = shell.entities.find((e) => e.id === c.entityId) ?? null;
   const when = (v: string | Date | null | undefined) => whenIn(v, ent);
@@ -215,6 +218,13 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
           <div className={s.panel} key={e.id}>
             <p className={s.row}><a href={`/control/merchant/exceptions/${encodeURIComponent(e.id)}`}><strong>{e.id}</strong></a> <Chip tone={e.status === "resolved" ? "ok" : "warn"}>{e.status.replace("_", " ")}</Chip> <span className={s.small}>Owner: {e.ownerRole}</span></p>
             <p>{e.reason}</p><p className={s.small}><strong>Next step:</strong> {e.nextStep}</p>
+            {/* A4: a chain read that could not be done, in plain English, and a way to read it again now */}
+            {waitsOnChain && e.status !== "resolved" ? (
+              <div data-testid="chain-plain">
+                <p><strong>In plain English:</strong> {plainChainReason(e.reason)}</p>
+                {mayRun && ent ? <RecheckChain entityId={ent.id} entityName={ent.name} /> : null}
+              </div>
+            ) : null}
           </div>
         ))}
         {(d.writeoffs as { id: string; amountMinor: string; currency: string; status: string }[]).map((w) => (

@@ -6,13 +6,14 @@ import { DEFAULT_LOCAL_TIME, listRuns } from "@/server/runs";
 import { RUN_STAGES } from "@/server/merchant";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
-import { ScheduleForm } from "@/components/merchant/forms";
+import { RecheckChain, ScheduleForm } from "@/components/merchant/forms";
+import { plainRunError } from "@/lib/clearline/merchant/chain/plain";
 import { RunReconciliationLive } from "@/components/merchant/run-progress";
 import { StaticTable } from "@/components/merchant/StaticTable";
 import { Mono } from "@/components/ui";
 import g from "@/components/merchant/screens-g2.module.css";
 import { JobQueue, QueueRun } from "@/components/merchant/job-queue";
-import { listJobs } from "@/server/job-queue";
+import { chainWaiting, listJobs, openChainChecks } from "@/server/job-queue";
 import { Chip, Empty, whenIn } from "@/components/merchant/ui";
 import { when } from "@/components/control/ui";
 
@@ -24,7 +25,8 @@ const offset = (min: number) => `UTC${min >= 0 ? "+" : "−"}${String(Math.floor
 
 function Status({ status, code }: { status: string; code: string | null }) {
   if (status === "no_change") return <Chip testId="run-status">No change</Chip>;
-  if (status === "failed") return <Chip tone="warn" testId="run-status">Failed · {code}</Chip>;
+  // A4: what went wrong in a sentence; the stored code stays beside it for support
+  if (status === "failed") return <><Chip tone="warn" testId="run-status">Failed</Chip> <span className={s.small} data-testid="run-error">{plainRunError(code)} <span className={s.mono}>({code ?? "no code"})</span></span></>;
   return <Chip tone="ok" testId="run-status">Changed</Chip>;
 }
 
@@ -32,7 +34,7 @@ function Status({ status, code }: { status: string; code: string | null }) {
 export default async function RunsPage() {
   const { ctx, shell } = await merchantMember();
   const v = await listRuns(ctx);
-  const queue = await listJobs(ctx, { limit: 20 });
+  const [queue, checks, waiting] = await Promise.all([listJobs(ctx, { limit: 20 }), openChainChecks(ctx), chainWaiting(ctx)]);
   const mayRun = can(ctx.role, "merchant_reconcile");
   const ents = shell.entities;
   return (
@@ -63,6 +65,30 @@ export default async function RunsPage() {
           })}</div>
         )}
         {mayRun ? <p className={s.small}>A daily run acts for the person who set it and stops if their access is removed. It needs the job worker running (<span className={s.mono}>npm run worker</span>).</p> : <p className={s.small}>Payment Operations or Finance set the daily run.</p>}
+      </section>
+
+      <section className={s.section} aria-labelledby="chain-h" data-testid="chain-status">
+        <h2 className={s.h2} id="chain-h">Chain checks</h2>
+        <p className={s.small}>Payments are matched only on what the chain shows. When the chain could not be read, the payment waits; nothing is treated as received or missing.</p>
+        {ents.length === 0 ? <Empty>No entities yet.</Empty> : (
+          <div className={m.cols2}>{ents.map((e) => {
+            const c = checks.find((x) => x.entityId === e.id);
+            const w = waiting.find((x) => x.entityId === e.id);
+            return (
+              <article className={s.panel} key={e.id} aria-labelledby={`chain-${e.id}`} data-testid={`chain-status-${e.id}`}>
+                <h3 className={s.h3} id={`chain-${e.id}`}>{e.name} <span className={s.mono}>{e.id}</span></h3>
+                <p className={s.small} role="status">{c ? `Checking chain… ${c.targets === null ? "starting" : `${c.read ?? 0} of ${c.targets} chain reads done`}.` : "No chain check is running."}</p>
+                {w ? (
+                  <>
+                    <p className={s.small}><strong>{w.orderIds.length} payment{w.orderIds.length === 1 ? "" : "s"} waiting for chain data</strong>: {w.orderIds.slice(0, 5).map((o, i) => <span key={o}>{i ? ", " : ""}<a href={`/control/merchant/payments/${encodeURIComponent(o)}`}>{o}</a></span>)}{w.orderIds.length > 5 ? ` and ${w.orderIds.length - 5} more` : ""}.</p>
+                    <ul className={s.small}>{w.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+                  </>
+                ) : <p className={s.small}>Every payment&rsquo;s chain data was read.</p>}
+                {mayRun && !c ? <RecheckChain entityId={e.id} entityName={e.name} /> : null}
+              </article>
+            );
+          })}</div>
+        )}
       </section>
 
       <section className={s.section} aria-labelledby="queue-h">

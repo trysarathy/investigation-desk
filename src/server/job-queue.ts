@@ -7,6 +7,7 @@ import { can, type Permission } from "./authz";
 import { IdempotencyKey, serverAudit } from "./control";
 import { RequestRefused } from "./errors";
 import { AccessDenied, inEntityScope, requireEntity, type TenantContext, withTenant } from "./tenant";
+import { plainChainReason } from "@/lib/clearline/merchant/chain/plain";
 
 /**
  * v1 phase 3: the web app's side of the job queue. A member enqueues a job for themselves (the database allows the
@@ -99,3 +100,25 @@ export async function openChainChecks(ctx: TenantContext): Promise<ChainCheck[]>
   }, { read: true });
 }
 
+
+/** A4: per entity, the payments whose result is waiting on chain data, with why in plain English (deduplicated). */
+export interface ChainWaiting { entityId: string; orderIds: string[]; reasons: string[] }
+export async function chainWaiting(ctx: TenantContext): Promise<ChainWaiting[]> {
+  if (!can(ctx.role, "read")) return [];
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const rows = await tx.select({ orderId: t.matchRecords.orderId, entityId: t.reconExceptions.entityId, reason: t.reconExceptions.reason }).from(t.matchRecords)
+      .innerJoin(t.reconExceptions, and(eq(t.reconExceptions.orgId, t.matchRecords.orgId), eq(t.reconExceptions.orderId, t.matchRecords.orderId), eq(t.reconExceptions.status, "open")))
+      .where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.ruleId, ["M1.chain.unavailable", "M1.chain.conflicting"])))
+      .orderBy(asc(t.reconExceptions.entityId), asc(t.matchRecords.orderId));
+    const by = new Map<string, ChainWaiting>();
+    for (const r of rows) {
+      if (r.entityId === null || !inEntityScope(ctx, r.entityId)) continue;
+      const w = by.get(r.entityId) ?? { entityId: r.entityId, orderIds: [], reasons: [] };
+      if (!w.orderIds.includes(r.orderId)) w.orderIds.push(r.orderId);
+      const p = plainChainReason(r.reason);
+      if (!w.reasons.includes(p)) w.reasons.push(p);
+      by.set(r.entityId, w);
+    }
+    return [...by.values()];
+  }, { read: true });
+}

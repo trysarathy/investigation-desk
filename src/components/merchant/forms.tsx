@@ -40,6 +40,20 @@ export function RunReconciliation({ entityId, entityName }: { entityId: string; 
   );
 }
 
+/**
+ * A4: read the chain again for every payment of an entity, then reconcile. With the live chain this queues the
+ * background check (A1), so it answers at once; the page then shows "Checking chain…".
+ */
+export function RecheckChain({ entityId, entityName }: { entityId: string; entityName: string }) {
+  const x = useMutation(`recheck:${entityId}`);
+  return (
+    <form autoComplete="off" onSubmit={(ev) => { ev.preventDefault(); void x.run("POST", `${API}/reconcile`, { entityId }, (d) => runMessage(d, entityName)); }}>
+      <Submit busy={x.busy} variant="secondary">Re-check chain for {entityId}</Submit>
+      <Result outcome={x.outcome} />
+    </form>
+  );
+}
+
 export function ScheduleForm({ entityId, localTime, enabled }: { entityId: string; localTime: string; enabled: boolean }) {
   const x = useMutation(`schedule:${entityId}`);
   const id = useId();
