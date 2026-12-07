@@ -183,7 +183,7 @@ const pendingOf = (ts: TokenSet, now: number, provider: LedgerProvider): Pending
 async function orgCheck(c: ProviderConfig, tenantId: string, accessToken: string, deps: LedgerDeps) {
   const o = await readOrganisation({ config: c, tenantId, accessToken: async () => accessToken, fetchFn: fetchOf(deps), limiter: deps.limiter });
   if (c.env === "sandbox" && !o.isDemoCompany) return { ok: false as const, reason: "Only a Xero Demo Company or a QuickBooks sandbox company can be connected here." };
-  return { ok: true as const, baseCurrency: /^[A-Z]{3}$/.test(o.baseCurrency) ? o.baseCurrency : null };
+  return { ok: true as const, baseCurrency: /^[A-Z]{3}$/.test(o.baseCurrency) ? o.baseCurrency : null, timezone: o.timezone };
 }
 
 export const CallbackInput = z.object({ state: z.string().min(1).max(400), code: z.string().min(1).max(4000).optional(), realmId: z.string().max(64).optional(), error: z.string().max(200).optional() });
@@ -251,18 +251,18 @@ async function saveConnection(ctx: TenantContext, c: ProviderConfig, tok: Pendin
   const single = !existing?.tenantId && tenants.length === 1 ? tenants[0] : undefined;
   const chosen = keep ?? single;
   let status: "active" | "choose_tenant" | "needs_reconnect";
-  let reason: string | null = null, baseCurrency: string | null = existing?.baseCurrency ?? null;
+  let reason: string | null = null, baseCurrency: string | null = existing?.baseCurrency ?? null, orgTimezone: string | null = existing?.orgTimezone ?? null;
   if (existing?.tenantId && !keep) { status = "needs_reconnect"; reason = "The ledger organisation this connection uses was not authorised. Reconnect and choose it, or disconnect and connect again."; }
   else if (chosen) {
     const o = await orgCheck(c, chosen.tenantId, tok.accessToken, deps);
-    if (o.ok) { status = "active"; baseCurrency = o.baseCurrency; } else { status = "needs_reconnect"; reason = o.reason; }
+    if (o.ok) { status = "active"; baseCurrency = o.baseCurrency; orgTimezone = o.timezone; } else { status = "needs_reconnect"; reason = o.reason; }
   } else status = "choose_tenant";
   const sealed = status === "active" ? sealTokens(ctx.orgId, id, tok, tc) : { accessTokenSealed: null, refreshTokenSealed: null, accessExpiresAt: null, refreshExpiresAt: null };
   const pending = status === "choose_tenant" ? tc.seal(JSON.stringify(tok), { orgId: ctx.orgId, connectionId: id, field: "pending_tokens" }) : null;
   const choices = status === "choose_tenant" ? tenants.map((x) => ({ tenantId: x.tenantId, tenantName: x.tenantName, connectionId: x.connectionId ?? null })) : null;
   const tenantName = chosen?.tenantName || existing?.tenantName || null;
   const values = {
-    status, ...sealed, pendingTokensSealed: pending, tenantChoices: choices, reconnectReason: reason, baseCurrency, scopes: c.scopes,
+    status, ...sealed, pendingTokensSealed: pending, tenantChoices: choices, reconnectReason: reason, baseCurrency, orgTimezone, scopes: c.scopes,
     tenantId: status === "active" ? chosen!.tenantId : existing?.tenantId ?? null, tenantName,
     xeroConnectionId: chosen?.connectionId ?? existing?.xeroConnectionId ?? null,
     connectedAt: status === "active" ? new Date(now) : existing?.connectedAt ?? null, lastRefreshedAt: null,
@@ -299,7 +299,7 @@ export async function chooseLedgerTenant(ctx: TenantContext, input: z.input<type
         return;
       }
       await tx.update(t.ledgerConnections).set({
-        status: "active", tenantId: choice.tenantId, tenantName: choice.tenantName, xeroConnectionId: choice.connectionId, baseCurrency: o.baseCurrency,
+        status: "active", tenantId: choice.tenantId, tenantName: choice.tenantName, xeroConnectionId: choice.connectionId, baseCurrency: o.baseCurrency, orgTimezone: o.timezone,
         ...sealTokens(ctx.orgId, row.id, tok, tc), pendingTokensSealed: null, tenantChoices: null, connectedAt: new Date(nowOf(deps)), reconnectReason: null,
       }).where(and(eq(t.ledgerConnections.orgId, ctx.orgId), eq(t.ledgerConnections.id, row.id)));
       await serverAudit(tx, ctx, "ledger_connected", "ledger_connection", row.id, `Connected ${row.provider} (${row.ledgerEnv}) after choosing the organisation.`, { provider: row.provider, env: row.ledgerEnv });
@@ -344,7 +344,7 @@ export async function listLedgerConnections(ctx: TenantContext) {
   require(ctx, "read");
   const rows = await tenantRead(ctx, (tx) => tx.select().from(t.ledgerConnections).where(eq(t.ledgerConnections.orgId, ctx.orgId)).orderBy(t.ledgerConnections.createdAt));
   return rows.map((r) => ({
-    id: r.id, provider: r.provider as LedgerProvider, env: r.ledgerEnv, status: r.status, tenantName: r.tenantName, baseCurrency: r.baseCurrency,
+    id: r.id, provider: r.provider as LedgerProvider, env: r.ledgerEnv, status: r.status, tenantName: r.tenantName, baseCurrency: r.baseCurrency, orgTimezone: r.orgTimezone,
     tenantChoices: r.status === "choose_tenant" ? ((r.tenantChoices as { tenantId: string; tenantName: string }[] | null) ?? []).map((x) => ({ tenantId: x.tenantId, tenantName: x.tenantName })) : [],
     accessExpiresAt: r.accessExpiresAt?.toISOString() ?? null, refreshExpiresAt: r.refreshExpiresAt?.toISOString() ?? null, reconnectReason: r.reconnectReason,
     connectedAt: r.connectedAt?.toISOString() ?? null, lastRefreshedAt: r.lastRefreshedAt?.toISOString() ?? null, disconnectedAt: r.disconnectedAt?.toISOString() ?? null,
@@ -452,7 +452,10 @@ export { postingRulesSigned } from "./posting-rules";
 // Account mapping and draft journals
 // ---------------------------------------------------------------------------------------------
 
-const ACCOUNT_KEYS = Object.keys(MERCHANT_ACCOUNTS) as [keyof typeof MERCHANT_ACCOUNTS, ...(keyof typeof MERCHANT_ACCOUNTS)[]];
+/** C2: accounts only posting uses (POSTING_RULES.md §11.2), mapped with the engine's journal accounts. */
+export const POSTING_ACCOUNTS = { realised_fx: "Realised FX gain/loss", rounding: "Rounding" } as const;
+export const LEDGER_ACCOUNTS = { ...MERCHANT_ACCOUNTS, ...POSTING_ACCOUNTS };
+const ACCOUNT_KEYS = Object.keys(LEDGER_ACCOUNTS) as [keyof typeof LEDGER_ACCOUNTS, ...(keyof typeof LEDGER_ACCOUNTS)[]];
 export const AccountMapInput = z.object({ connectionId: Uuid, accounts: z.partialRecord(z.enum(ACCOUNT_KEYS), z.string().regex(/^[A-Za-z0-9._-]{1,30}$/)) }).strict();
 
 /** Finance maps Clearline's accounts to the ledger's account codes (per connection). */

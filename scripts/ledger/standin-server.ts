@@ -20,7 +20,7 @@ interface Access { tenants: string[]; expiresAt: number; refresh: string }
 interface Refresh { tenants: string[]; used: boolean; expiresAt: number }
 
 export interface StandinInvoice { id: string; number: string; reference: string; contact: string; currency: string; total: string; due: string; paid: string; status: string; date: string }
-export interface StandinOrg { tenantId: string; name: string; baseCurrency: string; demo: boolean; invoices: StandinInvoice[]; payments: { id: string; invoiceId: string; amount: string; date: string }[] }
+export interface StandinOrg { tenantId: string; name: string; baseCurrency: string; demo: boolean; timezone?: string; invoices: StandinInvoice[]; payments: { id: string; invoiceId: string; amount: string; date: string }[] }
 
 export interface StandinOptions { port?: number; clientId: string; clientSecret?: string; accessTtlSeconds?: number; refreshTtlSeconds?: number; orgs?: StandinOrg[] }
 
@@ -179,7 +179,7 @@ export async function startXeroStandin(opts: StandinOptions): Promise<Standin> {
       const org = b.orgs.find((o) => o.tenantId === tenant)!;
       const page = Number(u.searchParams.get("page") ?? "1");
       const pageOf = <T>(xs: T[]) => xs.slice((page - 1) * 100, page * 100);
-      if (req.method === "GET" && path === "/Organisation") return send(res, 200, { Organisations: [{ Name: org.name, BaseCurrency: org.baseCurrency, IsDemoCompany: org.demo }] });
+      if (req.method === "GET" && path === "/Organisation") return send(res, 200, { Organisations: [{ Name: org.name, BaseCurrency: org.baseCurrency, IsDemoCompany: org.demo, Timezone: org.timezone ?? "SINGAPORESTANDARDTIME" }] });
       if (req.method === "GET" && path === "/Invoices") return send(res, 200, { Invoices: pageOf(org.invoices).map((i) => ({ InvoiceID: i.id, InvoiceNumber: i.number, Reference: i.reference, Type: "ACCREC", Contact: { Name: i.contact }, CurrencyCode: i.currency, Total: i.total, AmountDue: i.due, AmountPaid: i.paid, Status: i.status, DateString: `${i.date}T00:00:00` })) });
       if (req.method === "GET" && path === "/Payments") return send(res, 200, { Payments: pageOf(org.payments).map((p) => { const i = org.invoices.find((x) => x.id === p.invoiceId)!; return { PaymentID: p.id, Amount: Number(p.amount), Date: `/Date(${Date.parse(p.date)}+0000)/`, Status: "AUTHORISED", Invoice: { InvoiceID: i.id, InvoiceNumber: i.number, CurrencyCode: i.currency } }; }) });
       if (req.method === "PUT" && path === "/ManualJournals") {

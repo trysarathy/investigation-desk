@@ -83,3 +83,12 @@ connection then shows *Reconnect needed*, and nothing is lost but the tokens.
 
 The older file-based Xero connection (`src/lib/accounting/providers/xero-auth.ts`, `/api/accounting/xero/*`, the
 stablecoin experiment) and the rc7 read-only pull (`CLEARLINE_LEDGER_PULL`) are unchanged.
+
+## Organisation settings for posting (platform plan C2)
+- **Timezone.** When an organisation is connected, Clearline reads Xero's `Organisation.Timezone` and stores the IANA
+  name (`src/lib/accounting/connect/timezone.ts`). Posting dates are the calendar date in that timezone
+  (`docs/POSTING_RULES.md` §11.1 P3). A Xero timezone id Clearline does not know, and every QuickBooks company (its
+  company info does not say), is stored as unknown. The Ledger page says so, and nothing will post until it is known.
+- **Accounts.** Besides the engine's journal accounts, the account map takes *Realised FX gain/loss* and *Rounding*
+  (§11.2). Unrealised FX could be chosen before but was refused by the database; migration `0106` allows all three.
+

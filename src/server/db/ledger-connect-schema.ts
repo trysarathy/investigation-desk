@@ -21,6 +21,8 @@ export const ledgerConnections = pgTable("ledger_connections", {
   xeroConnectionId: text("xero_connection_id"),
   tenantChoices: jsonb("tenant_choices"),
   baseCurrency: text("base_currency"),
+  /** C2: the ledger organisation's timezone (IANA), null when unknown; posting dates use it (POSTING_RULES.md §11.1 P3). */
+  orgTimezone: text("org_timezone"),
   accessTokenSealed: text("access_token_sealed"),
   refreshTokenSealed: text("refresh_token_sealed"),
   pendingTokensSealed: text("pending_tokens_sealed"),
