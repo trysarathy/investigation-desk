@@ -17,6 +17,9 @@ import { when } from "@/components/control/ui";
 export const metadata: Metadata = { title: "Approvals" };
 
 type WoPayload = { amountMinor: string; currency: string; orderId: string; differences: { id: string; type: string; amountMinor: string; reason: string }[]; matchDecision: string | null };
+type AlPayload = { paymentId: string; currency: string; paymentAmountMinor: string; ruleId: string; explanation: string; allocations: { orderId: string; amountMinor: string }[] };
+const titleOf = (r: { kind: string; amount: string | null; subjectId: string }) =>
+  r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : r.kind === "merchant_allocation" ? `Allocation of payment ${r.subjectId}` : `Resolution of ${r.subjectId}`;
 type ResPayload = { exception: { id: string; orderId: string | null; reason: string; nextStep: string }; note: string; evidence: { id: string; body: string; reference: string | null }[]; match: { decision: string } | null };
 
 const amt = (minor: string, currency: string) => <FiatAmount minor={minor} currency={currency} />;
@@ -33,7 +36,7 @@ export default async function ApprovalsPage() {
   return (
     <>
       <h1 className={s.title}>Approvals</h1>
-      <p className={s.lede}>Write-offs and resolutions wait here for a <strong>different</strong> person with the Approver role. The approver decides the exact version they reviewed: its SHA-256 goes with the decision, and the server and the database refuse any other version, or a decision by the person who prepared it.</p>
+      <p className={s.lede}>Write-offs, payment allocations and resolutions wait here for a <strong>different</strong> person with the Approver role. The approver decides the exact version they reviewed: its SHA-256 goes with the decision, and the server and the database refuse any other version, or a decision by the person who prepared it.</p>
       {closed.slice(0, 20).map((r) => <FlashMessage key={r.id} flashKey={`decision:${r.id}`} />)}
       {pending.filter((r) => r.kind === "merchant_writeoff").map((r) => <FlashMessage key={r.id} flashKey={`writeoff:${r.subjectId}`} />)}
 
@@ -41,10 +44,10 @@ export default async function ApprovalsPage() {
         <h2 className={s.h2} id="pending">Awaiting a decision ({pending.length})</h2>
         {pending.length === 0 ? <Empty>Nothing is waiting for approval.</Empty> : pending.map((r) => {
           const mine = r.requestedBy === ctx.userId;
-          const what = r.kind === "merchant_writeoff" ? "write-off" : "resolution";
+          const what = r.kind === "merchant_writeoff" ? "write-off" : r.kind === "merchant_allocation" ? "allocation" : "resolution";
           return (
             <ApprovalCard key={r.id} requestId={r.id} labelledBy={`req-${r.id}`} decide={!mine && mayDecide ? { payloadSha256: r.payloadSha256, version: r.version, what } : null}>
-              <h3 className={s.h3} id={`req-${r.id}`}>{r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : `Resolution of ${r.subjectId}`} · version {r.version}</h3>
+              <h3 className={s.h3} id={`req-${r.id}`}>{titleOf(r)} · version {r.version}</h3>
               <p className={s.row}><StatusBadge kind="needs_review" label="Awaiting approval" /><span className={s.small}>Prepared by {r.requestedByName} · {r.kind === "merchant_writeoff" ? whenIn(r.createdAt, zoneOf((r.payload as WoPayload).currency)) : when(r.createdAt)}{r.orderId ? <> · payment <a href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`}>{r.orderId}</a></> : null}</span></p>
               {r.kind === "merchant_writeoff" ? (() => {
                 const p = r.payload as WoPayload;
@@ -52,6 +55,15 @@ export default async function ApprovalsPage() {
                   <div>
                     <p>Write off <strong>{amt(p.amountMinor, p.currency)}</strong> on {p.orderId} (payment {p.matchDecision?.replace(/_/g, " ") ?? "—"}).</p>
                     <ul className={s.small}>{p.differences.map((d) => <li key={d.id}>{differenceLabel(d.type)} {amt(d.amountMinor, p.currency)}: {d.reason}</li>)}</ul>
+                  </div>
+                );
+              })() : r.kind === "merchant_allocation" ? (() => {
+                const p = r.payload as AlPayload;
+                return (
+                  <div data-testid="allocation-request">
+                    <p>Payment <a href={`/control/merchant/allocations/${encodeURIComponent(p.paymentId)}`}>{p.paymentId}</a> ({amt(p.paymentAmountMinor, p.currency)}) allocated to {p.allocations.length} invoice{p.allocations.length === 1 ? "" : "s"} · rule <Mono>{p.ruleId}</Mono></p>
+                    <ul className={s.small}>{p.allocations.map((x) => <li key={x.orderId}><a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a>: {amt(x.amountMinor, p.currency)}</li>)}</ul>
+                    <p className={s.small}>{p.explanation}</p>
                   </div>
                 );
               })() : (() => {
@@ -103,10 +115,10 @@ export default async function ApprovalsPage() {
               ]}
               rows={closed.map((r) => ({
                 key: r.id,
-                sort: { request: `${r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : `Resolution ${r.subjectId}`} v${r.version}`, status: r.status, by: r.requestedByName,
+                sort: { request: `${r.kind === "merchant_resolution" ? `Resolution ${r.subjectId}` : titleOf(r)} v${r.version}`, status: r.status, by: r.requestedByName,
                   decision: r.decisions.map((d) => `${d.decision} ${d.by} ${d.reason}`).join(" "), sha: r.payloadSha256 },
                 cells: {
-                  request: <>{r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : `Resolution ${r.subjectId}`} v{r.version}</>,
+                  request: <>{r.kind === "merchant_resolution" ? `Resolution ${r.subjectId}` : titleOf(r)} v{r.version}</>,
                   status: r.status === "approved" ? <StatusBadge kind="approved" label={r.status} /> : r.status === "rejected" ? <StatusBadge kind="exception" label={r.status} /> : <Chip tone="plain">{r.status}</Chip>,
                   by: r.requestedByName,
                   decision: <>{r.decisions.map((d, i) => <span key={i}>{d.decision === "approve" ? "Approved" : "Rejected"} by {d.by}: {d.reason}</span>)}{r.decisions.length === 0 ? <span className={s.muted}>No decision (a newer version replaced it)</span> : null}

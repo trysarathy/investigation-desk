@@ -6,6 +6,7 @@ import { orNotFound } from "@/server/control-page";
 import { merchantPaymentDetail } from "@/server/merchant";
 import { paymentContext, type StoredBank, type StoredDifference, type StoredExplanation, type StoredLedger, type StoredProviderRecord, type StoredTransfer } from "@/server/merchant-ui";
 import { merchantMember } from "@/server/merchant-page";
+import { invoiceAllocations } from "@/server/allocations";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { SubmitWriteoff } from "@/components/merchant/forms";
@@ -34,7 +35,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   const { ctx, shell } = await merchantMember();
   const { orderId: raw } = await params;
   const orderId = decodeURIComponent(raw);
-  const [d, c] = await Promise.all([orNotFound(merchantPaymentDetail(ctx, orderId)), orNotFound(paymentContext(ctx, orderId))]);
+  const [d, c, alloc] = await Promise.all([orNotFound(merchantPaymentDetail(ctx, orderId)), orNotFound(paymentContext(ctx, orderId)), orNotFound(invoiceAllocations(ctx, orderId))]);
   const chain = d.parts.chain as { transfers: StoredTransfer[]; pending: { network: string; txHash: string; logIndex: number }[] };
   const provider = d.parts.provider as { records: StoredProviderRecord[]; note: string };
   const bank = d.parts.bank as StoredBank;
@@ -121,7 +122,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
             <div className={m.partBody}>
               {provider.records.length === 0 ? <p>No provider record.</p> : provider.records.map((r) => (
                 <dl className={m.kv} key={r.providerPaymentId}>
-                  <dt>Record</dt><dd><Mono>{r.providerPaymentId}</Mono></dd>
+                  <dt>Record</dt><dd><Mono>{r.providerPaymentId}</Mono> · <a href={`/control/merchant/allocations/${encodeURIComponent(r.providerPaymentId)}`}>Allocations</a></dd>
                   <dt>Claims</dt><dd>{r.statusClaim.replace(/_/g, " ")}{r.displayedStatus ? ` (shown as “${r.displayedStatus}”)` : ""}</dd>
                   <dt>Credited</dt><dd>{fiat(r.creditedMinor, cur)}</dd>
                   <dt>Rate</dt><dd>{r.executedRate}</dd>
@@ -184,6 +185,23 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
               <>Together they credit {fiat(ledger.creditedMinor, cur)} of the invoice&rsquo;s {fiat(ledger.invoice.amountMinor, cur)}. The {fiat(gap < 0n ? -gap : gap, cur)} {gap > 0n ? "still open" : "paid over"} is {gapSet.map((x, i) => <span key={x.id}>{i ? (i === gapSet.length - 1 ? " and " : ", ") : ""}{differenceLabel(x.type).toLowerCase()} of {fiat(BigInt(x.amountMinor) < 0n ? -BigInt(x.amountMinor) : BigInt(x.amountMinor), x.currency)} ({x.reason.replace(/\.$/, "")})</span>)}. {d.decision === "matched_with_difference" ? "It is inside this entity's tolerance band, so the payment is matched with a difference, not closed silently." : null}</>
             ) : <>Together they credit {fiat(ledger.creditedMinor, cur)} of the invoice&rsquo;s {fiat(ledger.invoice.amountMinor, cur)}; {fiat(gap < 0n ? -gap : gap, cur)} is {gap > 0n ? "still open" : "paid over"}. The differences below explain it.</>}</p>
           </div>
+        </section>
+      ) : null}
+
+      {alloc.priced && alloc.state && (alloc.approved.length || alloc.pending.length) ? (
+        <section className={s.section} aria-labelledby="alloc-h" data-testid="invoice-allocations">
+          <h2 className={s.h2} id="alloc-h">Paid by allocated payments</h2>
+          <dl className={m.kv}>
+            <dt>Invoice amount</dt><dd>{alloc.state.amount}</dd>
+            <dt>Paid (approved allocations)</dt><dd>{alloc.state.paid}</dd>
+            <dt>Remaining</dt><dd>{alloc.state.remaining}</dd>
+            <dt>Status</dt><dd>{alloc.state.status.replace(/_/g, " ")} (tolerance {alloc.state.tolerance})</dd>
+          </dl>
+          {alloc.state.difference ? <p data-testid="allocation-difference"><Chip tone="warn">{alloc.state.difference.type === "partial_remainder" ? "Partial remainder" : "Over-allocated"}</Chip> {alloc.state.difference.reason}</p> : null}
+          <ul className={s.plainList}>{alloc.approved.map((a) => (
+            <li key={a.id}>Payment <a href={`/control/merchant/allocations/${encodeURIComponent(a.paymentId)}`}><Mono>{a.paymentId}</Mono></a>: {a.amount} · rule <Mono>{a.ruleId}</Mono> · approved by a second person</li>
+          ))}</ul>
+          {alloc.pending.length ? <p className={s.small}>Not yet approved: {alloc.pending.map((a) => `${a.paymentId} (${a.amount}, ${a.status.replace(/_/g, " ")})`).join("; ")}.</p> : null}
         </section>
       ) : null}
 
