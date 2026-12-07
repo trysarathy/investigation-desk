@@ -49,26 +49,68 @@ async function entityOf(tx: Tx, ctx: TenantContext, entityId: string) {
 async function monthJournals(tx: Tx, ctx: TenantContext, entityId: string, month: string): Promise<DraftJournal[]> {
   const js = await tx.select().from(t.merchantJournalProposals).where(and(eq(t.merchantJournalProposals.orgId, ctx.orgId), eq(t.merchantJournalProposals.entityId, entityId),
     ne(t.merchantJournalProposals.status, "superseded"))).orderBy(asc(t.merchantJournalProposals.id));
-  return js.map((j) => {
-    const ev = j.evidenceRefs as { entryDate?: string | null; memo?: string };
-    return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"] };
-  }).filter((j) => j.entryDate === null || j.entryDate.startsWith(month));
+  type Ev = { entryDate?: string | null; memo?: string; orderIds?: string[]; requiresApprovalOf?: string | null };
+  const month_ = js.filter((j) => { const d = (j.evidenceRefs as Ev).entryDate; return d === null || d === undefined || d.startsWith(month); });
+  const approval = await reconciliationApprovals(tx, ctx, month_.map((j) => j.evidenceRefs as Ev));
+  return month_.map((j) => {
+    const ev = j.evidenceRefs as Ev;
+    return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"], approval: approval(ev) };
+  });
 }
+
+const RECONCILED = ["matched", "matched_with_difference"];
+/**
+ * docs/POSTING_RULES.md §0.6, "approved reconciliation": the journal names at least one payment; every payment it
+ * covers has a stored match decision of matched (or matched with a difference) and no open or in-review exception;
+ * and a journal that waits for an approval ("(on approval)" lines) waits for a write-off the second person approved.
+ * A re-quote sent for review (resolution:<order>) is never approved here. Read-only.
+ */
+async function reconciliationApprovals(tx: Tx, ctx: TenantContext, evs: { orderIds?: string[]; requiresApprovalOf?: string | null }[]) {
+  const orders = [...new Set(evs.flatMap((e) => e.orderIds ?? []))];
+  const wos = [...new Set(evs.map((e) => e.requiresApprovalOf).filter((x): x is string => !!x))];
+  const decided = new Map(orders.length ? (await tx.select({ o: t.matchRecords.orderId, d: t.matchRecords.decision }).from(t.matchRecords)
+    .where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, orders)))).map((r) => [r.o, r.d]) : []);
+  const openEx = new Set(orders.length ? (await tx.select({ o: t.reconExceptions.orderId }).from(t.reconExceptions)
+    .where(and(eq(t.reconExceptions.orgId, ctx.orgId), inArray(t.reconExceptions.orderId, orders), ne(t.reconExceptions.status, "resolved")))).map((r) => r.o) : []);
+  const woStatus = new Map(wos.length ? (await tx.select({ id: t.writeoffProposals.id, s: t.writeoffProposals.status }).from(t.writeoffProposals)
+    .where(and(eq(t.writeoffProposals.orgId, ctx.orgId), inArray(t.writeoffProposals.id, wos)))).map((r) => [r.id, r.s]) : []);
+  return (ev: { orderIds?: string[]; requiresApprovalOf?: string | null }): { approved: boolean; reason?: string } => {
+    const os = ev.orderIds ?? [];
+    if (!os.length) return { approved: false, reason: "names no payment, so there is no reconciliation to approve" };
+    const notMatched = os.filter((o) => !RECONCILED.includes(decided.get(o) ?? ""));
+    if (notMatched.length) return { approved: false, reason: `payment ${notMatched.join(", ")} is not matched` };
+    const ex = os.filter((o) => openEx.has(o));
+    if (ex.length) return { approved: false, reason: `payment ${ex.join(", ")} has an open exception` };
+    if (ev.requiresApprovalOf && woStatus.get(ev.requiresApprovalOf) !== "approved") return { approved: false, reason: `waits for ${ev.requiresApprovalOf} to be approved` };
+    return { approved: true };
+  };
+}
+
+/** The account codes mapped on the org's active Xero connection, if there is one (else the file carries account keys). */
+async function xeroAccountCodes(tx: Tx, ctx: TenantContext): Promise<Record<string, string>> {
+  const [conn] = await tx.select({ id: t.ledgerConnections.id }).from(t.ledgerConnections)
+    .where(and(eq(t.ledgerConnections.orgId, ctx.orgId), eq(t.ledgerConnections.provider, "xero"), eq(t.ledgerConnections.status, "active"))).limit(1);
+  if (!conn) return {};
+  const maps = await tx.select().from(t.ledgerAccountMaps).where(and(eq(t.ledgerAccountMaps.orgId, ctx.orgId), eq(t.ledgerAccountMaps.connectionId, conn.id)));
+  return Object.fromEntries(maps.map((m) => [m.clearlineAccount, m.ledgerAccountCode]));
+}
+const LockDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
 const lastDay = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
 
 /** A draft journal file for a sandbox ledger: never posted; posting rules pending sign-off. */
-export async function journalDraftFile(ctx: TenantContext, entityId: string, month: string, tool: DraftTool) {
+export async function journalDraftFile(ctx: TenantContext, entityId: string, month: string, tool: DraftTool, lockDate?: string | null) {
   requireExport(ctx);
   const m = Month.parse(month);
   const v = DraftToolInput.parse(tool);
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
     const ent = await entityOf(tx, ctx, entityId);
     const journals = await monthJournals(tx, ctx, entityId, m);
-    const d = journalDraftCsv(v, journals, ent.functionalCurrency, lastDay(m));
+    const lock = LockDate.parse(lockDate);
+    const d = journalDraftCsv(v, journals, ent.functionalCurrency, lastDay(m), v === "xero" ? { lockDate: lock, accountCodes: await xeroAccountCodes(tx, ctx) } : {});
     const digest = sha256(d.body);
     await serverAudit(tx, ctx, "merchant_journal_draft_exported", "merchant_entity", entityId, `Draft ${v} journal file for ${entityId} ${m}: ${d.journals} journal(s), ${d.lines} line(s); sandbox only, nothing posted (sha256 ${digest.slice(0, 12)}…)`,
-      { tool: v, month: m, journals: d.journals, lines: d.lines, sha256: digest });
-    return { body: d.body, sha256: digest, journals: d.journals, fileName: `clearline-${v}-journal-DRAFT-${ctx.orgSlug}-${entityId}-${m}.csv`, contentType: "text/csv; charset=utf-8" };
+      { tool: v, month: m, journals: d.journals, lines: d.lines, sha256: digest, ...(d.skipped ? { skipped: d.skipped.map((x) => x.id), lockDate: lock ?? null } : {}) });
+    return { body: d.body, sha256: digest, journals: d.journals, skipped: d.skipped ?? [], fileName: `clearline-${v}-journal-DRAFT-${ctx.orgSlug}-${entityId}-${m}.csv`, contentType: "text/csv; charset=utf-8" };
   });
 }
 

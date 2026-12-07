@@ -26,11 +26,12 @@ describe("draft journal files", () => {
   it("amounts are exact decimal text from minor units", () => {
     expect([plainAmount(596124n, "SGD"), plainAmount(-5n, "USD"), plainAmount(0n, "AED"), plainAmount(900719925474099327n, "SGD")]).toEqual(["5961.24", "-0.05", "0.00", "9007199254740993.27"]);
   });
-  it("Xero: debit positive, credit negative, DD/MM/YYYY, DRAFT on every row", () => {
-    const x = journalDraftCsv("xero", [SETL], "SGD", "2026-11-30");
+  it("Xero: debit positive, credit negative, DD/MM/YYYY, posting-rule accounts, DRAFT on every row (approved only)", () => {
+    const x = journalDraftCsv("xero", [{ ...SETL, approval: { approved: true } }], "SGD", "2026-11-30");
     const rows = x.body.trim().split("\r\n").slice(1);
-    expect(rows.map((r) => r.split(",").slice(-9, -4))).toEqual([["24/11/2026", "Bank (settlement)", "bank", "Tax Exempt", "5961.24"], ["24/11/2026", "Payment processing fees (settlement)", "payment_processing_fees", "Tax Exempt", "60.21"], ["24/11/2026", "Provider clearing (settlement)", "provider_clearing", "Tax Exempt", "-6021.45"]]);
+    expect(rows.map((r) => r.split(",").slice(-9, -4))).toEqual([["24/11/2026", "Bank (settlement)", "BANK", "Tax Exempt", "5961.24"], ["24/11/2026", "Provider Fees (settlement)", "PROVIDER_FEES", "Tax Exempt", "60.21"], ["24/11/2026", "Stablecoin Clearing (settlement)", "STABLECOIN_CLEARING", "Tax Exempt", "-6021.45"]]);
     for (const r of rows) expect(r).toContain(DRAFT_MARKING);
+    expect(journalDraftCsv("xero", [SETL], "SGD", "2026-11-30").journals).toBe(0);
   });
   it("QuickBooks: debits and credits columns", () => {
     const q = journalDraftCsv("quickbooks", [SETL], "SGD", "2026-11-30");
@@ -42,6 +43,6 @@ describe("draft journal files", () => {
     expect(() => draftable([J("JP-X", [{ side: "debit", account: "bank", amountMinor: "1" }])])).toThrow(/does not balance/);
   });
   it("formula cells in a memo are neutralised", () => {
-    expect(journalDraftCsv("xero", [{ ...SETL, memo: "=HYPERLINK(1)" }], "SGD", "2026-11-30").body).not.toMatch(/(^|,)=HYPERLINK/m);
+    expect(journalDraftCsv("xero", [{ ...SETL, memo: "=HYPERLINK(1)", approval: { approved: true } }], "SGD", "2026-11-30").body).not.toMatch(/(^|,)=HYPERLINK/m);
   });
 });

@@ -6,7 +6,7 @@
  * hashes, never file contents. Fictional values only.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { closeOwner, ownerDb, resetAndSeed } from "./harness";
 import { liveCtx, seedLiveMerchants, useTestStorage, type LiveSeed } from "./upload-harness";
 import { liveKey, seedSgLive, sgChain, type LiveSg } from "./live-data";
@@ -72,6 +72,33 @@ describe("draft journal files (sandbox only, nothing posted)", () => {
     const after = await ownerDb().select({ id: t.merchantJournalProposals.id, status: t.merchantJournalProposals.status }).from(t.merchantJournalProposals).where(eq(t.merchantJournalProposals.orgId, live.fin.orgId));
     expect(after).toEqual(before);
     expect(after.every((j) => j.status === "proposed" || j.status === "superseded")).toBe(true);
+  });
+
+  it("Xero: approved reconciliations only (docs/POSTING_RULES.md §0.6); every left-out journal is counted and audited; lock date respected", async () => {
+    const all = await ownerDb().select().from(t.merchantJournalProposals).where(and(eq(t.merchantJournalProposals.orgId, live.fin.orgId), eq(t.merchantJournalProposals.entityId, live.entityId)));
+    const decisions = new Map((await ownerDb().select().from(t.matchRecords).where(eq(t.matchRecords.orgId, live.fin.orgId))).map((m) => [m.orderId, m.decision]));
+    const x = await journalDraftFile(live.fin, live.entityId, month, "xero");
+    const inFile = new Set(parseCsv(x.body).slice(1).map((r) => r[0].split(" | ")[1]));
+    expect(inFile.size).toBe(x.journals);
+    for (const id of inFile) {
+      const j = all.find((p) => p.id === id)!;
+      const ev = j.evidenceRefs as { orderIds?: string[]; requiresApprovalOf?: string | null };
+      expect(ev.orderIds?.length, id).toBeGreaterThan(0);
+      for (const o of ev.orderIds!) expect(["matched", "matched_with_difference"], `${id} ${o}`).toContain(decisions.get(o));
+    }
+    // a journal about a payment that is not matched (or that waits for an approval) never reaches the file
+    const notApproved = all.filter((j) => j.status !== "superseded" && ((j.evidenceRefs as { orderIds?: string[] }).orderIds ?? []).some((o) => !["matched", "matched_with_difference"].includes(decisions.get(o) ?? "")));
+    for (const j of notApproved) expect(inFile.has(j.id), j.id).toBe(false);
+    expect(x.skipped.length).toBeGreaterThanOrEqual(notApproved.filter((j) => ((j.evidenceRefs as { entryDate?: string }).entryDate ?? month).startsWith(month)).length);
+    expect(x.skipped.some((k) => /^waits for WO-.* to be approved$/.test(k.reason))).toBe(true);
+    expect(x.skipped.some((k) => / is not matched$/.test(k.reason))).toBe(true);
+    // a lock date: nothing dated on or before it is in the file, and no date is moved
+    const locked = await journalDraftFile(live.fin, live.entityId, month, "xero", `${month}-28`);
+    expect(locked.journals).toBeLessThanOrEqual(x.journals);
+    for (const r of parseCsv(locked.body).slice(1)) expect(Number(r[1].slice(0, 2)), r[1]).toBeGreaterThan(28);
+    await expect(journalDraftFile(live.fin, live.entityId, month, "xero", "31/10/2026")).rejects.toThrow();
+    const audit = await ownerDb().execute(sql`select details::text as d from audit_events where org_id = ${live.fin.orgId} and action = 'merchant_journal_draft_exported' order by seq desc limit 1`);
+    expect(String((audit.rows[0] as { d: string }).d)).toContain("skipped");
   });
 
   it("only Finance, an Approver or an Admin may export; another merchant's entity is refused", async () => {
