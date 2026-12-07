@@ -80,3 +80,17 @@ TRON (TronGrid-compatible HTTP API: `wallet/*`, `walletsolidity/*`, `v1/accounts
   `walletsolidity` endpoints must be checked before relying on it; TRON's own public full nodes serve `wallet/*` and
   `walletsolidity/*` but not the `v1` listing.
 - **TronScan API**: free key, but a different API shape; not usable as a source without an adapter.
+
+## USDC adapters (platform plan A5)
+
+`src/lib/clearline/merchant/chain/adapters.ts` defines `UsdcAdapter`: the network, the issuer's native USDC contract and
+decimals, the finality rule, the flag and endpoint names, an address check and a reader factory. The live client
+(`liveReadersFromEnv`) reads a network through its adapter when one is registered.
+
+- **Registered: Base only.** Circle's native USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, 6 decimals, final at
+  the node's `finalized` block (the L2 block whose batch is final on Ethereum) and the depth rule.
+- **Off by default.** Base is read only when `CLEARLINE_CHAIN_BASE=1` **and** `BASE_RPC_URL` are set (optional
+  `BASE_FALLBACK_RPC_URL` on another host for a second source). `usdcAdapterStatus(env)` says why it is off.
+- **Reading is not matching.** Base payments match only after an owner enables Base in `network_config` and its token in
+  `token_config` (approval-only, unchanged here).
+- Polygon, Arbitrum One and Solana keep their current wiring and register as adapters later.
