@@ -7,6 +7,8 @@ export const TERMS_PATH = "/terms";
 export const PRIVACY_PATH = "/privacy";
 /** Platform plan E4: the public security page (facts, not a legal document; not part of POLICY_VERSION). */
 export const SECURITY_PATH = "/security";
+/** Where to report a vulnerability (the same address the Privacy Policy gives). */
+export const SECURITY_CONTACT = "aashmiin@gmail.com";
 /** The version of both documents, stored with each acceptance. The "-draft" suffix marks text not yet legally reviewed. */
 export const POLICY_VERSION = "2026-12-05-draft";
 /** The tick-box sign-up requires, word for word. */

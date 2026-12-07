@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PRIVACY_PATH, TERMS_PATH } from "@/lib/clearline/legal";
+import { PRIVACY_PATH, SECURITY_CONTACT, TERMS_PATH } from "@/lib/clearline/legal";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { IconAlert } from "@/components/ui/icons";
 import { ProductMark } from "@/components/control/member-status";
@@ -15,9 +15,6 @@ export const metadata: Metadata = {
   description: "How Clearline protects your workspace today, what is not in place yet, and how to report a vulnerability.",
   robots: { index: false, follow: false },
 };
-
-/** Where to report a vulnerability (the same address the Privacy Policy gives). */
-export const SECURITY_CONTACT = "aashmiin@gmail.com";
 
 /**
  * Platform plan E4: the public security page. Every statement is backed by code and tests in the repository

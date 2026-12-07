@@ -8,8 +8,8 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { deploymentGate, isControlPage, LEGAL_PAGE_PATHS, middleware, PUBLIC_PAGE_PATHS } from "@/middleware";
-import { SECURITY_PATH } from "@/lib/clearline/legal";
-import SecurityPage, { metadata, SECURITY_CONTACT } from "@/app/(legal)/security/page";
+import { SECURITY_CONTACT, SECURITY_PATH } from "@/lib/clearline/legal";
+import SecurityPage, { metadata } from "@/app/(legal)/security/page";
 
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const page = () => renderToStaticMarkup(h(SecurityPage));
