@@ -100,6 +100,8 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   await raw(db, "payment_links", sql`insert into payment_links (org_id, link_id, order_id, kind, network, deposit_address, requested_minor, created_at) values (${A}, ${`LNK-${MARKER}`}, ${order}, 'full', 'ethereum', '0x00000000000000000000000000000000000fe11c', 100, now())`);
   await raw(db, "settlement_payment_lines", sql`insert into settlement_payment_lines (org_id, entity_id, provider_payment_id, batch_id, order_id, currency, gross_minor, fee_minor, net_minor, upload_id, source_row, uploaded_by)
     values (${A}, ${ent}, ${`PP-${MARKER}`}, ${batch}, ${order}, 'SGD', 100, 1, 99, ${upload}, 1, ${fin})`);
+  await raw(db, "payment_allocations", sql`insert into payment_allocations (org_id, entity_id, payment_key, payment_base_units, order_id, amount_base_units, amount_minor, currency, reason, proposed_by)
+    values (${A}, ${ent}, ${`chain:ethereum:0x${"ab".repeat(32)}:0`}, 2000000, ${order}, 1000000, 100, 'SGD', ${`${MARKER} split`}, ${fin})`);
   await raw(db, "rule_change_notices", sql`insert into rule_change_notices (org_id, id, entity_id, order_id, run_id, rule_set_version, policy_revision, stored_decision, stored_rule_id, new_decision, new_rule_id, fingerprint)
     values (${A}, ${noticeId}, ${ent}, ${order}, ${live.runId}, 'v-test', 1, 'matched', 'R1', 'review', 'R2', ${hex()})`);
   await raw(db, "rule_change_acks", sql`insert into rule_change_acks (org_id, notice_id, acked_by, note) values (${A}, ${noticeId}, ${fin}, ${`${MARKER} seen`})`);

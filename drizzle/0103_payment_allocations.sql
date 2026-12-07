@@ -109,3 +109,6 @@ CREATE POLICY auditor_no_delete ON payment_allocations AS RESTRICTIVE FOR DELETE
 GRANT SELECT, INSERT ON payment_allocations TO clearline_app;
 --> statement-breakpoint
 GRANT UPDATE (status, confirmed_by, confirmed_at, released_by, released_at, release_reason) ON payment_allocations TO clearline_app;
+--> statement-breakpoint
+-- the self-serve write guard every organisation table carries (0102 created it for the tables that existed then)
+CREATE TRIGGER payment_allocations_self_serve_writable BEFORE INSERT OR UPDATE OR DELETE ON public.payment_allocations FOR EACH STATEMENT EXECUTE FUNCTION public.self_serve_writable();
