@@ -76,7 +76,7 @@ test("a scoped Finance member sees one entity; a scoped Approver does not see an
     const r = await api(page, "GET", `/api/control/merchant/access-review/export?format=${format}`);
     expect(r.status()).toBe(200);
     expect(r.headers()["content-disposition"]).toMatch(new RegExp(`clearline-access-review-straits-demo-sg-.*\\.${format}`));
-    if (format === "csv") expect(await r.text()).toContain(`scoped-finance@straits-demo.example,Finance,active,${mine}`);
+    if (format === "csv") expect(await r.text()).toContain(`scoped-finance@straits-demo.example,Finance (preparer),active,${mine}`);
     else expect((await r.body()).subarray(0, 5).toString()).toBe("%PDF-");
   }
   const audited = await ownerQuery<{ n: number }>(`select count(*)::int as n from audit_events a join organizations o on o.id = a.org_id where o.slug = 'straits-demo-sg' and a.action = 'access_review_exported'`);
