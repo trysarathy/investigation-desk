@@ -1,12 +1,13 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, gte, isNotNull, ne } from "drizzle-orm";
 import { NETWORKS, normAddress } from "@/lib/clearline/merchant/config";
 import type { NetworkId } from "@/lib/clearline/merchant/types";
 import {
   BudgetedChainClient, DEFAULT_CHAIN_BUDGET, LIVE_REQUEST_TIMEOUT_MS, NoChainClient, RecordingChainClient, liveChainClientFromEnv, type ChainBudget,
   type ChainTransferFact, type Evidence, type NonMatchingTokenFact, type VerifyChainClient, finalityPolicyFor,
+  CHAIN_TOKENS,
 } from "@/lib/clearline/merchant/chain";
 import type { Env } from "@/lib/clearline/merchant/chain/guard";
 import type { Tx } from "./db/client";
@@ -58,6 +59,11 @@ const dbNetwork = (n: string): NetworkId => (n === "arbitrum-one" ? "arbitrum_on
 const DAY_MS = 86_400_000;
 /** [ASSUMPTION] reads start one day before the earliest known time of the order (quote, link or invoice). */
 const LOOKBACK_MS = DAY_MS;
+/**
+ * A2 [ASSUMPTION: 2 hours]: how far back a later listing of an address re-reads before its last full listing. Covers
+ * block times a little behind the clock and recent reorgs; a stored final fact older than that is re-read by its hash.
+ */
+export const LISTED_OVERLAP_MS = 2 * 3_600_000;
 const hashKey = (network: string, h: string) => `${network}|${network === "tron" ? h.toLowerCase().replace(/^0x/, "") : h.toLowerCase()}`;
 
 /**
@@ -128,11 +134,33 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string) {
   };
   for (const q of quotes) add(q.network, q.depositAddress, q.createdAt, q.orderId);
   for (const l of links) add(l.network, l.depositAddress, l.createdAt, l.orderId);
+  // A2: an address listed in full before is listed again only from that listing's time (less an overlap), so a run
+  // reads the blocks added since, never the whole window again
+  if (addresses.size) {
+    const since = new Date(Math.min(...[...addresses.values()].map((a) => a.fromMs)));
+    const done = await openRows(tx, orgId, "chain_reads", await tx.select().from(t.chainReads)
+      .where(and(eq(t.chainReads.orgId, orgId), eq(t.chainReads.entityId, entityId), eq(t.chainReads.status, "ok"), isNotNull(t.chainReads.address), gte(t.chainReads.at, since))));
+    for (const r of done) {
+      const k = `${dbNetwork(r.network)}|${normAddress(dbNetwork(r.network), r.address!)}`;
+      const a = addresses.get(k);
+      if (a) a.fromMs = Math.max(a.fromMs, r.at.getTime() - LISTED_OVERLAP_MS);
+    }
+  }
   const claims = await tx.selectDistinct({ network: t.chainTransfers.network, txHash: t.chainTransfers.txHash }).from(t.chainTransfers)
     .where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.entityId, entityId), eq(t.chainTransfers.source, "provider_export")));
   // ledger-grade: the stored facts in full (addresses from their sealed copies), so a re-read can be compared with them
   const stored = await openRows(tx, orgId, "chain_transfers", await tx.select().from(t.chainTransfers)
     .where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.entityId, entityId), eq(t.chainTransfers.source, "chain_client"))));
+  // A2: a stored fact not final yet is read again by its hash: a later listing may start after its block
+  const seen = new Set(claims.map((c) => hashKey(dbNetwork(c.network), c.txHash)));
+  const configured = new Set(CHAIN_TOKENS.map((x) => `${x.network}|${normAddress(x.network, x.contract)}`));
+  for (const st of stored) {
+    // only a configured token's transfer becomes final; a look-alike contract's never does, so it is not re-read
+    if (!configured.has(`${dbNetwork(st.network)}|${normAddress(dbNetwork(st.network), st.tokenContract)}`)) continue;
+    if (st.finalised || seen.has(hashKey(dbNetwork(st.network), st.txHash))) continue;
+    seen.add(hashKey(dbNetwork(st.network), st.txHash));
+    claims.push({ network: st.network, txHash: st.txHash });
+  }
   return { addresses: [...addresses.values()].sort((a, b) => (`${a.network}|${a.address}` < `${b.network}|${b.address}` ? -1 : 1)), claims, stored, orderOf };
 }
 
