@@ -4,7 +4,7 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
-import { can, isAppRole, ROLE_LABELS } from "./authz";
+import { can, isAppRole, roleLabelWithDuty } from "./authz";
 import { serverAudit } from "./control";
 import { csvCell, winAnsi } from "./merchant-ui";
 import { AccessDenied, requireUnscoped, type TenantContext, withTenant } from "./tenant";
@@ -64,7 +64,7 @@ async function load(tx: Tx, ctx: TenantContext): Promise<AccessReview> {
     organisation: { id: org.id, name: org.name, kind: org.kind === "provider" ? "provider" : "merchant" },
     generatedAt: stampNow().toISOString(), entities: ents,
     rows: ms.map(({ m, name, email, lastSignInAt, mfa }) => ({
-      userId: m.userId, name, email, role: m.role, roleLabel: isAppRole(m.role) ? ROLE_LABELS[m.role] : m.role, status: m.revokedAt ? "revoked" : "active",
+      userId: m.userId, name, email, role: m.role, roleLabel: isAppRole(m.role) ? roleLabelWithDuty(m.role) : m.role, status: m.revokedAt ? "revoked" : "active",
       entityScope: m.entityScoped ? scopes.filter((s) => s.userId === m.userId).map((s) => s.entityId) : "all",
       mfa: mfa ? "enabled" : "not_enabled", passkeys: keys.get(m.userId) ?? 0,
       grantedAt: m.createdAt.toISOString(), revokedAt: m.revokedAt?.toISOString() ?? null, lastSignInAt: lastSignInAt?.toISOString() ?? null,

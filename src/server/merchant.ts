@@ -804,9 +804,13 @@ export async function recordMatchReview(ctx: TenantContext, orderId: string, inp
 }
 
 async function reviewMatch(tx: Tx, ctx: TenantContext, orderId: string, v: { verdict: "correct" | "wrong"; note?: string }) {
-  const [m] = await tx.select({ id: t.matchRecords.orderId }).from(t.matchRecords).where(and(eq(t.matchRecords.orgId, ctx.orgId), eq(t.matchRecords.orderId, orderId)));
+  const [m] = await tx.select({ id: t.matchRecords.orderId, inputSha256: t.matchRecords.inputSha256 }).from(t.matchRecords).where(and(eq(t.matchRecords.orgId, ctx.orgId), eq(t.matchRecords.orderId, orderId)));
   if (!m) throw new AccessDenied(404, "Not found.");
-  await requireOrderEntity(tx, ctx, orderId);
+  const entityId = await requireOrderEntity(tx, ctx, orderId);
+  // platform plan E1 (maker ≠ checker): whoever ran the reconciliation that produced this result does not review it
+  const [own] = await tx.select({ id: t.reconciliationRuns.id }).from(t.reconciliationRuns).where(and(eq(t.reconciliationRuns.orgId, ctx.orgId),
+    eq(t.reconciliationRuns.entityId, entityId), eq(t.reconciliationRuns.inputSha256, m.inputSha256), eq(t.reconciliationRuns.startedBy, ctx.userId))).limit(1);
+  if (own) throw new RequestRefused(409, "SELF_REVIEW", "You ran the reconciliation that produced this match. Another person reviews it.");
   await tx.insert(t.matchReviews).values({ orgId: ctx.orgId, orderId, reviewerUserId: ctx.userId, verdict: v.verdict, note: v.note ?? null })
     .onConflictDoUpdate({ target: [t.matchReviews.orgId, t.matchReviews.orderId, t.matchReviews.reviewerUserId], set: { verdict: v.verdict, note: v.note ?? null, reviewedAt: stampNow() } });
   await serverAudit(tx, ctx, "merchant_match_reviewed", "payment", orderId, `Match marked ${v.verdict}`, v);

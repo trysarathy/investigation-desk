@@ -72,7 +72,7 @@ async function responsesOf(c: { fin: TenantContext; ops: TenantContext }, entity
       context: await paymentContext(c.ops, orderId), bridge: batches[0] ? await batchBridge(c.ops, batches.find((b) => b.entityId === entityId)!.batchId) : null,
       daily: await dailyReport(c.ops, entityId, day), monthEnd: await monthEnd(c.ops, entityId, month), monthEndView: await monthEndView(c.ops, entityId, month, null),
       exDetail: ex.exceptions[0] ? await exceptionDetail(c.ops, ex.exceptions[0].id) : null, metrics: await pilotMetrics(c.ops),
-      review: await recordMatchReview(c.ops, orderId, { verdict: "correct" }, liveKey()), minutes: await logMinutes(c.ops, { day: "2026-11-20", minutes: 5 }, liveKey()),
+      review: await recordMatchReview(c.fin, orderId, { verdict: "correct" }, liveKey()), // E1: not the member who ran it minutes: await logMinutes(c.ops, { day: "2026-11-20", minutes: 5 }, liveKey()),
       run: (await runReconciliation(c.ops, entityId, liveKey(), { chain: sgChain() })).body,
     },
   };
