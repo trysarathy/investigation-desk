@@ -56,6 +56,9 @@ export const RULES = {
   // v1/ledger-grade part 3: single-use evidence (src/lib/clearline/merchant/evidence-use.ts, drizzle/0091)
   "M5.evidence.single_use": { step: 5, text: "Evidence is used once (UTXO-style): a chain transfer, a bank line or a settlement line settles exactly one payment (a bank line: one batch), or is split across named payments in parts that sum exactly to it. Evidence another payment already holds, or that two payments claim at once, is refused: exception, never matched. Re-running on the same data is not a reuse." },
   "M5.batch.tied_verified": { step: 5, text: "An exact payment in a tied, verified batch is matched at step 5." },
+  // B2: split payments (src/lib/clearline/merchant/allocate.ts, drizzle/0103). Only allocations two people confirmed count.
+  "M4.allocation.confirmed": { step: 4, text: "A payment split across invoices: the confirmed parts that settle this invoice add up exactly to it, and every payment they come from is a final transfer Clearline read on chain. Applies only where steps 1-4 failed on the amount alone (nothing arrived at this order's address, or an over- or underpayment); it never overrides a chain, token, reference, provider or batch finding." },
+  "M4.allocation.not_applied": { step: 4, text: "A confirmed allocation names this invoice but cannot settle it: the parts do not add up to the invoice, a payment is not a final transfer Clearline read, or steps 1-4 stopped on something other than the amount. Held for review with the reason." },
 } as const satisfies Record<string, { step: Step; text: string }>;
 
 export type RuleId = keyof typeof RULES;

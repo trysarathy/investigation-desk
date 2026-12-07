@@ -180,3 +180,20 @@ report, never by sharing the bank line). Consumptions are recorded in `evidence_
   before writing and by the database at commit). A part is honoured only for its named consumer and only when it is
   exactly what that consumer uses; a part is never stretched.
 - The guard only makes a closing decision stricter. Thresholds and every other rule are unchanged.
+
+## Split payments (platform B2, `M4.allocation.*`)
+
+One payment can settle several invoices, and one invoice several payments, through **allocations** (`payment_allocations`, migration 0103). Payment Operations or Finance propose an allocation; a different person, an Approver, confirms it.
+
+- **Only confirmed allocations reach the engine.** Proposed or released ones change nothing.
+- **`M4.allocation.confirmed` (matched).** All of these must hold:
+  - the confirmed parts naming an invoice add up **exactly** to it;
+  - every payment they come from is a **final** transfer Clearline read on chain (`chain_client`), in a configured token on an enabled network;
+  - steps 1-4 failed on the **amount alone** (nothing arrived at this order's address, or an over- or underpayment).
+
+  It never overrides a chain, token, reference, provider or batch finding. The explanation lists each payment and its part.
+- **`M4.allocation.not_applied`.** A confirmed allocation that can't settle the invoice adds a failed step saying why. The decision stays what steps 1-4 found. Typed exceptions for remainders, over-allocation and allocations left open come in B4.
+- **Suggestions** (`suggestAllocations`, `src/lib/clearline/merchant/allocate.ts`) only propose a split:
+  - Order of preference: the invoice whose deposit address the payment reached, then the fewest open invoices in the same token and currency whose quoted amounts add up to the payment within the tolerance band, then the oldest invoices.
+  - When two splits fit equally well, nothing is suggested.
+  - At most 20 invoices are considered, and at most 4 in one split.

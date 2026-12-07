@@ -287,7 +287,12 @@ export interface ReconcileInput {
   addressFacts: readonly AddressFact[];
   /** rc7: chain reads that failed for this run (optional; absent = every read succeeded or recorded data is used). */
   chainUnavailable?: readonly ChainUnavailable[];
+  /** B2: allocations of a payment to invoices that two people confirmed (optional; absent = none, the engine behaves exactly as before). */
+  allocations?: readonly ConfirmedAllocation[];
 }
+
+/** B2: a confirmed part of a payment (network|txHash|logIndex) that settles an invoice. Proposed or released ones are never passed. */
+export interface ConfirmedAllocation { paymentKey: string; orderId: string; amountBaseUnits: bigint; amountMinor: bigint }
 
 // ---------- outputs ----------
 

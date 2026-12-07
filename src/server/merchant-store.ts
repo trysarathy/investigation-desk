@@ -162,6 +162,10 @@ export async function loadReconcileInput(tx: Tx, orgId: string, entityId: string
     .orderBy(asc(t.fiatRates.baseCurrency), asc(t.fiatRates.asOf), asc(t.fiatRates.sourceLabel));
   const fiatRates = fr.map((r) => ({ pair: `${r.baseCurrency}/${r.quoteCurrency}`, rate: normRate(r.rate), asOf: iso(r.asOf), source: r.sourceLabel }));
   // [expand phase] ordered by the plaintext column while it exists; the contract step orders after opening (ENCRYPTION_V1.md)
+  // B2 (0103): only allocations two people confirmed reach the engine
+  const al = await tx.select().from(t.paymentAllocations).where(and(eq(t.paymentAllocations.orgId, orgId), eq(t.paymentAllocations.entityId, entityId), eq(t.paymentAllocations.status, "confirmed")))
+    .orderBy(asc(t.paymentAllocations.paymentKey), asc(t.paymentAllocations.orderId));
+  const allocations = al.map((a) => ({ paymentKey: a.paymentKey, orderId: a.orderId, amountBaseUnits: BigInt(a.amountBaseUnits), amountMinor: BigInt(a.amountMinor) }));
   const af = await openRows(tx, orgId, "address_facts", await tx.select().from(t.addressFacts).where(eq(t.addressFacts.orgId, orgId)).orderBy(asc(t.addressFacts.network), asc(t.addressFacts.address), asc(t.addressFacts.fact)), cipher);
   return {
     label: TEST_MODE_LABEL, entity, policy, networks, tokens, invoices, quotes, paymentLinks, transfers, providerRecords, batches, batchLines,
@@ -170,6 +174,7 @@ export async function loadReconcileInput(tx: Tx, orgId: string, entityId: string
     ...(fiatRates.length ? { fiatRates } : {}),
     addressFacts: af.map((a) => ({ network: dbNetwork(a.network), address: a.address, fact: a.fact as ReconcileInput["addressFacts"][number]["fact"] })),
     ...(chainUnavailable.length ? { chainUnavailable } : {}),
+    ...(allocations.length ? { allocations } : {}),
   };
 }
 

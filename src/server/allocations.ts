@@ -7,6 +7,8 @@ import { IdempotencyKey, idempotent, serverAudit } from "./control";
 import { RequestRefused } from "./errors";
 import { AccessDenied, inEntityScope, requireEntity, type TenantContext, withTenant } from "./tenant";
 import { stampNow } from "./live-clock";
+import { loadReconcileInput } from "./merchant-store";
+import { paymentKeyOf, suggestAllocations, type OpenInvoice, type Suggestion } from "@/lib/clearline/merchant/allocate";
 
 /**
  * B1: split payments. An allocation says which part of a payment (a chain transfer Clearline read itself, never a
@@ -135,5 +137,35 @@ export async function allocationsOf(ctx: TenantContext, entityId: string) {
       return { orderId: o, amountMinor: amount, settledMinor: settled, remainingMinor: amount === null ? null : amount - settled };
     });
     return { allocations: rows, payments: [...payments.values()], invoices };
+  }, { read: true });
+}
+
+/**
+ * B2: a suggested split of one payment Clearline read on chain, across the entity's open invoices that are not matched
+ * yet (see allocate.ts). Read-only: it proposes nothing by itself; a person adopts it with proposeAllocations
+ * (source "suggestion") and another person confirms it.
+ */
+export async function suggestionFor(ctx: TenantContext, entityId: string, paymentKey: string): Promise<{ paymentKey: string; suggestion: Suggestion }> {
+  need(ctx, "allocation_prepare");
+  requireEntity(ctx, entityId);
+  return withTenant(tenant(ctx), async (tx) => {
+    const input = await loadReconcileInput(tx, ctx.orgId, entityId);
+    const t0 = input.transfers.find((x) => x.source === "chain_client" && paymentKeyOf(x) === paymentKey);
+    if (!t0) throw new AccessDenied(404, "Not found.");
+    const issued = new Map((await tx.select({ orderId: t.invoices.orderId, issuedAt: t.invoices.issuedAt }).from(t.invoices)
+      .where(and(eq(t.invoices.orgId, ctx.orgId), eq(t.invoices.entityId, entityId)))).map((r) => [r.orderId, r.issuedAt.toISOString()]));
+    const matched = new Set((await tx.select({ orderId: t.matchRecords.orderId }).from(t.matchRecords).innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
+      .where(and(eq(t.matchRecords.orgId, ctx.orgId), eq(t.invoices.entityId, entityId), eq(t.matchRecords.decision, "matched")))).map((r) => r.orderId));
+    const confirmed = (o: string) => (input.allocations ?? []).filter((a) => a.orderId === o).reduce((s, a) => s + a.amountMinor, 0n);
+    const dep = (addr: string) => addr.toLowerCase() === t0.to.toLowerCase();
+    const referencedOrderId = input.quotes.find((q) => dep(q.depositAddress))?.orderId ?? input.paymentLinks.find((l) => dep(l.depositAddress))?.orderId;
+    const open: OpenInvoice[] = input.invoices.filter((i) => i.status === "open" && !i.price && !matched.has(i.orderId)).flatMap((i) => {
+      const q = input.quotes.filter((x) => x.orderId === i.orderId && !x.unknown?.length).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+      const remainingMinor = i.amountMinor - confirmed(i.orderId);
+      // the quote's token amount, scaled to what is still owed (integer, rounded down)
+      return [{ orderId: i.orderId, currency: i.currency, issuedAt: issued.get(i.orderId) ?? "", remainingMinor,
+        quote: q && i.amountMinor > 0n ? { token: q.token, quotedBaseUnits: (q.quotedBaseUnits * remainingMinor) / i.amountMinor, rate: q.rate } : undefined }];
+    });
+    return { paymentKey, suggestion: suggestAllocations({ paymentKey, amountBaseUnits: t0.amountBaseUnits, token: { network: t0.network, contract: t0.tokenContract }, referencedOrderId }, open, input.policy, t0.decimals) };
   }, { read: true });
 }
