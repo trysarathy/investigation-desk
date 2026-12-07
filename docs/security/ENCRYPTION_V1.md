@@ -107,7 +107,7 @@ addresses and order references; the tables below hold secrets or one-time creden
 | `accounts` | password hash | scrypt hash | covered (a hash, not a secret) |
 | `auth_tokens`, `org_invitations` | e-mail verification / reset / invitation tokens | SHA-256 of the token only | covered (hash only) |
 | `passkeys` | WebAuthn public keys | plaintext | not a secret |
-| `ledger_connections` (wave 2, c3) | OAuth access and refresh tokens | sealed with `CLEARLINE_LEDGER_TOKEN_KEY` (`v1.` prefix enforced by a check) | covered (its own key, not the KMS envelope) |
+| `ledger_connections` (wave 2, c3; platform C2) | OAuth access and refresh tokens | sealed under the organisation's KMS data key (`ce1.`, table `ledger_tokens`) when a KMS is configured; older `v1.` tokens (`CLEARLINE_LEDGER_TOKEN_KEY`) open until their next refresh (migration 0105 allows both prefixes) | covered (KMS envelope) |
 | `provider_api_connections` (wave 2, c2) | names of environment variables only | no secret in the database | covered |
 | `sessions` | session token | **plaintext** (Better Auth's own column) | **GAP**: a database reader can replay a live session until it expires; needs a hashed-token adapter in Better Auth (not built) |
 | `verifications` | Better Auth verification values | **plaintext** | **GAP** (short-lived; the reset and e-mail flows use `auth_tokens` instead) |

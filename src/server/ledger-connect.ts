@@ -13,7 +13,9 @@ import {
 import { RateLimited, type LedgerRateLimiter } from "@/lib/accounting/connect/rate-limit";
 import { LEDGER_CONNECT_POLICY } from "@/lib/net/outbound-hosts";
 import { isLoopbackHost, loopbackFetch, safeFetch } from "@/lib/net/safe-fetch";
-import { open, pkceChallenge, randomToken, sameText, seal, SealBroken, stateHash, TokenKeyMissing, tokenKey } from "@/lib/accounting/connect/seal";
+import { pkceChallenge, randomToken, sameText, SealBroken, stateHash, TokenKeyMissing } from "@/lib/accounting/connect/seal";
+import { FieldCryptoError } from "./crypto/envelope";
+import { ledgerSealingConfigured, tokenCipher, type TokenCipher } from "./ledger-token-cipher";
 import { LedgerPullRefused } from "@/lib/accounting/ledger-pull";
 import { plainAmount } from "@/lib/clearline/exports/journal-drafts";
 import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant/journal";
@@ -34,7 +36,7 @@ import { isAppRole } from "./authz";
  *
  *  - Connect (Admin): OAuth 2.0 authorisation code flow, PKCE for Xero, a single-use state bound to the member who
  *    started it AND to their browser (a Lax cookie), a nonce checked against Xero's id_token. Tokens are sealed
- *    (AES-256-GCM, CLEARLINE_LEDGER_TOKEN_KEY) before they reach the database. Xero: the member chooses the
+ *    (AES-256-GCM) under the organisation's KMS data key (C2; ledger-token-cipher.ts) before they reach the database. Xero: the member chooses the
  *    organisation when the authorisation covers several.
  *  - Use: the access token is refreshed (under a row lock, so a rotating refresh token is never lost) before it has
  *    less than two minutes left. A refused refresh (invalid_grant), a passed refresh-token expiry, a 401, or Xero's 403
@@ -81,14 +83,15 @@ const Uuid = z.string().uuid();
 function config(provider: LedgerProvider, deps: LedgerDeps): ProviderConfig {
   try {
     const c = providerConfig(provider, deps.env);
-    tokenKey(deps.env);
+    if (!ledgerSealingConfigured(deps.env)) throw new TokenKeyMissing();
     return c;
   } catch (e) {
     if (e instanceof LedgerNotConfigured || e instanceof TokenKeyMissing) throw new RequestRefused(409, "LEDGER_NOT_CONFIGURED", e.message);
     throw e;
   }
 }
-const key = (deps: LedgerDeps) => tokenKey(deps.env);
+/** The organisation's token cipher (KMS data key; tokens sealed before C2 still open). */
+const cipherOf = (ctx: { userId: string; orgId: string }, deps: LedgerDeps) => tenantTx(ctx, (tx) => tokenCipher(tx, ctx.orgId, deps.env));
 
 export function ledgerRedirectUri(env: Record<string, string | undefined> = process.env): string {
   const origin = env.CLEARLINE_ORIGIN;
@@ -98,6 +101,7 @@ export function ledgerRedirectUri(env: Record<string, string | undefined> = proc
 
 /** Maps a ledger failure to a refusal the page can show, turning the connection to needs_reconnect when it must. */
 async function ledgerFailure(ctx: { userId: string; orgId: string }, connectionId: string | undefined, e: unknown): Promise<never> {
+  if (e instanceof FieldCryptoError) throw new RequestRefused(409, "LEDGER_KEYS", e.message);
   if (e instanceof RateLimited) throw new RequestRefused(429, "LEDGER_RATE_LIMITED", e.message);
   if (e instanceof LedgerWriteRefused) throw new RequestRefused(409, `LEDGER_${e.code}`, e.message);
   if (e instanceof LedgerPullRefused) throw new RequestRefused(502, `LEDGER_${e.code}`, e.message);
@@ -148,9 +152,10 @@ export async function startLedgerConnect(ctx: TenantContext, input: { provider: 
   await tenantTx(ctx, async (tx) => {
     const { dataMode } = await dataModeOf(tx, ctx.orgId);
     if (dataMode !== "live") throw new RequestRefused(409, "SAMPLE_ORGANISATION", "This organisation holds sample data; connect a ledger to your live organisation.");
+    const tc = await tokenCipher(tx, ctx.orgId, deps.env);
     await tx.insert(t.ledgerOauthStates).values({
       orgId: ctx.orgId, id, stateHash: stateHash(state), browserHash: sha256(browser), provider, redirectUri, nonce: nonce ?? null,
-      pkceVerifierSealed: verifier ? seal(verifier, { orgId: ctx.orgId, connectionId: id, field: "pkce_verifier" }, key(deps)) : null,
+      pkceVerifierSealed: verifier ? tc.seal(verifier, { orgId: ctx.orgId, connectionId: id, field: "pkce_verifier" }) : null,
       createdBy: ctx.userId, createdAt: new Date(now), expiresAt: new Date(now + STATE_TTL_MS),
     });
     await serverAudit(tx, ctx, "ledger_connect_started", "ledger_oauth_state", id, `Started connecting ${provider} (${c.env}).`, { provider, env: c.env });
@@ -159,9 +164,9 @@ export async function startLedgerConnect(ctx: TenantContext, input: { provider: 
 }
 
 interface PendingTokens { accessToken: string; refreshToken: string; accessExpiresAt: number; refreshExpiresAt: number | null }
-const sealTokens = (orgId: string, connectionId: string, tok: PendingTokens, k: Buffer) => ({
-  accessTokenSealed: seal(tok.accessToken, { orgId, connectionId, field: "access_token" }, k),
-  refreshTokenSealed: seal(tok.refreshToken, { orgId, connectionId, field: "refresh_token" }, k),
+const sealTokens = (orgId: string, connectionId: string, tok: PendingTokens, tc: TokenCipher) => ({
+  accessTokenSealed: tc.seal(tok.accessToken, { orgId, connectionId, field: "access_token" }),
+  refreshTokenSealed: tc.seal(tok.refreshToken, { orgId, connectionId, field: "refresh_token" }),
   accessExpiresAt: new Date(tok.accessExpiresAt), refreshExpiresAt: tok.refreshExpiresAt ? new Date(tok.refreshExpiresAt) : null,
 });
 /**
@@ -219,7 +224,7 @@ export async function completeLedgerConnect(input: z.input<typeof CallbackInput>
     throw new RequestRefused(409, "LEDGER_DECLINED", "The ledger did not authorise the connection. Nothing was connected.");
   }
   try {
-    const verifier = row.pkceVerifierSealed ? open(row.pkceVerifierSealed, { orgId: ctx.orgId, connectionId: row.id, field: "pkce_verifier" }, key(deps)) : undefined;
+    const verifier = row.pkceVerifierSealed ? (await cipherOf(ctx, deps)).open(row.pkceVerifierSealed, { orgId: ctx.orgId, connectionId: row.id, field: "pkce_verifier" }) : undefined;
     const tok = await exchangeCode(c, { code: v.code, redirectUri: row.redirectUri, codeVerifier: verifier }, fetchOf(deps));
     if (row.nonce && tok.idToken && idTokenNonce(tok.idToken) !== row.nonce) {
       await tenantTx(ctx, (tx) => serverAudit(tx, ctx, "ledger_connect_refused", "ledger_oauth_state", row.id, `The ${provider} sign-in answer did not carry the expected nonce.`, { provider, reason: "nonce" }));
@@ -237,7 +242,7 @@ export async function completeLedgerConnect(input: z.input<typeof CallbackInput>
 }
 
 async function saveConnection(ctx: TenantContext, c: ProviderConfig, tok: PendingTokens, tenants: LedgerTenant[], deps: LedgerDeps) {
-  const k = key(deps), now = nowOf(deps);
+  const tc = await cipherOf(ctx, deps), now = nowOf(deps);
   // An existing live connection keeps its ledger organisation: reconnecting must authorise that same organisation.
   const existing = await tenantRead(ctx, async (tx) => (await tx.select().from(t.ledgerConnections)
     .where(and(eq(t.ledgerConnections.orgId, ctx.orgId), eq(t.ledgerConnections.provider, c.provider), ne(t.ledgerConnections.status, "disconnected"))))[0]);
@@ -252,8 +257,8 @@ async function saveConnection(ctx: TenantContext, c: ProviderConfig, tok: Pendin
     const o = await orgCheck(c, chosen.tenantId, tok.accessToken, deps);
     if (o.ok) { status = "active"; baseCurrency = o.baseCurrency; } else { status = "needs_reconnect"; reason = o.reason; }
   } else status = "choose_tenant";
-  const sealed = status === "active" ? sealTokens(ctx.orgId, id, tok, k) : { accessTokenSealed: null, refreshTokenSealed: null, accessExpiresAt: null, refreshExpiresAt: null };
-  const pending = status === "choose_tenant" ? seal(JSON.stringify(tok), { orgId: ctx.orgId, connectionId: id, field: "pending_tokens" }, k) : null;
+  const sealed = status === "active" ? sealTokens(ctx.orgId, id, tok, tc) : { accessTokenSealed: null, refreshTokenSealed: null, accessExpiresAt: null, refreshExpiresAt: null };
+  const pending = status === "choose_tenant" ? tc.seal(JSON.stringify(tok), { orgId: ctx.orgId, connectionId: id, field: "pending_tokens" }) : null;
   const choices = status === "choose_tenant" ? tenants.map((x) => ({ tenantId: x.tenantId, tenantName: x.tenantName, connectionId: x.connectionId ?? null })) : null;
   const tenantName = chosen?.tenantName || existing?.tenantName || null;
   const values = {
@@ -283,7 +288,8 @@ export async function chooseLedgerTenant(ctx: TenantContext, input: z.input<type
   if (!choice) throw new RequestRefused(422, "LEDGER_TENANT_UNKNOWN", "That organisation was not authorised in this connection.");
   const c = config(ProviderInput.parse(row.provider), deps);
   try {
-    let tok = JSON.parse(open(row.pendingTokensSealed, { orgId: ctx.orgId, connectionId: row.id, field: "pending_tokens" }, key(deps))) as PendingTokens;
+    const tc = await cipherOf(ctx, deps);
+    let tok = JSON.parse(tc.open(row.pendingTokensSealed, { orgId: ctx.orgId, connectionId: row.id, field: "pending_tokens" })) as PendingTokens;
     if (tok.accessExpiresAt - nowOf(deps) < REFRESH_MARGIN_MS) tok = pendingOf(await refreshTokens(c, tok.refreshToken, fetchOf(deps)), nowOf(deps), c.provider);
     const o = await orgCheck(c, choice.tenantId, tok.accessToken, deps);
     await tenantTx(ctx, async (tx) => {
@@ -294,7 +300,7 @@ export async function chooseLedgerTenant(ctx: TenantContext, input: z.input<type
       }
       await tx.update(t.ledgerConnections).set({
         status: "active", tenantId: choice.tenantId, tenantName: choice.tenantName, xeroConnectionId: choice.connectionId, baseCurrency: o.baseCurrency,
-        ...sealTokens(ctx.orgId, row.id, tok, key(deps)), pendingTokensSealed: null, tenantChoices: null, connectedAt: new Date(nowOf(deps)), reconnectReason: null,
+        ...sealTokens(ctx.orgId, row.id, tok, tc), pendingTokensSealed: null, tenantChoices: null, connectedAt: new Date(nowOf(deps)), reconnectReason: null,
       }).where(and(eq(t.ledgerConnections.orgId, ctx.orgId), eq(t.ledgerConnections.id, row.id)));
       await serverAudit(tx, ctx, "ledger_connected", "ledger_connection", row.id, `Connected ${row.provider} (${row.ledgerEnv}) after choosing the organisation.`, { provider: row.provider, env: row.ledgerEnv });
     });
@@ -314,8 +320,9 @@ export async function disconnectLedger(ctx: TenantContext, input: z.input<typeof
   if (row.accessTokenSealed && row.refreshTokenSealed) {
     try {
       const c = providerConfig(ProviderInput.parse(row.provider), deps.env);
-      revoked = await revoke(c, { accessToken: open(row.accessTokenSealed, { orgId: ctx.orgId, connectionId: row.id, field: "access_token" }, key(deps)),
-        refreshToken: open(row.refreshTokenSealed, { orgId: ctx.orgId, connectionId: row.id, field: "refresh_token" }, key(deps)), xeroConnectionId: row.xeroConnectionId ?? undefined }, fetchOf(deps));
+      const tc = await cipherOf(ctx, deps);
+      revoked = await revoke(c, { accessToken: tc.open(row.accessTokenSealed, { orgId: ctx.orgId, connectionId: row.id, field: "access_token" }),
+        refreshToken: tc.open(row.refreshTokenSealed, { orgId: ctx.orgId, connectionId: row.id, field: "refresh_token" }), xeroConnectionId: row.xeroConnectionId ?? undefined }, fetchOf(deps));
     } catch { revoked = false; }
   }
   await tenantTx(ctx, async (tx) => {
@@ -362,21 +369,21 @@ export async function ledgerSession(ctx: { userId: string; orgId: string }, conn
   }
   try {
     if (row.accessExpiresAt!.getTime() - now < REFRESH_MARGIN_MS) row = await refreshUnderLock(ctx, row.id, c, deps);
-    const access = open(row.accessTokenSealed!, { orgId: ctx.orgId, connectionId: row.id, field: "access_token" }, key(deps));
+    const access = (await cipherOf(ctx, deps)).open(row.accessTokenSealed!, { orgId: ctx.orgId, connectionId: row.id, field: "access_token" });
     return { config: c, tenantId: row.tenantId!, accessToken: async () => access, fetchFn: fetchOf(deps), limiter: deps.limiter, row };
   } catch (e) { return ledgerFailure(ctx, row.id, e); }
 }
 
 /** One refresh at a time per connection (the row lock): the ledger rotates the refresh token on every use. */
 async function refreshUnderLock(ctx: { userId: string; orgId: string }, connectionId: string, c: ProviderConfig, deps: LedgerDeps) {
-  const k = key(deps);
   return tenantTx(ctx, async (tx) => {
+    const tc = await tokenCipher(tx, ctx.orgId, deps.env);
     const [row] = await tx.select().from(t.ledgerConnections).where(and(eq(t.ledgerConnections.orgId, ctx.orgId), eq(t.ledgerConnections.id, connectionId))).for("update");
     if (!row || row.status !== "active") throw new LedgerCallFailed("reconnect", 0, "Connect the ledger again.");
     if (row.accessExpiresAt!.getTime() - nowOf(deps) >= REFRESH_MARGIN_MS) return row; // another request refreshed it meanwhile
-    const refresh = open(row.refreshTokenSealed!, { orgId: ctx.orgId, connectionId: row.id, field: "refresh_token" }, k);
+    const refresh = tc.open(row.refreshTokenSealed!, { orgId: ctx.orgId, connectionId: row.id, field: "refresh_token" });
     const tok = pendingOf(await refreshTokens(c, refresh, fetchOf(deps)), nowOf(deps), c.provider);
-    const [next] = await tx.update(t.ledgerConnections).set({ ...sealTokens(ctx.orgId, row.id, tok, k), refreshExpiresAt: tok.refreshExpiresAt ? new Date(tok.refreshExpiresAt) : row.refreshExpiresAt, lastRefreshedAt: new Date(nowOf(deps)) })
+    const [next] = await tx.update(t.ledgerConnections).set({ ...sealTokens(ctx.orgId, row.id, tok, tc), refreshExpiresAt: tok.refreshExpiresAt ? new Date(tok.refreshExpiresAt) : row.refreshExpiresAt, lastRefreshedAt: new Date(nowOf(deps)) })
       .where(and(eq(t.ledgerConnections.orgId, ctx.orgId), eq(t.ledgerConnections.id, row.id))).returning();
     await serverAudit(tx, ctx as TenantContext, "ledger_token_refreshed", "ledger_connection", row.id, `Refreshed the ${row.provider} access token.`, { provider: row.provider });
     return next;
