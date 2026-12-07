@@ -16,11 +16,27 @@ Test mode · illustrative data.
 
 | Step | Rules | What it decides | Example |
 |---|---|---|---|
-| 1 Identity | `M1.chain.unavailable` (rc7), `M1.identity.unknown_token`, `M1.identity.lookalike_token`, `M1.identity.network_disabled`, `M1.finality.pending` | A token is identified by **(network, contract)**, never by symbol. A transfer is ignored until it is final on its network (TRON 19, Ethereum 12 [ASSUMPTION]). A disabled network, an unknown contract or a look-alike becomes an exception. If chain data cannot be read, the order is an exception and nothing is assumed (rc7). | Any "USDT" on another contract becomes an exception |
-| 2 Reference first | `M2.reference.unattributed`, `M2.reference.no_chain_transfer`, `M2.reference.provider_ref_mismatch` | A transfer links to its order **only** through the order's quote ID, payment link or deposit address. **The sender never decides, and neither does the amount.** | Case 1: the two SGD 1,350.00 orders never cross-match, in any arrival order |
+| 1 Identity | `M1.chain.unavailable` (rc7), `M1.identity.unknown_token`, `M1.identity.lookalike_token`, `M1.identity.network_disabled`, `M1.identity.wrong_network` (A3), `M1.identity.address_poisoning` (A3), `M1.finality.pending` | A token is identified by **(network, contract)**, never by symbol. A transfer is ignored until it is final on its network (TRON 19, Ethereum 12 [ASSUMPTION]). A disabled network, an unknown contract or a look-alike becomes an exception. If chain data cannot be read, the order is an exception and nothing is assumed (rc7). | Any "USDT" on another contract becomes an exception |
+| 2 Reference first | `M2.reference.unattributed`, `M2.reference.no_chain_transfer`, `M2.reference.provider_ref_mismatch`, `M2.reference.wrong_network` (A3), `M2.reference.address_poisoning` (A3) | A transfer links to its order **only** through the order's quote ID, payment link or deposit address. **The sender never decides, and neither does the amount.** | Case 1: the two SGD 1,350.00 orders never cross-match, in any arrival order |
 | 3 Checks | `M3.currency.*`, `M3.direction.outbound`, `M3.window.before_quote`, `M3.window.after_expiry_no_requote`, `M3.quote.invoice_mismatch`, `M3.provider.no_record`, `M3.provider.received_mismatch`, `M3.batch.unknown_batch`, `M3.batch.held_by_provider`, `M3.quote.terms_unknown` (rc7), `M3.provider.transfer_ambiguous` (rc7) | Currency, direction, time window, the provider record and the settlement batch. Missing quote terms or an ambiguous claimed transfer stop the order (rc7). | Case 2: BK-24871 is shown as completed but is in no settlement, so it becomes an exception owned by Treasury |
 | 4 Explained tolerance | `M4.tolerance.sender_side_fee`, `underpayment`, `overpayment`, `requote_after_expiry`, `rate_difference`, `unexplained`, `within_band`, `explained_outside_band`, `underpayment_beyond_band`, `overpayment_beyond_band`, `writeoff_threshold`; `M4.partial.balance_link_open`; `M4.provider.credit_mismatch`; `M4.match.no_difference`; `M4.exact.no_quote_terms` (rc8); `M4.exact.token_priced`, `M4.token_priced.*` (v1 draft) | Typed items first, then comparison with the band (below) | See the cases below |
 | 5 Grouping and bridge | `M5.batch.tied_verified`, `M5.batch.tied_evidence_separate`, `M5.grouping.matched_settlement_unlinked` (v1 Phase 0.5), `M5.batch.not_tied`, `M5.batch.currency_mismatch` (v1 decision 9: a batch is tied in its own currency, e.g. a USD account's under an SGD entity; a payment or bank line in another currency is an exception, never converted), `M5.bank.imported_not_verified`, `M5.grouping.proposed_needs_confirmation`, `M5.bridge.timing_prior_batch`, `M5.bridge.timing_next_batch`, `M5.bridge.held_by_provider`, `M5.evidence.single_use` (v1/ledger-grade: evidence is used once, see below) | Payments are grouped by batch ID (from per-line settlement rows, or v1 per-payment settlement files, by payment ID). A batch ties only if gross − fees − refunds = net = the bank line, to the cent. Without a batch ID, a grouping is **proposed** and never closed automatically. Step 5 only confirms or tightens a decision. | Case 2: gross 41,862.30 → net 40,228.68 |
+
+## Wrong network and address poisoning (A3)
+
+- **Wrong network.** One EVM address is valid on Ethereum, Polygon, Base and Arbitrum. A transfer that reaches an
+  order's deposit address on another EVM network than the one it was issued for is the order's, but it is never
+  credited (`M1.identity.wrong_network`, owner Treasury): the provider holds nothing there. A provider record that
+  names a transaction on another network than its quote or link, when nothing arrived, is `M2.reference.wrong_network`.
+- **Address poisoning.** Addresses are always compared whole. An address that shares the first and last 4 characters
+  with a deposit address [ASSUMPTION: 4, what wallets show] is only used to *flag* a problem:
+  - a transfer to such a look-alike is `M1.identity.address_poisoning`; when the provider names that transaction for
+    an order, the order is `M2.reference.address_poisoning` (owner Treasury), not "nothing arrived";
+  - a zero-value transfer to a deposit address, or dust (at most the sender-fee bound, 2 USDT by default) from a
+    look-alike of a real sender, is flagged and detached: it never changes the order's result.
+- Live reads keep a claimed transaction's transfer to a look-alike, or to the same address on another EVM network, as
+  a fact, so the engine can say so. Clearline does not list other EVM networks for every deposit address (that would
+  multiply chain calls); it sees a wrong-network payment when the provider names the transaction.
 
 ## Difference types
 
