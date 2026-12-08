@@ -152,6 +152,9 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
     values (${A}, ${jp}, ${ent}, 'provider_confirmation', 'SGD', '[]'::jsonb, ${JSON.stringify({ entryDate: "2026-11-05", memo: `${MARKER} journal` })}::jsonb)`);
   await raw(db, "ledger_journal_drafts", sql`insert into ledger_journal_drafts (org_id, connection_id, ledger_tenant_id, entity_id, proposal_id, idempotency_key, request_sha256, posting_rules_version, status, failure, created_by)
     values (${A}, ${lconn}, 'tenant-1', ${ent}, ${jp}, ${`cl-jd-${hex().slice(0, 40)}`}, ${hex()}, 'PR-000000000000', 'failed', 'rate limited', ${fin})`);
+  // feat/xero-part2 (drizzle/0107): a refused posting to Xero in the posting log
+  await raw(db, "ledger_postings", sql`insert into ledger_postings (org_id, connection_id, ledger_tenant_id, entity_id, proposal_id, idempotency_key, status, error_code, error, created_by)
+    values (${A}, ${lconn}, 'tenant-1', ${ent}, ${jp}, ${`cl-xp-${hex().slice(0, 40)}`}, 'refused', 'NOT_APPROVED', ${`${MARKER} not approved`}, ${fin})`);
   await raw(db, "posting_rules_signatures", sql`insert into posting_rules_signatures (org_id, version, version_sha256, catalogue, signed_by_user_id, signed_by_name, mfa_verified_at)
     values (${A}, 'PR-000000000000', ${"0".repeat(64)}, '{}'::jsonb, ${admin}, ${aNames[5]}, now())`);
   await raw(db, "auditor_grants", sql`insert into auditor_grants (org_id, user_id, period_start, period_end, expires_at, granted_by) values (${A}, ${viewer}, '2026-11-01', '2026-11-30', now() + interval '30 days', ${`${MARKER} operator`})`);

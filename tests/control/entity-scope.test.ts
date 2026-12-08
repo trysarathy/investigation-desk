@@ -206,7 +206,8 @@ describe("the server check holds on its own", () => {
     // v1/ledger-grade part 3 (drizzle/0091): +1, evidence_consumptions
     // feat/split-payments (drizzle/0103): +1, payment_allocations
     // feat/chain-live (drizzle/0104): +1, chain_check_jobs
-    expect(pols.length).toBe(45);
+    // feat/xero-part2 (drizzle/0107): +1, ledger_postings
+    expect(pols.length).toBe(46);
     try {
       for (const p of pols) await ownerDb().execute(sql.raw(`drop policy entity_scope on ${p.tablename}`));
       const f = await ctx("finance-one@straits-demo.example");
@@ -228,7 +229,7 @@ describe("the server check holds on its own", () => {
     } finally {
       for (const p of pols) await ownerDb().execute(sql.raw(`create policy entity_scope on ${p.tablename} as restrictive for all to clearline_app using (${p.qual}) with check (${p.with_check})`));
     }
-    expect((await rows(sql`select count(*)::int as n from pg_policies where policyname = 'entity_scope' and permissive = 'RESTRICTIVE'`))[0].n).toBe(45);
+    expect((await rows(sql`select count(*)::int as n from pg_policies where policyname = 'entity_scope' and permissive = 'RESTRICTIVE'`))[0].n).toBe(46);
   });
 });
 

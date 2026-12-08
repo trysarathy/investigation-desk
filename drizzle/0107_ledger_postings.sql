@@ -94,6 +94,12 @@ BEGIN
   RETURN NEW;
 END $$;
 --> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION keep_ledger_posting() FROM PUBLIC;
+--> statement-breakpoint
 CREATE TRIGGER ledger_postings_keep BEFORE UPDATE ON ledger_postings FOR EACH ROW EXECUTE FUNCTION keep_ledger_posting();
 --> statement-breakpoint
 CREATE TRIGGER ledger_postings_no_delete BEFORE DELETE ON ledger_postings FOR EACH ROW EXECUTE FUNCTION refuse_change();
+--> statement-breakpoint
+-- the self-serve write guard every organisation table carries (drizzle/0102): a suspended or deleted self-serve
+-- workspace posts nothing
+CREATE TRIGGER ledger_postings_self_serve_writable BEFORE INSERT OR UPDATE OR DELETE ON ledger_postings FOR EACH STATEMENT EXECUTE FUNCTION self_serve_writable();

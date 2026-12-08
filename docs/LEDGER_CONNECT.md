@@ -1,6 +1,6 @@
 # Ledger connections (Xero, QuickBooks Online) — v1 phase 2.3
 
-Status: built and tested against **local stand-in servers only** (fictional data). No real Xero or Intuit endpoint has been
+Status: built and tested against **local stand-in servers and a mocked Xero only** (fictional data). No real Xero or Intuit endpoint has been
 called. Nothing here has been run against a registered developer app [ASSUMPTION: request and response shapes follow
 the ledgers' public API documentation].
 
@@ -96,7 +96,16 @@ stablecoin experiment) and the rc7 read-only pull (`CLEARLINE_LEDGER_PULL`) are 
 Posting goes through one interface, `LedgerPoster` (`src/lib/accounting/post/poster.ts`): an approved entry with an
 idempotency key, a date already in the ledger organisation's timezone, and amounts as decimal strings
 (`docs/POSTING_RULES.md` §11).
-- **Xero:** not built. The poster refuses with `AWAITING_SIGN_OFF` until §11 is signed and C3 is built.
+- **Xero:** built (feat/xero-part2) under `docs/POSTING_RULES.md` §0, approved 2026-12-08; §0.9 has the rules.
+  `XeroPoster` sends a Payment (`PUT /Payments`) or a posted Manual Journal (`PUT /ManualJournals`, `Status: POSTED`)
+  with the `Idempotency-Key`. The service is `src/server/ledger-posting.ts` (`postJournalToXero`); the route is
+  `POST /api/control/merchant/ledger/post` with `{connectionId, proposalId}` (201 posted, 200 already posted, 409
+  refused or failed, with the posting-log row). Before sending it reads the organisation's base currency, timezone,
+  Demo Company flag and lock dates, and each invoice by number. The posting log (`ledger_postings`, migration 0107) and
+  the "Post to Xero" and account-mapping sections are on the Ledger page; the mapping screen lists the organisation's
+  active accounts (`GET /Accounts`). Tests: `tests/clearline/ledger/xero-plan.test.ts`,
+  `tests/clearline/ledger/poster.test.ts`, `tests/control/ledger-posting.test.ts` (mocked Xero).
+  A journal drafted to Xero cannot also be posted, and the other way round.
 - **QuickBooks Online:** an interface only. The poster refuses with `NOT_BUILT`, and nothing is posted. Use the
   accounting export file. Building it means a QuickBooks sandbox, its own posting rules and its own sign-off.
 
