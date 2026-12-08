@@ -5,8 +5,8 @@ import { and, eq, ne } from "drizzle-orm";
 import { NETWORKS, normAddress } from "@/lib/clearline/merchant/config";
 import type { NetworkId } from "@/lib/clearline/merchant/types";
 import {
-  NoChainClient, RecordingChainClient, liveChainClientFromEnv,
-  type ChainTransferFact, type Evidence, type NonMatchingTokenFact, type VerifyChainClient, finalityPolicyFor,
+  BudgetedChainClient, DEFAULT_CHAIN_BUDGET, LIVE_REQUEST_TIMEOUT_MS, NoChainClient, RecordingChainClient, liveChainClientFromEnv, type ChainBudget,
+  type ChainTransferFact, type CheckedTransfer, type Evidence, type NonMatchingTokenFact, type VerifyChainClient, finalityPolicyFor,
 } from "@/lib/clearline/merchant/chain";
 import type { Env } from "@/lib/clearline/merchant/chain/guard";
 import type { Tx } from "./db/client";
@@ -71,7 +71,8 @@ const hashKey = (network: string, h: string) => `${network}|${network === "tron"
  * flag drops that branch and its marker.
  */
 export function verifyClientFromEnv(env: Env = process.env, dataMode?: string): VerifyChainClient {
-  if (env.CLEARLINE_CHAIN_LIVE === "1") return liveChainClientFromEnv(env); // refused under tests / CI by its guard
+  // refused under tests / CI by its guard; each HTTP request and each provider call has a short deadline (budget.ts)
+  if (env.CLEARLINE_CHAIN_LIVE === "1") return liveChainClientFromEnv(env, { timeoutMs: LIVE_REQUEST_TIMEOUT_MS, callTimeoutMs: DEFAULT_CHAIN_BUDGET.callMs });
   if (env.CLEARLINE_CHAIN_RECORDING) {
     if (process.env.CLEARLINE_NEXT_BUILD === "1" ? process.env.CLEARLINE_TEST_BUILD === "1" : process.env.VITEST === "true") {
       let recording: unknown;
@@ -97,13 +98,21 @@ interface ChainRead { network: NetworkId; address?: string; txHash?: string; sta
 interface ReorgEvent { network: NetworkId; txHash: string; logIndex: number; toAddress: string; wasFinal: boolean; what: string; signature: string }
 type Fact = { kind: "transfer"; f: ChainTransferFact } | { kind: "lookalike"; f: NonMatchingTokenFact };
 
-export interface VerifyResult { entityId: string; mode: VerifyChainClient["mode"]; addresses: number; transactions: number; cached: number; facts: number; final: number; pending: number; unavailable: number; conflicting: number; reverted: number; reorgs: number }
+export interface VerifyResult {
+  entityId: string; mode: VerifyChainClient["mode"]; addresses: number; transactions: number; cached: number; facts: number; final: number; pending: number; unavailable: number; conflicting: number; reverted: number; reorgs: number;
+  /** feat/chain-live: why reads were unavailable (redacted reader reasons, at most 5), for the chain-check job's plain-English error. */
+  unavailableReasons?: string[];
+  /** feat/chain-live: the networks of the deposit addresses read and the transfers stored (no addresses), for the job's summary. */
+  checked?: { networks: string[]; transfers: CheckedTransfer[] };
+}
 
 const factKey = (f: Fact) => `${f.f.network}|${f.f.txHash}|${f.f.logIndex ?? 0}`;
 
-async function targetsOf(tx: Tx, orgId: string, entityId: string) {
-  const inv = await tx.select({ orderId: t.invoices.orderId, issuedAt: t.invoices.issuedAt }).from(t.invoices)
-    .where(and(eq(t.invoices.orgId, orgId), eq(t.invoices.entityId, entityId), ne(t.invoices.status, "void")));
+async function targetsOf(tx: Tx, orgId: string, entityId: string, orderIds?: readonly string[]) {
+  const inv = (await tx.select({ orderId: t.invoices.orderId, issuedAt: t.invoices.issuedAt }).from(t.invoices)
+    .where(and(eq(t.invoices.orgId, orgId), eq(t.invoices.entityId, entityId), ne(t.invoices.status, "void"))))
+    // feat/chain-live: a chain-check job reads one payment's targets only
+    .filter((i) => !orderIds || orderIds.includes(i.orderId));
   const issued = new Map(inv.map((i) => [i.orderId, i.issuedAt.getTime()]));
   const ids = [...issued.keys()];
   // v1 Phase 5.3: deposit addresses from their sealed copies
@@ -121,11 +130,21 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string) {
   };
   for (const q of quotes) add(q.network, q.depositAddress, q.createdAt, q.orderId);
   for (const l of links) add(l.network, l.depositAddress, l.createdAt, l.orderId);
-  const claims = await tx.selectDistinct({ network: t.chainTransfers.network, txHash: t.chainTransfers.txHash }).from(t.chainTransfers)
+  let claims = await tx.selectDistinct({ network: t.chainTransfers.network, txHash: t.chainTransfers.txHash }).from(t.chainTransfers)
     .where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.entityId, entityId), eq(t.chainTransfers.source, "provider_export")));
   // ledger-grade: the stored facts in full (addresses from their sealed copies), so a re-read can be compared with them
-  const stored = await openRows(tx, orgId, "chain_transfers", await tx.select().from(t.chainTransfers)
+  let stored = await openRows(tx, orgId, "chain_transfers", await tx.select().from(t.chainTransfers)
     .where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.entityId, entityId), eq(t.chainTransfers.source, "chain_client"))));
+  if (orderIds) {
+    // feat/chain-live: scoped to the payments' own deposit addresses: the transactions a provider file claims to them,
+    // and the facts stored for them
+    const mine = (network: string, to: string) => addresses.has(`${dbNetwork(network)}|${normAddress(dbNetwork(network), to)}`);
+    const claimed = await openRows(tx, orgId, "chain_transfers", await tx.select().from(t.chainTransfers)
+      .where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.entityId, entityId), eq(t.chainTransfers.source, "provider_export"))));
+    const keep = new Set(claimed.filter((c) => mine(c.network, c.toAddress)).map((c) => `${c.network}|${c.txHash}`));
+    claims = claims.filter((c) => keep.has(`${c.network}|${c.txHash}`));
+    stored = stored.filter((st) => mine(st.network, st.toAddress));
+  }
   return { addresses: [...addresses.values()].sort((a, b) => (`${a.network}|${a.address}` < `${b.network}|${b.address}` ? -1 : 1)), claims, stored, orderOf };
 }
 
@@ -133,16 +152,19 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string) {
  * Read the chain for one entity and store the facts and reads. Never matches anything itself: run reconciliation
  * afterwards (runReconciliation does both).
  */
-export async function verifyChainForEntity(ctx: TenantContext, entityId: string, client: VerifyChainClient = verifyClientFromEnv(), opts: { now?: Date; env?: Env } = {}): Promise<VerifyResult> {
+export async function verifyChainForEntity(ctx: TenantContext, entityId: string, chain: VerifyChainClient = verifyClientFromEnv(), opts: { now?: Date; env?: Env; budget?: ChainBudget;
+  /** feat/chain-live: read only these payments' deposit addresses and the transactions claimed to them (a chain-check job). */ orderIds?: readonly string[] } = {}): Promise<VerifyResult> {
   if (!can(ctx.role, "merchant_reconcile")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   requireEntity(ctx, entityId);
   const tenant = { userId: ctx.userId, orgId: ctx.orgId };
+  // every chain read of this run shares one time budget: what it cannot read in time is "unavailable", retried next run
+  const client = new BudgetedChainClient(chain, opts.budget ?? DEFAULT_CHAIN_BUDGET);
   const now = opts.now ?? new Date();
   const env = opts.env ?? process.env;
   const { addresses, claims, stored, orderOf } = await withTenant(tenant, async (tx) => {
     const [ent] = await tx.select({ id: t.merchantEntities.id }).from(t.merchantEntities).where(and(eq(t.merchantEntities.orgId, ctx.orgId), eq(t.merchantEntities.id, entityId)));
     if (!ent) throw new AccessDenied(404, "Not found.");
-    return targetsOf(tx, ctx.orgId, entityId);
+    return targetsOf(tx, ctx.orgId, entityId, opts.orderIds);
   }, { read: true });
   const issued = new Set(addresses.map((a) => `${a.network}|${normAddress(a.network, a.address)}`));
   const toIssued = (network: string, to: string | undefined) => to !== undefined && issued.has(`${network}|${normAddress(network, to)}`);
@@ -264,6 +286,7 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
     }
   }
   let reverted = 0;
+  const checked: CheckedTransfer[] = [];
   await withTenant(tenant, async (tx) => {
     const netRows = await tx.select().from(t.networkConfig);
     // ledger-grade: the policy's depth floor (network_config, raised by CLEARLINE_CHAIN_<NETWORK>_CONFIRMATIONS)
@@ -288,10 +311,12 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
           claimedSymbol: x.symbol, blockHash: x.blockHash ?? ev.blockHash ?? null, ...(x.priorHops?.length ? { priorHops: x.priorHops.map((h) => ({ ...h })) } : {}), ...evidence, ...sourcing,
         };
         counts[finalised ? "final" : "pending"]++;
+        checked.push({ network: x.network, tokenContract: x.tokenContract, amountBaseUnits: x.amountBaseUnits, confirmations: x.confirmations, finalised });
         if (!finalised && storedByKey.get(factKey(f))?.finalised) reverted++;
       } else {
         const x = f.f;
         if (!x.rawAmount || x.rawAmount <= 0n || !x.from || !x.to) continue;
+        checked.push({ network: x.network, tokenContract: x.contract, amountBaseUnits: x.rawAmount, confirmations: 0n, finalised: false });
         row = {
           orgId: ctx.orgId, network: x.network, txHash: x.txHash, logIndex: x.logIndex ?? 0, tokenContract: x.contract, fromAddress: x.from, toAddress: x.to,
           // [ASSUMPTION] a look-alike listing carries no decimals or block time: the claimed decimals (or 0) and the read time are recorded
@@ -340,7 +365,9 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
       `Chain verified (${client.mode}): ${addresses.length} address(es), ${readTx.size} transaction(s) read, ${cached} cached final; ${counts.facts} fact(s), ${counts.final} final, ${counts.pending} not final; ${unavailable} read(s) unavailable; ${conflicting} conflicting; ${reverted} final reverted`,
       { mode: client.mode, addresses: addresses.length, transactions: readTx.size, cached, ...counts, unavailable, conflicting, reverted });
   });
-  return { entityId, mode: client.mode, addresses: addresses.length, transactions: readTx.size, cached, ...counts, unavailable: reads.filter((r) => r.status === "unavailable").length, conflicting: reads.filter((r) => r.status === "conflicting").length, reverted, reorgs: reorgs.length };
+  return { entityId, mode: client.mode, addresses: addresses.length, transactions: readTx.size, cached, ...counts, unavailable: reads.filter((r) => r.status === "unavailable").length, conflicting: reads.filter((r) => r.status === "conflicting").length, reverted, reorgs: reorgs.length,
+    checked: { networks: [...new Set(addresses.map((a) => a.network))], transfers: checked },
+    unavailableReasons: [...new Set(reads.filter((r) => r.status === "unavailable").map((r) => r.reason ?? "unavailable"))].slice(0, 5) };
 }
 
 /** ledger-grade: a read's distinct source hosts (1 or 2; the second one's host), or nothing when it has no evidence. */
