@@ -28,7 +28,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <AuthFrame title="Clearline Control" eyebrow="Sign in" lede={m.google || m.emailCode ? "Sign in with the address your invitation was sent to, or with the account your administrator created for you." : "Sign in with the account your administrator created for you."}
       foot={<>
-        <p>Private staging. Every organisation, person and payment here is fictional.</p>
+        {/* A hosted pilot (CLEARLINE_PILOT_BANNER set) is not "fictional": its customers sign in with their own data. */}
+        {process.env.CLEARLINE_PILOT_BANNER?.trim() ? null : <p data-testid="staging-note">Private staging. Every organisation, person and payment here is fictional.</p>}
         {demoBuild() ? <p data-testid="data-label">{DEMO_DATA_LABEL}: sign in with one of the demo logins that <code>npm run demo</code> printed.</p> : null}
       </>}>
       {m.google || m.emailCode ? <PasswordlessSignIn google={m.google} emailCode={m.emailCode} googleError={googleError} /> : null}
