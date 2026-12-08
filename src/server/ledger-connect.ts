@@ -120,7 +120,7 @@ async function ledgerFailure(ctx: { userId: string; orgId: string }, connectionI
   throw e;
 }
 
-async function markReconnect(ctx: { userId: string; orgId: string }, connectionId: string, reason: string) {
+export async function markReconnect(ctx: { userId: string; orgId: string }, connectionId: string, reason: string) {
   await tenantTx(ctx, async (tx) => {
     const [row] = await tx.update(t.ledgerConnections).set({ status: "needs_reconnect", reconnectReason: reason.slice(0, 300), accessTokenSealed: null, refreshTokenSealed: null, pendingTokensSealed: null })
       .where(and(eq(t.ledgerConnections.orgId, ctx.orgId), eq(t.ledgerConnections.id, connectionId), ne(t.ledgerConnections.status, "disconnected"))).returning({ provider: t.ledgerConnections.provider });
@@ -519,6 +519,8 @@ export async function draftJournalToLedger(ctx: TenantContext, input: z.input<ty
     };
     const requestSha = sha256(JSON.stringify({ tenant: conn.tenantId, request }));
     const idem = `cl-jd-${sha256(`${ctx.orgId}|${conn.id}|${p.id}|${requestSha}`).slice(0, 40)}`;
+    const [posted] = await tx.select({ s: t.ledgerPostings.status }).from(t.ledgerPostings).where(and(eq(t.ledgerPostings.orgId, ctx.orgId), eq(t.ledgerPostings.ledgerTenantId, conn.tenantId!), eq(t.ledgerPostings.proposalId, p.id)));
+    if (posted && posted.s !== "refused" && posted.s !== "failed") return refuse("JOURNAL_POSTED", "This journal was posted to Xero by Clearline (see the posting log); it is not written again as a draft.");
     const [prior] = await tx.select().from(t.ledgerJournalDrafts).where(and(eq(t.ledgerJournalDrafts.orgId, ctx.orgId), eq(t.ledgerJournalDrafts.ledgerTenantId, conn.tenantId!), eq(t.ledgerJournalDrafts.proposalId, p.id))).for("update");
     if (prior && prior.connectionId !== conn.id) return refuse("JOURNAL_ALREADY_DRAFTED", "This journal was already written to this ledger organisation through an earlier connection.");
     if (prior) {

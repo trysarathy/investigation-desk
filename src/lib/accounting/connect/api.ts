@@ -51,13 +51,27 @@ async function call(s: LedgerSession, method: "GET" | "PUT", path: string, opts:
     (s.limiter ?? sharedLimiter).backOff(s.config.provider, s.tenantId, after);
     throw new LedgerCallFailed("rate_limited", 429, "The ledger is rate limiting Clearline; try again later.", after);
   }
-  if (!res.ok) throw new LedgerCallFailed("error", res.status, `The ledger answered ${res.status} to ${method} ${path.split("?")[0]}.`);
+  if (!res.ok) {
+    // A write Xero refused as invalid (400): pass on Xero's own validation messages (they name the field, e.g. an
+    // account code that cannot take payments), never the rest of the body.
+    const why = method === "PUT" && res.status === 400 ? await validationMessages(res) : "";
+    throw new LedgerCallFailed("error", res.status, `The ledger answered ${res.status} to ${method} ${path.split("?")[0]}${why ? `: ${why}` : "."}`);
+  }
   const j = await res.json();
   if (!j || typeof j !== "object") throw new LedgerCallFailed("error", res.status, "The ledger returned no JSON object.");
   return j as Record<string, unknown>;
 }
 
 /** timezone: the IANA name of the organisation's timezone (C2), null when unknown (QuickBooks does not say). */
+/** Xero's validation messages from a 400 answer (Elements[].ValidationErrors[].Message), joined; "" when none. */
+async function validationMessages(res: { json(): Promise<unknown> }): Promise<string> {
+  try {
+    const j = (await res.json()) as { Elements?: { ValidationErrors?: { Message?: unknown }[] }[]; Message?: unknown };
+    const msgs = (j.Elements ?? []).flatMap((e) => e.ValidationErrors ?? []).map((v) => (typeof v.Message === "string" ? v.Message : "")).filter(Boolean);
+    return [...new Set(msgs)].join(" ").replace(/[\r\n]+/g, " ").slice(0, 240);
+  } catch { return ""; }
+}
+
 export interface LedgerOrg { name: string; baseCurrency: string; isDemoCompany: boolean; timezone: string | null }
 
 export async function readOrganisation(s: LedgerSession): Promise<LedgerOrg> {
@@ -206,3 +220,78 @@ export async function writeDraftJournal(s: LedgerSession, j: DraftJournalRequest
 }
 
 export const draftsSupported = (p: LedgerProvider) => p === "xero";
+
+// ---------------------------------------------------------------------------------------------
+// Posting (feat/xero-part2, docs/POSTING_RULES.md §0, approved 2026-12-08): Payments and POSTED manual journals
+// ---------------------------------------------------------------------------------------------
+
+/** What posting checks against, read fresh from Xero before every posting (lock dates move). */
+export interface XeroPostingSettings { baseCurrency: string; timezone: string | null; isDemoCompany: boolean; periodLockDate: string | null; endOfYearLockDate: string | null }
+
+/**
+ * Xero's Organisation: base currency, timezone and the two lock dates [ASSUMPTION: field names PeriodLockDate and
+ * EndOfYearLockDate, dates as "/Date(ms)/" or ISO text, as for other Xero dates; checked in the Demo Company test].
+ */
+export async function readPostingSettings(s: LedgerSession): Promise<XeroPostingSettings> {
+  if (s.config.provider !== "xero") throw new LedgerWriteRefused("NO_DRAFTS", "Clearline posts to Xero only.");
+  const o = ((await call(s, "GET", "/Organisation")).Organisations as Record<string, unknown>[] | undefined)?.[0] ?? {};
+  const d = (v: unknown) => xeroDate(v) || null;
+  return { baseCurrency: String(o.BaseCurrency ?? ""), timezone: ianaOfXero(o.Timezone), isDemoCompany: o.IsDemoCompany === true, periodLockDate: d(o.PeriodLockDate), endOfYearLockDate: d(o.EndOfYearLockDate) };
+}
+
+export interface XeroInvoiceRef { invoiceId: string; invoiceNumber: string; type: string; status: string; currency: string; amountDue: string }
+
+/** The Xero sales invoices with these numbers (GET /Invoices?InvoiceNumbers=…), keyed by number. */
+export async function findInvoicesByNumber(s: LedgerSession, numbers: string[]): Promise<Map<string, XeroInvoiceRef>> {
+  const out = new Map<string, XeroInvoiceRef>();
+  if (!numbers.length) return out;
+  const list = ((await call(s, "GET", `/Invoices?InvoiceNumbers=${encodeURIComponent(numbers.join(","))}&summaryOnly=true`)).Invoices as Record<string, unknown>[] | undefined) ?? [];
+  for (const i of list) {
+    const n = String(i.InvoiceNumber ?? "");
+    if (!numbers.includes(n)) continue;
+    const ref = { invoiceId: String(i.InvoiceID ?? ""), invoiceNumber: n, type: String(i.Type ?? ""), status: String(i.Status ?? ""), currency: String(i.CurrencyCode ?? ""), amountDue: decimalText(i.AmountDue ?? "0") };
+    // two invoices with one number (a voided one and its replacement): the open one counts
+    if (!out.has(n) || ref.status === "AUTHORISED") out.set(n, ref);
+  }
+  return out;
+}
+
+/** An amount Xero's JSON number carries exactly, or a refusal: never rounded on the way. */
+function exactNumber(amount: string): number {
+  const dp = amount.split(".")[1]?.length ?? 0;
+  if (!/^-?\d+(\.\d+)?$/.test(amount) || Number(amount).toFixed(dp) !== amount) throw new LedgerWriteRefused("AMOUNT_PRECISION", "An amount is too large to send to the ledger exactly; nothing was written.");
+  return Number(amount);
+}
+
+export interface XeroPaymentRequest { invoiceId: string; accountCode: string; date: string; amount: string; reference: string }
+
+/** PUT /Payments: one payment applied to one invoice, from the (payments-enabled) clearing account. */
+export async function putPayment(s: LedgerSession, p: XeroPaymentRequest, idempotencyKey: string): Promise<string> {
+  const body = { Payments: [{ Invoice: { InvoiceID: p.invoiceId }, Account: { Code: p.accountCode }, Date: p.date, Amount: exactNumber(p.amount), Reference: p.reference.slice(0, 255) }] };
+  const r = await call(s, "PUT", "/Payments", { body, idempotencyKey });
+  const id = ((r.Payments as Record<string, unknown>[] | undefined) ?? [])[0]?.PaymentID;
+  if (typeof id !== "string" || !id) throw new LedgerCallFailed("error", 200, "Xero returned no payment id; check the invoice in Xero before retrying.");
+  return id;
+}
+
+/** PUT /ManualJournals with Status POSTED (debit positive, credit negative; they must sum to zero). */
+export async function putPostedManualJournal(s: LedgerSession, j: DraftJournalRequest, idempotencyKey: string): Promise<string> {
+  const lines = j.lines.map((l) => ({ LineAmount: exactNumber(l.amount), AccountCode: l.accountCode, Description: l.description.slice(0, 4000) }));
+  const body = { ManualJournals: [{ Narration: j.narration.slice(0, 4000), Date: j.date, Status: "POSTED", LineAmountTypes: "NoTax", ShowOnCashBasisReports: false, JournalLines: lines }] };
+  const r = await call(s, "PUT", "/ManualJournals", { body, idempotencyKey });
+  const m = ((r.ManualJournals as Record<string, unknown>[] | undefined) ?? [])[0] ?? {};
+  if (typeof m.ManualJournalID !== "string" || !m.ManualJournalID) throw new LedgerCallFailed("error", 200, "Xero returned no journal id; check the journal in Xero before retrying.");
+  return m.ManualJournalID;
+}
+
+export interface XeroAccount { code: string; name: string; type: string; enablePayments: boolean }
+
+/** The organisation's ACTIVE accounts that have a code (GET /Accounts), for the mapping screen. Read only. */
+export async function readXeroAccounts(s: LedgerSession): Promise<XeroAccount[]> {
+  if (s.config.provider !== "xero") return [];
+  const where = encodeURIComponent('Status=="ACTIVE"');
+  const list = ((await call(s, "GET", `/Accounts?where=${where}`)).Accounts as Record<string, unknown>[] | undefined) ?? [];
+  return list.filter((a) => typeof a.Code === "string" && /^[A-Za-z0-9._-]{1,30}$/.test(a.Code))
+    .map((a) => ({ code: String(a.Code), name: String(a.Name ?? "").slice(0, 150), type: String(a.Type ?? ""), enablePayments: a.EnablePaymentsToAccount === true || a.Type === "BANK" }))
+    .sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
+}

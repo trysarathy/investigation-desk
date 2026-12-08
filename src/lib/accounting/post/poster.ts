@@ -1,9 +1,11 @@
 // Platform plan C5: the one interface a ledger poster implements, so posting is not written for Xero alone.
 //
-// What a posting is comes from docs/POSTING_RULES.md §11 (DRAFT, pending sign-off): one Xero record per approved
-// entry, amounts as decimal strings (never floats), the date already in the ledger organisation's timezone, one
-// idempotency key. Nothing here posts. The Xero poster is C3 and is not built until §11.9 is signed; QuickBooks Online
-// is not built at all (docs/LEDGER_CONNECT.md). Both refuse, so a caller can never mistake "not built" for "posted".
+// What a posting is comes from docs/POSTING_RULES.md §0 (approved 2026-12-08): one Xero record per part of an approved
+// journal (a Payment, or the posted manual journal), amounts as decimal strings (never floats), the date already in
+// the ledger organisation's timezone, one idempotency key per record. The Xero poster sends one record; deciding what
+// to send, and whether it may be sent, is src/server/ledger-posting.ts. QuickBooks Online is not built at all
+// (docs/LEDGER_CONNECT.md) and refuses, so a caller can never mistake "not built" for "posted".
+import { putPayment, putPostedManualJournal, type LedgerSession } from "../connect/api";
 import type { LedgerProvider } from "../connect/providers";
 
 /** A decimal string with exactly the currency's decimals, e.g. "1348.65". */
@@ -11,10 +13,10 @@ export type DecimalString = string;
 
 export interface PostingLine { account: string; amount: DecimalString; description: string }
 export interface PostingRequest {
-  /** clearline:<org>:<proposal id>:<version> (§11.1 P1). */
+  /** One key per record: <posting key>-<part>. Xero's Idempotency-Key header. */
   idempotencyKey: string;
   kind: "payment" | "credit_note" | "manual_journal" | "bank_transaction";
-  /** YYYY-MM-DD in the ledger organisation's timezone (§11.1 P3). */
+  /** YYYY-MM-DD in the ledger organisation's timezone (§0.3). */
   date: string;
   currency: string;
   reference: string;
@@ -25,7 +27,7 @@ export interface PostingRequest {
 export interface PostingResult { status: "posted"; externalId: string; idempotencyKey: string }
 
 export class LedgerPostRefused extends Error {
-  constructor(readonly code: "NOT_BUILT" | "AWAITING_SIGN_OFF", message: string) { super(message); }
+  constructor(readonly code: "NOT_BUILT" | "NOT_CONNECTED", message: string) { super(message); }
 }
 
 export interface LedgerPoster {
@@ -44,15 +46,38 @@ export class QboPoster implements LedgerPoster {
   }
 }
 
-/** Xero until C3: posting waits for the posting rules (POSTING_RULES.md §11) to be signed. */
-export class XeroPosterAwaitingSignOff implements LedgerPoster {
+/**
+ * Xero: a payment is applied to `invoiceId` from the account in its one line; a manual journal is POSTED with its lines
+ * (account = the Xero account code, debit positive, credit negative). Other kinds are not used by the approved rules.
+ */
+export class XeroPoster implements LedgerPoster {
   readonly provider = "xero" as const;
-  readonly built = false;
-  async post(_request: PostingRequest): Promise<PostingResult> {
-    throw new LedgerPostRefused("AWAITING_SIGN_OFF", "Posting to Xero is not built until the posting rules (docs/POSTING_RULES.md §11) are signed. Nothing was posted.");
+  readonly built = true;
+  constructor(private readonly session: LedgerSession) {}
+  async post(r: PostingRequest): Promise<PostingResult> {
+    if (r.kind === "payment") {
+      if (!r.invoiceId || r.lines.length !== 1) throw new LedgerPostRefused("NOT_BUILT", "A Xero payment needs one invoice and one line.");
+      const id = await putPayment(this.session, { invoiceId: r.invoiceId, accountCode: r.lines[0].account, date: r.date, amount: r.lines[0].amount, reference: r.reference }, r.idempotencyKey);
+      return { status: "posted", externalId: id, idempotencyKey: r.idempotencyKey };
+    }
+    if (r.kind === "manual_journal") {
+      const id = await putPostedManualJournal(this.session, { narration: r.reference, date: r.date, currency: r.currency, lines: r.lines.map((l) => ({ accountCode: l.account, amount: l.amount, description: l.description })) }, r.idempotencyKey);
+      return { status: "posted", externalId: id, idempotencyKey: r.idempotencyKey };
+    }
+    throw new LedgerPostRefused("NOT_BUILT", `Clearline does not post Xero ${r.kind.replace("_", " ")}s; the approved rules use payments and manual journals only.`);
   }
 }
 
-export function posterFor(provider: LedgerProvider): LedgerPoster {
-  return provider === "qbo" ? new QboPoster() : new XeroPosterAwaitingSignOff();
+/** The poster for a provider. Xero needs a connected session; without one (or for QuickBooks) the poster refuses. */
+export function posterFor(provider: LedgerProvider, session?: LedgerSession): LedgerPoster {
+  if (provider === "xero" && session) return new XeroPoster(session);
+  return provider === "qbo" ? new QboPoster() : new XeroNotConnected();
+}
+
+class XeroNotConnected implements LedgerPoster {
+  readonly provider = "xero" as const;
+  readonly built = false;
+  async post(_request: PostingRequest): Promise<PostingResult> {
+    throw new LedgerPostRefused("NOT_CONNECTED", "Xero is not connected. Connect it on the Ledger page; nothing was posted.");
+  }
 }

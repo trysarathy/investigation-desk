@@ -9,12 +9,24 @@ import { Chip, Empty, one } from "@/components/merchant/ui";
 import { Mono } from "@/components/ui";
 import g from "@/components/merchant/screens-g2.module.css";
 import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
-import { AccountMapForm, ChooseTenantForm, ConnectButton, DisconnectButton, DraftJournalButton, ReadInvoicesForm } from "@/components/merchant/ledger-forms";
+import { AccountMapForm, ChooseTenantForm, ConnectButton, DisconnectButton, DraftJournalButton, PostToXeroButton, ReadInvoicesForm } from "@/components/merchant/ledger-forms";
+import { listLedgerPostings, xeroChartOfAccounts } from "@/server/ledger-posting";
 
 export const metadata: Metadata = { title: "Ledger" };
 export const dynamic = "force-dynamic";
 
 const NAME: Record<string, string> = { xero: "Xero", qbo: "QuickBooks Online" };
+// docs/POSTING_RULES.md §0.2 (approved 2026-12-08): the names the rules use, and what Xero needs of each account
+const LABEL: Record<string, string> = { provider_clearing: "Stablecoin Clearing", payment_shortfall_expense: "Underpayment write-off", payment_processing_fees: "Provider Fees", requote_rate_difference: "Re-quote / rate difference" };
+const HINT: Record<string, string> = {
+  provider_clearing: "Payments are applied from this account, so in Xero it must take payments: a bank account, or an account with \"Enable payments to this account\" ticked.",
+  accounts_receivable: "Not used when posting: Xero updates receivable itself when a payment is applied to the invoice. Used by the draft journal and the export file.",
+  unrealised_fx: "Period-end revaluation only. No FX journal is posted with a payment (Xero converts nothing: the currencies must match).",
+};
+const POST_STATUS: Record<string, { label: string; tone: "ok" | "amber" | "warn" | "plain" }> = {
+  posted: { label: "Posted", tone: "ok" }, sending: { label: "Sending", tone: "amber" }, refused: { label: "Not posted", tone: "warn" },
+  failed: { label: "Failed", tone: "warn" }, partly_posted: { label: "Partly posted", tone: "warn" },
+};
 const STATUS: Record<string, { label: string; tone: "ok" | "amber" | "warn" | "plain" }> = {
   active: { label: "Connected", tone: "ok" }, choose_tenant: { label: "Choose the organisation", tone: "amber" },
   needs_reconnect: { label: "Reconnect needed", tone: "warn" }, disconnected: { label: "Disconnected", tone: "plain" },
@@ -22,8 +34,9 @@ const STATUS: Record<string, { label: string; tone: "ok" | "amber" | "warn" | "p
 
 /**
  * v1 phase 2.3: the organisation's ledger connections. Connect (Admin), reconnect when access expired or was revoked,
- * choose the Xero organisation, read invoices into an upload for confirmation, map accounts, and write a journal
- * proposal as a DRAFT in the ledger once the posting rules are signed. Never shows a token.
+ * choose the Xero organisation, read invoices into an upload for confirmation, map accounts (to the Xero chart), post
+ * approved reconciliations to Xero with a posting log and Retry (feat/xero-part2), or write a journal proposal as a
+ * DRAFT. Nothing is sent until the posting rules are signed. Never shows a token.
  */
 export default async function LedgerPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, shell } = await merchantMember();
@@ -38,11 +51,14 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const xero = live.find((c) => c.provider === "xero" && c.status === "active");
   const proposals = pick && xero && mayPrepare ? (await monthEnd(ctx, pick.entity.id, pick.month)).journals.filter((j) => j.status === "proposed" || j.status === "approved") : [];
   const maps = Object.fromEntries(await Promise.all(live.filter((c) => c.status === "active").map(async (c) => [c.id, await ledgerAccountMap(ctx, c.id)] as const)));
-  const accounts = Object.entries(LEDGER_ACCOUNTS).map(([key, label]) => ({ key, label }));
+  const accounts = Object.entries(LEDGER_ACCOUNTS).map(([key, label]) => ({ key, label: LABEL[key] ?? label, hint: HINT[key] }));
+  const chart = xero && mayPrepare ? await xeroChartOfAccounts(ctx, xero.id) : null;
+  const postings = await listLedgerPostings(ctx);
+  const postingOf = (id: string) => (xero ? postings.find((x) => x.proposalId === id && x.connectionId === xero.id) : undefined);
   return (
     <>
       <h1 className={s.title}>Ledger</h1>
-      <p className={s.lede}>Connect your Xero or QuickBooks Online organisation to read sales invoices and payments, and to write journal proposals into the ledger as drafts. Clearline never posts, approves or pays anything in the ledger.</p>
+      <p className={s.lede}>Connect your Xero or QuickBooks Online organisation to read sales invoices and payments. Once the posting rules are signed, Finance can post approved reconciliations to Xero: payments against the matched invoices, and one manual journal for fees, write-offs, overpayments and rounding. Clearline never moves money.</p>
       {env ? <div className={s.warnBox} role="note" data-testid="ledger-env"><strong>{env === "standin" ? "Local stand-in ledgers (fictional data)." : "Sandbox only: a Xero Demo Company or a QuickBooks sandbox company."}</strong> No live ledger can be connected in this build.</div>
         : <div className={s.warnBox} role="note" data-testid="ledger-off"><strong>Ledger connections are off on this server.</strong> Use the accounting export file instead.</div>}
       {one(sp.failed) ? <p role="alert" className={`${s.result} ${s.resultError}`}>The ledger was not connected. Start again below.</p> : null}
@@ -59,13 +75,46 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
             {c.status === "needs_reconnect" && !mayConnect ? <p className={s.small}>An Admin reconnects the ledger.</p> : null}
             {c.status === "choose_tenant" && mayConnect ? <ChooseTenantForm connectionId={c.id} choices={c.tenantChoices} /> : null}
             {c.status === "active" && mayRead ? <ReadInvoicesForm connectionId={c.id} entities={shell.entities.map((e) => ({ id: e.id, name: e.name }))} /> : null}
-            {c.status === "active" && mayPrepare && c.draftsSupported ? <details><summary>Account codes for draft journals</summary><AccountMapForm connectionId={c.id} accounts={accounts} current={maps[c.id] ?? {}} /></details> : null}
+            {c.status === "active" && mayPrepare && c.draftsSupported ? <details open={!Object.keys(maps[c.id] ?? {}).length} data-testid="account-mapping"><summary>Account mapping: Clearline&apos;s accounts → this organisation&apos;s Xero accounts</summary>
+              {c.id === xero?.id && !chart ? <p className={s.small}>Xero&apos;s chart of accounts could not be read just now; type the account codes instead.</p> : null}
+              <AccountMapForm connectionId={c.id} accounts={accounts} current={maps[c.id] ?? {}} chart={c.id === xero?.id ? chart : null} /></details> : null}
             {c.status === "active" && !c.draftsSupported ? <p className={s.small}>QuickBooks Online has no draft journals, so Clearline writes no journals there; use the accounting export file.</p> : null}
             {mayConnect ? <DisconnectButton connectionId={c.id} provider={c.provider} /> : null}
           </article>
         ))}
         {mayConnect && env ? (["xero", "qbo"] as const).filter((p) => !live.some((c) => c.provider === p)).map((p) => <ConnectButton key={p} provider={p} />) : null}
         {!mayConnect ? <p className={s.small}>An Admin connects and disconnects ledgers.</p> : null}
+      </section>
+
+      <section className={s.section} aria-labelledby="post">
+        <h2 className={s.h2} id="post">Post to Xero</h2>
+        <p className={s.row}>{signed ? <Chip tone="ok" testId="post-rules-signed">Posting rules signed</Chip> : <Chip tone="warn" testId="post-rules-unsigned">Posting rules not signed</Chip>}
+          <span className={s.small}>{signed ? "Only approved reconciliations post. Before anything is sent, Clearline checks Xero's base currency, timezone and lock dates, and that each invoice is open there." : "Nothing is posted until an Admin signs the posting rules. Use the accounting export file meanwhile."}</span></p>
+        {pick && xero && mayPrepare ? <EntityMonthForm action="/control/merchant/ledger" entities={shell.entities} entity={pick.entity} month={pick.month} label="Choose entity and month" /> : null}
+        {xero && mayPrepare ? (proposals.length === 0 ? <Empty>No proposed journals for this entity and month.</Empty> : (
+          <ul className={g.downloadList} data-testid="post-list">{proposals.map((j) => {
+            const x = postingOf(j.id);
+            return <li key={j.id}><Mono>{j.id}</Mono> {x ? <Chip tone={POST_STATUS[x.status].tone}>{POST_STATUS[x.status].label}</Chip> : null}
+              {signed && !x ? <PostToXeroButton connectionId={xero.id} proposalId={j.id} /> : null}</li>;
+          })}</ul>)) : <p className={s.small}>{mayPrepare ? "Connect Xero to post." : "Finance posts to Xero."}</p>}
+      </section>
+
+      <section className={s.section} aria-labelledby="log">
+        <h2 className={s.h2} id="log">Posting log</h2>
+        {postings.length === 0 ? <Empty>Nothing has been posted to Xero yet.</Empty> : (
+          <div className={s.tableWrap}><table className={s.table} data-testid="posting-log">
+            <thead><tr><th scope="col">Journal</th><th scope="col">Status</th><th scope="col">In Xero</th><th scope="col">Why not posted</th><th scope="col">Tries</th><th scope="col">Last change</th><th scope="col"><span className="sr-only">Action</span></th></tr></thead>
+            <tbody>{postings.map((x) => (
+              <tr key={x.id}>
+                <td><Mono>{x.proposalId}</Mono></td>
+                <td><Chip tone={POST_STATUS[x.status].tone}>{POST_STATUS[x.status].label}</Chip></td>
+                <td>{x.parts.length ? <ul className={s.plainList}>{x.parts.map((p) => <li key={`${p.kind}-${p.ref}`}>{p.kind === "payment" ? `Payment of ${p.ref}` : "Manual journal"} {p.amount}: {p.externalId ? <Mono>{p.externalId}</Mono> : "not yet"}</li>)}</ul> : "Nothing"}</td>
+                <td>{x.error ?? ""}</td>
+                <td>{x.attempts}</td>
+                <td>{x.updatedAt.slice(0, 16).replace("T", " ")} UTC</td>
+                <td>{mayPrepare && x.status !== "posted" && x.status !== "sending" && live.some((c) => c.id === x.connectionId && c.status === "active") ? <PostToXeroButton connectionId={x.connectionId} proposalId={x.proposalId} retry /> : null}</td>
+              </tr>))}</tbody>
+          </table></div>)}
       </section>
 
       <section className={s.section} aria-labelledby="drafts">
@@ -77,7 +126,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
           <ul className={g.downloadList}>{proposals.map((j) => {
             const d = drafts.find((x) => x.proposalId === j.id && x.connectionId === xero.id);
             return <li key={j.id}><Mono>{j.id}</Mono> {d ? <Chip tone={d.status === "drafted" ? "ok" : d.status === "failed" ? "warn" : "amber"}>{d.status === "drafted" ? `Draft ${d.externalId}` : d.status}</Chip> : null}
-              {signed && d?.status !== "drafted" ? <DraftJournalButton connectionId={xero.id} proposalId={j.id} /> : null}</li>;
+              {signed && d?.status !== "drafted" && !postingOf(j.id) ? <DraftJournalButton connectionId={xero.id} proposalId={j.id} /> : null}</li>;
           })}</ul>)) : <p className={s.small}>{mayPrepare ? "Connect Xero to write drafts." : "Finance writes drafts."}</p>}
       </section>
     </>

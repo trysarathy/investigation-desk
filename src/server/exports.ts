@@ -52,8 +52,14 @@ async function monthJournals(tx: Tx, ctx: TenantContext, entityId: string, month
   type Ev = { entryDate?: string | null; memo?: string; orderIds?: string[]; requiresApprovalOf?: string | null };
   const month_ = js.filter((j) => { const d = (j.evidenceRefs as Ev).entryDate; return d === null || d === undefined || d.startsWith(month); });
   const approval = await reconciliationApprovals(tx, ctx, entityId, month_.map((j) => ({ ...(j.evidenceRefs as Ev), id: j.id, lines: j.lines as DraftJournal["lines"] })));
+  // feat/xero-part2: a journal Clearline posted to Xero (or holds any Xero record of) never goes into the file as well
+  const ids = month_.map((j) => j.id);
+  const posted = new Set(ids.length ? (await tx.select({ id: t.ledgerPostings.proposalId, s: t.ledgerPostings.status, parts: t.ledgerPostings.parts }).from(t.ledgerPostings)
+    .where(and(eq(t.ledgerPostings.orgId, ctx.orgId), inArray(t.ledgerPostings.proposalId, ids))))
+    .filter((r) => r.s === "posted" || r.s === "sending" || (r.parts ?? []).some((x) => x.externalId)).map((r) => r.id) : []);
   return month_.map((j) => {
     const ev = j.evidenceRefs as Ev;
+    if (posted.has(j.id)) return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"], approval: { approved: false, reason: "was posted to Xero by Clearline (see the posting log)" } };
     return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"], approval: approval({ ...ev, id: j.id, lines: j.lines as DraftJournal["lines"] }) };
   });
 }

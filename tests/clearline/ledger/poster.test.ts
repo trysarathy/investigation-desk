@@ -1,5 +1,6 @@
-/** Platform plan C5: one poster interface; QuickBooks refuses as "not built", Xero waits for the posting rules' sign-off. */
+/** Platform plan C5: one poster interface; QuickBooks refuses as "not built", Xero posts through a connected session. */
 import { describe, expect, it } from "vitest";
+import { LedgerRateLimiter } from "@/lib/accounting/connect/rate-limit";
 import { LedgerPostRefused, posterFor, type PostingRequest } from "@/lib/accounting/post/poster";
 
 const req: PostingRequest = {
@@ -15,9 +16,26 @@ describe("ledger posters", () => {
     await expect(p.post(req)).rejects.toBeInstanceOf(LedgerPostRefused);
   });
 
-  it("Xero refuses with AWAITING_SIGN_OFF until C3 is built after the sign-off", async () => {
+  it("Xero without a connected session refuses with NOT_CONNECTED and sends nothing", async () => {
     const p = posterFor("xero");
     expect([p.provider, p.built]).toEqual(["xero", false]);
-    await expect(p.post(req)).rejects.toMatchObject({ code: "AWAITING_SIGN_OFF" });
+    await expect(p.post(req)).rejects.toMatchObject({ code: "NOT_CONNECTED" });
+  });
+
+  it("Xero with a session sends one payment to the invoice, with the idempotency key, and returns Xero's id", async () => {
+    const sent: { url: string; init: { method: string; headers: Record<string, string>; body?: string } }[] = [];
+    const session = {
+      config: { provider: "xero" as const, env: "sandbox" as const, apiBase: "https://api.xero.com/api.xro/2.0" } as never, tenantId: "tenant-fictional",
+      accessToken: async () => "token-fictional", limiter: new LedgerRateLimiter(),
+      fetchFn: async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => { sent.push({ url, init }); return { ok: true, status: 200, json: async () => ({ Payments: [{ PaymentID: "pay-1" }] }), text: async () => "" }; },
+    };
+    const p = posterFor("xero", session);
+    expect(p.built).toBe(true);
+    expect(await p.post(req)).toEqual({ status: "posted", externalId: "pay-1", idempotencyKey: req.idempotencyKey });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].init.method).toBe("PUT");
+    expect(sent[0].url).toBe("https://api.xero.com/api.xro/2.0/Payments");
+    expect(sent[0].init.headers["Idempotency-Key"]).toBe(req.idempotencyKey);
+    expect(JSON.parse(sent[0].init.body!).Payments[0]).toMatchObject({ Invoice: { InvoiceID: "INV-FICTIONAL" }, Account: { Code: "090" }, Amount: 1348.65, Date: "2026-12-01" });
   });
 });
