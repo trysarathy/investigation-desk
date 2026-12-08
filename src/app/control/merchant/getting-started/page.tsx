@@ -14,7 +14,7 @@ const STATE_LABEL: Record<StepState, string> = { done: "Done", next: "Next", tod
 /** What each checklist step asks, with the screen that does it. */
 const HELP: Record<string, React.ReactNode> = {
   entity: <>In <Link href="/control/merchant/setup">Setup</Link>, add the legal entity whose payments you reconcile, with its base currency and time zone.</>,
-  team: <>Clearline keeps preparing and approving apart: an Admin manages people but cannot upload or approve. On the <Link href="/control/merchant/admin">Admin page</Link>, invite one person as Finance (uploads and prepares) and a different person as Approver. In a small team, one person can be Finance and a colleague the Approver.</>,
+  team: <>Clearline keeps preparing and approving apart: an Admin manages people but cannot upload or approve. On the <Link href="/control/merchant/admin">Admin page</Link>, invite one person as Finance (uploads and prepares) and a different person as Approver. This step is done when both have accepted their invitation.</>,
   mfa: <>On the <Link href="/control/security">Security page</Link>, add a passkey or an authenticator app. Admins and Approvers need it before they can work.</>,
   files: <>On <Link href="/control/merchant/uploads">Uploads</Link>, upload your orders or invoices first, then your provider&apos;s payment export. Check the mapping, validate, confirm, then bring each file into reconciliation.</>,
   run: <>On <Link href="/control/merchant/runs">Runs</Link>, press &ldquo;Run reconciliation&rdquo; for the entity. Each payment then shows what matched and why.</>,

@@ -9,9 +9,9 @@ import { type TenantContext, withTenant } from "./tenant";
  */
 export interface StartFacts {
   entities: number | null;
-  /** Active members who can prepare (Finance or Payment Operations), plus pending invitations to those roles. */
+  /** Members who have joined and can prepare (Finance or Payment Operations). */
   preparers: number | null;
-  /** Active Approvers, plus pending invitations to that role. */
+  /** Approvers who have joined. */
   approvers: number | null;
   /** Uploads brought into reconciliation, by kind. */
   orderFiles: number | null;
@@ -36,10 +36,10 @@ async function one(ctx: TenantContext, q: ReturnType<typeof sql>): Promise<numbe
 
 export async function gettingStartedFacts(ctx: TenantContext): Promise<StartFacts> {
   const org = ctx.orgId;
-  const members = (roles: string[]) => sql`select (
-      (select count(*) from organization_memberships m where m.org_id = ${org} and m.revoked_at is null and m.role in (${sql.join(roles.map((r) => sql`${r}`), sql`, `)}))
-    + (select count(*) from org_invitations i where i.org_id = ${org} and i.status = 'pending' and i.expires_at > now() and i.role in (${sql.join(roles.map((r) => sql`${r}`), sql`, `)}))
-    )::int as n`;
+  // Members who have joined (accepted). Pending invitations live in org_invitations, which only the provisioning
+  // login reads; the step is done once both people have accepted, which is what lets the work start.
+  const members = (roles: string[]) => sql`select count(*)::int as n from organization_memberships m
+    where m.org_id = ${org} and m.revoked_at is null and m.role in (${sql.join(roles.map((r) => sql`${r}`), sql`, `)})`;
   const files = (type: string) => sql`select count(*)::int as n from uploads where org_id = ${org} and file_type = ${type} and status = 'normalised' and deleted_at is null`;
   const [entities, preparers, approvers, orderFiles, providerFiles, runs, decisions] = await Promise.all([
     one(ctx, sql`select count(*)::int as n from merchant_entities where org_id = ${org}`),
