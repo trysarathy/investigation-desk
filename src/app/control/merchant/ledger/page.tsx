@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant";
 import { can } from "@/server/authz";
 import { monthEnd } from "@/server/merchant";
 import { merchantMember } from "@/server/merchant-page";
-import { ledgerAccountMap, listLedgerConnections, listLedgerDrafts, postingRulesSigned } from "@/server/ledger-connect";
+import { LEDGER_ACCOUNTS, ledgerAccountMap, listLedgerConnections, listLedgerDrafts, postingRulesSigned } from "@/server/ledger-connect";
 import { ledgerEnv } from "@/lib/accounting/connect/providers";
 import s from "@/components/control/control.module.css";
 import { Chip, Empty, one } from "@/components/merchant/ui";
@@ -39,7 +38,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const xero = live.find((c) => c.provider === "xero" && c.status === "active");
   const proposals = pick && xero && mayPrepare ? (await monthEnd(ctx, pick.entity.id, pick.month)).journals.filter((j) => j.status === "proposed" || j.status === "approved") : [];
   const maps = Object.fromEntries(await Promise.all(live.filter((c) => c.status === "active").map(async (c) => [c.id, await ledgerAccountMap(ctx, c.id)] as const)));
-  const accounts = Object.entries(MERCHANT_ACCOUNTS).map(([key, label]) => ({ key, label }));
+  const accounts = Object.entries(LEDGER_ACCOUNTS).map(([key, label]) => ({ key, label }));
   return (
     <>
       <h1 className={s.title}>Ledger</h1>
@@ -53,7 +52,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
         {live.length === 0 ? <Empty>No ledger is connected.</Empty> : live.map((c) => (
           <article className={s.panel} key={c.id} data-testid={`ledger-${c.provider}`}>
             <h3 className={s.h3}>{NAME[c.provider]} <Chip tone={STATUS[c.status].tone} testId={`ledger-status-${c.provider}`}>{STATUS[c.status].label}</Chip> {c.env === "standin" ? <Chip tone="amber">Stand-in</Chip> : <Chip tone="amber">Sandbox</Chip>}</h3>
-            {c.tenantName ? <p className={s.small}>Organisation: {c.tenantName}{c.baseCurrency ? <> · base currency <Mono>{c.baseCurrency}</Mono></> : null}</p> : null}
+            {c.tenantName ? <p className={s.small}>Organisation: {c.tenantName}{c.baseCurrency ? <> · base currency <Mono>{c.baseCurrency}</Mono></> : null}{c.status === "active" ? <> · timezone <span data-testid={`ledger-timezone-${c.provider}`}>{c.orgTimezone ? <Mono>{c.orgTimezone}</Mono> : "unknown (nothing will post until it is known)"}</span></> : null}</p> : null}
             {c.status === "active" ? <p className={s.small}>Access renews automatically before it expires{c.refreshExpiresAt ? `; reconnect before ${c.refreshExpiresAt.slice(0, 10)}` : ""}.</p> : null}
             {c.status === "needs_reconnect" ? <p role="alert" className={`${s.result} ${s.resultError}`}>{c.reconnectReason ?? "The ledger no longer accepts this connection."}</p> : null}
             {c.status === "needs_reconnect" && mayConnect ? <ConnectButton provider={c.provider} reconnect /> : null}

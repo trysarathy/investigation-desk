@@ -10,6 +10,7 @@
 // person must connect again; a 429 blocks the connection until Retry-After. Errors carry the status only.
 
 import { draftCell } from "../../clearline/exports/journal-drafts";
+import { ianaOfXero } from "./timezone";
 import { decimalText, readOnly, xeroDate } from "../ledger-pull";
 import type { Fetch } from "../providers/xero";
 import { LedgerCallFailed, type LedgerProvider, type ProviderConfig } from "./providers";
@@ -56,18 +57,19 @@ async function call(s: LedgerSession, method: "GET" | "PUT", path: string, opts:
   return j as Record<string, unknown>;
 }
 
-export interface LedgerOrg { name: string; baseCurrency: string; isDemoCompany: boolean }
+/** timezone: the IANA name of the organisation's timezone (C2), null when unknown (QuickBooks does not say). */
+export interface LedgerOrg { name: string; baseCurrency: string; isDemoCompany: boolean; timezone: string | null }
 
 export async function readOrganisation(s: LedgerSession): Promise<LedgerOrg> {
   if (s.config.provider === "xero") {
     const o = ((await call(s, "GET", "/Organisation")).Organisations as Record<string, unknown>[] | undefined)?.[0] ?? {};
-    return { name: String(o.Name ?? "").slice(0, 200), baseCurrency: String(o.BaseCurrency ?? ""), isDemoCompany: o.IsDemoCompany === true };
+    return { name: String(o.Name ?? "").slice(0, 200), baseCurrency: String(o.BaseCurrency ?? ""), isDemoCompany: o.IsDemoCompany === true, timezone: ianaOfXero(o.Timezone) };
   }
   const r = await call(s, "GET", `/v3/company/${encodeURIComponent(s.tenantId)}/companyinfo/${encodeURIComponent(s.tenantId)}?minorversion=75`);
   const ci = (r.CompanyInfo ?? {}) as Record<string, unknown>;
   // QuickBooks: the sandbox host is the "demo" guarantee (production is never configured, see providers.ts)
   const home = ((ci.HomeCurrency ?? {}) as Record<string, unknown>).value;
-  return { name: String(ci.CompanyName ?? "").slice(0, 200), baseCurrency: String(home ?? ""), isDemoCompany: s.config.env === "standin" || s.config.apiBase.startsWith("https://sandbox-quickbooks.api.intuit.com") };
+  return { timezone: null, name: String(ci.CompanyName ?? "").slice(0, 200), baseCurrency: String(home ?? ""), isDemoCompany: s.config.env === "standin" || s.config.apiBase.startsWith("https://sandbox-quickbooks.api.intuit.com") };
 }
 
 /** A sales invoice as Clearline keeps it: exact decimal strings, the ledger's own id, a Clearline status. */

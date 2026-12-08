@@ -10,7 +10,7 @@ the ledgers' public API documentation].
 |---|---|---|
 | Connect / Reconnect | Admin | OAuth 2.0 authorisation code flow. Xero gets PKCE (S256) and a nonce, which is checked against its `id_token`. QuickBooks gets state only. The state is used once, expires after 10 minutes and is stored as a hash. It is bound to the member who started the flow and to their browser (an HttpOnly, SameSite=Lax cookie scoped to the callback path). |
 | Choose organisation | Admin | Xero only, when one authorisation covers several organisations. Once chosen, the organisation of a connection never changes: reconnecting must authorise the same organisation, and a different one means disconnecting and connecting again. |
-| Tokens | — | Sealed with AES-256-GCM using `CLEARLINE_LEDGER_TOKEN_KEY` and bound to organisation, connection and field. The database never holds a usable token. Without the key, connecting is refused. |
+| Tokens | — | Sealed with AES-256-GCM under the **organisation's own data key, held by the KMS** (`CLEARLINE_KMS_KEYS` or a hosted KMS; platform plan C2), bound to organisation, connection and field. Tokens sealed earlier with `CLEARLINE_LEDGER_TOKEN_KEY` still open while that key is set and are sealed under the KMS at their next refresh. With no KMS, the old key is used as before. With neither, connecting is refused. The database never holds a usable token. |
 | Refresh | — | The access token is refreshed when it has less than two minutes left. A row lock means only one refresh runs at a time, so a rotated refresh token is never lost. |
 | Revoked / expired | — | A refused refresh (`invalid_grant`), a refresh-token expiry that has passed (QuickBooks reports it; Xero is assumed to expire after 60 days), a 401, or Xero's 403 for a removed connection all set the connection to **Reconnect needed**. The stored tokens are deleted, and the Ledger page shows *Reconnect* to an Admin. |
 | Read | Finance, Payment Operations | Reads sales invoices and payments (GET only). Issued invoices go into an **orders/invoices upload** that is stored, mapped and validated. A person confirms it, as with any file, before anything reaches matching. The mapping: Order ID = invoice number, amount = invoice total, status open (authorised or paid) or void. Drafts are left out and no issue time is invented. Payments are counted and never stored, because a ledger's payment is a claim. |
@@ -67,8 +67,11 @@ Do this only after the developer apps are registered. No production setting exis
    store). `CLEARLINE_ORIGIN` must already be set. Remove `CLEARLINE_XERO_STANDIN_URL` and `CLEARLINE_QBO_STANDIN_URL`.
 4. Open **Ledger** in the merchant navigation as an Admin of a *live* organisation, then press Connect.
 
-Rotating `CLEARLINE_LEDGER_TOKEN_KEY` makes every stored token unopenable. Each connection then shows
-*Reconnect needed*, and nothing is lost but the tokens.
+With `CLEARLINE_KMS_KEYS` (or a hosted KMS) set, new tokens are sealed under each organisation's KMS data key, and
+`CLEARLINE_LEDGER_TOKEN_KEY` is only needed until every older token has been refreshed once (a connection that is used
+refreshes within 30 minutes). After that it can be removed. Rotating the KMS master key follows
+`docs/runbooks/KEY_ROTATION.md`. Removing a key that a stored token needs makes that token unopenable. Each
+connection then shows *Reconnect needed*, and nothing is lost but the tokens.
 
 ## Files
 
@@ -80,3 +83,12 @@ Rotating `CLEARLINE_LEDGER_TOKEN_KEY` makes every stored token unopenable. Each 
 
 The older file-based Xero connection (`src/lib/accounting/providers/xero-auth.ts`, `/api/accounting/xero/*`, the
 stablecoin experiment) and the rc7 read-only pull (`CLEARLINE_LEDGER_PULL`) are unchanged.
+
+## Organisation settings for posting (platform plan C2)
+- **Timezone.** When an organisation is connected, Clearline reads Xero's `Organisation.Timezone` and stores the IANA
+  name (`src/lib/accounting/connect/timezone.ts`). Posting dates are the calendar date in that timezone
+  (`docs/POSTING_RULES.md` §11.1 P3). A Xero timezone id Clearline does not know, and every QuickBooks company (its
+  company info does not say), is stored as unknown. The Ledger page says so, and nothing will post until it is known.
+- **Accounts.** Besides the engine's journal accounts, the account map takes *Realised FX gain/loss* and *Rounding*
+  (§11.2). Unrealised FX could be chosen before but was refused by the database; migration `0106` allows all three.
+
