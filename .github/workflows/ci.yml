@@ -72,8 +72,8 @@ jobs:
       CLEARLINE_TEST_JOBS_URL: postgres://clearline_jobs:ci-jobs-pw@127.0.0.1:5432/clearline_test
       # v1 phase 1.1: the platform console's and setup wizard's narrow login (migration 0049)
       CLEARLINE_TEST_PROVISIONING_URL: postgres://clearline_provisioning:ci-provisioning-pw@127.0.0.1:5432/clearline_test
-      # ledger-grade (trade-document leaves, migration 0092 replay) and the demo reset need a superuser of this test server
-      CLEARLINE_TEST_SUPER_URL: postgres://postgres:ci-only-superuser-password@127.0.0.1:5432/clearline_test
+      # ledger-grade (trade-document leaves, migration 0092 replay) and the demo reset need a superuser of this test server (password from PGPASSWORD above)
+      CLEARLINE_TEST_SUPER_URL: postgres://postgres@127.0.0.1:5432/clearline_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
