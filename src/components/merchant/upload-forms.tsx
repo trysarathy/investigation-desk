@@ -214,10 +214,10 @@ const word = (targets: readonly string[] | undefined, v: { words: Record<string,
 interface FieldState { source: string; constant: string; dateFormat: string; offset: string; decimal: string; words: Record<string, string>; deduction: string }
 export interface TemplateRef { id: string; name: string; version: number; mapping: Mapping }
 
-function initial(def: FieldDef, base: ColumnMapping | undefined, proposal: string | undefined, currency: string): FieldState {
+function initial(def: FieldDef, base: ColumnMapping | undefined, proposal: string | undefined, currency: string, deriveByDefault = false): FieldState {
   const c = base;
   return {
-    source: c?.derive ? DERIVE : c?.constant !== undefined ? CONSTANT : c?.header ?? (c ? "" : proposal ?? (def.kind === "currency" && def.allowConstant ? CONSTANT : "")),
+    source: c?.derive ? DERIVE : c?.constant !== undefined ? CONSTANT : c?.header ?? (c ? "" : proposal ?? (def.kind === "currency" && def.allowConstant ? CONSTANT : deriveByDefault ? DERIVE : "")),
     constant: c?.constant ?? (def.kind === "currency" ? currency : ""), dateFormat: c?.dateFormat ?? "", offset: c?.defaultUtcOffsetMinutes !== undefined ? String(c.defaultUtcOffsetMinutes) : "",
     decimal: c?.decimalSeparator ?? "", words: { ...(c?.statusValueMap ?? c?.networkValueMap ?? {}) }, deduction: c?.deductionSign ?? "",
   };
@@ -244,7 +244,10 @@ export function MappingForm({ uploadId, fileType, headers, rows, suggestion, cur
   const id = useId();
   const defs = fieldsOf(fileType);
   const base = current ?? exact?.mapping ?? null;
-  const [state, setState] = useState<Record<string, FieldState>>(() => Object.fromEntries(defs.map((d) => [d.key, initial(d, base?.columns[d.key], base ? undefined : suggestion.proposal[d.key]?.header, currency)])));
+  // Pilot: most provider exports name the chain but not the token's contract; with a network column and no contract
+  // column, propose "work it out from the network and token symbol" (the person still confirms the mapping).
+  const deriveContract = fileType === "provider_export" && !!suggestion.proposal.network && !suggestion.proposal.token_contract;
+  const [state, setState] = useState<Record<string, FieldState>>(() => Object.fromEntries(defs.map((d) => [d.key, initial(d, base?.columns[d.key], base ? undefined : suggestion.proposal[d.key]?.header, currency, deriveContract && d.key === "token_contract")])));
   const [shape, setShape] = useState<string>(base?.shape ?? (fileType === "settlement_report" ? (suggestion.proposal.net || suggestion.proposal.gross ? "batch_totals" : suggestion.proposal.line_amount ? "per_payment_lines" : "") : ""));
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const [issues, setIssues] = useState<string[]>([]);
