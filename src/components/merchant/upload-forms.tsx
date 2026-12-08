@@ -207,9 +207,18 @@ const isDate = (d: FieldDef) => d.kind === "date" || d.kind === "datetime";
 const needsZone = (d: FieldDef, det: ReturnType<typeof detectDateFormat> | null) =>
   d.kind === "datetime" && !!det && det.status !== "empty" && (det.status !== "decided" || (det.hasTime && det.offsets !== "all"));
 const distinct = (values: string[]) => [...new Set(values.map((x) => x.trim()).filter((x) => x))].slice(0, 30);
-/** A word's target: the person's choice, else the Clearline value it spells exactly ("Partially paid" → partially_paid). */
-const word = (targets: readonly string[] | undefined, v: { words: Record<string, string> }, w: string) =>
-  v.words[w] !== undefined ? v.words[w] : targets?.find((t) => t === w.toLowerCase().replace(/[\s-]+/g, "_")) ?? "";
+/** Words payment providers commonly use for a status Clearline names differently (a proposal the person confirms). */
+const COMMON_WORDS: Readonly<Record<string, string>> = {
+  completed: "paid", complete: "paid", success: "paid", successful: "paid", succeeded: "paid", confirmed: "paid",
+  under_paid: "underpaid", over_paid: "overpaid", partial: "partially_paid", part_paid: "partially_paid", processing: "pending",
+};
+/** A word's target: the person's choice, else the Clearline value it spells exactly ("Partially paid" → partially_paid),
+ *  else a common provider word for it ("Completed" → paid). Only a target this field allows is proposed. */
+const word = (targets: readonly string[] | undefined, v: { words: Record<string, string> }, w: string) => {
+  if (v.words[w] !== undefined) return v.words[w];
+  const k = w.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return targets?.find((t) => t === k) ?? targets?.find((t) => t === COMMON_WORDS[k]) ?? "";
+};
 
 interface FieldState { source: string; constant: string; dateFormat: string; offset: string; decimal: string; words: Record<string, string>; deduction: string }
 export interface TemplateRef { id: string; name: string; version: number; mapping: Mapping }
