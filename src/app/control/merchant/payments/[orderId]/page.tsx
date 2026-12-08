@@ -10,6 +10,8 @@ import { invoiceAllocations } from "@/server/allocations";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { SubmitWriteoff } from "@/components/merchant/forms";
+import { PaymentChainCheck, RecheckChain } from "@/components/merchant/chain-checks";
+import { paymentChainCheck } from "@/server/chain-checks";
 import { FlashMessage } from "@/components/control/forms";
 import { EvidenceBadge, HashLink, Mono, StatusBadge } from "@/components/ui";
 import { Chip, DecisionChip, STEP_NAMES, bankStatusLabel, differenceLabel, fiat, networkLabel, token, whenIn } from "@/components/merchant/ui";
@@ -35,7 +37,10 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   const { ctx, shell } = await merchantMember();
   const { orderId: raw } = await params;
   const orderId = decodeURIComponent(raw);
-  const [d, c, alloc] = await Promise.all([orNotFound(merchantPaymentDetail(ctx, orderId)), orNotFound(paymentContext(ctx, orderId)), orNotFound(invoiceAllocations(ctx, orderId))]);
+  const [d, c, alloc, check] = await Promise.all([orNotFound(merchantPaymentDetail(ctx, orderId)), orNotFound(paymentContext(ctx, orderId)), orNotFound(invoiceAllocations(ctx, orderId)), paymentChainCheck(ctx, orderId)]);
+  // feat/chain-live: "Checking chain…" while this payment's chain check runs; "Re-check chain" for live data
+  const checking = check?.status === "queued" || check?.status === "running";
+  const mayRecheck = can(ctx.role, "merchant_reconcile") && shell.dataMode === "live";
   const chain = d.parts.chain as { transfers: StoredTransfer[]; pending: { network: string; txHash: string; logIndex: number }[] };
   const provider = d.parts.provider as { records: StoredProviderRecord[]; note: string };
   const bank = d.parts.bank as StoredBank;
@@ -66,7 +71,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
     <>
       <p className={s.small}><a href="/control/merchant/payments">← All payments</a></p>
       <h1 className={s.title}>{orderId}</h1>
-      <p className={s.lede}>Invoice {invoiceText} · entity {c.entityId} · issued {when(c.issuedAt)} · <DecisionChip decision={d.decision} /></p>
+      <p className={s.lede}>Invoice {invoiceText} · entity {c.entityId} · issued {when(c.issuedAt)} · {checking ? <Chip tone="info">Checking chain…</Chip> : <DecisionChip decision={d.decision} />}</p>
 
       <section className={s.section} aria-labelledby="five">
         <h2 className={s.h2} id="five">Five records, side by side</h2>
@@ -75,6 +80,8 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
           <article className={m.part} aria-labelledby="p-chain" data-testid="part-chain">
             <h3 className={m.partName} id="p-chain">Chain</h3>
             <div className={m.partBody}>
+              <PaymentChainCheck orderId={orderId} entityId={c.entityId} initial={check} mayRun={can(ctx.role, "merchant_reconcile")} />
+              {mayRecheck && !checking ? <RecheckChain orderId={orderId} /> : null}
               {chain.transfers.length === 0 ? <p>No transfer found for this order.</p> : chain.transfers.map((x) => {
                 // ledger-grade: the chain's own fact first (a provider's claim of the same transfer is a separate row)
                 const row = c.chainRows.find((r) => r.txHash === x.txHash && r.logIndex === x.logIndex && r.source === "chain_client") ?? c.chainRows.find((r) => r.txHash === x.txHash && r.logIndex === x.logIndex);

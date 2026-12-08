@@ -9,6 +9,7 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { Empty, differenceLabel, one } from "@/components/merchant/ui";
 import { PaymentsTable } from "@/components/merchant/payments-table";
+import { paymentChainChecks } from "@/server/chain-checks";
 
 export const metadata: Metadata = { title: "Payments" };
 
@@ -41,7 +42,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const active = Object.values(filters).some((v) => v !== undefined && v !== asOf) || orders.length > 0;
   const { pages, pageNo } = pg;
   const total = pg.total, shownCount = pg.shown;
-  const visible = pg.rows.map((r, i) => ({ ...r, parts: partsSummaryOf(pg.records[i]) }));
+  // feat/chain-live: a payment whose chain check is queued or running shows "Checking chain…" (its verdict updates after)
+  const checks = await paymentChainChecks(ctx, pg.rows.map((r) => r.orderId));
+  const checkOf = (orderId: string) => { const c = checks.get(orderId); return !c ? null : c.status === "queued" || c.status === "running" ? "checking" as const : c.status === "failed" ? "failed" as const : null; };
+  const visible = pg.rows.map((r, i) => ({ ...r, parts: partsSummaryOf(pg.records[i]), chainCheck: checkOf(r.orderId) }));
   const pageHref = (n: number) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries(sp)) { const x = one(v); if (x && k !== "page") u.set(k, x); }

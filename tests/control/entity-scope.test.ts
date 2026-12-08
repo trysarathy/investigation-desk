@@ -205,7 +205,8 @@ describe("the server check holds on its own", () => {
     // wave 2 integration (drizzle/0085): +1, ledger_journal_drafts (c3's table predates wave 1's entity scope)
     // v1/ledger-grade part 3 (drizzle/0091): +1, evidence_consumptions
     // feat/split-payments (drizzle/0103): +1, payment_allocations
-    expect(pols.length).toBe(44);
+    // feat/chain-live (drizzle/0104): +1, chain_check_jobs
+    expect(pols.length).toBe(45);
     try {
       for (const p of pols) await ownerDb().execute(sql.raw(`drop policy entity_scope on ${p.tablename}`));
       const f = await ctx("finance-one@straits-demo.example");
