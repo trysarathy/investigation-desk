@@ -1,4 +1,5 @@
 import "server-only";
+import { allocationRequestEntities, decideAllocation } from "./allocations";
 import { isFormulaLike } from "@/lib/csv/cell";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -504,6 +505,7 @@ export async function decideMerchantApproval(ctx: TenantContext, requestId: stri
   const kind = await tenantRead(ctx, async (tx) => (await tx.select({ k: t.approvalRequests.subjectKind }).from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.id, requestId))))[0]?.k);
   if (kind === "merchant_writeoff") return decideWriteoff(ctx, requestId, input, idempotencyKey);
   if (kind === "merchant_resolution") return decideMerchantResolution(ctx, requestId, input, idempotencyKey);
+  if (kind === "merchant_allocation") return decideAllocation(ctx, requestId, input, idempotencyKey); // feat/split-payments
   throw new AccessDenied(404, "Not found.");
 }
 
@@ -517,13 +519,15 @@ async function subjectEntities(tx: Tx, ctx: TenantContext, reqs: { subjectKind: 
     .where(and(eq(t.writeoffProposals.orgId, ctx.orgId), inArray(t.writeoffProposals.id, wo)))) out.set(`merchant_writeoff|${r.id}`, r.entityId);
   if (ex.length) for (const r of await tx.select({ id: t.reconExceptions.id, entityId: t.reconExceptions.entityId }).from(t.reconExceptions)
     .where(and(eq(t.reconExceptions.orgId, ctx.orgId), inArray(t.reconExceptions.id, ex)))) out.set(`merchant_resolution|${r.id}`, r.entityId);
+  const al = [...new Set(reqs.filter((r) => r.subjectKind === "merchant_allocation").map((r) => r.subjectId))];
+  for (const [id, entityId] of await allocationRequestEntities(tx, ctx, al)) out.set(`merchant_allocation|${id}`, entityId);
   return out;
 }
 
 export async function listMerchantApprovals(ctx: TenantContext) {
   require(ctx, "read");
   return tenantRead(ctx, async (tx) => {
-    const all = await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), inArray(t.approvalRequests.subjectKind, ["merchant_writeoff", "merchant_resolution"]))).orderBy(desc(t.approvalRequests.createdAt)).limit(200);
+    const all = await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), inArray(t.approvalRequests.subjectKind, ["merchant_writeoff", "merchant_resolution", "merchant_allocation"]))).orderBy(desc(t.approvalRequests.createdAt)).limit(200);
     // v1 phase 1.3: a scoped member sees only requests about their entities (the database's entity_scope agrees)
     const subjectEntity = await subjectEntities(tx, ctx, all);
     const reqs = all.filter((r) => inEntityScope(ctx, subjectEntity.get(`${r.subjectKind}|${r.subjectId}`)));
@@ -541,7 +545,7 @@ export async function listMerchantApprovals(ctx: TenantContext) {
         const st = statements.get(r.id);
         const pl = r.payload as { orderId?: string; exception?: { orderId: string | null }; amountMinor?: string; currency?: string };
         return {
-          id: r.id, kind: r.subjectKind as "merchant_writeoff" | "merchant_resolution", subjectId: r.subjectId, orderId: pl.orderId ?? pl.exception?.orderId ?? null, version: r.version, status: r.status,
+          id: r.id, kind: r.subjectKind as "merchant_writeoff" | "merchant_resolution" | "merchant_allocation", subjectId: r.subjectId, orderId: pl.orderId ?? pl.exception?.orderId ?? null, version: r.version, status: r.status,
           requestedBy: r.requestedBy, requestedByName: who(r.requestedBy), payloadSha256: r.payloadSha256, payload: r.payload, createdAt: r.createdAt.toISOString(), closedAt: r.closedAt?.toISOString() ?? null,
           amount: pl.amountMinor && pl.currency ? money(pl.amountMinor, pl.currency) : null,
           decisions: decisions.filter((d) => d.requestId === r.id).map((d) => ({ decision: d.decision, by: who(d.decidedBy), reason: d.reason, at: d.createdAt.toISOString() })),

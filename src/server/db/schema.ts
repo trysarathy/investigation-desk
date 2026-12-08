@@ -335,7 +335,7 @@ export const approvalRequests = pgTable("approval_requests", {
   closedAt: ts("closed_at"),
 }, (t) => [
   primaryKey({ columns: [t.orgId, t.id] }),
-  check("approval_requests_kind_chk", sql`${t.subjectKind} in ('investigation_resolution','merchant_writeoff','merchant_resolution')`),
+  check("approval_requests_kind_chk", sql`${t.subjectKind} in ('investigation_resolution','merchant_writeoff','merchant_resolution','merchant_allocation')`),
   check("approval_requests_status_chk", sql`${t.status} in ('pending','approved','rejected','superseded')`),
   check("approval_requests_sha_chk", sql`${t.payloadSha256} ~ '^[0-9a-f]{64}$'`),
   uniqueIndex("approval_requests_version_uq").on(t.orgId, t.subjectKind, t.subjectId, t.version),
@@ -440,6 +440,7 @@ export * from "./demo-schema";
 export * from "./onboarding-schema";
 export * from "./auth-schema";
 export * from "./provider-api-schema";
+export * from "./allocation-schema";
 export * from "./signoff-schema";
 export * from "./privacy-schema";
 export * from "./crypto-schema";

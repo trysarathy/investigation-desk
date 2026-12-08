@@ -1,0 +1,80 @@
+import type { Metadata } from "next";
+import { orNotFound } from "@/server/control-page";
+import { paymentAllocations } from "@/server/allocations";
+import { merchantMember } from "@/server/merchant-page";
+import s from "@/components/control/control.module.css";
+import m from "@/components/merchant/merchant.module.css";
+import { FlashMessage } from "@/components/control/forms";
+import { Mono } from "@/components/ui";
+import { Chip } from "@/components/merchant/ui";
+import { AllocationEditor, SubmitAllocation } from "@/components/merchant/allocation-editor";
+
+export const metadata: Metadata = { title: "Payment allocations" };
+
+const STATUS: Record<string, string> = { draft: "Draft (not submitted)", awaiting_approval: "Awaiting a second person's approval" };
+/** Minor units → the decimal the editor shows ("125050" SGD → "1250.50"). */
+const decimal = (minor: string, dp = 2) => { const p = minor.padStart(dp + 1, "0"); return `${p.slice(0, -dp)}.${p.slice(-dp)}`; };
+
+/** feat/split-payments: the payment page. Which invoices one provider payment covers, and a simple editor. */
+export default async function PaymentAllocationsPage({ params }: { params: Promise<{ paymentId: string }> }) {
+  const { ctx } = await merchantMember();
+  const paymentId = decodeURIComponent((await params).paymentId);
+  const a = await orNotFound(paymentAllocations(ctx, paymentId));
+  const p = a.payment;
+  const editFrom = a.open.length ? a.open.map((x) => ({ orderId: x.orderId, amount: decimal(x.amountMinor) }))
+    : a.approved.length ? a.approved.map((x) => ({ orderId: x.orderId, amount: decimal(x.amountMinor) }))
+    : a.suggestion ? a.suggestion.allocations.map((x) => ({ orderId: x.orderId, amount: decimal(x.amountMinor) })) : [];
+  const editRule = !a.open.length && !a.approved.length && a.suggestion ? "M4.split.sum" as const : (a.open[0]?.ruleId ?? "M4.split.manual") as "M4.split.sum" | "M4.split.manual";
+  return (
+    <>
+      <p className={s.small}><a href={`/control/merchant/payments/${encodeURIComponent(p.anchorOrderId ?? "")}`}>← Payment for {p.anchorOrderId}</a></p>
+      <h1 className={s.title}>Payment <Mono>{p.paymentId}</Mono></h1>
+      <p className={s.lede}>{p.amount} credited by the provider (claims {p.statusClaim.replace(/_/g, " ")}). One payment can pay several invoices. Nothing is allocated until a different person with the Approver role approves it, with a reason.</p>
+      <FlashMessage flashKey={`allocation:${paymentId}`} />
+      <FlashMessage flashKey={`allocation-submit:${paymentId}`} />
+
+      <section className={s.section} aria-labelledby="covered">
+        <h2 className={s.h2} id="covered">Invoices covered (approved)</h2>
+        {a.approved.length === 0 ? <p>No approved allocation yet.</p> : (
+          <table className={s.table} data-testid="covered-invoices">
+            <thead><tr><th scope="col">Invoice</th><th scope="col">Amount</th><th scope="col">Rule</th><th scope="col">Approval reason</th></tr></thead>
+            <tbody>{a.approved.map((x) => (
+              <tr key={x.id}><th scope="row"><a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a></th><td>{x.amount}</td><td><Mono>{x.ruleId}</Mono></td><td>{x.decisionReason}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
+        {a.explanation ? <p data-testid="allocation-explanation">{a.explanation}</p> : null}
+        <dl className={m.kv}>
+          <dt>Allocated</dt><dd>{a.remainder.allocated} of {p.amount}</dd>
+          <dt>Not allocated</dt><dd>{a.remainder.remaining} (tolerance {a.remainder.tolerance})</dd>
+        </dl>
+        {a.remainder.difference ? <p data-testid="payment-difference"><Chip tone="warn">{a.remainder.difference.type === "partial_remainder" ? "Partial remainder" : "Over-allocated"}</Chip> {a.remainder.difference.reason}</p> : null}
+      </section>
+
+      {a.suggestion ? (
+        <section className={s.section} aria-labelledby="suggest" data-testid="split-suggestion">
+          <h2 className={s.h2} id="suggest">Suggested split <Chip tone="info">needs review</Chip></h2>
+          <p>{a.suggestion.explanation}</p>
+          <p className={s.small}>{a.suggestion.candidatesSearched} open invoice(s) searched (at most 10). The editor below starts from this suggestion; saving it does not allocate anything.</p>
+        </section>
+      ) : a.suggestionNote ? <p className={s.small} data-testid="split-note">Split search: {a.suggestionNote}</p> : null}
+
+      {a.open.length ? (
+        <section className={s.section} aria-labelledby="open">
+          <h2 className={s.h2} id="open">Proposed, not yet approved</h2>
+          <ul className={s.plainList}>{a.open.map((x) => <li key={x.id}>{x.orderId}: {x.amount} · {STATUS[x.status] ?? x.status} · rule <Mono>{x.ruleId}</Mono></li>)}</ul>
+          {a.pendingRequest ? <p className={s.small}>Version {a.pendingRequest.version} is in <a href="/control/merchant/approvals">Approvals</a>{a.pendingRequest.mine ? "; you prepared it, so a different approver must decide." : "."}</p>
+            : a.canEdit ? <SubmitAllocation paymentId={paymentId} /> : null}
+        </section>
+      ) : null}
+
+      {a.canEdit ? (
+        <section className={s.section} aria-labelledby="edit">
+          <h2 className={s.h2} id="edit">Edit allocation</h2>
+          <p className={s.small}>Add, remove or change invoices and amounts, then save a draft. Saving replaces any earlier draft (and withdraws it from approval). Over-allocation beyond tolerance is refused.</p>
+          <AllocationEditor paymentId={paymentId} currency={p.currency} initial={editFrom} initialRule={editRule} invoices={a.invoices.map((i) => ({ orderId: i.orderId, open: i.open }))} />
+        </section>
+      ) : <p className={s.small}>Payment Operations or Finance can propose an allocation.</p>}
+    </>
+  );
+}
