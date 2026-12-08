@@ -87,6 +87,15 @@ test("platform console → invitation → setup wizard → finish; a non-admin i
     await expect(row).toContainText("Not finished");
     await expectNoAxeViolations(page, "platform console after create");
     expect((await invitationTo(adminEmail)).subject).toBe(`You are invited to Fictional Merchant (${p}) on Clearline`);
+    // feat/ops-alerts: the operator's health page, linked from the console header
+    await page.getByTestId("health-link").click();
+    await expect(page).toHaveURL(/\/control\/platform\/health$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Health");
+    await expect(page.getByTestId("health-database")).toHaveText("Reachable");
+    await expect(page.getByTestId("health-summary")).toContainText("Counts cover the last 24 hours.");
+    await expectNoAxeViolations(page, "platform health");
+    await expectNoOverflow(page, "platform health");
+    await page.screenshot({ path: info.outputPath(`platform-health-${p}.png`), fullPage: true });
     await signOut(page);
   });
 
@@ -109,6 +118,8 @@ test("platform console → invitation → setup wizard → finish; a non-admin i
     await expect(page).toHaveURL(/\/control(\/merchant)?$/);
     // a merchant member is not a platform operator: the console does not exist for them
     await page.goto("/control/platform");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/not found/i);
+    await page.goto("/control/platform/health");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/not found/i);
   });
 

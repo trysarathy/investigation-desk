@@ -5,6 +5,9 @@
  * names a person, an address or a secret, no source code.
  *
  * No paid service is wired in. The implementations are:
+ *   CLEARLINE_ERROR_TRACKER=database                                 -> one ops_error_events row (event, type, code,
+ *                                                                       release only; drizzle/0105), read by the daily
+ *                                                                       digest e-mail and the platform health page
  *   CLEARLINE_ERROR_TRACKER=file  + CLEARLINE_ERROR_LOG_FILE=<path>  -> one JSON event per line, file mode 0600
  *   unset / none                                                     -> dropped (the log line still records it)
  * A deployment that adopts a hosted tracker implements ErrorTracker (send the same event to its ingestion API) and
@@ -82,6 +85,29 @@ export class MemoryErrorTracker implements ErrorTracker {
   async captureException(err: unknown, ctx?: CaptureContext) { this.events.push(toErrorEvent(err, ctx)); }
 }
 
+/**
+ * feat/ops-alerts: the free production option. Stores the event name, the error's type and code and the release, and
+ * nothing else (no message, stack, path or value), through ops_record_error (drizzle/0105) on the runtime login. A
+ * failure to store is swallowed: reporting an error must never raise another one, or loop through the logger.
+ */
+export class DatabaseErrorTracker implements ErrorTracker {
+  constructor(private readonly env: Record<string, string | undefined> = process.env,
+    private readonly run?: (event: string, type: string, code: string | null, release: string | null) => Promise<unknown>) {}
+  async captureException(err: unknown, ctx?: CaptureContext) {
+    const e = toErrorEvent(err, ctx, this.env);
+    const event = ctx?.event && /^[a-z0-9_]{1,64}$/.test(ctx.event) ? ctx.event : "unknown";
+    const type = e.exception.values[0]?.type ?? "Error";
+    try {
+      await (this.run ?? recordWithRuntimeLogin)(event, type, e.tags.code ?? null, e.release ?? null);
+    } catch { /* the log line already records it */ }
+  }
+}
+
+async function recordWithRuntimeLogin(event: string, type: string, code: string | null, release: string | null) {
+  const [{ database }, { sql }] = await Promise.all([import("../db/client"), import("drizzle-orm")]);
+  await database().execute(sql`select ops_record_error(${event}, ${type}, ${code}, ${release})`);
+}
+
 export const noErrorTracker: ErrorTracker = { async captureException() { /* not configured */ } };
 
 let override: ErrorTracker | undefined;
@@ -97,10 +123,11 @@ export function errorTracker(env: Record<string, string | undefined> = process.e
   if (override) return override;
   const kind = env.CLEARLINE_ERROR_TRACKER ?? "";
   if (kind === "" || kind === "none") return noErrorTracker;
+  if (kind === "database") return new DatabaseErrorTracker(env);
   if (kind === "file") {
     const file = env.CLEARLINE_ERROR_LOG_FILE;
     if (!file) throw new ErrorTrackerMisconfigured("CLEARLINE_ERROR_TRACKER=file needs CLEARLINE_ERROR_LOG_FILE");
     return new FileErrorTracker(path.resolve(file), env);
   }
-  throw new ErrorTrackerMisconfigured(`CLEARLINE_ERROR_TRACKER must be file or none (got ${JSON.stringify(kind.slice(0, 20))})`);
+  throw new ErrorTrackerMisconfigured(`CLEARLINE_ERROR_TRACKER must be database, file or none (got ${JSON.stringify(kind.slice(0, 20))})`);
 }

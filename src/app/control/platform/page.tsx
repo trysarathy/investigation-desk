@@ -62,6 +62,7 @@ export default async function PlatformPage() {
         <div className={x.head}>
           <div className={x.headText}>
             <h1 className={s.title}>Platform console</h1>
+            <p><a href="/control/platform/health" data-testid="health-link">Health</a>: cron runs, chain checks, Xero postings and server errors.</p>
             <p>Create a merchant or provider organisation and invite its first admin. The organisation starts empty (&ldquo;Your data&rdquo;); its admin completes setup. You see no organisation&rsquo;s data.</p>
           </div>
         </div>

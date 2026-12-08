@@ -127,6 +127,7 @@
  "function notify_exception() definer",
  "function notify_rule_change() definer",
  "function notify_run() definer",
+ "function ops_record_error(text,text,text,text) definer",
  "function ops_worker_last_seen() definer",
  "function posting_rules_signature_insert()",
  "function posting_rules_signature_locked()",

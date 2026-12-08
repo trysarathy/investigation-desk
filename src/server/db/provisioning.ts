@@ -66,7 +66,9 @@ export type ProvFunction =
   | "prov_selfserve_signup"
 
   // v1/self-serve part B (drizzle/0102): the platform console's Sign-ups section
-  | "prov_selfserve_orgs" | "prov_selfserve_set_limits" | "prov_selfserve_set_suspended" | "prov_selfserve_delete" | "prov_selfserve_daily";
+  | "prov_selfserve_orgs" | "prov_selfserve_set_limits" | "prov_selfserve_set_suspended" | "prov_selfserve_delete" | "prov_selfserve_daily"
+  // feat/ops-alerts (drizzle/0105): the platform console's health page
+  | "prov_ops_health";
 
 /** The database's own refusal ("provisioning: …" / "provisioning refused: …") as a request error; anything else is rethrown. */
 export function provisioningRefusal(e: unknown): Error {

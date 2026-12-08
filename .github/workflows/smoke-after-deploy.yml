@@ -1,0 +1,36 @@
+name: smoke-after-deploy
+
+# feat/ops-alerts: run scripts/deploy/smoke.sh against the live site after every successful Vercel PRODUCTION deploy
+# (Vercel reports each deploy to GitHub as a deployment status), and once a day as a basic uptime check. Read-only: it
+# signs nobody in and needs no secret. A failed run is the alert: GitHub e-mails the workflow's failure to the repository's
+# notification settings (free; no paid service). The origin is the repository variable PRODUCTION_ORIGIN when set,
+# otherwise https://app.clearlineconnect.org.
+on:
+  deployment_status:
+  schedule:
+    - cron: "41 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-after-deploy
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: smoke (production)
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Smoke test the live site
+        env:
+          ORIGIN: ${{ vars.PRODUCTION_ORIGIN || 'https://app.clearlineconnect.org' }}
+        run: scripts/deploy/smoke.sh "$ORIGIN" --expect-https

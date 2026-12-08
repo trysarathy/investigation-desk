@@ -5,7 +5,8 @@
 #   scripts/deploy/smoke.sh https://staging.clearlineconnect.org [--expect-https]
 #
 # Checks: the sign-in page answers 200 with the security headers and a per-request CSP nonce; a protected API answers
-# 401 without a stack trace; the demo routes are not served (demo code never ships); an unknown path is 404; with
+# 401 without a stack trace; the demo routes are not served (demo code never ships); the cron routes refuse without
+# their secret and the platform health page needs a session (feat/ops-alerts); an unknown path is 404; with
 # --expect-https, plain http redirects to https and HSTS-capable TLS verifies (curl's default CA check, never -k).
 # Exit 0 when every check passes; prints one line per check (no response bodies, no cookies).
 set -uo pipefail
@@ -40,11 +41,20 @@ for p in /api/control/demo/reset /api/control/demo/switch /api/control/demo/feed
   case "$s" in 404|401|403|405) ok "demo route $p not served ($s)" ;; *) bad "demo route $p answered $s" ;; esac
 done
 
-# 4. unknown path
+# 4. feat/ops-alerts: the cron routes are deployed and refuse a caller without the cron secret; the health page never
+#    answers a stranger (sign-in redirect or not found, never a page or a server error)
+for p in /api/control/cron/chain-checks /api/control/cron/ops-digest; do
+  s="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$ORIGIN$p" 2>/dev/null || echo 000)"
+  [ "$s" = 401 ] && ok "cron route $p refuses without the secret (401)" || bad "cron route $p answered $s (want 401)"
+done
+s="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$ORIGIN/control/platform/health" 2>/dev/null || echo 000)"
+case "$s" in 30[1278]|404) ok "health page not shown without a session ($s)" ;; *) bad "health page answered $s without a session (want a redirect or 404)" ;; esac
+
+# 5. unknown path
 s="$(fetch /clearline-smoke-unknown-path)"
 [ "$s" = 404 ] && ok "unknown path 404" || bad "unknown path answered $s (want 404)"
 
-# 5. TLS (deployed environments only)
+# 6. TLS (deployed environments only)
 if [ "$HTTPS" = --expect-https ]; then
   case "$ORIGIN" in https://*) ok "origin is https" ;; *) bad "origin is not https" ;; esac
   host="${ORIGIN#https://}"
