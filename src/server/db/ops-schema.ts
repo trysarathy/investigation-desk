@@ -92,7 +92,7 @@ export const opsWorkerHeartbeats = pgTable("ops_worker_heartbeats", {
 });
 
 /**
- * feat/chain-live (drizzle/0103): one chain check per payment, queued by "Run reconciliation" when live chain reads are
+ * feat/chain-live (drizzle/0104): one chain check per payment, queued by "Run reconciliation" when live chain reads are
  * on, and done by the chain-check worker (src/server/chain-checks.ts) in short batches. Row-level security as every
  * merchant table; the runtime reads, inserts and updates, never deletes.
  */

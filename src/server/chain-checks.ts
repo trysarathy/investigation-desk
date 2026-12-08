@@ -17,7 +17,7 @@ import { RequestRefused } from "./errors";
 
 /**
  * feat/chain-live: the chain-check worker. "Run reconciliation" (live chain reads on) queues one job per payment
- * (chain-check-queue.ts, drizzle/0103) and answers at once; this module does the jobs in short passes:
+ * (chain-check-queue.ts, drizzle/0104) and answers at once; this module does the jobs in short passes:
  *
  * - One pass finishes inside INVOCATION_MS (9 s, under the 10 s target): it claims due jobs one at a time while at least
  *   MIN_START_MS is left, and gives each job's chain reads min(CALL_MS = 8 s, what is left − RESERVE_MS) through the

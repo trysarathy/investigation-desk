@@ -7,7 +7,7 @@ import { serverAudit } from "./control";
 import type { TenantContext } from "./tenant";
 
 /**
- * feat/chain-live: queue one chain-check job per payment of an entity (drizzle/0103), inside the caller's tenant
+ * feat/chain-live: queue one chain-check job per payment of an entity (drizzle/0104), inside the caller's tenant
  * transaction, instead of reading the chain inside the "Run reconciliation" request (which timed out: HTTP 504).
  * A payment that already has an open (queued or running) job keeps it: nothing is queued twice. The worker
  * (chain-checks.ts) reads the chain and re-runs the reconciliation when the batch is finished.
