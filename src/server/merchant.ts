@@ -27,12 +27,13 @@ import type { DataLabel } from "@/lib/clearline/data-mode";
 import { REORG_EXCEPTION_PREFIX, orgDataMode, verifyChainForEntity, verifyClientFromEnv } from "./chain-verify";
 import { usesUploadPipeline, isDataMode } from "@/lib/clearline/data-mode";
 import { demoNow } from "@/lib/clearline/demo/clock";
-import type { VerifyChainClient } from "@/lib/clearline/merchant/chain";
+import type { ChainBudget, VerifyChainClient } from "@/lib/clearline/merchant/chain";
 import type { RunTrigger } from "./db/ops-schema";
 import { MERCHANT_ENGINE_VERSION, RULE_SET_VERSION, closedOrders, errorCodeOf, newOutcome, outcomeKey, runCounts, runState, storedOutcome, type RunCounts } from "./runs";
 import { stampAt, stampNow } from "./live-clock";
 import { heldForRun, writeEvidencePlan } from "./evidence-ledger";
 import { sampleChainClientFor } from "./sample-company/chain";
+import { queueChainChecks, type QueuedChainChecks } from "./chain-check-queue";
 
 /**
  * rc6 Merchant Reconciliation services. Every function takes a TenantContext built on the server from the session
@@ -138,7 +139,14 @@ export async function ingestAdapterOutput(ctx: TenantContext, entityId: string, 
 
 /** Options of a run. `ruleSetVersion` replaces the code's version only in tests (to show a rule change re-runs). */
 export interface RunOptions {
-  chain?: VerifyChainClient; trigger?: RunTrigger; jobId?: string; ruleSetVersion?: string; /** The instant chain reads are made at (default: now; the demo clock for a demo organisation). */ now?: Date;
+  chain?: VerifyChainClient; /** The run's chain-read time budget (default DEFAULT_CHAIN_BUDGET; tests pass a small one). */ chainBudget?: ChainBudget; trigger?: RunTrigger; jobId?: string; ruleSetVersion?: string; /** The instant chain reads are made at (default: now; the demo clock for a demo organisation). */ now?: Date;
+  /**
+   * feat/chain-live: how a live organisation's chain is checked. "auto" (default): with CLEARLINE_CHAIN_LIVE=1 and no
+   * client passed in, queue one chain-check job per payment and reconcile at once on the facts already stored (the
+   * worker re-runs the reconciliation when the checks finish); otherwise read inline as before. "queue": always queue
+   * (tests). "skip": no chain step (the worker's re-run after its checks).
+   */
+  chainChecks?: "auto" | "queue" | "skip";
   /** v1 phase 3: milliseconds per stage of this run, filled in for the caller (benchmarks, the worker's progress). */
   timings?: Record<string, number>;
   /** v1 phase 3: called as each stage starts (the worker records it as the job's progress). Stage names only. */
@@ -165,6 +173,7 @@ export async function runReconciliation(ctx: TenantContext, entityId: string, id
   const trigger = opts.trigger ?? "manual";
   const version = opts.ruleSetVersion ?? RULE_SET_VERSION;
   const startedAt = new Date();
+  let chainChecks: QueuedChainChecks | undefined;
   try {
     // rc7 phase 2: a live organisation's payments are verified against chain data first (sample data is seeded with
     // its recorded chain facts). Reads happen outside the reconcile transaction; failed reads are stored, not thrown.
@@ -175,10 +184,17 @@ export async function runReconciliation(ctx: TenantContext, entityId: string, id
     // a client a caller passes in); sampleChainClientFor reads the data mode from the database again and refuses any
     // other organisation, so a live organisation can never be given fictional chain data.
     if (mode === "sample_company") await staged(opts, "chain_verify", async () => verifyChainForEntity(ctx, entityId, await sampleChainClientFor(ctx, opts.now ?? new Date()), opts.now ? { now: opts.now } : {}));
-    else if (isDataMode(mode) && usesUploadPipeline(mode)) await staged(opts, "chain_verify", () => verifyChainForEntity(ctx, entityId, opts.chain ?? verifyClientFromEnv(process.env, mode), mode === "demo" ? { now: opts.now ?? demoNow() } : opts.now ? { now: opts.now } : {}));
+    else if (isDataMode(mode) && usesUploadPipeline(mode)) {
+      const how = opts.chainChecks ?? "auto";
+      const queue = how === "queue" || (how === "auto" && mode === "live" && !opts.chain && process.env.CLEARLINE_CHAIN_LIVE === "1");
+      if (how === "skip") { /* the chain-check worker's re-run: its jobs just stored the facts */ }
+      else if (queue) chainChecks = await staged(opts, "chain_verify", () => tenantTx(ctx, (tx) => queueChainChecks(tx, ctx, entityId)));
+      else await staged(opts, "chain_verify", () => verifyChainForEntity(ctx, entityId, opts.chain ?? verifyClientFromEnv(process.env, mode),
+        { ...(mode === "demo" ? { now: opts.now ?? demoNow() } : opts.now ? { now: opts.now } : {}), ...(opts.chainBudget ? { budget: opts.chainBudget } : {}) }));
+    }
     const r = await tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "merchant_reconcile", entityId }, () => reconcileInTx(tx, ctx, entityId, { trigger, version, startedAt, jobId: opts.jobId ?? null }, opts)));
     await opts.onStage?.("done");
-    return r;
+    return chainChecks ? { ...r, body: { ...r.body, chainChecks } } : r;
   } catch (e) {
     // A failed run is recorded with a code (never the message). An unknown entity or a refused member is not a run.
     if (!(e instanceof AccessDenied)) {
@@ -194,6 +210,8 @@ export async function runReconciliation(ctx: TenantContext, entityId: string, id
 export type RunBody = {
   label: DataLabel; entityId: string; inputSha256: string; engineVersion: string; ruleSetVersion: string; policyRevision: number; runId: string; status: "changed" | "no_change"; changed: boolean;
   records?: number; newDifferences?: number; supersededDifferences?: number; exceptions?: number; resolvedExceptions?: number; newWriteoffs?: number; supersededWriteoffs?: number; journals?: number; kept?: number; notices?: number; runCounts?: RunCounts;
+  /** feat/chain-live: the chain checks this run queued for the worker (live chain reads on). */
+  chainChecks?: QueuedChainChecks;
 };
 
 async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: { trigger: RunTrigger; version: string; startedAt: Date; jobId: string | null }, opts: Pick<RunOptions, "timings" | "onStage"> = {}): Promise<{ status: number; body: RunBody }> {

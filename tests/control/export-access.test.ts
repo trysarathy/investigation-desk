@@ -94,7 +94,12 @@ describe("services: exactly Finance, an Approver or an Admin", () => {
       expect((await evidencePack(c, { kind: "payment", orderId: "BK-24817" }, "json")).sha256, email).toMatch(/^[0-9a-f]{64}$/);
       expect((await evidencePack(c, { kind: "month", entityId: "ENT-SG-01", month: "2026-11" }, "pdf")).sha256, email).toMatch(/^[0-9a-f]{64}$/);
       expect((await journalExport(c, "ENT-SG-01", "2026-11", "csv")).count, email).toBeGreaterThan(0);
-      expect((await journalDraftFile(c, "ENT-SG-01", "2026-11", "xero")).journals, email).toBeGreaterThan(0);
+      // docs/POSTING_RULES.md §0.6: the Xero file takes approved reconciliations only. In the demo month none is
+      // (BK-24817's write-off is not approved; BK-24823/24830/24836 are not matched), so the file is headers only and
+      // every journal is listed as left out with its reason.
+      const xf = await journalDraftFile(c, "ENT-SG-01", "2026-11", "xero");
+      expect(xf.body.startsWith("*Narration,*Date,"), email).toBe(true);
+      expect(xf.journals + xf.skipped.length, email).toBeGreaterThan(0);
       expect((await monthEndPack(c, "ENT-SG-01", "2026-11")).manifest.month, email).toBe("2026-11");
       const months = await exportMonths(c, "ENT-SG-01");
       expect(months, email).toContain("2026-11");
@@ -141,7 +146,7 @@ describe("route handlers: direct URL access with a real session", () => {
       for (const s of [...names, ...ALLOWED, "@", "Lena", "596124", "Settlement of", "\"lines\":[", "chainProof", "%PDF"]) expect(text, `${a.action}: ${s}`).not.toContain(s);
       expect(String(a.summary)).toMatch(/sha256 [0-9a-f]{12}…/);
       const keys = Object.keys(a.details as object).sort();
-      expect(keys.every((k) => ["sha256", "format", "scope", "month", "journalIds", "tool", "journals", "lines", "counts", "uploadIds", "ruleSetVersion", "policyRevision"].includes(k)), keys.join()).toBe(true);
+      expect(keys.every((k) => ["sha256", "format", "scope", "month", "journalIds", "tool", "journals", "lines", "skipped", "lockDate", "counts", "uploadIds", "ruleSetVersion", "policyRevision"].includes(k)), keys.join()).toBe(true);
     }
   });
   it("Payment Operations and a Viewer get 403 on every export endpoint; nothing is audited", async () => {
