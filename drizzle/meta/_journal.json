@@ -617,6 +617,13 @@
       "when": 1797050000000,
       "tag": "0104_chain_check_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1797140000000,
+      "tag": "0105_ops_error_alerts",
+      "breakpoints": true
     }
   ]
 }
