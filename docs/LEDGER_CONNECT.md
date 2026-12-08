@@ -92,3 +92,11 @@ stablecoin experiment) and the rc7 read-only pull (`CLEARLINE_LEDGER_PULL`) are 
 - **Accounts.** Besides the engine's journal accounts, the account map takes *Realised FX gain/loss* and *Rounding*
   (§11.2). Unrealised FX could be chosen before but was refused by the database; migration `0106` allows all three.
 
+## Posting (platform plan C5)
+Posting goes through one interface, `LedgerPoster` (`src/lib/accounting/post/poster.ts`): an approved entry with an
+idempotency key, a date already in the ledger organisation's timezone, and amounts as decimal strings
+(`docs/POSTING_RULES.md` §11).
+- **Xero:** not built. The poster refuses with `AWAITING_SIGN_OFF` until §11 is signed and C3 is built.
+- **QuickBooks Online:** an interface only. The poster refuses with `NOT_BUILT`, and nothing is posted. Use the
+  accounting export file. Building it means a QuickBooks sandbox, its own posting rules and its own sign-off.
+
