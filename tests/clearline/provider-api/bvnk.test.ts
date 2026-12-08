@@ -4,7 +4,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
-import { PullConfig, PullError, bvnk, hawkHeader, hawkNormalised, hawkVerify, pullRecords, recordsFile } from "@/lib/clearline/provider-api";
+import { PullConfig, PullError, bvnk, hawkHeader, hawkNormalised, hawkVerify, pullRecords, recordsFile, validRange } from "@/lib/clearline/provider-api";
+import { JsonNumber, parseJson } from "@/lib/clearline/ingest/json";
 import { applyMapping } from "@/lib/clearline/mapping";
 import { readTabular } from "@/lib/clearline/ingest";
 import { standinGet } from "./standin";
@@ -117,5 +118,43 @@ describe("mapping BVNK transactions to the provider-export fields a CSV upload m
       ["u-exp", null, "rejected"],
     ]);
     expect(r.rows[1].values.tx_hash ?? "").toBe("");
+  });
+});
+
+describe("records the pull keeps and how it stores them", () => {
+  const tableOf = (records: unknown[]) => readTabular(recordsFile(records as never), { fileName: "pull.json" });
+  it("a pull of only unpaid (pending) transactions still maps: the missing on-chain fields are added as empty", async () => {
+    const pending = [rec({ uuid: "p-1", status: "PENDING", hash: undefined, received: "0", credited: "0" }), rec({ uuid: "p-2", status: "PENDING", hash: undefined, received: "0", credited: "0" })];
+    const raw = await tableOf(pending.map((r) => JSON.parse(r)));
+    expect(applyMapping(raw, bvnk.BVNK_MAPPING).ok).toBe(false); // without the preparation the whole pull fails to map
+    const prepared = await tableOf(pending.map((r) => bvnk.bvnkPrepareRecord(parseJson(r))));
+    const r = applyMapping(prepared, bvnk.BVNK_MAPPING);
+    expect(r.ok && r.rows.map((x) => x.values.status)).toEqual(["pending", "pending"]);
+  });
+  it("a record with too little data maps as one rejected row instead of failing the pull", async () => {
+    const r = applyMapping(await tableOf([bvnk.bvnkPrepareRecord(parseJson('{"uuid":"thin-1","status":"COMPLETE"}'))]), bvnk.BVNK_MAPPING);
+    expect(r.ok && r.rows.map((x) => x.status)).toEqual(["rejected"]);
+  });
+  it("keeps exact numbers and values already present", () => {
+    const out = bvnk.bvnkPrepareRecord(parseJson('{"uuid":"n-1","paidCurrency":{"actual":100.000000000000000001},"transactions":[{"hash":"h"}]}')) as Record<string, never>;
+    const actual = (out.paidCurrency as Record<string, unknown>).actual;
+    expect(actual).toBeInstanceOf(JsonNumber);
+    expect((actual as JsonNumber).text).toBe("100.000000000000000001");
+    expect((out.transactions as Record<string, unknown>[])[0]).toMatchObject({ hash: "h", dateConfirmed: null });
+  });
+  it("money into the merchant only: payouts and other outgoing records are left out", () => {
+    expect(bvnk.bvnkIsIncoming(parseJson(rec()))).toBe(true); // type IN
+    expect(bvnk.bvnkIsIncoming(parseJson(JSON.stringify({ ...JSON.parse(rec()), type: "OUT" })))).toBe(false);
+    expect(bvnk.bvnkIsIncoming(parseJson(JSON.stringify({ ...JSON.parse(rec()), type: "FEE" })))).toBe(false);
+    const untyped = JSON.parse(rec()) as Record<string, unknown>;
+    delete untyped.type;
+    expect(bvnk.bvnkIsIncoming(parseJson(JSON.stringify(untyped)))).toBe(true); // no type: kept [ASSUMPTION], must still map
+  });
+  it("a date range is two real calendar days", () => {
+    expect(validRange({ from: "2026-02-28", to: "2026-03-01" })).toBe(true);
+    expect(validRange({ from: "2024-02-29", to: "2024-02-29" })).toBe(true);
+    expect(validRange({ from: "2026-02-30", to: "2026-03-01" })).toBe(false);
+    expect(validRange({ from: "2025-02-29", to: "2025-03-01" })).toBe(false);
+    expect(validRange({ from: "2026-13-01", to: "2026-13-02" })).toBe(false);
   });
 });

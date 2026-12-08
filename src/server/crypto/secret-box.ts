@@ -13,6 +13,7 @@ import { kmsFromEnv, type Kms } from "./kms";
 export class SecretBoxError extends Error { readonly code = "SECRET_BOX"; }
 
 export const credentialsContext = (orgId: string, connectionId: string) => `provider-credentials|org:${orgId}|conn:${connectionId}`;
+export const webhookKeyContext = (orgId: string, connectionId: string) => `provider-webhook-key|org:${orgId}|conn:${connectionId}`;
 export const webhookPayloadContext = (orgId: string, connectionId: string, eventId: string) => `provider-webhook|org:${orgId}|conn:${connectionId}|event:${eventId}`;
 
 export async function sealSecret(plaintext: string, context: string, kms: Kms | null = kmsFromEnv()): Promise<{ kekId: string; sealed: string }> {

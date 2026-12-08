@@ -57,6 +57,10 @@ const aeAsBvnk = () => sc.AE.orders.map((o) => bvnkRecord({
 const later = bvnkRecord({ uuid: "P-AE-LATER", reference: "AE-3099", status: "PENDING", fiat: "AED", invoice: "367.25", credited: "0", quoted: "100", received: "0", rate: "3.6725", fee: "0",
   address: sc.tron(39), created: "2026-11-25T04:00:00.000Z", expires: "2026-11-25T04:30:00.000Z" });
 
+/** Money OUT of the wallet on the same day (a payout): never imported as a customer payment. */
+const payout = JSON.stringify({ ...JSON.parse(bvnkRecord({ uuid: "PAYOUT-1", reference: "PO-1", status: "COMPLETE", fiat: "AED", invoice: "5000.00", credited: "5000.00", quoted: "1361.47",
+  received: "1361.47", rate: "3.6725", fee: "0", address: sc.tron(40), hash: sc.hash(40), created: "2026-11-20T08:00:00.000Z", expires: "2026-11-20T08:30:00.000Z", paidAt: "2026-11-20T08:05:00.000Z" })), type: "OUT" });
+
 /** The same AE-3001 payment as a CSV a merchant exported from BVNK's portal and uploaded by hand. */
 const CSV_HEADERS = ["Merchant Reference", "Transaction UUID", "Currency", "Amount", "Credited", "Quoted", "Paid", "Paid Currency", "Protocol", "Address", "Rate", "Fee", "Payment Status", "Transaction Hash", "Created", "Expiry", "Confirmed"];
 function csvOfFirst(): Uint8Array {
@@ -92,7 +96,7 @@ beforeAll(async () => {
   await grantMembership(ownerDb(), { orgSlug: s.slugs.b, email: "admin@live-b.example", role: "admin" });
   s.users["admin@live-b.example"] = adminId;
   [finB, adminB] = await Promise.all([liveCtx(s, "finance@live-b.example", "b"), liveCtx(s, "admin@live-b.example", "b")]);
-  standin = await startBvnkStandIn([...aeAsBvnk(), later]);
+  standin = await startBvnkStandIn([...aeAsBvnk(), payout, later]);
   await ingestAdapterOutput(finB, sc.AE.entityId, { transfers: sc.observedTransfers(sc.AE) }, key(), { finalised: () => true });
   for (const m of ["log", "info", "warn", "error", "debug"] as const) vi.spyOn(console, m).mockImplementation((...a: unknown[]) => { captured.push(a.map(String).join(" ")); });
 });
@@ -139,6 +143,21 @@ describe("Pull now with a date range; dedup against a CSV import", () => {
     await refused(pullProviderConnection(finB, connectionId, key(), deps()), "RANGE_INVALID");
     await refused(pullProviderConnection(finB, connectionId, key(), deps(), { from: "2026-11-20", to: "2099-01-01" }), "RANGE_INVALID");
     await refused(pullProviderConnection(finB, connectionId, key(), deps(), { from: "2026-11-21", to: "2026-11-20" }), "RANGE_INVALID");
+    // days that do not exist are refused as invalid (not rolled to another day, not a server error)
+    await refused(pullProviderConnection(finB, connectionId, key(), deps(), { from: "2026-02-30", to: "2026-03-01" }), "RANGE_INVALID");
+    await refused(pullProviderConnection(finB, connectionId, key(), deps(), { from: "2025-02-29", to: "2025-03-01" }), "RANGE_INVALID");
+    // today in the latest time zone is not "the future" (a merchant in Singapore at 07:30 can pull its own today)
+    const sgMorning = { ...deps(), now: () => new Date("2026-11-20T23:30:00Z") }; // 2026-11-21 07:30 in Singapore
+    const sg = await pullProviderConnection(finB, connectionId, key(), sgMorning, { from: "2026-11-21", to: "2026-11-21" });
+    expect(sg.body.pull.status).toBe("unchanged");
+    await refused(pullProviderConnection(finB, connectionId, key(), sgMorning, { from: "2026-11-23", to: "2026-11-23" }), "RANGE_INVALID");
+  });
+
+  it("an idempotency key resent with a different range is refused, not answered with the old pull", async () => {
+    const k = key();
+    await pullProviderConnection(finB, connectionId, k, deps(), { from: "2026-11-22", to: "2026-11-22" });
+    expect((await pullProviderConnection(finB, connectionId, k, deps(), { from: "2026-11-22", to: "2026-11-22" })).replayed).toBe(true);
+    await refused(pullProviderConnection(finB, connectionId, k, deps(), { from: "2026-11-21", to: "2026-11-22" }), "IDEMPOTENCY_KEY_REUSED");
   });
 
   it("a payment already imported by CSV is not created a second time by the pull", async () => {
@@ -156,8 +175,9 @@ describe("Pull now with a date range; dedup against a CSV import", () => {
     expect(req.length).toBeGreaterThan(0);
     expect(req.every((x) => x.hawkOk)).toBe(true);
     expect(req[0].query).toMatchObject({ walletId: BVNK_WALLET, filterMode: "CREATED_AT", startDate: "2026-11-20", endDate: "2026-11-20", page: "0", size: "100" });
-    // only the two transactions of that day (the 2026-11-25 one is outside the range)
-    expect(r.body.pull).toMatchObject({ status: "succeeded", records: 2, rangeFrom: "2026-11-20", rangeTo: "2026-11-20", errorCode: null });
+    // only the two payments of that day (the 2026-11-25 one is outside the range); the payout is left out, and counted
+    expect(r.body.pull).toMatchObject({ status: "succeeded", records: 2, skippedRecords: 1, rangeFrom: "2026-11-20", rangeTo: "2026-11-20", errorCode: null });
+    expect(await paymentRows("PAYOUT-1")).toHaveLength(0);
     expect(r.body.upload!.counts.rejected).toBe(0);
 
     const norm = await confirmAndNormalise(finB, r.body.upload!.id);
@@ -167,8 +187,9 @@ describe("Pull now with a date range; dedup against a CSV import", () => {
 
     // the same range again: nothing new is created
     const again = await pullProviderConnection(finB, connectionId, key(), deps(), { from: "2026-11-20", to: "2026-11-20" });
-    expect(["unchanged", "succeeded"]).toContain(again.body.pull.status);
-    if (again.body.upload) await confirmAndNormalise(finB, again.body.upload.id);
+    // exactly the same records: the same file, so nothing new to import
+    expect(again.body.pull.status).toBe("unchanged");
+    expect(again.body.upload).toBeNull();
     expect(await paymentRows("P-AE-1")).toHaveLength(1);
     expect(await paymentRows("P-AE-2")).toHaveLength(1);
   });
@@ -205,6 +226,35 @@ describe("webhook: BVNK's x-signature", () => {
     const v = (await validateUpload(finB, r.body.upload!.id, key())).body;
     expect(v.counts.rows).toBe(1);
     expect((await rows(sql`select pull_id from provider_webhook_events where connection_id = ${connectionId}`))[0].pull_id).not.toBeNull();
+  });
+
+  it("a webhook delivery opens only the webhook key, never the API key", async () => {
+    const [cred] = await rows(sql`select sealed, webhook_sealed from provider_api_credentials where connection_id = ${connectionId}`);
+    const [target] = await rows(sql`select sealed from provider_connector_webhook_target(${connectionId})`);
+    expect(target.sealed).toBe(cred.webhook_sealed);
+    expect(target.sealed).not.toBe(cred.sealed);
+  });
+
+  it("a payout event, an event with too little data, and an event that no longer opens never block a pull", async () => {
+    const send = async (id: string, data: unknown) => { const b = event(id, data); expect((await webhook(connectionId, b, bvnk.signBvnkWebhook(BVNK_CREDS.webhookSecret, b))).status).toBe(200); };
+    await send("evt-fict-out", JSON.parse(payout));
+    await send("evt-fict-thin", { uuid: "P-AE-THIN", status: "COMPLETE" });
+    // an event whose sealed payload no longer opens (e.g. its KMS key was retired): written directly, owner only
+    await ownerDb().execute(sql`alter table provider_webhook_events disable trigger user`);
+    try {
+      await ownerDb().execute(sql`insert into provider_webhook_events (org_id, connection_id, event_id, entity_id, body_sha256, signed_at, payload_kek_id, payload_sealed)
+        select org_id, id, 'evt-fict-lost', entity_id, ${"a".repeat(64)}, now(), 'retired-kek', 'lk1.AAAA.BBBB' from provider_api_connections where id = ${connectionId}`);
+    } finally { await ownerDb().execute(sql`alter table provider_webhook_events enable trigger user`); }
+
+    const r = await pullProviderConnection(finB, connectionId, key(), deps(), { from: "2026-11-27", to: "2026-11-27" });
+    expect(r.body.pull).toMatchObject({ status: "succeeded", records: 1, skippedRecords: 1, unreadableEvents: 1, eventsConsumed: 3 });
+    // the thin record is one row, rejected on its own (a person sees why), not a failed pull
+    const v = (await validateUpload(finB, r.body.upload!.id, key())).body;
+    expect(v.counts).toMatchObject({ rows: 1, rejected: 1 });
+    expect(await paymentRows("PAYOUT-1")).toHaveLength(0);
+    // and the next pull is not blocked by any of them
+    const next = await pullProviderConnection(finB, connectionId, key(), deps(), { from: "2026-11-27", to: "2026-11-27" });
+    expect(next.body.pull).toMatchObject({ status: "unchanged", eventsConsumed: 0 });
   });
 });
 

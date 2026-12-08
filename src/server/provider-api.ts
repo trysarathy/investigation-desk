@@ -6,7 +6,7 @@ import {
   type ConnectorId, type PullCredential, type PullDeps, type PullRange, type PullResult,
 } from "@/lib/clearline/provider-api";
 import { parseJson, type JsonValue } from "@/lib/clearline/ingest/json";
-import { credentialsContext, openSecret, sealSecret, webhookPayloadContext } from "./crypto/secret-box";
+import { credentialsContext, openSecret, sealSecret, webhookPayloadContext, webhookKeyContext, SecretBoxError } from "./crypto/secret-box";
 import { kmsFromEnv } from "./crypto/kms";
 import type { Tx } from "./db/client";
 import { database } from "./db/client";
@@ -143,8 +143,12 @@ const credentialsRefused = (issues: string) => new RequestRefused(422, "CREDENTI
 const needKms = () => new RequestRefused(409, "CREDENTIALS_NEED_KMS", "This server has no encryption key for provider credentials (CLEARLINE_KMS_KEYS). They are never stored unencrypted; nothing was saved.");
 
 async function storeCredentials(tx: Tx, ctx: TenantContext, connectionId: string, entityId: string, credentials: Record<string, unknown>) {
-  const { kekId, sealed } = await sealSecret(JSON.stringify(credentials), credentialsContext(ctx.orgId, connectionId));
-  const values = { kekId, sealed, webhookSecretSet: typeof credentials.webhookSecret === "string", setBy: ctx.userId, setAt: new Date() };
+  // the API credentials and the webhook key are sealed separately: a webhook delivery opens only the webhook key
+  const { webhookSecret, ...api } = credentials;
+  const { kekId, sealed } = await sealSecret(JSON.stringify(api), credentialsContext(ctx.orgId, connectionId));
+  const hook = typeof webhookSecret === "string" ? await sealSecret(webhookSecret, webhookKeyContext(ctx.orgId, connectionId)) : null;
+  if (hook && hook.kekId !== kekId) throw new SecretBoxError("The active KMS key changed while the credentials were being sealed; try again.");
+  const values = { kekId, sealed, webhookSecretSet: hook !== null, webhookSealed: hook?.sealed ?? null, setBy: ctx.userId, setAt: new Date() };
   await tx.insert(t.providerApiCredentials).values({ orgId: ctx.orgId, connectionId, entityId, ...values })
     .onConflictDoUpdate({ target: [t.providerApiCredentials.orgId, t.providerApiCredentials.connectionId], set: values });
   return values.webhookSecretSet;
@@ -250,12 +254,15 @@ export interface PullView {
   requests: number; retries: number; eventsConsumed: number; uploadId: string | null; errorCode: string | null; startedBy: string; startedAt: string; finishedAt: string | null;
   /** feat/bvnk: the date range asked for, and the error in words (the sync log shows both). */
   rangeFrom: string | null; rangeTo: string | null; errorMessage: string | null;
+  /** Records left out because they are not money into the merchant; webhook events that no longer open. */
+  skippedRecords: number; unreadableEvents: number;
 }
 const pullView = (p: typeof t.providerPulls.$inferSelect): PullView => ({
   id: p.id, connectionId: p.connectionId, entityId: p.entityId, status: p.status, templateId: p.templateId, templateVersion: p.templateVersion, pages: p.pages, records: p.records,
   requests: p.requests, retries: p.retries, eventsConsumed: p.eventsConsumed, uploadId: p.uploadId, errorCode: p.errorCode, startedBy: p.startedBy,
   startedAt: p.startedAt.toISOString(), finishedAt: p.finishedAt?.toISOString() ?? null,
   rangeFrom: p.rangeFrom ?? null, rangeTo: p.rangeTo ?? null, errorMessage: p.errorCode ? pullMessage(p.errorCode) : null,
+  skippedRecords: p.skippedRecords, unreadableEvents: p.unreadableEvents,
 });
 
 export interface ProviderPullDeps {
@@ -269,7 +276,9 @@ export interface ProviderPullDeps {
 
 type Finish = { status: "succeeded" | "unchanged" | "failed"; errorCode?: string; result?: PullResult; uploadId?: string | null; recordCount?: number;
   /** feat/bvnk: a named connector answers exactly the webhook events whose transactions this pull processed. */
-  eventIds?: string[] };
+  eventIds?: string[];
+  /** feat/bvnk: records left out (not money into the merchant) and webhook events that no longer open. */
+  skipped?: number; unreadable?: number };
 
 async function finishPull(ctx: TenantContext, pullId: string, connectionId: string, f: Finish) {
   return tenantTx(ctx, async (tx) => {
@@ -284,11 +293,12 @@ async function finishPull(ctx: TenantContext, pullId: string, connectionId: stri
     const r = f.result;
     const [row] = await tx.update(t.providerPulls).set({
       status: f.status, errorCode: f.errorCode ?? null, finishedAt: new Date(), uploadId: f.uploadId ?? null, eventsConsumed: consumed,
+      ...(f.skipped ? { skippedRecords: f.skipped } : {}), ...(f.unreadable ? { unreadableEvents: f.unreadable } : {}),
       ...(r ? { pages: r.pages, records: f.recordCount ?? r.records.length, requests: r.requests, retries: r.retries, nextCursor: r.nextCursor } : {}),
     }).where(and(eq(t.providerPulls.orgId, ctx.orgId), eq(t.providerPulls.id, pullId))).returning();
     await serverAudit(tx, ctx, "provider_pull_finished", "provider_pull", pullId,
       `Provider API pull ${f.status}${f.errorCode ? ` (${f.errorCode})` : ""}: ${row.pages} page(s), ${row.records} record(s), ${row.retries} retr${row.retries === 1 ? "y" : "ies"}, ${consumed} webhook event(s) answered`,
-      { pullId, connectionId, status: f.status, errorCode: f.errorCode ?? null, pages: row.pages, records: row.records, requests: row.requests, retries: row.retries, eventsConsumed: consumed, uploadId: row.uploadId });
+      { pullId, connectionId, status: f.status, errorCode: f.errorCode ?? null, pages: row.pages, records: row.records, requests: row.requests, retries: row.retries, eventsConsumed: consumed, uploadId: row.uploadId, skippedRecords: row.skippedRecords, unreadableEvents: row.unreadableEvents });
     return row;
   });
 }
@@ -305,17 +315,25 @@ const PULL_MESSAGE: Record<string, string> = {
 };
 
 const pullMessage = (code: string) => PULL_MESSAGE[code] ?? (code.startsWith("http_") ? `The provider could not be reached (${code.slice(5).replace(/_/g, " ")}). Nothing was stored.` : `The pull failed (${code.replace(/_/g, " ")}).`);
+/** The latest calendar day anywhere on Earth now (UTC+14). */
+const latestToday = (d: Date) => new Date(d.getTime() + 14 * 3_600_000).toISOString().slice(0, 10);
 export const PullInput = z.object({ from: z.string().max(10), to: z.string().max(10) }).strict();
 const MAX_RANGE_DAYS = 366;
 
 /** feat/bvnk: a named connector's pending webhook transactions (opened), with the event ids they came from. */
-async function pendingWebhookRecords(tx: Tx, orgId: string, connectionId: string): Promise<{ eventIds: string[]; records: JsonValue[] }> {
+async function pendingWebhookRecords(tx: Tx, orgId: string, connectionId: string): Promise<{ eventIds: string[]; records: JsonValue[]; unreadable: number }> {
   const rows = await tx.select({ eventId: t.providerWebhookEvents.eventId, kek: t.providerWebhookEvents.payloadKekId, sealed: t.providerWebhookEvents.payloadSealed })
     .from(t.providerWebhookEvents).where(and(eq(t.providerWebhookEvents.orgId, orgId), eq(t.providerWebhookEvents.connectionId, connectionId), isNull(t.providerWebhookEvents.pullId)))
     .orderBy(t.providerWebhookEvents.receivedAt);
   const records: JsonValue[] = [];
-  for (const r of rows) if (r.kek && r.sealed) records.push(parseJson(await openSecret(r.kek, r.sealed, webhookPayloadContext(orgId, connectionId, r.eventId))));
-  return { eventIds: rows.map((r) => r.eventId), records };
+  // an event that no longer opens (e.g. its KMS key was retired) is consumed and counted, never left to block every
+  // later pull: the API pull of its range still reads the same transaction
+  let unreadable = 0;
+  for (const r of rows) {
+    if (!r.kek || !r.sealed) continue;
+    try { records.push(parseJson(await openSecret(r.kek, r.sealed, webhookPayloadContext(orgId, connectionId, r.eventId)))); } catch { unreadable++; }
+  }
+  return { eventIds: rows.map((r) => r.eventId), records, unreadable };
 }
 
 /**
@@ -333,8 +351,9 @@ export async function pullProviderConnection(ctx: TenantContext, connectionId: s
   let range: PullRange | undefined;
   if (input !== undefined && input !== null && !(typeof input === "object" && Object.keys(input).length === 0)) {
     const r = PullInput.safeParse(input);
-    if (!r.success || !validRange(r.data) || (Date.parse(r.data.to) - Date.parse(r.data.from)) / 86_400_000 >= MAX_RANGE_DAYS || r.data.to > now().toISOString().slice(0, 10)) {
-      throw new RequestRefused(422, "RANGE_INVALID", `Give a date range as two days (YYYY-MM-DD), from on or before to, at most ${MAX_RANGE_DAYS} days, not in the future.`);
+    // "not in the future" is judged by the latest time zone (UTC+14), so a merchant east of UTC can pull its own today
+    if (!r.success || !validRange(r.data) || (Date.parse(r.data.to) - Date.parse(r.data.from)) / 86_400_000 >= MAX_RANGE_DAYS || r.data.to > latestToday(now())) {
+      throw new RequestRefused(422, "RANGE_INVALID", `Give a date range as two real days (YYYY-MM-DD), from on or before to, at most ${MAX_RANGE_DAYS} days, not in the future.`);
     }
     range = r.data;
   }
@@ -347,7 +366,9 @@ export async function pullProviderConnection(ctx: TenantContext, connectionId: s
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${ctx.orgId}|provider-pull|${connectionId}`}))`);
     const [prev] = await tx.select().from(t.providerPulls).where(and(eq(t.providerPulls.orgId, ctx.orgId), eq(t.providerPulls.idempotencyKey, key)));
     if (prev) {
-      if (prev.connectionId !== connectionId || prev.startedBy !== ctx.userId) throw new RequestRefused(409, "IDEMPOTENCY_KEY_REUSED", "This idempotency key was already used for a different request.");
+      if (prev.connectionId !== connectionId || prev.startedBy !== ctx.userId || (prev.rangeFrom ?? null) !== (range?.from ?? null) || (prev.rangeTo ?? null) !== (range?.to ?? null)) {
+        throw new RequestRefused(409, "IDEMPOTENCY_KEY_REUSED", "This idempotency key was already used for a different request.");
+      }
       return { replay: prev } as const;
     }
     if (conn.status !== "active") throw new RequestRefused(409, "CONNECTION_DISABLED", "This provider API connection is disabled.");
@@ -404,6 +425,7 @@ export async function pullProviderConnection(ctx: TenantContext, connectionId: s
   if (!credential) return fail("key_unavailable", undefined, "PROVIDER_KEY_UNAVAILABLE");
   let result: PullResult;
   let eventIds: string[] | undefined;
+  let skipped = 0, unreadable = 0;
   try {
     result = await pullRecords(config, credential, pull.startCursor, deps.pull, range);
   } catch (e) {
@@ -413,15 +435,19 @@ export async function pullProviderConnection(ctx: TenantContext, connectionId: s
   }
   if (named) {
     // a verified webhook's transaction is one more record of this pull (the API's own copy wins when both are present)
-    let hooks: { eventIds: string[]; records: JsonValue[] };
+    let hooks: { eventIds: string[]; records: JsonValue[]; unreadable: number };
     try { hooks = await tenantRead(ctx, (tx) => pendingWebhookRecords(tx, ctx.orgId, connectionId)); } catch { return fail("webhook_payload_unreadable", result); }
     eventIds = hooks.eventIds;
     const seen = new Set(result.records.map((r) => named.recordId(r)).filter((x): x is string => x !== null));
     for (const r of hooks.records) { const id = named.recordId(r); if (id === null || !seen.has(id)) { result.records.push(r); if (id) seen.add(id); } }
-    result.records = result.records.map((r) => named.prepareRecord(r));
+    // money into the merchant only: payouts, fees or conversions in the wallet's ledger are never imported as payments
+    const kept = result.records.filter((r) => named.includeRecord(r));
+    skipped = result.records.length - kept.length;
+    unreadable = hooks.unreadable;
+    result.records = kept.map((r) => named.prepareRecord(r));
   }
   if (!result.records.length) {
-    const row = await finishPull(ctx, pull.id, connectionId, { status: "unchanged", result, eventIds });
+    const row = await finishPull(ctx, pull.id, connectionId, { status: "unchanged", result, eventIds, skipped, unreadable });
     return { status: 200, replayed: false, body: { label, pull: pullView(row), upload: null as UploadSummary | null } };
   }
 
@@ -433,12 +459,12 @@ export async function pullProviderConnection(ctx: TenantContext, connectionId: s
     uploadId = up.upload.id;
     await setUploadMapping(ctx, uploadId, { templateId: pull.templateId }, `${k}:map`, deps.storage);
     const validated = await validateUpload(ctx, uploadId, `${k}:validate`, deps.storage);
-    const row = await finishPull(ctx, pull.id, connectionId, { status: "succeeded", result, uploadId, eventIds });
+    const row = await finishPull(ctx, pull.id, connectionId, { status: "succeeded", result, uploadId, eventIds, skipped, unreadable });
     return { status: 201, replayed: false, body: { label, pull: pullView(row), upload: validated.body as UploadSummary | null } };
   } catch (e) {
     if (e instanceof RequestRefused && e.code === "DUPLICATE_UPLOAD") {
       // exactly these records were pulled before: nothing new to import
-      const row = await finishPull(ctx, pull.id, connectionId, { status: "unchanged", result, eventIds });
+      const row = await finishPull(ctx, pull.id, connectionId, { status: "unchanged", result, eventIds, skipped, unreadable });
       return { status: 200, replayed: false, body: { label, pull: pullView(row), upload: null as UploadSummary | null } };
     }
     const code = e instanceof RequestRefused ? e.code.toLowerCase().replace(/[^a-z_]/g, "_").slice(0, 60) : "internal";
@@ -502,13 +528,16 @@ async function receiveConnectorWebhook(connectionId: string, target: { org_id: s
   const db = database();
   const connector = CONNECTORS[target.connector as ConnectorId];
   if (!connector) return REFUSED;
+  const signature = delivery.header ? delivery.header(connector.signatureHeader) : delivery.signature;
+  // an unsigned or malformed delivery is refused before any key is opened (no KMS call for it)
+  if (!connector.signatureWellFormed(signature)) {
+    await db.execute(sql`select provider_webhook_refused(${connectionId}, ${"malformed_signature"})`);
+    return REFUSED;
+  }
   let secret: string | null = null;
-  try {
-    const creds = JSON.parse(await openSecret(target.kek_id, target.sealed, credentialsContext(target.org_id, connectionId))) as { webhookSecret?: unknown };
-    secret = typeof creds.webhookSecret === "string" ? creds.webhookSecret : null;
-  } catch { secret = null; }
+  try { secret = await openSecret(target.kek_id, target.sealed, webhookKeyContext(target.org_id, connectionId)); } catch { secret = null; }
   const verdict = connector.verifyWebhook({
-    secret, body: delivery.body, signature: delivery.header ? delivery.header(connector.signatureHeader) : delivery.signature,
+    secret, body: delivery.body, signature,
     now: new Date((deps.nowSeconds ?? Math.floor(Date.now() / 1000)) * 1000),
   });
   if (!verdict.ok) {

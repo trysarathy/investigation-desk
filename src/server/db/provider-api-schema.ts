@@ -59,6 +59,8 @@ export const providerPulls = pgTable("provider_pulls", {
   /** feat/bvnk (0103): the date range a person asked for (inclusive days), when the connector reads one. */
   rangeFrom: date("range_from", { mode: "string" }),
   rangeTo: date("range_to", { mode: "string" }),
+  skippedRecords: integer("skipped_records").notNull().default(0),
+  unreadableEvents: integer("unreadable_events").notNull().default(0),
   startedBy: text("started_by").notNull().references(() => users.id),
   startedAt: ts("started_at").notNull().defaultNow(),
   finishedAt: ts("finished_at"),
@@ -102,6 +104,8 @@ export const providerApiCredentials = pgTable("provider_api_credentials", {
   kekId: text("kek_id").notNull(),
   sealed: text("sealed").notNull(),
   webhookSecretSet: boolean("webhook_secret_set").notNull(),
+  /** The webhook's key, sealed on its own (a webhook delivery never opens the API key). */
+  webhookSealed: text("webhook_sealed"),
   setBy: text("set_by").notNull().references(() => users.id),
   setAt: ts("set_at").notNull().defaultNow(),
 }, (t) => [

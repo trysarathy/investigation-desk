@@ -31,7 +31,8 @@ export default async function MerchantSettingsPage() {
   const ws = await selfServeWorkspace(ctx);
   // feat/bvnk: the BVNK connector (shown only while the provider API is on: CLEARLINE_PROVIDER_API=1)
   const bvnk = await connectorPanel(ctx, "bvnk");
-  const today = new Date().toISOString().slice(0, 10);
+  // the latest day anywhere (UTC+14): the server refuses only days that have not started anywhere yet
+  const today = new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
   return (
     <>
       <div className={x.head}>
@@ -124,7 +125,7 @@ export default async function MerchantSettingsPage() {
                         <td className={s.num}>{p.records}</td>
                         <td className={s.num}>{p.eventsConsumed}</td>
                         <td>{p.uploadId ? <Link href={`/control/merchant/uploads/${p.uploadId}`}>Review</Link> : "—"}</td>
-                        <td>{p.errorMessage ?? ""}</td>
+                        <td>{[p.errorMessage, p.skippedRecords ? `${p.skippedRecords} record(s) left out: not money into this merchant (payouts, fees or conversions).` : null, p.unreadableEvents ? `${p.unreadableEvents} webhook event(s) could not be opened; the API pull of their dates still reads them.` : null].filter(Boolean).join(" ")}</td>
                       </tr>
                     ))}
                   </tbody>

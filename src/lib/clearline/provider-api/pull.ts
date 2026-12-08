@@ -137,7 +137,9 @@ export const recordsFile = (records: JsonValue[]) => new TextEncoder().encode(`[
 /** feat/bvnk: a pull's date range (inclusive calendar days, UTC). */
 export interface PullRange { from: string; to: string }
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-export const validRange = (r: PullRange) => DAY.test(r.from) && DAY.test(r.to) && !Number.isNaN(Date.parse(`${r.from}T00:00:00Z`)) && !Number.isNaN(Date.parse(`${r.to}T00:00:00Z`)) && r.from <= r.to;
+/** A real calendar day (2026-02-30 is not one: Date would quietly roll it to 2026-03-02). */
+const realDay = (d: string) => { if (!DAY.test(d)) return false; const t = Date.parse(`${d}T00:00:00Z`); return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d; };
+export const validRange = (r: PullRange) => realDay(r.from) && realDay(r.to) && r.from <= r.to;
 
 /** What a pull authenticates with: an API key (bearer / header schemes) or Hawk credentials (hawk scheme). */
 export type PullCredential = string | HawkCredentials;

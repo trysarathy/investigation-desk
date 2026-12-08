@@ -80,11 +80,14 @@ export const signBvnkWebhook = (secret: string, body: Uint8Array | string) => cr
  * `record` is the event's `data` object when it names a transaction (an `id` or `uuid`); the pull treats it as one more
  * record, exactly like one read from the API.
  */
+/** A signature that could be BVNK's (base64 of 32 bytes); checked before any key is opened. */
+export const bvnkSignatureWellFormed = (sig: string | null | undefined) => /^[A-Za-z0-9+/]{43}=$/.test(sig?.trim() ?? "");
+
 export function verifyBvnkWebhook(input: { secret: string | null; body: Uint8Array; signature: string | null; now: Date }): BvnkWebhookVerdict {
   if (input.body.byteLength > WEBHOOK_MAX_BYTES) return { ok: false, reason: "too_large" };
   if (!input.secret) return { ok: false, reason: "secret_unavailable" };
   const sig = input.signature?.trim() ?? "";
-  if (!/^[A-Za-z0-9+/]{43}=$/.test(sig)) return { ok: false, reason: "malformed_signature" };
+  if (!bvnkSignatureWellFormed(sig)) return { ok: false, reason: "malformed_signature" };
   const expected = createHmac("sha256", input.secret).update(input.body).digest();
   const given = Buffer.from(sig, "base64");
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return { ok: false, reason: "bad_signature" };
@@ -104,20 +107,46 @@ export function verifyBvnkWebhook(input: { secret: string | null; body: Uint8Arr
 const isObject = (v: JsonValue | undefined): v is Record<string, JsonValue> => v !== null && v !== undefined && typeof v === "object" && !Array.isArray(v) && !(v instanceof JsonNumber);
 
 /**
- * A record as the pull stores it: a transaction not yet paid has no on-chain `transactions` entry, so the mapped
- * columns transactions.0.hash / transactions.0.dateConfirmed would be missing from a pull of only such records and the
- * whole pull would fail to map. They are added as empty (null) values; nothing else is changed.
+ * Money INTO the merchant only. A wallet's ledger may also list payouts, fees or conversions [ASSUMPTION: BVNK's
+ * `type`, IN for a pay-in]; any record whose `type` is present and not IN is left out of the pull, never imported as
+ * a customer payment. A record without a `type` is kept [ASSUMPTION], and must still map as a payment to be accepted.
+ */
+export function bvnkIsIncoming(r: JsonValue): boolean {
+  if (!isObject(r)) return false;
+  const t = r.type ?? r.direction;
+  return t === undefined || t === null || (typeof t === "string" && ["IN", "PAY_IN", "PAYIN", "INCOMING"].includes(t.toUpperCase()));
+}
+
+/**
+ * A record as the pull stores it: every field the mapping reads is present, null where the record lacks it (a
+ * transaction not yet paid has no on-chain `transactions` entry; a webhook may carry less). Otherwise a pull whose
+ * records all lack a field fails to map as a whole; with it, such a row is rejected on its own in validation, where a
+ * person sees why. Values already present are never changed.
  */
 export function bvnkPrepareRecord(r: JsonValue): JsonValue {
   if (!isObject(r)) return r;
-  const txs = r.transactions;
-  if (Array.isArray(txs) && txs.length && isObject(txs[0])) {
-    const first = txs[0];
-    if ("hash" in first && "dateConfirmed" in first) return r;
-    return { ...r, transactions: [{ hash: null, dateConfirmed: null, ...first }, ...txs.slice(1)] };
+  const out = clone(r) as Record<string, unknown>;
+  for (const path of BVNK_HEADERS) {
+    const parts = path.split(".");
+    let node: Record<string, unknown> | unknown[] = out;
+    for (let i = 0; i < parts.length; i++) {
+      const last = i === parts.length - 1;
+      const key: string | number = Array.isArray(node) ? Number(parts[i]) : parts[i];
+      const cur = (node as Record<string | number, unknown>)[key];
+      if (last) { if (cur === undefined) (node as Record<string | number, unknown>)[key] = null; break; }
+      const wantArray = /^\d+$/.test(parts[i + 1]);
+      if (cur === undefined || cur === null) (node as Record<string | number, unknown>)[key] = wantArray ? [] : {};
+      const next = (node as Record<string | number, unknown>)[key];
+      if (typeof next !== "object" || next === null || Array.isArray(next) !== wantArray) break; // a value of another shape is left as it is
+      node = next as Record<string, unknown> | unknown[];
+    }
   }
-  return { ...r, transactions: [{ hash: null, dateConfirmed: null }] };
+  return out as JsonValue;
 }
+
+/** A structural copy: objects and arrays copied, exact numbers (JsonNumber) and strings kept as they are. */
+const clone = (v: JsonValue): JsonValue =>
+  Array.isArray(v) ? v.map(clone) : isObject(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) : v;
 
 /** A record's own id (dedup within one pull: an API record and a webhook record of one transaction are one row). */
 export function bvnkRecordId(r: JsonValue): string | null {

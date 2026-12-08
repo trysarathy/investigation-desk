@@ -134,6 +134,7 @@ export function PullNow({ connectionId, today }: { connectionId: string; today: 
           <input className={s.input} id={`${id}-to`} name="to" type="date" required defaultValue={today} max={today} />
         </div>
       </div>
+      <p className={s.hint}>Days as BVNK counts them (we assume UTC days); from and to are both included.</p>
       <Submit busy={x.busy}>Pull now</Submit>
       <Result outcome={x.outcome} />
     </form>

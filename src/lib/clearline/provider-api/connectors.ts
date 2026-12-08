@@ -26,10 +26,14 @@ export interface ProviderConnector {
   /** The credential the pull signs with, from the stored credentials. */
   pullCredential(credentials: Record<string, unknown>): string | { hawkId: string; hawkKey: string };
   signatureHeader: string;
+  /** Whether a delivery's signature header could be valid at all (checked before any key is opened). */
+  signatureWellFormed(signature: string | null | undefined): boolean;
   verifyWebhook(input: { secret: string | null; body: Uint8Array; signature: string | null; now: Date }): WebhookCheck;
   recordId(r: JsonValue): string | null;
   /** Fill optional fields the mapping reads (as null) so a pull of records that lack them still maps. */
   prepareRecord(r: JsonValue): JsonValue;
+  /** Whether a record is money into the merchant (anything else is never imported as a customer payment). */
+  includeRecord(r: JsonValue): boolean;
   templateName: string;
   mapping: Mapping;
   headers: readonly string[];
@@ -44,9 +48,11 @@ export const CONNECTORS: Readonly<Record<"bvnk", ProviderConnector>> = {
     pullConfig: (s, host) => bvnk.bvnkPullConfig(s as bvnk.BvnkSettings, host),
     pullCredential: (c) => ({ hawkId: String(c.hawkId), hawkKey: String(c.hawkKey) }),
     signatureHeader: bvnk.BVNK_SIGNATURE_HEADER,
+    signatureWellFormed: bvnk.bvnkSignatureWellFormed,
     verifyWebhook: bvnk.verifyBvnkWebhook,
     recordId: bvnk.bvnkRecordId,
     prepareRecord: bvnk.bvnkPrepareRecord,
+    includeRecord: bvnk.bvnkIsIncoming,
     templateName: bvnk.BVNK_TEMPLATE_NAME,
     mapping: bvnk.BVNK_MAPPING,
     headers: bvnk.BVNK_HEADERS,

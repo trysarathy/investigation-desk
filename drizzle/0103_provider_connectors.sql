@@ -22,6 +22,15 @@ ALTER TABLE "provider_pulls" ADD COLUMN "range_from" date;
 --> statement-breakpoint
 ALTER TABLE "provider_pulls" ADD COLUMN "range_to" date;
 --> statement-breakpoint
+-- a named connector's pull: records it left out (not money into the merchant) and webhook events that no longer open
+ALTER TABLE "provider_pulls" ADD COLUMN "skipped_records" integer DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "provider_pulls" ADD COLUMN "unreadable_events" integer DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "provider_pulls" ADD CONSTRAINT "provider_pulls_skipped_chk" CHECK ("skipped_records" >= 0 AND "unreadable_events" >= 0);
+--> statement-breakpoint
+GRANT UPDATE (skipped_records, unreadable_events) ON provider_pulls TO clearline_app;
+--> statement-breakpoint
 ALTER TABLE "provider_pulls" ADD CONSTRAINT "provider_pulls_range_chk" CHECK (("range_from" IS NULL) = ("range_to" IS NULL) AND ("range_from" IS NULL OR "range_from" <= "range_to"));
 --> statement-breakpoint
 
@@ -40,11 +49,15 @@ CREATE TABLE "provider_api_credentials" (
 	"kek_id" text NOT NULL,
 	"sealed" text NOT NULL,
 	"webhook_secret_set" boolean NOT NULL,
+	"webhook_sealed" text,
 	"set_by" text NOT NULL,
 	"set_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "provider_api_credentials_pk" PRIMARY KEY("org_id","connection_id"),
 	CONSTRAINT "provider_api_credentials_kek_chk" CHECK ("kek_id" ~ '^[A-Za-z0-9_-]{1,40}$'),
-	CONSTRAINT "provider_api_credentials_sealed_chk" CHECK ("sealed" ~ '^(lk1|hk1)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$' AND length("sealed") <= 8000)
+	CONSTRAINT "provider_api_credentials_sealed_chk" CHECK ("sealed" ~ '^(lk1|hk1)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$' AND length("sealed") <= 8000),
+	-- the webhook's key is sealed on its own, so a webhook delivery never opens the API key
+	CONSTRAINT "provider_api_credentials_webhook_chk" CHECK ("webhook_secret_set" = ("webhook_sealed" IS NOT NULL)
+	  AND ("webhook_sealed" IS NULL OR ("webhook_sealed" ~ '^(lk1|hk1)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$' AND length("webhook_sealed") <= 4000)))
 );
 --> statement-breakpoint
 ALTER TABLE "provider_api_credentials" ADD CONSTRAINT "provider_api_credentials_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "public"."organizations"("id") ON DELETE no action ON UPDATE no action;
@@ -96,7 +109,7 @@ CREATE TRIGGER provider_api_credentials_no_delete BEFORE DELETE ON provider_api_
 --> statement-breakpoint
 GRANT SELECT, INSERT ON provider_api_credentials TO clearline_app;
 --> statement-breakpoint
-GRANT UPDATE (kek_id, sealed, webhook_secret_set, set_by, set_at) ON provider_api_credentials TO clearline_app;
+GRANT UPDATE (kek_id, sealed, webhook_secret_set, webhook_sealed, set_by, set_at) ON provider_api_credentials TO clearline_app;
 --> statement-breakpoint
 
 -- The connector joins the facts a connection never changes (0076's rule, one column more).
@@ -152,10 +165,11 @@ END $$;
 --> statement-breakpoint
 
 -- The webhook receiver for named connectors (no tenant context: the delivery is not signed in). The target lookup
--- returns the connection's ENCRYPTED credentials (the web app opens them with the KMS master key); never plaintext.
+-- returns only the connection's ENCRYPTED webhook key (the web app opens it with the KMS master key); never the API
+-- key and never plaintext.
 CREATE FUNCTION provider_connector_webhook_target(conn uuid) RETURNS TABLE (org_id uuid, connector text, kek_id text, sealed text) LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT c.org_id, c.connector, k.kek_id, k.sealed FROM public.provider_api_connections c
+  SELECT c.org_id, c.connector, k.kek_id, k.webhook_sealed FROM public.provider_api_connections c
   JOIN public.provider_api_credentials k ON k.org_id = c.org_id AND k.connection_id = c.id
   WHERE c.id = conn AND c.status = 'active' AND c.connector <> 'generic' AND k.webhook_secret_set
 $$;

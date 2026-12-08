@@ -8,7 +8,7 @@
  *  - header: `Hawk id="<id>", ts="<ts>", nonce="<nonce>", mac="<mac>"`.
  * The key never leaves this function except as the MAC.
  */
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export interface HawkCredentials { hawkId: string; hawkKey: string }
 
@@ -44,5 +44,6 @@ export function hawkVerify(c: HawkCredentials, method: string, url: string, head
   if (!m || m[1] !== c.hawkId) return false;
   const ts = Number(m[2]);
   if (Math.abs(nowSeconds - ts) > windowSeconds) return false;
-  return hawkMac(c.hawkKey, hawkNormalised({ ts, nonce: m[3], method, url })) === m[4];
+  const a = Buffer.from(hawkMac(c.hawkKey, hawkNormalised({ ts, nonce: m[3], method, url }))), b = Buffer.from(m[4]);
+  return a.length === b.length && timingSafeEqual(a, b);
 }

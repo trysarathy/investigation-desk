@@ -14,18 +14,25 @@ test decides; [GUESS] a judgement with no source.
 2. **Connect (Admin).** Entity, environment (sandbox or live), wallet ID, Hawk Auth ID and Key, and optionally the
    webhook public key. The credentials are sealed under `CLEARLINE_KMS_KEYS` (a fresh data key per value, bound to
    the organisation and connection) and never shown again. Without a KMS key, connecting is refused.
-3. **Pull now (Finance or Payment Operations).** Choose a date range (inclusive days, at most 366, not in the future).
+3. **Pull now (Finance or Payment Operations).** Choose a date range (two real calendar days, inclusive, at most 366;
+   "not in the future" is judged by the latest time zone, so a merchant east of UTC can pull its own today).
    The pull signs each request with Hawk, reads every page and stores the raw records as a new upload, mapped and
    validated. A person confirms it on the Uploads page, as for a CSV, and brings it into reconciliation.
-4. **Dedup.** The upload goes through the same validation and normalisation as a CSV: a payment already imported (by CSV
+4. **Money in only.** A record whose `type` is present and is not IN (a payout, fee or conversion) is left out and
+   counted in the sync log; it is never imported as a customer payment. A record without a `type` is kept [ASSUMPTION]
+   and must still map as a payment to be accepted. Every field the mapping reads is filled with an empty value when a
+   record lacks it, so a record with too little data is rejected as one row in validation rather than failing the pull.
+5. **Dedup.** The upload goes through the same validation and normalisation as a CSV: a payment already imported (by CSV
    or by an earlier pull) is reported as a duplicate or as "already present" and is not created a second time. The
    key is the payment ID (`uuid`). Different facts under the same ID are a conflict, never an overwrite.
-5. **Webhook.** `POST /api/control/provider-webhooks/<connectionId>`. The `x-signature` header must be the base64
+6. **Webhook.** `POST /api/control/provider-webhooks/<connectionId>`. The `x-signature` header must be the base64
    HMAC-SHA256 of the raw body under the webhook public key; unsigned or wrongly signed deliveries get `400 Refused.`
    and are audited. A verified event is stored once per `eventId` (BVNK retries), its transaction kept only encrypted,
    and the next Pull now processes it as one more record (the API's own copy wins if both are present). BVNK itself
-   advises re-checking the API after a webhook, which the pull does.
-6. **Sync log.** Settings shows last sync, last successful sync, and the last 20 pulls with range, status, record
+   advises re-checking the API after a webhook, which the pull does. The webhook key is sealed separately from the
+   API key: a delivery opens only the webhook key, and an unsigned or malformed delivery is refused before any key is
+   opened. An event whose payload can no longer be opened is consumed and counted, never left to block later pulls.
+7. **Sync log.** Settings shows last sync, last successful sync, and the last 20 pulls with range, status, record
    count, webhook events consumed, the upload, and the error in plain words.
 
 ## What BVNK publishes and what is assumed
