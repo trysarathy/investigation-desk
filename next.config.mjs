@@ -158,6 +158,9 @@ const nextConfig = {
     // YAML files are bundled as plain strings at build time (e.g. the OpenAPI document served at
     // /clearline/docs/openapi.yaml), so no route reads the filesystem at runtime.
     config.module.rules.push({ test: /\.ya?ml$/, type: 'asset/source' });
+    // unzipper 0.12 (pulled in by exceljs) requires @aws-sdk/client-s3 only inside Open.s3_v3, which reads a zip from an S3
+    // client the caller passes in. exceljs never calls it and Clearline has no S3 dependency, so resolve it to an empty module.
+    config.resolve.alias = { ...config.resolve.alias, '@aws-sdk/client-s3': false };
     return config;
   },
   experimental: {
