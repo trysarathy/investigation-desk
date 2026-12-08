@@ -5,10 +5,12 @@ import type { MerchantPaymentRow } from "@/server/merchant";
 import type { PartsSummary } from "@/server/merchant-ui";
 import { NEEDS_A_RATE } from "@/lib/clearline/merchant/fiat-value";
 import s from "@/components/control/control.module.css";
-import { BankChip, ChainChip, DecisionChip, FiatAmount, LedgerChip, ProviderChip, decisionLabel, differenceLabel } from "./ui";
+import { BankChip, ChainChip, Chip, DecisionChip, FiatAmount, LedgerChip, ProviderChip, decisionLabel, differenceLabel } from "./ui";
 
 /** One page of payments (server paging and filters), with client sort, filter and column hiding on the rows shown. */
-export type PaymentsTableRow = MerchantPaymentRow & { parts: PartsSummary | null };
+/** feat/chain-live: `chainCheck` is the payment's latest chain-check job: "checking" while it is queued or running. */
+export type PaymentsTableRow = MerchantPaymentRow & { parts: PartsSummary | null; chainCheck?: "checking" | "failed" | null };
+const Checking = () => <Chip tone="info" testId="chain-checking">Checking chain…</Chip>;
 
 const DECISION_ORDER: Record<string, number> = { exception: 0, suggested_for_review: 1, matched_with_difference: 2, matched: 3 };
 const href = (r: PaymentsTableRow) => `/control/merchant/payments/${encodeURIComponent(r.orderId)}`;
@@ -25,8 +27,8 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
       // v1 (#173): a token-priced invoice shows its fiat value at a recorded rate, or "needs a rate" (never 0)
       ? (r.fiatValueMinor !== null ? <><FiatAmount minor={r.fiatValueMinor} currency={r.currency} /> <span className={s.muted}>(priced in a token)</span></> : <>{NEEDS_A_RATE} <span className={s.muted}>(priced in a token)</span></>)
       : <FiatAmount minor={r.invoiceMinor} currency={r.currency} />}</span> },
-  { id: "explanation", header: "Explanation", sortValue: (r) => DECISION_ORDER[r.decision] ?? 9, filterValue: (r) => decisionLabel(r.decision), cell: (r) => <DecisionChip decision={r.decision} /> },
-  { id: "chain", header: "Chain", sortValue: (r) => r.parts?.chain.transfers ?? null, filterValue: (r) => r.networks.join(" "), cell: (r) => <ChainChip p={r.parts ?? undefined} /> },
+  { id: "explanation", header: "Explanation", sortValue: (r) => DECISION_ORDER[r.decision] ?? 9, filterValue: (r) => decisionLabel(r.decision), cell: (r) => (r.chainCheck === "checking" ? <Checking /> : <DecisionChip decision={r.decision} />) },
+  { id: "chain", header: "Chain", sortValue: (r) => r.parts?.chain.transfers ?? null, filterValue: (r) => r.networks.join(" "), cell: (r) => (r.chainCheck === "checking" ? <Checking /> : r.chainCheck === "failed" ? <Chip tone="warn" testId="chain-check-failed">Chain check failed</Chip> : <ChainChip p={r.parts ?? undefined} />) },
   { id: "provider", header: "Provider", sortValue: (r) => r.parts?.provider.claims.join(",") ?? null, cell: (r) => <ProviderChip p={r.parts ?? undefined} /> },
   { id: "bank", header: "Bank", sortValue: (r) => r.parts?.bank.status ?? null, filterValue: (r) => `${r.parts?.bank.status ?? ""} ${r.batchIds.join(" ")}`, cell: (r) => <BankChip p={r.parts ?? undefined} /> },
   { id: "ledger", header: "Ledger", sortValue: (r) => r.parts?.ledger.label ?? null, cell: (r) => <LedgerChip p={r.parts ?? undefined} /> },

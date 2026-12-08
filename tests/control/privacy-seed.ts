@@ -105,6 +105,7 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   await raw(db, "rule_change_acks", sql`insert into rule_change_acks (org_id, notice_id, acked_by, note) values (${A}, ${noticeId}, ${fin}, ${`${MARKER} seen`})`);
   await raw(db, "notification_reads", sql`insert into notification_reads (org_id, notification_id, user_id) values (${A}, ${notif}, ${fin})`);
   await raw(db, "jobs", sql`insert into jobs (org_id, entity_id, trigger, dedupe_key, run_as, run_after) values (${A}, ${ent}, 'schedule', 'day:2026-11-25', ${ops}, now())`);
+  await raw(db, "chain_check_jobs", sql`insert into chain_check_jobs (org_id, entity_id, order_id, batch_id, requested_by, last_error) values (${A}, ${ent}, ${order}, gen_random_uuid(), ${ops}, ${`${MARKER} chain check`})`);
   await raw(db, "reconciliation_schedules", sql`insert into reconciliation_schedules (org_id, entity_id, run_as) values (${A}, ${ent}, ${ops})`);
   await raw(db, "mapping_templates", sql`insert into mapping_templates (org_id, file_type, name, version, header_signature, mapping, created_by) values (${A}, 'orders_invoices', ${`${MARKER} orders`}, 1, ${hex()}, '{}'::jsonb, ${fin})`);
   await raw(db, "merchant_data_settings", sql`insert into merchant_data_settings (org_id, retention_days, updated_by) values (${A}, 30, ${admin})`);
@@ -160,6 +161,10 @@ export async function seedEveryTable(suffix: string): Promise<ErasureSeed> {
   // v1/ledger-grade part 3 (drizzle/0091): a consumption of single-use evidence
   await raw(db, "evidence_consumptions", sql`insert into evidence_consumptions (org_id, entity_id, evidence_kind, evidence_key, evidence_amount, share, consumer_kind, consumer_id, amount, run_id, reason)
     values (${A}, ${ent}, 'bank_line', ${`BL-${MARKER}`}, 100, 'whole', 'payment', ${order}, 100, ${live.runId}, ${`${MARKER} evidence`})`);
+  // feat/split-payments (drizzle/0103): a draft allocation of one of A's provider payments to its invoice
+  const ppr = (await db.execute(sql`select provider_payment_id from provider_payment_records where org_id = ${A} order by provider_payment_id limit 1`)).rows[0];
+  await raw(db, "payment_allocations", sql`insert into payment_allocations (org_id, entity_id, provider_payment_id, order_id, amount_minor, currency, rule_id, explanation, created_by)
+    values (${A}, ${ent}, ${String(ppr.provider_payment_id)}, ${order}, 100, 'SGD', 'M4.split.manual', ${`${MARKER} allocation`}, ${fin})`);
   await raw(db, "org_data_keys", sql`insert into org_data_keys (org_id, purpose, version, kek_id, wrapped_key) values (${A}, 'data', 1, 'ctest', ${`wrapped-${hex()}`}) on conflict do nothing`); // with field encryption on, A already has its keys
   // v1/ledger-grade part 6 (0094): a trade case of A with one of each trade row
   const tc = randomUUID(), tdoc = randomUUID(), tterms = randomUUID(), trun = randomUUID(), tfind = randomUUID();

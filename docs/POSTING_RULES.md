@@ -3,7 +3,8 @@
 **Status: Approved by Aashmiin 2026-11-01 for the rules in §9 marked Approved.** Every other rule is still
 **DRAFT** and is not built. Approved rules are built as small PRs, each **approval-only** (posting to
 Xero/QuickBooks is on the approval-only list, `company/OPERATING_MODEL.md` §2): never auto-merged; each needs her
-merge click. Open questions are listed in §10.
+merge click. Open questions are listed in §10. **§0 (v0.3, 2026-12-07) is the five-account draft for the Xero export, not
+yet approved; its questions are in §0.8.**
 
 - Author: accounting-integrations-engineer · Drafted 2026-11-01 (SGT) · **Version 0.2** (2026-11-01: Aashmiin's five
   decisions recorded in §9; cases rewritten to the clearing-account model; rounding, FX, shortfall and finality rules
@@ -19,6 +20,137 @@ merge click. Open questions are listed in §10.
   Xero's own spec, `https://raw.githubusercontent.com/XeroAPI/Xero-OpenAPI/master/xero_accounting.yaml`
   (`info.version: 19.1.0`), saved 2026-11-01 and re-read from that saved copy on 2026-11-01 for this version.
   Accounting-standard points are [ASSUMPTION: secondary] (`team/knowledge/accounting-integrations-engineer/stablecoin-accounting.md`).
+
+## 0. Five-account posting rules for the Xero export — **v0.3 DRAFT, waiting for Aashmiin's "approved"**
+
+**Status.** Nothing in §0 is approved yet. It is written for her sign-off before Part 2 (posting to Xero) starts. What is
+built from it (PR 1) is a **file only**: the Xero Manual Journal CSV. Clearline posts nothing, holds no money and moves
+no money. The signed decisions in §9 still stand. Where §0 differs from them, §0.8 asks the question rather than
+deciding it. Drafted 2026-12-07 (feat/xero), checked against `v1/integrated` @ `032d8b8`.
+
+### 0.1 Rules for every journal
+- **Exact amounts.** Integer minor units (`bigint`) end to end. They become decimal text only in the file
+  (`plainAmount`). Never floating point.
+- **Balanced.** Σ debits = Σ credits for every journal, to the cent. An unbalanced journal stops the **whole** export
+  (that would be an engine bug, not a skip).
+- **Never twice.** One journal per engine id (`JP-CONF-<provider payment>`, `JP-SETL-<batch>`, `JP-RFND-<batch>`). The id
+  is in every row's narration. Part 2 sends one idempotency key per journal and Xero organisation.
+- **Approved reconciliations only** (§0.6).
+- **Nothing silently changed.** A wrong journal is corrected by a new journal in an open period, never by editing or
+  re-dating the old one.
+
+### 0.2 Accounts
+The five accounts in the brief, plus four the cases need that the five cannot hold. Each maps from the engine's
+account key (`src/lib/clearline/exports/journal-drafts.ts`, `POSTING_ACCOUNTS`).
+
+| Posting-rule account | Code key in the file | Engine key | Holds |
+|---|---|---|---|
+| **Stablecoin Clearing** | `STABLECOIN_CLEARING` | `provider_clearing` | Stablecoin receipts credited by the provider, until settled to the bank. Not a bank account (decision 1). |
+| **Accounts Receivable** | `ACCOUNTS_RECEIVABLE` | `accounts_receivable` | What the customer owes. |
+| **Provider Fees** | `PROVIDER_FEES` | `payment_processing_fees` | Fees the provider deducts at settlement. |
+| **FX Gain/Loss** | `FX_GAIN_LOSS` | `unrealised_fx` (and realised FX when built) | Rate movement between booking and settlement, and at period end. |
+| **Rounding** | `ROUNDING` | `rounding` (no engine line yet, §0.4 case 7) | At most 0.01 per invoice (decision 3). |
+| Underpayment write-off *(needed, Q2)* | `UNDERPAYMENT_WRITE_OFF` | `payment_shortfall_expense` | Shortfalls a second person approved (decision 2: the organisation picks the account). |
+| Customer overpayments *(needed, Q4)* | `CUSTOMER_OVERPAYMENTS` | `customer_overpayments` | A liability: money received above the invoice. |
+| Re-quote / rate difference *(needed, Q4)* | `RATE_DIFFERENCE` | `requote_rate_difference` | The provider's conversion against the recorded rate. Kept apart from FX Gain/Loss, as the IAS 21 section below requires. |
+| Bank / Sales refunds *(needed, Q4)* | `BANK`, `SALES_REFUNDS` | `bank`, `sales_refunds` | Settlement cash, and refunds netted in a settlement. |
+
+In the file the account code is the org's own Xero code when an active Xero connection has an account map (existing
+`ledger_account_maps`). Otherwise it is the key above, and the accountant replaces it before importing. Xero would
+refuse an unknown code [ASSUMPTION]. Part 2's mapping screen removes this step.
+
+### 0.3 Posting date
+- **Provider confirmation** (cases 1-4, 7): the calendar date of the transfer's **block time** in the **entity's
+  timezone**. Example: block time 2026-10-31 23:30 UTC → a Singapore (UTC+8) entity posts **01/11/2026**; a New York
+  entity posts 31/10/2026. No block time → no date → the journal is left out of the file (never "today", never UTC).
+- **Settlement and refund** (cases 5, 6, 8): the bank line's **value date**.
+- The date is never moved by Clearline: not for a lock date, a weekend, or because it was approved later.
+- **Known gap (not fixed here, engine code is out of scope):** the engine converts with a **fixed UTC offset**
+  (`localDate(timestamp, entity.timeZone.utcOffsetMinutes)` in `src/lib/clearline/merchant/journal.ts`) [VERIFIED: read
+  2026-12-07], not a named timezone. Singapore and the UAE have no daylight saving, so they are exact. A London or New
+  York entity would be an hour out for part of the year (Q5).
+- Part 2 also reads the Xero organisation's timezone and refuses to post if it differs from the entity's.
+
+### 0.4 The cases
+Example: invoice **INV-2001, SGD 1,000.00**, SGD entity, fictional. Dr = debit, Cr = credit. Every journal balances.
+Each one is asserted line by line in `tests/clearline/exports/xero-manual-journal.test.ts`.
+
+**1. Full payment.** 1,000.00 credited, chain-evidenced.
+Dr Stablecoin Clearing 1,000.00 / Cr Accounts Receivable 1,000.00. Invoice paid.
+
+**2. Partial payment.** 400.00 credited, 600.00 still due.
+Dr Stablecoin Clearing 400.00 / Cr Accounts Receivable 400.00. Invoice open for 600.00. No write-off. The engine
+records it as not yet `matched`, so under §0.6 it stays out of the file today (Q1).
+
+**3. Overpayment.** 1,005.00 credited.
+Dr Stablecoin Clearing 1,005.00 / Cr Accounts Receivable 1,000.00 / Cr Customer overpayments 5.00. The 5.00 stays a
+liability until a person refunds it (case 8) or applies it.
+
+**4. Underpayment written off within tolerance.** 998.50 credited. The shortfall of 1.50 is within the merchant's
+write-off tolerance (`merchant_policy`), and a **second person approved** the write-off (rc5 two-person flow).
+Dr Stablecoin Clearing 998.50 / Dr Underpayment write-off 1.50 / Cr Accounts Receivable 1,000.00. Invoice paid. No
+automatic GST (decision 2). Not approved yet, or above tolerance → no journal in the file, the payment stays an exception.
+
+**5. Provider fees.** Batch of 1,000.00 settles: bank receives 990.00, the provider keeps 10.00.
+Dr Bank 990.00 / Dr Provider Fees 10.00 / Cr Stablecoin Clearing 1,000.00. Clearing nets to zero for the batch.
+
+**6. FX gain/loss.** A USD 1,000.00 credit booked at 1.3500 (SGD 1,350.00) settles to the USD bank account at 1.3600:
+net USD 990.00, fee USD 10.00.
+Dr Bank 1,346.40 / Dr Provider Fees 13.60 / Cr Stablecoin Clearing 1,350.00 / Cr FX Gain/Loss 10.00 (a gain; a loss
+is a debit). Rates come only from recorded rates (`fiat_rates`), never estimated. No rate → no journal, "needs a rate".
+The engine proposes no other-currency settlement today (FX2 below, pending sign-off).
+
+**7. Rounding.** A 999.995 receipt (token 6 decimals, books 2) rounds down to 999.99.
+Dr Stablecoin Clearing 999.99 / Dr Rounding 0.01 / Cr Accounts Receivable 1,000.00. At most one line of at most 0.01
+per invoice (decision 3). More than 0.01 → exception, nothing posts. Over by less than 0.01 → no line; the excess shows
+in the clearing reconciliation. The engine does not produce rounding lines today (it books the provider's fiat credit,
+already in cents), so the account is mapped and ready but unused.
+
+**8. Refunds.** (a) Refund netted in a settlement (the provider paid the customer from money it owes the merchant):
+Dr Sales refunds 1,215.00 / Cr Stablecoin Clearing 1,215.00, dated with the settlement. (b) An overpayment the business
+returns itself: Dr Customer overpayments 5.00 / Cr Stablecoin Clearing 5.00. A person records (b), because Clearline
+never sends money and does not see that transfer (C13).
+
+### 0.5 Period lock
+- A journal dated **on or before the lock date** is **left out** of the file and listed with its reason. It is never
+  re-dated into the next open period. A person decides: unlock in Xero, or post a correcting journal in an open period.
+- The export takes the lock date as `?lockDate=YYYY-MM-DD` (a person types Xero's lock date until Part 2 reads it).
+  Part 2 reads it from the Xero organisation (period lock and end-of-year lock dates [ASSUMPTION: field names
+  unchecked]) and uses the later of the two.
+- Clearline's own locked months are unchanged: a proposal in a locked month is never rewritten (`merchant.ts`).
+
+### 0.6 What counts as an approved reconciliation (built in `src/server/exports.ts`)
+A journal goes into the Xero file only if **all** of these hold:
+1. It names at least one payment.
+2. Every payment it covers has a stored match decision of `matched` or `matched_with_difference`.
+3. None of those payments has an open or in-review exception.
+4. If it waits for an approval ("(on approval)" lines), that is a write-off **approved by a second person**. A re-quote
+   sent for review (`resolution:<order>`) is never treated as approved.
+5. It is `proposed` or `approved`, not `exported`, `rejected` or `superseded`.
+6. It has a date and is after the lock date (§0.5).
+The file response carries `X-Skipped-Journals` (a count). The audit row lists the ids of the journals left out. The
+reasons are returned to the caller.
+**Effect on the demo month (ENT-SG-01, 2026-11), measured in the control test:** 0 journals go into the file. BK-24817
+waits for its write-off approval. BK-24823 (partial), BK-24830 (overpaid) and BK-24836 (re-quote) are not `matched`.
+The B-1124-001 settlement covers those three payments, so it is held back too (Q1).
+
+### 0.7 The file (Xero Manual Journal import)
+Columns `*Narration, *Date, Description, *AccountCode, *TaxRate, *Amount, TrackingName1, TrackingOption1, TrackingName2,
+TrackingOption2`. Date `DD/MM/YYYY`. Debit positive, credit negative. Tax rate `Tax Exempt`. One narration per journal
+(`DRAFT … | <journal id> | <memo>`), so Xero groups the rows correctly. Formula characters are neutralised.
+[ASSUMPTION: layout from Xero's published template, as in rc7. Xero's help and developer pages could not be reached
+from the build environment on 2026-12-07, so it is still unchecked. The Demo Company import in the PR's test steps is
+the check.] The date format follows the Xero organisation's region [ASSUMPTION]; a US-region org may need MM/DD/YYYY.
+
+### 0.8 Questions for Aashmiin (nothing decided here)
+| # | Question | What the code does until you answer |
+|---|---|---|
+| Q1 | Is "approved reconciliation" right as §0.6? In particular: should a **partial payment** (case 2) and a **settlement whose batch contains a not-yet-matched payment** be exportable? Should engine `matched` count, or do you want a person's review (`match_reviews` verdict "correct") as well? | Strict, as §0.6 (the demo month exports nothing) |
+| Q2 | Underpayment write-offs: the brief's five accounts have no write-off account. Signed decision 2 says an org-chosen account. Keep that, or post within-tolerance write-offs to **Rounding** or **Provider Fees**? | Separate `UNDERPAYMENT_WRITE_OFF` (decision 2) |
+| Q3 | **FX double-count risk in Part 2.** Signed decision 4: Xero converts USD Payments at its own rate and books realised FX itself. Part 2(e) also asks for ManualJournals for FX. Posting both would book FX twice. Proposal: Payments carry no FX journal; FX journals only for clearing/bank movements Xero does not see (case 6, period-end revaluation). | Nothing posted (Part 2 not started) |
+| Q4 | Are the four extra accounts in §0.2 (Customer overpayments, Rate difference, Bank, Sales refunds) acceptable? Without them cases 3, 5 and 8 cannot balance. | Used, with placeholder keys |
+| Q5 | Fix the fixed-offset timezone (§0.3) to a named zone before any non-Singapore/UAE entity? Engine change, so a separate PR. | Unchanged |
+| Q6 | Rounding: an org-chosen account (no default), as in Q-R3? | Org maps it; key `ROUNDING` until then |
 
 ## 1. How to read this
 Each rule says, in plain accounting language: when it applies, the **debit and credit lines** (to the cent), which
@@ -501,6 +633,7 @@ revalues only provider clearing, as built) [ASSUMPTION]; Q-FX-E payment-level ma
 
 - **What it is:** a CSV in Xero's "Manual Journals" import layout or QuickBooks Online's "Journal entries" import layout. It is for an accountant to review and import by hand into a **Xero demo company or a QuickBooks sandbox**.
 - **What goes in:** only journal proposals with `status: proposed` and `postingRuleStatus: pending_sign_off`. Every journal must balance (debits = credits, checked in BigInt), or the export fails.
+- **Xero file since v0.3 (§0):** approved reconciliations only (§0.6), accounts named as in §0.2, journals on or before `lockDate` left out (§0.5). The QuickBooks file is unchanged.
 - **Every row is marked:** "DRAFT - sandbox/demo company only; posting rules pending sign-off; nothing posted".
 - **Nothing is posted:** Clearline makes no write call to any ledger. The read-only ledger pull (`CLEARLINE_LEDGER_PULL=1`) refuses any write before it is sent.
 - **Who can export:** Finance, an Approver or an Admin (`merchant_export`; rc8 founder decision 3, was Finance or an Approver). Each export is audited with ids, counts and the file's SHA-256, never its contents.
