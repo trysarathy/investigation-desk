@@ -76,7 +76,13 @@ describe("draft journal files (sandbox only, nothing posted)", () => {
 
   it("Xero: approved reconciliations only (docs/POSTING_RULES.md §0.6); every left-out journal is counted and audited; lock date respected", async () => {
     const all = await ownerDb().select().from(t.merchantJournalProposals).where(and(eq(t.merchantJournalProposals.orgId, live.fin.orgId), eq(t.merchantJournalProposals.entityId, live.entityId)));
-    const decisions = new Map((await ownerDb().select().from(t.matchRecords).where(eq(t.matchRecords.orgId, live.fin.orgId))).map((m) => [m.orderId, m.decision]));
+    const records = await ownerDb().select().from(t.matchRecords).where(eq(t.matchRecords.orgId, live.fin.orgId));
+    const decisions = new Map(records.map((m) => [m.orderId, m.decision]));
+    // Q1 (approved 2026-12-08): a part payment's own confirmation is exportable; nothing else about an unmatched payment is
+    const partPaid = new Set(records.filter((m) => ((m.explanation as { differences?: { type: string }[] }).differences ?? []).length > 0
+      && ((m.explanation as { differences: { type: string }[] }).differences).every((d) => ["partial_payment_open", "underpayment"].includes(d.type))).map((m) => m.orderId));
+    const partConfirmation = (j: typeof all[number]) => j.id.startsWith("JP-CONF-") && !(j.evidenceRefs as { requiresApprovalOf?: string | null }).requiresApprovalOf
+      && !(j.lines as { account: string }[]).some((l) => l.account === "customer_overpayments") && ((j.evidenceRefs as { orderIds?: string[] }).orderIds ?? []).every((o) => partPaid.has(o));
     const x = await journalDraftFile(live.fin, live.entityId, month, "xero");
     const inFile = new Set(parseCsv(x.body).slice(1).map((r) => r[0].split(" | ")[1]));
     expect(inFile.size).toBe(x.journals);
@@ -84,10 +90,15 @@ describe("draft journal files (sandbox only, nothing posted)", () => {
       const j = all.find((p) => p.id === id)!;
       const ev = j.evidenceRefs as { orderIds?: string[]; requiresApprovalOf?: string | null };
       expect(ev.orderIds?.length, id).toBeGreaterThan(0);
+      if (partConfirmation(j)) continue;
       for (const o of ev.orderIds!) expect(["matched", "matched_with_difference"], `${id} ${o}`).toContain(decisions.get(o));
     }
+    expect([...inFile].some((id) => partConfirmation(all.find((p) => p.id === id)!)), "a part payment is in the file").toBe(true);
+    // ...but a settlement whose batch holds that part payment is still held back
+    const heldSettlements = all.filter((j) => /^JP-(SETL|RFND)-/.test(j.id) && ((j.evidenceRefs as { orderIds?: string[] }).orderIds ?? []).some((o) => partPaid.has(o)));
+    for (const j of heldSettlements) expect(inFile.has(j.id), j.id).toBe(false);
     // a journal about a payment that is not matched (or that waits for an approval) never reaches the file
-    const notApproved = all.filter((j) => j.status !== "superseded" && ((j.evidenceRefs as { orderIds?: string[] }).orderIds ?? []).some((o) => !["matched", "matched_with_difference"].includes(decisions.get(o) ?? "")));
+    const notApproved = all.filter((j) => j.status !== "superseded" && !partConfirmation(j) && ((j.evidenceRefs as { orderIds?: string[] }).orderIds ?? []).some((o) => !["matched", "matched_with_difference"].includes(decisions.get(o) ?? "")));
     for (const j of notApproved) expect(inFile.has(j.id), j.id).toBe(false);
     expect(x.skipped.length).toBeGreaterThanOrEqual(notApproved.filter((j) => ((j.evidenceRefs as { entryDate?: string }).entryDate ?? month).startsWith(month)).length);
     expect(x.skipped.some((k) => /^waits for WO-.* to be approved$/.test(k.reason))).toBe(true);
