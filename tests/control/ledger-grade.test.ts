@@ -29,6 +29,8 @@ import { verifyBytes, verifyRecordProof } from "../../src/lib/clearline/integrit
 import { checkSignature } from "../../src/lib/clearline/integrity/algorithms";
 import { fromBase64, utf8 } from "../../src/lib/clearline/integrity/bytes";
 import { readStoreZip } from "../../src/lib/clearline/exports/zip";
+// a superuser of the throwaway test server (CI sets it in .github/workflows/ci.yml); without it some tests here cannot run
+if (!process.env.CLEARLINE_TEST_SUPER_URL) throw new Error("BLOCKED: set CLEARLINE_TEST_SUPER_URL (a superuser of the test server)");
 
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
 let n = 0;
