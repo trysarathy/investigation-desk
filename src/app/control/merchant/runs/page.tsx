@@ -8,6 +8,8 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { ScheduleForm } from "@/components/merchant/forms";
 import { RunReconciliationLive } from "@/components/merchant/run-progress";
+import { ChainCheckProgress } from "@/components/merchant/chain-checks";
+import { entityChainProgress } from "@/server/chain-checks";
 import { StaticTable } from "@/components/merchant/StaticTable";
 import { Mono } from "@/components/ui";
 import g from "@/components/merchant/screens-g2.module.css";
@@ -35,6 +37,8 @@ export default async function RunsPage() {
   const queue = await listJobs(ctx, { limit: 20 });
   const mayRun = can(ctx.role, "merchant_reconcile");
   const ents = shell.entities;
+  // feat/chain-live: each entity's chain checks (x of y checked), followed live while they run
+  const progress = new Map(await Promise.all(ents.map(async (e) => [e.id, await entityChainProgress(ctx, e.id)] as const)));
   return (
     <>
       <h1 className={s.title}>Runs</h1>
@@ -55,6 +59,7 @@ export default async function RunsPage() {
                   <>
                     <ScheduleForm entityId={e.id} localTime={sc?.localTime ?? DEFAULT_LOCAL_TIME} enabled={sc?.enabled ?? false} />
                     <RunReconciliationLive entityId={e.id} entityName={e.name} steps={RUN_STAGES} />
+                    {progress.get(e.id) ? <ChainCheckProgress entityId={e.id} initial={progress.get(e.id)!} mayRun={mayRun} /> : null}
                     <QueueRun entityId={e.id} />
                   </>
                 ) : null}

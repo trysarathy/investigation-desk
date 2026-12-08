@@ -30,9 +30,12 @@ export function RunReconciliation({ entityId, entityName }: { entityId: string; 
       ev.preventDefault();
       const t0 = Date.now();
       setStarted(t0); setNow(t0);
-      void x.run("POST", `${API}/reconcile`, { entityId }, (d) => d?.changed
+      // feat/chain-live: with live chain reads on, the chain is checked in the background after the run answers
+      const q = (d: Record<string, unknown> | null) => (d?.chainChecks as { queued?: number } | undefined)?.queued;
+      void x.run("POST", `${API}/reconcile`, { entityId }, (d) => (d?.changed
         ? `Reconciled ${String(d.records ?? "?")} payments for ${entityName}: ${String(d.exceptions ?? 0)} exceptions, ${String(d.journals ?? 0)} journal proposals pending sign-off. The run is on the Runs page.`
-        : `Nothing changed for ${entityName}: the same data was already reconciled (input sha256 ${String(d?.inputSha256 ?? "").slice(0, 12)}…).`);
+        : `Nothing changed for ${entityName}: the same data was already reconciled (input sha256 ${String(d?.inputSha256 ?? "").slice(0, 12)}…).`)
+        + (q(d) ? ` Checking the chain for ${q(d)} payments in the background: follow it on the Runs page; the matches update when it is done.` : ""));
     }}>
       <Submit busy={x.busy} variant="secondary">Run reconciliation for {entityId}</Submit>
       {x.busy && started !== null ? <p className={s.small} role="status" aria-live="polite" data-testid={`reconcile-progress-${entityId}`}>Reconciling {entityId}: reading the files, verifying the chain transfers, matching and writing the result; running for {secs} s.</p> : null}
