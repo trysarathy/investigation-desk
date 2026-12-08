@@ -23,6 +23,7 @@ const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /** Handlers guarded by something other than a session, each with why. Keys: "<route path> <METHOD>". */
 const OTHER_GUARDS: Record<string, string> = {
   "demo/feedback POST": "demo build only (404 in every other build); demo-feedback-http.ts checks Origin and the session",
+  "cron/chain-checks GET": "Vercel Cron only: Authorization must equal Bearer CRON_SECRET (constant-time compare, at least 16 characters; off without it); it then acts per member under row-level security (chain-checks.ts)",
   "demo/reset POST": "demo build only (404 in every other build); demo-reset-http.ts checks Origin and the session",
   "demo/switch POST": "demo build only (404 in every other build); demo-switch-http.ts checks Origin and the session",
   "invitations/accept POST": "no session yet: the one-time invitation token is the proof; publicMutate checks Origin",
