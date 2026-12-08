@@ -34,9 +34,11 @@ export function RunReconciliationLive({ entityId, entityName, steps }: { entityI
       ev.preventDefault();
       const t0 = Date.now();
       setStarted(t0); setNow(t0);
-      void x.run("POST", `${API}/reconcile`, { entityId }, (d) => d?.changed
+      // feat/chain-live: with live chain reads on, the chain is checked in the background after the run answers
+      const checking = (d: Record<string, unknown> | null) => { const q = (d?.chainChecks as { queued?: number } | undefined)?.queued; return q ? ` Checking the chain for ${q} payments in the background: progress is shown below and the matches update when it is done.` : ""; };
+      void x.run("POST", `${API}/reconcile`, { entityId }, (d) => (d?.changed
         ? `Reconciled ${String(d.records ?? "?")} payments for ${entityName}: ${String(d.exceptions ?? 0)} exceptions, ${String(d.journals ?? 0)} journal proposals pending sign-off. The run is on the Runs page.`
-        : `Nothing changed for ${entityName}: the same data was already reconciled (input sha256 ${String(d?.inputSha256 ?? "").slice(0, 12)}…).`);
+        : `Nothing changed for ${entityName}: the same data was already reconciled (input sha256 ${String(d?.inputSha256 ?? "").slice(0, 12)}…).`) + checking(d));
     }}>
       <button type="submit" className={`${s.button} ${s.buttonSecondary}`} disabled={x.busy} aria-disabled={x.busy}>
         {x.busy ? <span className={g.spin} aria-hidden="true" /> : null}Run reconciliation for {entityId}

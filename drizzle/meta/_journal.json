@@ -603,6 +603,20 @@
       "when": 1797030000000,
       "tag": "0102_self_serve_limits_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797040000000,
+      "tag": "0103_payment_allocations",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797050000000,
+      "tag": "0104_chain_check_jobs",
+      "breakpoints": true
     }
   ]
 }

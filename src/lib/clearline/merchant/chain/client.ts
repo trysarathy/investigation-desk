@@ -22,6 +22,7 @@ import { TronReader } from "./tron";
 import { fetchTransport, hostOf, type HttpTransport } from "./transport";
 import { merchantChainPolicy } from "../../../net/outbound-hosts";
 import { readerRuleFor } from "./finality";
+import { cancellableTransport } from "./budget";
 
 export class ChainDataUnavailableError extends Error {
   readonly code = "chain_data_unavailable";
@@ -148,7 +149,8 @@ export interface LiveOptions {
 export function liveReadersFromEnv(env: Env = processEnv(), o: LiveOptions = {}): ChainReaders {
   assertLiveChainAllowed(env);
   const runtime = o.runtime ?? systemRuntime;
-  const transport = o.transport ?? fetchTransport({ timeoutMs: o.timeoutMs, policy: merchantChainPolicy(env) });
+  // a read cut off at its run's deadline stops sending requests (budget.ts)
+  const transport = cancellableTransport(o.transport ?? fetchTransport({ timeoutMs: o.timeoutMs, policy: merchantChainPolicy(env) }));
   const readers: ChainReaders = { runtime, missing: {}, byNetwork: {} };
   // each provider gets its own fact cache and limiter (a fallback must not be answered from the primary's cache)
   const cache = () => o.cache ?? new MemoryChainFactCache();
