@@ -1,11 +1,11 @@
 // Platform plan C5: the one interface a ledger poster implements, so posting is not written for Xero alone.
 //
 // What a posting is comes from docs/POSTING_RULES.md §0 (approved 2026-12-08): one Xero record per part of an approved
-// journal (a Payment, or the posted manual journal), amounts as decimal strings (never floats), the date already in
+// journal (a Payment, or the manual journal, written as a DRAFT), amounts as decimal strings (never floats), the date already in
 // the ledger organisation's timezone, one idempotency key per record. The Xero poster sends one record; deciding what
 // to send, and whether it may be sent, is src/server/ledger-posting.ts. QuickBooks Online is not built at all
 // (docs/LEDGER_CONNECT.md) and refuses, so a caller can never mistake "not built" for "posted".
-import { putPayment, putPostedManualJournal, type LedgerSession } from "../connect/api";
+import { putPayment, writeDraftJournal, type LedgerSession } from "../connect/api";
 import type { LedgerProvider } from "../connect/providers";
 
 /** A decimal string with exactly the currency's decimals, e.g. "1348.65". */
@@ -47,7 +47,8 @@ export class QboPoster implements LedgerPoster {
 }
 
 /**
- * Xero: a payment is applied to `invoiceId` from the account in its one line; a manual journal is POSTED with its lines
+ * Xero: a payment is applied to `invoiceId` from the account in its one line; a manual journal is written as a DRAFT
+ * (decision 1, 2026-12-08: a person posts it in Xero) with its lines
  * (account = the Xero account code, debit positive, credit negative). Other kinds are not used by the approved rules.
  */
 export class XeroPoster implements LedgerPoster {
@@ -61,8 +62,8 @@ export class XeroPoster implements LedgerPoster {
       return { status: "posted", externalId: id, idempotencyKey: r.idempotencyKey };
     }
     if (r.kind === "manual_journal") {
-      const id = await putPostedManualJournal(this.session, { narration: r.reference, date: r.date, currency: r.currency, lines: r.lines.map((l) => ({ accountCode: l.account, amount: l.amount, description: l.description })) }, r.idempotencyKey);
-      return { status: "posted", externalId: id, idempotencyKey: r.idempotencyKey };
+      const { externalId } = await writeDraftJournal(this.session, { narration: r.reference, date: r.date, currency: r.currency, lines: r.lines.map((l) => ({ accountCode: l.account, amount: l.amount, description: l.description })) }, r.idempotencyKey);
+      return { status: "posted", externalId, idempotencyKey: r.idempotencyKey };
     }
     throw new LedgerPostRefused("NOT_BUILT", `Clearline does not post Xero ${r.kind.replace("_", " ")}s; the approved rules use payments and manual journals only.`);
   }

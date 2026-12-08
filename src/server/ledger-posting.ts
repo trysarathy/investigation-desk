@@ -18,14 +18,17 @@ import { can } from "./authz";
 import { serverAudit } from "./control";
 import { RequestRefused } from "./errors";
 import { reconciliationApprovals } from "./exports";
-import { ledgerSession, markReconnect, signedPostingRulesVersion, type LedgerDeps } from "./ledger-connect";
+import { ledgerSession, markReconnect, sendOnce, signedPostingRulesVersion, type LedgerDeps } from "./ledger-connect";
 import { AccessDenied, requireEntity, withTenant, type TenantContext } from "./tenant";
 
 /**
  * feat/xero-part2: "Post to Xero" (docs/POSTING_RULES.md §0, approved 2026-12-08). Finance posts ONE approved journal
  * proposal to the connected Xero organisation:
  *   - Payments against the matched invoices (one per approved split allocation), from the Stablecoin Clearing account;
- *   - one POSTED manual journal for the rest (fees, write-offs, overpayments, rounding, refunds, bank), if any.
+ *   - one manual journal for the rest (fees, write-offs, overpayments, rounding, refunds, bank), if any, written as a
+ *     DRAFT in Xero (decision 1, changed 2026-12-08): a person reviews and posts it there.
+ * A journal goes into Xero one way only: posted here, or written as a draft journal (ledger-connect.ts), never both;
+ * the database enforces it (ledger_send_once, drizzle/0107).
  * Refused, with the reason in plain English in the posting log, unless ALL hold: the posting rules are signed; the
  * journal is proposed or approved and an approved reconciliation (§0.6) or an approved split; it was not drafted or
  * exported another way; every account is mapped; Xero's base currency and timezone equal the entity's; its date is
@@ -123,7 +126,10 @@ export async function postJournalToXero(ctx: TenantContext, input: z.input<typeo
       if (!ent) throw new AccessDenied(404, "Not found.");
       const [draft] = await tx.select({ s: t.ledgerJournalDrafts.status }).from(t.ledgerJournalDrafts)
         .where(and(eq(t.ledgerJournalDrafts.orgId, ctx.orgId), eq(t.ledgerJournalDrafts.ledgerTenantId, tenantId), eq(t.ledgerJournalDrafts.proposalId, p.id)));
-      if (draft && draft.s !== "failed") throw new Refusal("ALREADY_DRAFTED", "This journal was already written to Xero as a DRAFT manual journal. Post or delete that draft in Xero; Clearline will not post it a second time.");
+      // any draft attempt, failed ones too: a failed draft's answer may have been lost while Xero kept the journal
+      if (draft) throw new Refusal("ALREADY_DRAFTED", draft.s === "failed"
+        ? "This journal was sent to Xero as a draft journal before, and that attempt failed; Xero may still hold it. Check Xero and retry the draft there; Clearline will not also post it."
+        : "This journal was already written to Xero as a DRAFT manual journal. Post or delete that draft in Xero; Clearline will not post it a second time.");
       if (!ev.entryDate || !/^\d{4}-\d{2}-\d{2}$/.test(ev.entryDate)) throw new Refusal("NO_POSTING_DATE", "This journal has no posting date (no block time or bank value date), so it cannot be posted.");
       const lines = (p.lines as StoredLine[]).map((l): PlanLine => ({ side: l.side, account: l.account, amountMinor: BigInt(l.amountMinor), orderId: l.orderId }));
       // An approved split (two people, drizzle/0103) of this journal's one payment is its reconciliation.
@@ -190,7 +196,14 @@ export async function postJournalToXero(ctx: TenantContext, input: z.input<typeo
   if (prior?.requestSha256 && prior.requestSha256 !== requestSha && (prior.parts ?? []).some((x) => x.externalId)) {
     return fail("refused", { code: "JOURNAL_CHANGED", message: "Part of this journal is already in Xero, and what would be sent now differs (a mapping or the journal changed). Check Xero and correct it there; Clearline will not send a changed version." });
   }
-  const row = await record(ctx, conn.id, tenantId, key, p.id, p.entityId, prior, { status: "sending", code: null, message: null, parts: parts0, requestSha, version });
+  let row;
+  try {
+    row = await record(ctx, conn.id, tenantId, key, p.id, p.entityId, prior, { status: "sending", code: null, message: null, parts: parts0, requestSha, version });
+  } catch (e) {
+    // the database's one-way-into-Xero guard: a draft journal of this journal was written a moment ago
+    if (!sendOnce(e)) throw e;
+    return fail("refused", { code: "ALREADY_DRAFTED", message: "This journal was written to Xero as a DRAFT manual journal just now. Clearline will not post it a second time." });
+  }
   const parts = parts0.map((x) => ({ ...x }));
   const poster = new XeroPoster(s);
   for (const [i, x] of parts.entries()) {

@@ -163,6 +163,7 @@ the check.] The date format follows the Xero organisation's region [ASSUMPTION];
 | Q4 | **Yes, keep the four extra accounts.** | Unchanged |
 | Q5 | **Yes, but as a separate PR later, not now.** | Not in this PR; §0.3 gap stands |
 | Q6 | **Yes, the org chooses its rounding account.** | Mapped on the Xero accounts screen; no default |
+| D1 | **Decision 1 changed (PR #253, 2026-12-08): send manual journals to Xero as DRAFT for now, not posted. Payments stay as they are. The draft-journal export and posting must never create the same journal twice.** | §0.9 |
 
 The questions as asked (v0.3, 2026-12-07):
 
@@ -184,16 +185,19 @@ Xero connection. Clearline sends **records of what already happened**; it moves 
 - Every credit to **Accounts Receivable** becomes a Xero **Payment** against that invoice (found by its invoice number),
   paid **from the Stablecoin Clearing account**. Xero then books Dr Clearing / Cr Receivable itself and shows the invoice
   paid or part paid (case 2). The Clearing account must allow payments in Xero ("Enable payments to this account").
-- Every other line (overpayment, write-off, rounding, fees, bank, refunds, rate difference) goes into **one posted
-  Manual Journal**, with Clearing reduced by what the Payments already debited. Lines on one account are netted; a
+- Every other line (overpayment, write-off, rounding, fees, bank, refunds, rate difference) goes into **one Manual
+  Journal, written to Xero as a DRAFT** (decision 1, changed by Aashmiin 2026-12-08: drafts for now; a person reviews
+  and posts it in Xero). Clearing is reduced by what the Payments already debited. Lines on one account are netted; a
   journal that nets to nothing (a plain full or part payment) is not sent. A manual journal cannot reduce an invoice,
-  so a write-off (case 4) or rounding (case 7) posts as **Payment of the full invoice + Manual Journal Dr write-off or
-  Rounding / Cr Clearing**.
+  so a write-off (case 4) or rounding (case 7) posts as **Payment of the full invoice + a draft Manual Journal Dr
+  write-off or Rounding / Cr Clearing**. Until that draft is posted in Xero, Xero's Clearing balance differs from
+  Clearline's by the draft's amount; the posting log lists every draft by its Xero id.
 - **Split payments.** One provider payment split across invoices by two people (`payment_allocations`, approved
   maker-checker) posts **one Payment per invoice**. The split must equal what the journal credits to receivable plus
   any customer overpayment, or nothing is posted (`SPLIT_MISMATCH`). Its two-person approval counts as the reconciliation.
 - **FX (Q3).** No FX journal on Payments. The journal's currency must be the organisation's base currency.
 - Payments and the Manual Journal together equal the approved journal, account by account (unit tests, every case).
+- **Payments are applied at once** (unchanged): Xero has no draft payment.
 
 **Refused before anything is sent** (plain-English reason in the posting log): posting rules not signed; not an
 approved reconciliation; already drafted to Xero as a draft journal; no posting date; an account not mapped; the Xero
@@ -203,19 +207,30 @@ date**; an invoice not found, not open, in another currency, or with less due th
 
 **Never twice.** One idempotency key per journal and Xero organisation (`cl-xp-` + 40 hex), one per record
 (`…-p0`, `…-p1`, `…-mj`), sent as Xero's `Idempotency-Key`. Each Xero id is stored as soon as it returns; Retry sends
-only the records that have none, with the same keys. A posted journal answers "already posted" and sends nothing, and
-it is left out of the CSV export. Drafting and posting the same journal block each other.
+only the records that have none, with the same keys. A posted journal answers "already posted" and sends nothing.
+
+**One way into Xero per journal.** A journal reaches Xero either through Post to Xero or as a draft journal (the
+earlier "Draft journal" button, `draftJournalToLedger`), never both, and a journal that went either way is left out of
+the CSV export:
+- A posting is marked `sent_to_xero` the first time it is sent, and the mark is never cleared, also when that attempt
+  then fails (Xero may have kept the record although its answer was lost). Such a posting blocks the draft journal
+  (`JOURNAL_POSTED`) and the file. Only a posting refused before sending (nothing sent) blocks neither.
+- Any draft-journal row, a failed one included, blocks posting (`ALREADY_DRAFTED`) and the file.
+- The database enforces it (`ledger_send_once`, migration 0107): under one lock per organisation, Xero organisation
+  and journal, a draft cannot be inserted once a posting was sent, and a posting cannot start sending once a draft
+  exists, so two people pressing both buttons at once still send it once.
 
 **Posting log** (`ledger_postings`, migration 0107): one row per journal and organisation, status (refused, sending,
 posted, failed, partly posted), each record with its Xero id, the error in plain English, the number of tries, and a
-Retry button. Rows are never deleted; a posted row never changes; a recorded Xero id never changes. Every outcome is
+Retry button. Rows are never deleted; a posted row never changes; a recorded Xero id never changes. "Posted" means
+every record was accepted by Xero: Payments applied, the manual journal (if any) a draft there. Every outcome is
 audited (ids and codes only, never a token).
 
 **Rate limits and tokens.** Xero's 429 is waited out when it asks for a minute or less (up to 3 tries), otherwise the
 posting fails with "press Retry later". An access token about to expire is refreshed first (existing connection code).
 
-[ASSUMPTION, checked only by the Demo Company test in the PR] Xero accepts a Manual Journal line on a bank-type
-Clearing account; replays the same `Idempotency-Key` with the original record; and reads a positive `LineAmount` as a
+[ASSUMPTION, checked only by the Demo Company test in the PR] Xero accepts a (draft) Manual Journal line on a
+bank-type Clearing account; replays the same `Idempotency-Key` with the original record; and reads a positive `LineAmount` as a
 debit.
 
 ## 1. How to read this

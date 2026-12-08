@@ -519,8 +519,9 @@ export async function draftJournalToLedger(ctx: TenantContext, input: z.input<ty
     };
     const requestSha = sha256(JSON.stringify({ tenant: conn.tenantId, request }));
     const idem = `cl-jd-${sha256(`${ctx.orgId}|${conn.id}|${p.id}|${requestSha}`).slice(0, 40)}`;
-    const [posted] = await tx.select({ s: t.ledgerPostings.status }).from(t.ledgerPostings).where(and(eq(t.ledgerPostings.orgId, ctx.orgId), eq(t.ledgerPostings.ledgerTenantId, conn.tenantId!), eq(t.ledgerPostings.proposalId, p.id)));
-    if (posted && posted.s !== "refused" && posted.s !== "failed") return refuse("JOURNAL_POSTED", "This journal was posted to Xero by Clearline (see the posting log); it is not written again as a draft.");
+    // a posting that ever reached Xero (even one that then failed: its answer may have been lost) blocks the draft
+    const [posted] = await tx.select({ sent: t.ledgerPostings.sentToXero }).from(t.ledgerPostings).where(and(eq(t.ledgerPostings.orgId, ctx.orgId), eq(t.ledgerPostings.ledgerTenantId, conn.tenantId!), eq(t.ledgerPostings.proposalId, p.id)));
+    if (posted?.sent) return refuse("JOURNAL_POSTED", "This journal was sent to Xero by Post to Xero (see the posting log); it is not written again as a draft.");
     const [prior] = await tx.select().from(t.ledgerJournalDrafts).where(and(eq(t.ledgerJournalDrafts.orgId, ctx.orgId), eq(t.ledgerJournalDrafts.ledgerTenantId, conn.tenantId!), eq(t.ledgerJournalDrafts.proposalId, p.id))).for("update");
     if (prior && prior.connectionId !== conn.id) return refuse("JOURNAL_ALREADY_DRAFTED", "This journal was already written to this ledger organisation through an earlier connection.");
     if (prior) {
@@ -533,6 +534,10 @@ export async function draftJournalToLedger(ctx: TenantContext, input: z.input<ty
     const [row] = await tx.insert(t.ledgerJournalDrafts).values({ orgId: ctx.orgId, connectionId: conn.id, ledgerTenantId: conn.tenantId!, entityId: p.entityId, proposalId: p.id, idempotencyKey: idem, requestSha256: requestSha, postingRulesVersion: version, status: "sending", createdBy: ctx.userId })
       .returning({ id: t.ledgerJournalDrafts.id });
     return { send: { id: row.id, request, idem, version } } as const;
+  }).catch((e: unknown) => {
+    // the database's one-way-into-Xero guard (drizzle/0107): this journal was posted to Xero a moment ago
+    if (sendOnce(e)) throw new RequestRefused(409, "JOURNAL_POSTED", "This journal was sent to Xero by Post to Xero just now; it is not written again as a draft.");
+    throw e;
   });
   if ("refused" in prep && prep.refused) throw new RequestRefused(409, prep.refused.code, prep.refused.message);
   if ("replay" in prep && prep.replay) return { status: 200, body: { draftId: prep.replay.id, externalId: prep.replay.externalId, status: "drafted", replayed: true } };
@@ -566,4 +571,10 @@ export async function ledgerAccountMap(ctx: TenantContext, connectionId: string)
   require(ctx, "read");
   const rows = await tenantRead(ctx, (tx) => tx.select().from(t.ledgerAccountMaps).where(and(eq(t.ledgerAccountMaps.orgId, ctx.orgId), eq(t.ledgerAccountMaps.connectionId, Uuid.parse(connectionId)))));
   return Object.fromEntries(rows.map((r) => [r.clearlineAccount, r.ledgerAccountCode]));
+}
+
+/** The database refused because this journal already went into Xero the other way (ledger_send_once, drizzle/0107). */
+export function sendOnce(e: unknown): boolean {
+  for (let x: unknown = e; x; x = (x as { cause?: unknown }).cause) if (x instanceof Error && x.message.includes("LEDGER_SEND_ONCE")) return true;
+  return false;
 }

@@ -54,12 +54,17 @@ async function monthJournals(tx: Tx, ctx: TenantContext, entityId: string, month
   const approval = await reconciliationApprovals(tx, ctx, entityId, month_.map((j) => ({ ...(j.evidenceRefs as Ev), id: j.id, lines: j.lines as DraftJournal["lines"] })));
   // feat/xero-part2: a journal Clearline posted to Xero (or holds any Xero record of) never goes into the file as well
   const ids = month_.map((j) => j.id);
-  const posted = new Set(ids.length ? (await tx.select({ id: t.ledgerPostings.proposalId, s: t.ledgerPostings.status, parts: t.ledgerPostings.parts }).from(t.ledgerPostings)
-    .where(and(eq(t.ledgerPostings.orgId, ctx.orgId), inArray(t.ledgerPostings.proposalId, ids))))
-    .filter((r) => r.s === "posted" || r.s === "sending" || (r.parts ?? []).some((x) => x.externalId)).map((r) => r.id) : []);
+  // A journal already sent to Xero by Clearline (Post to Xero, or a draft journal), even if that attempt then failed
+  // (its answer may have been lost), stays out of the file: it is in Xero, or may be, never twice.
+  const posted = new Set(ids.length ? [
+    ...(await tx.select({ id: t.ledgerPostings.proposalId }).from(t.ledgerPostings)
+      .where(and(eq(t.ledgerPostings.orgId, ctx.orgId), inArray(t.ledgerPostings.proposalId, ids), eq(t.ledgerPostings.sentToXero, true)))).map((r) => r.id),
+    ...(await tx.select({ id: t.ledgerJournalDrafts.proposalId }).from(t.ledgerJournalDrafts)
+      .where(and(eq(t.ledgerJournalDrafts.orgId, ctx.orgId), inArray(t.ledgerJournalDrafts.proposalId, ids)))).map((r) => r.id),
+  ] : []);
   return month_.map((j) => {
     const ev = j.evidenceRefs as Ev;
-    if (posted.has(j.id)) return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"], approval: { approved: false, reason: "was posted to Xero by Clearline (see the posting log)" } };
+    if (posted.has(j.id)) return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"], approval: { approved: false, reason: "was sent to Xero by Clearline (posted, or written as a draft journal; see the Ledger page)" } };
     return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"], approval: approval({ ...ev, id: j.id, lines: j.lines as DraftJournal["lines"] }) };
   });
 }

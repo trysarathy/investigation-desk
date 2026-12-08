@@ -14,7 +14,7 @@ the ledgers' public API documentation].
 | Refresh | — | The access token is refreshed when it has less than two minutes left. A row lock means only one refresh runs at a time, so a rotated refresh token is never lost. |
 | Revoked / expired | — | A refused refresh (`invalid_grant`), a refresh-token expiry that has passed (QuickBooks reports it; Xero is assumed to expire after 60 days), a 401, or Xero's 403 for a removed connection all set the connection to **Reconnect needed**. The stored tokens are deleted, and the Ledger page shows *Reconnect* to an Admin. |
 | Read | Finance, Payment Operations | Reads sales invoices and payments (GET only). Issued invoices go into an **orders/invoices upload** that is stored, mapped and validated. A person confirms it, as with any file, before anything reaches matching. The mapping: Order ID = invoice number, amount = invoice total, status open (authorised or paid) or void. Drafts are left out and no issue time is invented. Payments are counted and never stored, because a ledger's payment is a claim. |
-| Draft journal | Finance | One journal proposal is written as a Xero manual journal with `Status: DRAFT`, and only when `postingRulesSigned(orgId)` is true. The journal must also be proposed or approved (not exported, rejected or superseded), balanced, in the ledger's base currency, with every account mapped to a ledger code. One idempotency key per journal and ledger organisation: a retry never writes a second draft. **QuickBooks Online has no draft journal state, so Clearline never writes a journal there** [ASSUMPTION]. |
+| Draft journal | Finance | One journal proposal is written as a Xero manual journal with `Status: DRAFT`, and only when `postingRulesSigned(orgId)` is true, and never for a journal already sent by Post to Xero. The journal must also be proposed or approved (not exported, rejected or superseded), balanced, in the ledger's base currency, with every account mapped to a ledger code. One idempotency key per journal and ledger organisation: a retry never writes a second draft. **QuickBooks Online has no draft journal state, so Clearline never writes a journal there** [ASSUMPTION]. |
 | Rate limits | — | Calls per ledger organisation are capped below the published limits: Xero 50 a minute and 4,500 a day, QuickBooks 400 a minute [ASSUMPTION: published 60/5,000 and 500]. A 429 blocks calls until its Retry-After has passed. The limiter is in-process. |
 | Audit | — | Connect, refusal, choice, refresh, reconnect-needed, read, account mapping, draft, draft refusal and disconnect each write an `audit_events` row. Rows hold ids and counts only, never a token, an amount or a name from the ledger. |
 
@@ -97,15 +97,16 @@ Posting goes through one interface, `LedgerPoster` (`src/lib/accounting/post/pos
 idempotency key, a date already in the ledger organisation's timezone, and amounts as decimal strings
 (`docs/POSTING_RULES.md` §11).
 - **Xero:** built (feat/xero-part2) under `docs/POSTING_RULES.md` §0, approved 2026-12-08; §0.9 has the rules.
-  `XeroPoster` sends a Payment (`PUT /Payments`) or a posted Manual Journal (`PUT /ManualJournals`, `Status: POSTED`)
-  with the `Idempotency-Key`. The service is `src/server/ledger-posting.ts` (`postJournalToXero`); the route is
+  `XeroPoster` sends a Payment (`PUT /Payments`) or a Manual Journal as a **DRAFT** (`writeDraftJournal`, the same
+  draft-only writer as below; decision 1, 2026-12-08), with the `Idempotency-Key`. The service is `src/server/ledger-posting.ts` (`postJournalToXero`); the route is
   `POST /api/control/merchant/ledger/post` with `{connectionId, proposalId}` (201 posted, 200 already posted, 409
   refused or failed, with the posting-log row). Before sending it reads the organisation's base currency, timezone,
   Demo Company flag and lock dates, and each invoice by number. The posting log (`ledger_postings`, migration 0107) and
   the "Post to Xero" and account-mapping sections are on the Ledger page; the mapping screen lists the organisation's
   active accounts (`GET /Accounts`). Tests: `tests/clearline/ledger/xero-plan.test.ts`,
   `tests/clearline/ledger/poster.test.ts`, `tests/control/ledger-posting.test.ts` (mocked Xero).
-  A journal drafted to Xero cannot also be posted, and the other way round.
+  A journal goes into Xero one way only, posted or drafted, never both, and then not into the export file either;
+  the database enforces it (`ledger_send_once`, 0107; `docs/POSTING_RULES.md` §0.9).
 - **QuickBooks Online:** an interface only. The poster refuses with `NOT_BUILT`, and nothing is posted. Use the
   accounting export file. Building it means a QuickBooks sandbox, its own posting rules and its own sign-off.
 

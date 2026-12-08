@@ -3,7 +3,7 @@
  * DRAFT journals written to a ledger. Security, constraints and transitions: drizzle/0059_ledger_connections.sql and
  * drizzle/0060_ledger_journal_drafts.sql (hand-written).
  */
-import { integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
@@ -113,4 +113,6 @@ export const ledgerPostings = pgTable("ledger_postings", {
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
   postedAt: ts("posted_at"),
+  /** Set once the posting reached "sending" (Xero may hold a record of it); never cleared. drizzle/0107. */
+  sentToXero: boolean("sent_to_xero").notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.orgId, t.id], name: "ledger_postings_pk" })]);

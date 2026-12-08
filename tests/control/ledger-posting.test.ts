@@ -16,7 +16,8 @@ import { signPostingRules } from "./posting-rules-sign";
 import { closeDatabase } from "../../src/server/db/client";
 import * as t from "../../src/server/db/schema";
 import type { TenantContext } from "../../src/server/tenant";
-import { chooseLedgerTenant, completeLedgerConnect, setLedgerAccountMap, startLedgerConnect } from "../../src/server/ledger-connect";
+import { chooseLedgerTenant, completeLedgerConnect, draftJournalToLedger, sendOnce, setLedgerAccountMap, startLedgerConnect } from "../../src/server/ledger-connect";
+import { RequestRefused } from "../../src/server/errors";
 import { listLedgerPostings, postJournalToXero, xeroChartOfAccounts } from "../../src/server/ledger-posting";
 import { journalDraftFile } from "../../src/server/exports";
 import { runReconciliation, updateMerchantPolicy } from "../../src/server/merchant";
@@ -70,7 +71,7 @@ class MockXero {
       }
       this.created.set(key!, id);
       if (this.loseNext.delete(`${init.method} ${path}`)) return res(500, { Message: "lost" });
-      return res(200, path === "/Payments" ? { Payments: [{ PaymentID: id }] } : { ManualJournals: [{ ManualJournalID: id, Status: "POSTED" }] });
+      return res(200, path === "/Payments" ? { Payments: [{ PaymentID: id }] } : { ManualJournals: [{ ManualJournalID: id, Status: JSON.parse(init.body!).ManualJournals[0].Status }] });
     }
     return res(404, {});
   };
@@ -133,6 +134,33 @@ beforeEach(async () => {
   }
 });
 
+/** Test only: the table owner removes a journal's posting-log and draft-journal rows (the app never can). */
+async function neverSent(id: string) {
+  await ownerDb().transaction(async (tx) => {
+    for (const table of ["ledger_postings", "ledger_journal_drafts"]) {
+      await tx.execute(sql.raw(`alter table ${table} disable trigger user`));
+      await tx.execute(sql`delete from ${sql.identifier(table)} where org_id = ${live.fin.orgId} and proposal_id = ${id}`);
+      await tx.execute(sql.raw(`alter table ${table} enable trigger user`));
+    }
+  });
+}
+/** The database's own refusal (its message is on the driver error's cause). */
+async function sendOnceRefused(p: Promise<unknown>) {
+  const e = await p.then(() => null, (x: unknown) => x);
+  expect(sendOnce(e), String((e as { cause?: Error })?.cause?.message ?? e)).toBe(true);
+}
+async function refusedWith(p: Promise<unknown>, code: string) {
+  const e = await p.then(() => null, (x: unknown) => x);
+  expect(e, `expected a refusal ${code}`).toBeInstanceOf(RequestRefused);
+  expect((e as RequestRefused).code).toBe(code);
+}
+const inFile = async (id: string) => {
+  const date = ((await proposal(id)).evidenceRefs as { entryDate: string }).entryDate;
+  return (await journalDraftFile(live.fin, live.entityId, date.slice(0, 7), "xero")).body.includes(` | ${id} | `);
+};
+/** The approved settlement journal (Bank, Fees, Clearing): no invoice, so only a manual journal. */
+const settlement = () => approved.find((x) => x.startsWith("JP-SETL-"))!;
+
 /**
  * An approved confirmation journal (one payment, receivable credited) with no posting yet. The fixture has two;
  * postings cannot be deleted by the app (a trigger refuses it), so between tests the table owner removes the earlier
@@ -143,11 +171,7 @@ async function nextConfirmation(): Promise<string> {
     if (!id.startsWith("JP-CONF-")) continue;
     const p = await proposal(id);
     if (!(p.lines as { account: string }[]).some((l) => l.account === "accounts_receivable")) continue;
-    await ownerDb().transaction(async (tx) => {
-      await tx.execute(sql`alter table ledger_postings disable trigger user`);
-      await tx.execute(sql`delete from ledger_postings where org_id = ${live.fin.orgId} and proposal_id = ${id}`);
-      await tx.execute(sql`alter table ledger_postings enable trigger user`);
-    });
+    await neverSent(id);
     return id;
   }
   throw new Error("no approved confirmation journal in the fixture");
@@ -182,7 +206,7 @@ describe("Post to Xero (mocked Xero)", () => {
     const month = (await proposal(id)).evidenceRefs as { entryDate: string };
     const f = await journalDraftFile(live.fin, live.entityId, month.entryDate.slice(0, 7), "xero");
     expect(f.body).not.toContain(` | ${id} | `);
-    expect(f.skipped).toContainEqual(expect.objectContaining({ id, reason: expect.stringContaining("posted to Xero") }));
+    expect(f.skipped).toContainEqual(expect.objectContaining({ id, reason: expect.stringContaining("sent to Xero") }));
   });
 
   it("a lost answer: Retry sends the same Idempotency-Key, so Xero holds one payment, not two", async () => {
@@ -289,6 +313,67 @@ describe("Post to Xero (mocked Xero)", () => {
     expect(pays.every((x) => x.Account.Code === "090")).toBe(true);
     expect(new Set(xero.puts().map((c) => c.key)).size).toBe(2);
     expect(r.parts.map((x) => x.ref)).toEqual([ar.orderId, other]);
+  });
+
+  it("decision 1 (2026-12-08): a manual journal is written to Xero as a DRAFT, never POSTED; no payment for a settlement", async () => {
+    const id = settlement();
+    await neverSent(id);
+    const r = await postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, deps());
+    expect(r).toMatchObject({ status: "posted", errorCode: null });
+    expect(xero.puts().map((c) => c.path)).toEqual(["/ManualJournals"]);
+    const mj = xero.puts()[0];
+    expect(mj.key).toMatch(/^cl-xp-[0-9a-f]{40}-mj$/);
+    expect((mj.body as { ManualJournals: { Status: string; JournalLines: unknown[] }[] }).ManualJournals.map((m) => m.Status)).toEqual(["DRAFT"]);
+    expect(r.parts).toEqual([expect.objectContaining({ kind: "manual_journal", externalId: expect.stringMatching(/^mj-/) })]);
+    expect(await inFile(id)).toBe(false);
+  });
+
+  it("a posted journal is never also written as a draft journal, and a drafted one is never also posted", async () => {
+    const id = settlement(); // posted by the test above
+    await refusedWith(draftJournalToLedger(live.fin, { connectionId: connId, proposalId: id }, deps()), "JOURNAL_POSTED");
+    expect(xero.puts()).toHaveLength(0);
+    // the other way round: drafted first, then Post to Xero refuses and sends nothing
+    await neverSent(id);
+    const d = await draftJournalToLedger(live.fin, { connectionId: connId, proposalId: id }, deps());
+    expect(d.status).toBe(201);
+    expect(xero.puts().map((c) => c.key)).toEqual([expect.stringMatching(/^cl-jd-/)]);
+    const r = await postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, deps());
+    expect(r).toMatchObject({ status: "refused", errorCode: "ALREADY_DRAFTED" });
+    expect(xero.puts()).toHaveLength(1);
+    expect(await inFile(id)).toBe(false);
+  });
+
+  it("a posting whose answer was lost still blocks the draft journal and the export file (Xero may hold it)", async () => {
+    const id = settlement();
+    await neverSent(id);
+    expect(await inFile(id)).toBe(true);
+    xero.loseNext.add("PUT /ManualJournals");
+    const r = await postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, deps());
+    expect(r).toMatchObject({ status: "failed" });
+    expect(xero.created.size).toBe(1);
+    await refusedWith(draftJournalToLedger(live.fin, { connectionId: connId, proposalId: id }, deps()), "JOURNAL_POSTED");
+    expect(await inFile(id)).toBe(false);
+    // Retry of the posting itself is still allowed, with the same key: still one journal in Xero
+    expect((await postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, deps())).status).toBe("posted");
+    expect(xero.created.size).toBe(1);
+  });
+
+  it("the database refuses the second way into Xero even if both are pressed at once (ledger_send_once)", async () => {
+    const id = settlement(); // posted (sent_to_xero) by the test above
+    const [pst] = await ownerDb().select().from(t.ledgerPostings).where(and(eq(t.ledgerPostings.orgId, live.fin.orgId), eq(t.ledgerPostings.proposalId, id)));
+    expect(pst.sentToXero).toBe(true);
+    const insertDraft = () => ownerDb().execute(sql`insert into ledger_journal_drafts (org_id, connection_id, ledger_tenant_id, entity_id, proposal_id, idempotency_key, request_sha256, posting_rules_version, status, created_by)
+      values (${live.fin.orgId}, ${connId}, ${pst.ledgerTenantId}, ${live.entityId}, ${id}, ${`cl-jd-${"a".repeat(40)}`}, ${"b".repeat(64)}, 'PR-000000000000', 'sending', ${live.fin.userId})`);
+    await sendOnceRefused(insertDraft());
+    // and the other way: a draft exists, so a posting cannot reach "sending"
+    await neverSent(id);
+    await insertDraft();
+    await sendOnceRefused(ownerDb().execute(sql`insert into ledger_postings (org_id, connection_id, ledger_tenant_id, entity_id, proposal_id, idempotency_key, status, created_by)
+      values (${live.fin.orgId}, ${connId}, ${pst.ledgerTenantId}, ${live.entityId}, ${id}, ${pst.idempotencyKey}, 'sending', ${live.fin.userId})`));
+    // a refused posting (nothing sent) is not blocked, and is not marked sent
+    await ownerDb().execute(sql`insert into ledger_postings (org_id, connection_id, ledger_tenant_id, entity_id, proposal_id, idempotency_key, status, error_code, created_by)
+      values (${live.fin.orgId}, ${connId}, ${pst.ledgerTenantId}, ${live.entityId}, ${id}, ${pst.idempotencyKey}, 'refused', 'NOT_APPROVED', ${live.fin.userId})`);
+    await neverSent(id);
   });
 
   it("the mapping screen reads the organisation's chart of accounts", async () => {

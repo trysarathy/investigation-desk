@@ -130,7 +130,7 @@ export function PostToXeroButton({ connectionId, proposalId, retry }: { connecti
   return (
     <form autoComplete="off" onSubmit={(ev) => {
       ev.preventDefault();
-      void x.run("POST", `${API}/post`, { connectionId, proposalId }, (d) => d?.replayed ? `${proposalId} was already posted to Xero; nothing was sent again.` : `Posted ${proposalId} to Xero.`);
+      void x.run("POST", `${API}/post`, { connectionId, proposalId }, (d) => d?.replayed ? `${proposalId} was already posted to Xero; nothing was sent again.` : `Sent ${proposalId} to Xero: payments applied; any manual journal is a draft there for you to review and post.`);
     }}>
       <Submit busy={x.busy} variant={retry ? "secondary" : undefined}>{retry ? "Retry" : "Post to Xero"}</Submit>
       <Result outcome={x.outcome} />

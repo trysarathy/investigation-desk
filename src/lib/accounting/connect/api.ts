@@ -1,4 +1,5 @@
-// v1 phase 2.3: what Clearline reads from a connected ledger, and the ONE thing it may write: a DRAFT manual journal.
+// v1 phase 2.3: what Clearline reads from a connected ledger, and what it may write: a DRAFT manual journal, and
+// (feat/xero-part2) Xero Payments against matched invoices.
 //
 // Reads (GET only, through `readOnly`): the organisation (base currency, demo flag), sales invoices and payments.
 // Writes: Xero PUT /ManualJournals with Status "DRAFT", one Idempotency-Key per journal. `assertDraftOnly` checks the
@@ -222,7 +223,8 @@ export async function writeDraftJournal(s: LedgerSession, j: DraftJournalRequest
 export const draftsSupported = (p: LedgerProvider) => p === "xero";
 
 // ---------------------------------------------------------------------------------------------
-// Posting (feat/xero-part2, docs/POSTING_RULES.md §0, approved 2026-12-08): Payments and POSTED manual journals
+// Posting (feat/xero-part2, docs/POSTING_RULES.md §0, approved 2026-12-08): Payments. The manual journal of a posting
+// is written as a DRAFT through writeDraftJournal above (decision 1, changed 2026-12-08): never POSTED by Clearline.
 // ---------------------------------------------------------------------------------------------
 
 /** What posting checks against, read fresh from Xero before every posting (lock dates move). */
@@ -272,16 +274,6 @@ export async function putPayment(s: LedgerSession, p: XeroPaymentRequest, idempo
   const id = ((r.Payments as Record<string, unknown>[] | undefined) ?? [])[0]?.PaymentID;
   if (typeof id !== "string" || !id) throw new LedgerCallFailed("error", 200, "Xero returned no payment id; check the invoice in Xero before retrying.");
   return id;
-}
-
-/** PUT /ManualJournals with Status POSTED (debit positive, credit negative; they must sum to zero). */
-export async function putPostedManualJournal(s: LedgerSession, j: DraftJournalRequest, idempotencyKey: string): Promise<string> {
-  const lines = j.lines.map((l) => ({ LineAmount: exactNumber(l.amount), AccountCode: l.accountCode, Description: l.description.slice(0, 4000) }));
-  const body = { ManualJournals: [{ Narration: j.narration.slice(0, 4000), Date: j.date, Status: "POSTED", LineAmountTypes: "NoTax", ShowOnCashBasisReports: false, JournalLines: lines }] };
-  const r = await call(s, "PUT", "/ManualJournals", { body, idempotencyKey });
-  const m = ((r.ManualJournals as Record<string, unknown>[] | undefined) ?? [])[0] ?? {};
-  if (typeof m.ManualJournalID !== "string" || !m.ManualJournalID) throw new LedgerCallFailed("error", 200, "Xero returned no journal id; check the journal in Xero before retrying.");
-  return m.ManualJournalID;
 }
 
 export interface XeroAccount { code: string; name: string; type: string; enablePayments: boolean }

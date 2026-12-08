@@ -38,4 +38,19 @@ describe("ledger posters", () => {
     expect(sent[0].init.headers["Idempotency-Key"]).toBe(req.idempotencyKey);
     expect(JSON.parse(sent[0].init.body!).Payments[0]).toMatchObject({ Invoice: { InvoiceID: "INV-FICTIONAL" }, Account: { Code: "090" }, Amount: 1348.65, Date: "2026-12-01" });
   });
+
+  it("Xero: a manual journal is written as a DRAFT (decision 1, 2026-12-08), never POSTED", async () => {
+    const sent: { url: string; body: { ManualJournals: { Status: string; JournalLines: { LineAmount: number }[] }[] } }[] = [];
+    const session = {
+      config: { provider: "xero" as const, env: "sandbox" as const, apiBase: "https://api.xero.com/api.xro/2.0" } as never, tenantId: "tenant-fictional",
+      accessToken: async () => "token-fictional", limiter: new LedgerRateLimiter(),
+      fetchFn: async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => { sent.push({ url, body: JSON.parse(init.body!) }); return { ok: true, status: 200, json: async () => ({ ManualJournals: [{ ManualJournalID: "mj-1", Status: "DRAFT" }] }), text: async () => "" }; },
+    };
+    const mj: PostingRequest = { idempotencyKey: "cl-xp-fictional-mj", kind: "manual_journal", date: "2026-12-01", currency: "SGD", reference: "Clearline JP-SETL-B1: settlement (fictional)",
+      lines: [{ account: "404", amount: "10.00", description: "Provider fees" }, { account: "090", amount: "-10.00", description: "Stablecoin Clearing" }] };
+    expect(await posterFor("xero", session).post(mj)).toEqual({ status: "posted", externalId: "mj-1", idempotencyKey: mj.idempotencyKey });
+    expect(sent.map((x) => x.url)).toEqual(["https://api.xero.com/api.xro/2.0/ManualJournals"]);
+    expect(sent[0].body.ManualJournals.map((m) => m.Status)).toEqual(["DRAFT"]);
+    expect(sent[0].body.ManualJournals[0].JournalLines.map((l) => l.LineAmount)).toEqual([10, -10]);
+  });
 });

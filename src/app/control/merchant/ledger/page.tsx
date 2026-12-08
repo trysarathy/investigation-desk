@@ -58,7 +58,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1 className={s.title}>Ledger</h1>
-      <p className={s.lede}>Connect your Xero or QuickBooks Online organisation to read sales invoices and payments. Once the posting rules are signed, Finance can post approved reconciliations to Xero: payments against the matched invoices, and one manual journal for fees, write-offs, overpayments and rounding. Clearline never moves money.</p>
+      <p className={s.lede}>Connect your Xero or QuickBooks Online organisation to read sales invoices and payments. Once the posting rules are signed, Finance can post approved reconciliations to Xero: payments against the matched invoices, and one manual journal for fees, write-offs, overpayments and rounding, written to Xero as a draft for you to review and post there. Clearline never moves money.</p>
       {env ? <div className={s.warnBox} role="note" data-testid="ledger-env"><strong>{env === "standin" ? "Local stand-in ledgers (fictional data)." : "Sandbox only: a Xero Demo Company or a QuickBooks sandbox company."}</strong> No live ledger can be connected in this build.</div>
         : <div className={s.warnBox} role="note" data-testid="ledger-off"><strong>Ledger connections are off on this server.</strong> Use the accounting export file instead.</div>}
       {one(sp.failed) ? <p role="alert" className={`${s.result} ${s.resultError}`}>The ledger was not connected. Start again below.</p> : null}
@@ -108,7 +108,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
               <tr key={x.id}>
                 <td><Mono>{x.proposalId}</Mono></td>
                 <td><Chip tone={POST_STATUS[x.status].tone}>{POST_STATUS[x.status].label}</Chip></td>
-                <td>{x.parts.length ? <ul className={s.plainList}>{x.parts.map((p) => <li key={`${p.kind}-${p.ref}`}>{p.kind === "payment" ? `Payment of ${p.ref}` : "Manual journal"} {p.amount}: {p.externalId ? <Mono>{p.externalId}</Mono> : "not yet"}</li>)}</ul> : "Nothing"}</td>
+                <td>{x.parts.length ? <ul className={s.plainList}>{x.parts.map((p) => <li key={`${p.kind}-${p.ref}`}>{p.kind === "payment" ? `Payment of ${p.ref}` : "Manual journal (draft in Xero)"} {p.amount}: {p.externalId ? <Mono>{p.externalId}</Mono> : "not yet"}</li>)}</ul> : "Nothing"}</td>
                 <td>{x.error ?? ""}</td>
                 <td>{x.attempts}</td>
                 <td>{x.updatedAt.slice(0, 16).replace("T", " ")} UTC</td>

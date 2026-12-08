@@ -5,6 +5,10 @@
 --    creates a second record. parts: [{kind, ref, amount, idempotencyKey, externalId|null}], an externalId set once.
 --  * status: refused (checks failed, nothing sent), sending, posted, failed, partly_posted (some records are in Xero,
 --    one failed). Any status may move to another (Retry) except posted, which is final.
+--  * sent_to_xero: set the first time the posting reaches "sending" and never cleared. From then on Xero may hold a
+--    record of it (an answer can be lost), so the journal is never also sent as a draft journal (ledger_journal_drafts)
+--    or put in the export file. The two ways of writing a journal to Xero exclude each other under one advisory lock
+--    per (organisation, Xero organisation, journal), so two people pressing both buttons at once still send it once.
 --  * Isolation as every organisation table with an entity: merchant_isolation, the RESTRICTIVE entity_scope, and the
 --    Auditor's RESTRICTIVE policies (hidden from an Auditor; never written by one). The app role never deletes.
 CREATE TABLE "ledger_postings" (
@@ -26,6 +30,7 @@ CREATE TABLE "ledger_postings" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"posted_at" timestamp with time zone,
+	"sent_to_xero" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "ledger_postings_pk" PRIMARY KEY("org_id","id"),
 	CONSTRAINT "ledger_postings_status_chk" CHECK ("status" in ('refused','sending','posted','failed','partly_posted')),
 	CONSTRAINT "ledger_postings_posted_chk" CHECK (("status" = 'posted') = ("posted_at" is not null)),
@@ -75,6 +80,9 @@ BEGIN
      OR NEW.proposal_id <> OLD.proposal_id OR NEW.idempotency_key <> OLD.idempotency_key OR NEW.created_by <> OLD.created_by OR NEW.created_at <> OLD.created_at THEN
     RAISE EXCEPTION 'a ledger posting''s journal, ledger and key never change' USING ERRCODE = 'check_violation';
   END IF;
+  IF OLD.sent_to_xero AND NOT NEW.sent_to_xero THEN
+    RAISE EXCEPTION 'a posting that reached Xero stays marked as sent' USING ERRCODE = 'check_violation';
+  END IF;
   IF OLD.status = 'posted' THEN
     RAISE EXCEPTION 'a posted ledger posting is final' USING ERRCODE = 'check_violation';
   END IF;
@@ -103,3 +111,29 @@ CREATE TRIGGER ledger_postings_no_delete BEFORE DELETE ON ledger_postings FOR EA
 -- the self-serve write guard every organisation table carries (drizzle/0102): a suspended or deleted self-serve
 -- workspace posts nothing
 CREATE TRIGGER ledger_postings_self_serve_writable BEFORE INSERT OR UPDATE OR DELETE ON ledger_postings FOR EACH STATEMENT EXECUTE FUNCTION self_serve_writable();
+--> statement-breakpoint
+-- One way into Xero per journal: a posting (Payments + a DRAFT manual journal) or a draft journal, never both.
+CREATE FUNCTION ledger_send_once() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF TG_TABLE_NAME = 'ledger_postings' THEN
+    IF NEW.status = 'sending' THEN
+      NEW.sent_to_xero := true;
+      PERFORM pg_advisory_xact_lock(hashtextextended('ledger-send|' || NEW.org_id || '|' || NEW.ledger_tenant_id || '|' || NEW.proposal_id, 0));
+      IF EXISTS (SELECT 1 FROM ledger_journal_drafts d WHERE d.org_id = NEW.org_id AND d.ledger_tenant_id = NEW.ledger_tenant_id AND d.proposal_id = NEW.proposal_id) THEN
+        RAISE EXCEPTION 'LEDGER_SEND_ONCE: journal % was already written to this Xero organisation as a draft journal', NEW.proposal_id USING ERRCODE = 'check_violation';
+      END IF;
+    END IF;
+  ELSE
+    PERFORM pg_advisory_xact_lock(hashtextextended('ledger-send|' || NEW.org_id || '|' || NEW.ledger_tenant_id || '|' || NEW.proposal_id, 0));
+    IF EXISTS (SELECT 1 FROM ledger_postings p WHERE p.org_id = NEW.org_id AND p.ledger_tenant_id = NEW.ledger_tenant_id AND p.proposal_id = NEW.proposal_id AND p.sent_to_xero) THEN
+      RAISE EXCEPTION 'LEDGER_SEND_ONCE: journal % was already posted to this Xero organisation', NEW.proposal_id USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION ledger_send_once() FROM PUBLIC;
+--> statement-breakpoint
+CREATE TRIGGER ledger_postings_send_once BEFORE INSERT OR UPDATE ON ledger_postings FOR EACH ROW EXECUTE FUNCTION ledger_send_once();
+--> statement-breakpoint
+CREATE TRIGGER ledger_journal_drafts_send_once BEFORE INSERT ON ledger_journal_drafts FOR EACH ROW EXECUTE FUNCTION ledger_send_once();
