@@ -87,3 +87,11 @@
 .breakAll { overflow-wrap: anywhere; word-break: break-all; }
 @media (max-width: 520px) { .drop { grid-template-columns: minmax(0, 1fr); } .dropIcon { display: none; } }
 .drop input[type="file"] { width: 100%; min-width: 0; }
+/* pilot onboarding: the live "How to get started" checklist */
+.checklist { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.checklist > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 12px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); background: var(--cl-surface); line-height: 1.5; }
+.checklist > li[data-state="next"] { border-color: var(--cl-text); box-shadow: inset 3px 0 0 var(--cl-text); }
+.checklist > li[data-state="done"] .stepTitle { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--cl-muted, inherit); }
+.stepTitle { font-weight: 600; flex: 1 1 18ch; }
+.stepWho { font-size: 13px; }
+.stepHelp { flex-basis: 100%; font-size: 13px; margin: 0; }
