@@ -603,6 +603,13 @@
       "when": 1797030000000,
       "tag": "0102_self_serve_limits_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797040000000,
+      "tag": "0103_provider_connectors",
+      "breakpoints": true
     }
   ]
 }
