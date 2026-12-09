@@ -1,0 +1,22 @@
+name: uptime
+# Pilot: every hour, the read-only smoke test (scripts/deploy/smoke.sh) against the live app. It signs nobody in,
+# changes nothing and needs no secret. A failed scheduled run makes GitHub e-mail the account that last changed this
+# schedule, which is the founder's alert that the live site is down or its security headers changed. Free: this repository
+# is public, so scheduled runs use no paid Actions minutes.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    name: live smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Smoke test app.clearlineconnect.org
+        run: scripts/deploy/smoke.sh https://app.clearlineconnect.org --expect-https
