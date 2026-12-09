@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { and, eq, ne } from "drizzle-orm";
 import { NETWORKS, normAddress } from "@/lib/clearline/merchant/config";
+import { isEvm, looksAlike } from "@/lib/clearline/merchant/poisoning";
 import type { NetworkId } from "@/lib/clearline/merchant/types";
 import {
   BudgetedChainClient, DEFAULT_CHAIN_BUDGET, LIVE_REQUEST_TIMEOUT_MS, NoChainClient, RecordingChainClient, liveChainClientFromEnv, type ChainBudget,
@@ -168,6 +169,10 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
   }, { read: true });
   const issued = new Set(addresses.map((a) => `${a.network}|${normAddress(a.network, a.address)}`));
   const toIssued = (network: string, to: string | undefined) => to !== undefined && issued.has(`${network}|${normAddress(network, to)}`);
+  // A3: a claimed transaction that paid a look-alike of an issued address, or an issued address on another EVM network,
+  // is kept as a fact too, so the engine can say so (address poisoning, wrong network); it is never credited
+  const strayed = (network: string, to: string) => addresses.some((a) => (a.network === network && looksAlike(network, a.address, to))
+    || (a.network !== network && isEvm(network) && isEvm(a.network) && normAddress(a.network, a.address) === normAddress(a.network, to)));
   const storedFinal = new Map<string, boolean>();
   for (const s of stored) { const k = hashKey(s.network, s.txHash); storedFinal.set(k, (storedFinal.get(k) ?? true) && s.finalised); }
   const storedByKey = new Map(stored.map((s) => [`${dbNetwork(s.network)}|${s.txHash}|${s.logIndex}`, s]));
@@ -207,7 +212,7 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
     reads.push({ network, txHash: c.txHash, status: o.status === "reorged" ? "reorged" : "ok", ...(o.status === "reorged" ? { reason: o.reason } : {}), evidence: o.evidence, transfers: o.transfers.length });
     if (o.status === "ok") txLogs.set(k, new Set(o.transfers.map((x) => x.logIndex)));
     // Only transfers to an address issued for one of this entity's orders are this entity's facts.
-    for (const f of o.transfers) if (toIssued(f.network, f.to)) keep({ kind: "transfer", f: o.status === "reorged" ? { ...f, finalised: false } : f });
+    for (const f of o.transfers) if (toIssued(f.network, f.to) || strayed(f.network, f.to)) keep({ kind: "transfer", f: o.status === "reorged" ? { ...f, finalised: false } : f });
     if (o.status === "ok") for (const f of o.nonMatching) if (toIssued(f.network, f.to)) keep({ kind: "lookalike", f });
   }
 

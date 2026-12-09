@@ -6,6 +6,7 @@
 import { abs, bpsOf, fmtFiat, fmtPct, fmtToken, instantMs, maxBig, minBig, parseRate, sum, toFiatMinor } from "./amounts";
 import { normAddress } from "./config";
 import { indexesOf } from "./indexes";
+import { EVM_NETWORKS, isEvm, looksAlike, shortAddress } from "./poisoning";
 import { resolveClaimedTransfers } from "./claims";
 import { active, type RuleId } from "./rules";
 import type {
@@ -40,12 +41,24 @@ export function buildDepositIndex(input: ReconcileInput): Map<string, DepositRef
 }
 
 /** Steps 1 and 2 for one transfer: identity, finality, then the deposit-address reference. Never the sender or amount. */
-function identifyAndReference(t: ChainTransfer, input: ReconcileInput, deposits: Map<string, DepositRef>): TState {
+function identifyAndReference(t: ChainTransfer, input: ReconcileInput, deposits: Map<string, DepositRef>, senders: ReadonlyMap<string, readonly string[]>): TState {
   const s: TState = { t, inbound: true, pending: false };
   const fwd = deposits.get(`${t.network}|${normAddress(t.network, t.to)}`);
   const back = deposits.get(`${t.network}|${normAddress(t.network, t.from)}`);
   s.ref = fwd ?? back;
   s.inbound = !fwd && !!back ? false : true;
+  // A3: an EVM transfer to an address issued on another EVM network: the order's, but never credited
+  const other = !s.ref && isEvm(t.network) ? EVM_NETWORKS.find((n) => n !== t.network && deposits.has(`${n}|${normAddress(n, t.to)}`)) : undefined;
+  if (other && active("M1.identity.wrong_network")) {
+    const ref = deposits.get(`${other}|${normAddress(other, t.to)}`)!;
+    return { ...s, ref, fail: { ruleId: "M1.identity.wrong_network", detail: `Sent on ${t.network}, but ${shortAddress(t.to)} is the deposit address issued for ${ref.linkId ?? ref.quoteId} on ${other}. The provider holds no funds on ${t.network}.` } };
+  }
+  // A3: a transfer to an address that matches a deposit address only at both ends
+  const like = !s.ref ? [...deposits.keys()].find((k) => k.startsWith(`${t.network}|`) && looksAlike(t.network, k.slice(t.network.length + 1), t.to)) : undefined;
+  if (like && active("M1.identity.address_poisoning")) {
+    const ref = deposits.get(like)!;
+    return { ...s, fail: { ruleId: "M1.identity.address_poisoning", detail: `Sent to ${shortAddress(t.to)}, which matches the deposit address ${shortAddress(like.slice(t.network.length + 1))} of ${ref.linkId ?? ref.quoteId} only at both ends: a different address (address poisoning suspected).` } };
+  }
   const net = input.networks.find((n) => n.network === t.network);
   if (active("M1.identity.network_disabled") && (!net || !net.enabled)) return { ...s, fail: { ruleId: "M1.identity.network_disabled", detail: `Network ${t.network} is not enabled.` } };
   s.token = input.tokens.find((k) => k.network === t.network && normAddress(t.network, k.contract) === normAddress(t.network, t.tokenContract) && k.decimals === t.decimals);
@@ -55,11 +68,22 @@ function identifyAndReference(t: ChainTransfer, input: ReconcileInput, deposits:
       return { ...s, fail: { ruleId: "M1.identity.lookalike_token", detail: `Shown as ${t.claimedSymbol} but contract ${t.tokenContract} is not the configured ${t.claimedSymbol} contract on ${t.network}.` } };
     if (active("M1.identity.unknown_token")) return { ...s, fail: { ruleId: "M1.identity.unknown_token", detail: `Contract ${t.tokenContract} on ${t.network} is not a configured token.` } };
   }
+  // A3: zero value, or dust from a look-alike of a real sender: not part of any payment, so it never touches the order
+  if (fwd && active("M1.identity.address_poisoning")) {
+    const zero = t.amountBaseUnits === 0n;
+    const mimic = !zero && t.amountBaseUnits <= input.policy.senderFeeBoundBaseUnits ? (senders.get(t.network) ?? []).find((x) => looksAlike(t.network, x, t.from)) : undefined;
+    if (zero || mimic) return { ...s, ref: undefined, fail: { ruleId: "M1.identity.address_poisoning", detail: zero
+      ? `A zero-value transfer from ${shortAddress(t.from)} to the deposit address ${shortAddress(t.to)}: it moves nothing and only puts that sender in the address's history (address poisoning suspected).`
+      : `A dust transfer (${t.amountBaseUnits} base units) to the deposit address ${shortAddress(t.to)} from ${shortAddress(t.from)}, which looks like the real sender ${shortAddress(mimic!)} at both ends but is a different address (address poisoning suspected).` } };
+  }
   s.pending = !!net && t.confirmations < net.confirmationsRequired && active("M1.finality.pending");
   return s;
 }
 
 function attentionFor(ruleId: RuleId, detail: string): Attention {
+  if (ruleId === "M1.identity.wrong_network") return att("Treasury", detail, "Do not credit this payment. Ask the provider whether funds sent on the wrong network can be recovered, and ask the customer to pay again on the right network.");
+  if (ruleId === "M1.identity.address_poisoning" || ruleId === "M2.reference.address_poisoning") return att("Treasury", detail, "Do not credit this. Tell the customer the address they paid only looks like yours, and make sure nobody copies addresses from transaction history.");
+  if (ruleId === "M2.reference.wrong_network") return att("Payment Operations", detail, "Ask the provider which network the payment was made on. Credit nothing until the chain shows it at this order's deposit address.");
   if (ruleId.startsWith("M1.identity")) return att("Treasury", detail, "Do not credit this transfer. Confirm the token with the provider and the customer before anything else.");
   if (ruleId === "M2.reference.unattributed") return att("Payment Operations", `Unattributed transfer. ${detail}`, "Find the order with the customer or the provider. Never assign it by amount or by sender.");
   if (ruleId === "M3.batch.held_by_provider") return att("Treasury", detail, "Ask the provider why the payment is held and when it will be settled.");
@@ -214,6 +238,24 @@ function evaluateOrder(inv: Invoice, states: TState[], input: ReconcileInput, am
   if (final.length === 0 && states.some((s) => s.pending))
     return finish({ decision: "suggested_for_review", step: 1, ruleId: "M1.finality.pending",
       attention: att("Payment Operations", "No final transfer yet. A provider 'paid' or 'completed' status is a claim, not proof.", "Wait for the network's finality rule, then rerun.") });
+  // A3: nothing reached the order's address; the provider's own record may say why
+  if (final.length === 0) {
+    const issuedOn = new Map<string, NetworkId>([...quotes.map((q) => [q.quoteId, q.network] as const), ...links.map((l) => [l.linkId, l.token.network] as const)]);
+    const deps = [...quotes.map((q) => [q.network, q.depositAddress] as const), ...links.map((l) => [l.token.network, l.depositAddress] as const)];
+    for (const rec of claimsOfOrder()) {
+      const tr = rec.transferRef;
+      if (!tr) continue;
+      const on = issuedOn.get(rec.ref.linkId ?? rec.ref.quoteId ?? "");
+      if (on && tr.network !== on && active("M2.reference.wrong_network"))
+        return stop(2, "M2.reference.wrong_network", `Provider record ${rec.providerPaymentId} names transaction ${tr.txHash} on ${tr.network}, but ${rec.ref.linkId ?? rec.ref.quoteId} was issued on ${on}.`);
+      for (const x of input.transfers) {
+        if (x.network !== tr.network || x.txHash.toLowerCase() !== tr.txHash.toLowerCase()) continue;
+        const dep = deps.find(([n, a]) => n === x.network && looksAlike(n, a, x.to));
+        if (dep && active("M2.reference.address_poisoning"))
+          return stop(2, "M2.reference.address_poisoning", `Provider record ${rec.providerPaymentId} names transaction ${tr.txHash}, which paid ${shortAddress(x.to)}. That matches this order's deposit address ${shortAddress(dep[1])} only at both ends (address poisoning suspected); nothing reached the order's address.`);
+      }
+    }
+  }
   if (final.length === 0 && active("M2.reference.no_chain_transfer")) return stop(2, "M2.reference.no_chain_transfer", "The provider reports a payment, but no transfer reached a deposit address issued for this order. A provider status is a claim, not proof.");
   note(1, "M1.identity.unknown_token", "pass", "Token identified by (network, contract); transfers final.");
 
@@ -468,7 +510,13 @@ function view(s: TState, input: ReconcileInput): ChainTransferView {
 export function matchPayments(raw: ReconcileInput): MatchOutput {
   const { input, ambiguous } = resolveClaimedTransfers(raw);
   const deposits = buildDepositIndex(input);
-  const states = [...input.transfers].sort(byKey(tkey)).map((t) => identifyAndReference(t, input, deposits));
+  // A3: senders of real (above dust) payments to deposit addresses, so a look-alike sender's dust can be told apart
+  const senders = new Map<string, string[]>();
+  for (const t of input.transfers) {
+    if (t.amountBaseUnits <= input.policy.senderFeeBoundBaseUnits || !deposits.has(`${t.network}|${normAddress(t.network, t.to)}`)) continue;
+    const a = senders.get(t.network) ?? []; a.push(t.from); senders.set(t.network, a);
+  }
+  const states = [...input.transfers].sort(byKey(tkey)).map((t) => identifyAndReference(t, input, deposits, senders));
   const transferFindings: TransferFinding[] = [];
   const exceptions: ExceptionItem[] = [];
   for (const s of states) {
