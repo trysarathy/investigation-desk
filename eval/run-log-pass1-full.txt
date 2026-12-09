@@ -1,0 +1,28 @@
+2026-12-09T04:35:44.669Z signup done
+2026-12-09T04:35:46.946Z entity ENT-SGD added
+2026-12-09T04:35:49.179Z entity ENT-USD added
+2026-12-09T04:35:49.848Z entity ENT-EUR: EUR is NOT offered (options: SGD|USD|AED)
+2026-12-09T04:35:55.748Z setup complete in 15s (signup, entities, 2 invites accepted)
+2026-12-09T04:36:16.080Z [SGD] orders.csv | Validated 1266 rows: 1266 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 1266 row(s) can now be brought into reconciliation. | upload 1.921 s validate 2.003 s
+2026-12-09T04:36:18.353Z [SGD] orders.csv Brought into reconciliation: 1266 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.4s)
+2026-12-09T04:36:26.244Z [SGD] provider-export.csv | Validated 1265 rows: 0 accepted, 958 with warnings, 307 rejected, 0 duplicates. | Confirmed: 958 row(s) can now be brought into reconciliation. | upload 1.763 s validate 2.345 s
+2026-12-09T04:36:29.011Z [SGD] provider-export.csv Brought into reconciliation: 958 row(s) added, 0 already present, 0 skipped, 0 in conflict. (2.0s)
+2026-12-09T04:36:36.335Z [SGD] settlement-report.csv | Validated 30 rows: 30 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 30 row(s) can now be brought into reconciliation. | upload 1.761 s validate 2.059 s
+2026-12-09T04:36:38.039Z [SGD] settlement-report.csv Brought into reconciliation: 30 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.0s)
+2026-12-09T04:36:45.360Z [SGD] settlement-payments.csv | Validated 1260 rows: 1260 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 1260 row(s) can now be brought into reconciliation. | upload 1.794 s validate 2.071 s
+2026-12-09T04:36:48.045Z [SGD] settlement-payments.csv Brought into reconciliation: 1260 row(s) added, 0 already present, 0 skipped, 0 in conflict. (2.0s)
+2026-12-09T04:37:19.972Z [SGD] bank-statement.csv MAPPING REFUSED: The mapping cannot be confirmed yet: Bank account must be mapped. Template name Saved templates are offered again when a file with the same columns arrives. Saving again under the same name makes a new version. Save as template Confirm mapping Validation report Map the columns first; then every row is validated. Confirm and reconcile Validate the upload first; then it can be confirmed. Delete this upload Delete upload Read-only
+2026-12-09T04:38:35.218Z [SGD] ERR locator.fill: Timeout 30000ms exceeded.
+2026-12-09T04:40:10.927Z [USD] orders.csv | Validated 540 rows: 540 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 540 row(s) can now be brought into reconciliation. | upload 1.892 s validate 2.059 s
+2026-12-09T04:40:12.658Z [USD] orders.csv Brought into reconciliation: 540 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.0s)
+2026-12-09T04:40:20.278Z [USD] provider-export.csv | Validated 542 rows: 0 accepted, 423 with warnings, 119 rejected, 0 duplicates. | Confirmed: 423 row(s) can now be brought into reconciliation. | upload 1.589 s validate 2.299 s
+2026-12-09T04:40:22.391Z [USD] provider-export.csv Brought into reconciliation: 423 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.4s)
+2026-12-09T04:40:29.618Z [USD] settlement-report.csv | Validated 30 rows: 30 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 30 row(s) can now be brought into reconciliation. | upload 1.763 s validate 2.014 s
+2026-12-09T04:40:31.302Z [USD] settlement-report.csv Brought into reconciliation: 30 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.0s)
+2026-12-09T04:40:38.646Z [USD] settlement-payments.csv | Validated 541 rows: 541 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 541 row(s) can now be brought into reconciliation. | upload 1.757 s validate 2.13 s
+2026-12-09T04:40:40.751Z [USD] settlement-payments.csv Brought into reconciliation: 541 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.4s)
+2026-12-09T04:40:48.305Z [USD] bank-statement.csv | Validated 27 rows: 27 accepted, 0 with warnings, 0 rejected, 0 duplicates. | second person (an Approver who did not upload it). Bank statements are confirmed by an Approver other than the person who uploaded them; you uploaded this one, so you cannot confirm it. Imported statements stay “imported, not bank-authenticated”. | upload 1.789 s validate 2.45 s
+2026-12-09T04:41:17.044Z [run] ENT-SGD run:  (0.1s)
+2026-12-09T04:41:18.092Z [run] ENT-USD run:  (0.0s)
+2026-12-09T04:41:28.853Z [run] ENT-SGD run: No change”. Payments a person closed are never changed by a run. (0.1s)
+2026-12-09T04:41:30.012Z [run] ENT-USD run: No change”. Payments a person closed are never changed by a run. (0.1s)

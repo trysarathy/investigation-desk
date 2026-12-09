@@ -1,0 +1,366 @@
+http://127.0.0.1:4061/control/merchant/uploads/7457c8e9-b004-47a5-a7c8-ccd9fe0ccf3a
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796792012853@example.com) · Finance · Notifications 0
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+
+← All uploads
+
+settlement-payments.csv
+
+Settlement, per payment for Harbourline Pay SGD settlements (ENT-SGD) · uploaded by Fin Ops · Validated, awaiting confirmation
+
+1. Upload
+2. Preview
+3. Map columns
+4. Validate
+5. Confirm
+6. Reconcile
+
+Validated 13124 rows: 13124 accepted, 0 with warnings, 0 rejected, 0 duplicates.
+
+What Clearline read
+Format
+CSV
+Text encoding
+UTF-8
+Columns separated by
+commas
+Header row
+Row 1
+Rows
+13,124 data rows
+Decimals and dates
+Decided per column in the mapping below; where the first rows cannot decide, you choose.
+Size
+1.2 MB, stored encrypted; deleted after 2027-03-09
+First 20 rows
+#	Payment ID	Order ID	Batch ID	Currency	Gross	Fee	Net	Settlement Date	Type	Refund ID
+1	PAY-2611-000014	HL-SG-2611-00010	HB-SGD-20261101	SGD	1904.65	15.24	1889.41	02/11/2026	payment	
+2	PAY-2611-000016	HL-SG-2611-00012	HB-SGD-20261101	SGD	1728.82	13.83	1714.99	02/11/2026	payment	
+3	PAY-2611-000084	HL-SG-2611-00055	HB-SGD-20261101	SGD	1972.12	15.78	1956.34	02/11/2026	payment	
+4	PAY-2611-000089	HL-SG-2611-00059	HB-SGD-20261101	SGD	3254.16	26.03	3228.13	02/11/2026	payment	
+5	PAY-2611-000098	HL-SG-2611-00066	HB-SGD-20261101	SGD	979.63	7.84	971.79	02/11/2026	payment	
+6	PAY-2611-000136	HL-SG-2611-00090	HB-SGD-20261101	SGD	10637.53	85.10	10552.43	02/11/2026	payment	
+7	PAY-2611-000155	HL-SG-2611-00104	HB-SGD-20261101	SGD	749.01	5.99	743.02	02/11/2026	payment	
+8	PAY-2611-000199	HL-SG-2611-00136	HB-SGD-20261101	SGD	143.94	1.15	142.79	02/11/2026	payment	
+9	PAY-2611-000345	HL-SG-2611-00234	HB-SGD-20261101	SGD	1945.17	15.56	1929.61	02/11/2026	payment	
+10	PAY-2611-000374	HL-SG-2611-00253	HB-SGD-20261101	SGD	2586.52	20.69	2565.83	02/11/2026	payment	
+11	PAY-2611-000406	HL-SG-2611-00274	HB-SGD-20261101	SGD	124.68	1.00	123.68	02/11/2026	payment	
+12	PAY-2611-000464	HL-SG-2611-00311	HB-SGD-20261101	SGD	2275.69	18.21	2257.48	02/11/2026	payment	
+13	PAY-2611-000466	HL-SG-2611-00313	HB-SGD-20261101	SGD	185.21	1.48	183.73	02/11/2026	payment	
+14	PAY-2611-000475	HL-SG-2611-00320	HB-SGD-20261101	SGD	809.38	6.48	802.90	02/11/2026	payment	
+15	PAY-2611-000496	HL-SG-2611-00334	HB-SGD-20261101	SGD	3329.87	26.64	3303.23	02/11/2026	payment	
+16	PAY-2611-000499	HL-SG-2611-00337	HB-SGD-20261101	SGD	2423.28	19.39	2403.89	02/11/2026	payment	
+17	PAY-2611-000506	HL-SG-2611-00340	HB-SGD-20261101	SGD	17720.18	141.76	17578.42	02/11/2026	payment	
+18	PAY-2611-000563	HL-SG-2611-00378	HB-SGD-20261101	SGD	17155.23	137.24	17017.99	02/11/2026	payment	
+19	PAY-2611-000578	HL-SG-2611-00389	HB-SGD-20261101	SGD	4755.47	38.04	4717.43	02/11/2026	payment	
+20	PAY-2611-000597	HL-SG-2611-00399	HB-SGD-20261101	SGD	80.84	0.65	80.19	02/11/2026	payment	
+Map columns
+
+Mapped. You can change it until the upload is confirmed; changing it clears the validation report.
+
+Payment ID Required
+Not in this file
+Payment ID
+Order ID
+Batch ID
+Currency
+Gross
+Fee
+Net
+Settlement Date
+Type
+Refund ID
+As confirmed earlier for this upload.
+Order ID Optional
+Not in this file
+Payment ID
+Order ID
+Batch ID
+Currency
+Gross
+Fee
+Net
+Settlement Date
+Type
+Refund ID
+As confirmed earlier for this upload.
+Settlement batch ID Required
+Not in this file
+Payment ID
+Order ID
+Batch ID
+Currency
+Gross
+Fee
+Net
+Settlement Date
+Type
+Refund ID
+As confirmed earlier for this upload.
+Settlement currency Required
+Not in this file
+Payment ID
+Order ID
+Batch ID
+Currency
+Gross
+Fee
+Net
+Settlement Date
+Type
+Refund ID
+One fixed value for every row
+As confirmed earlier for this upload.
+Gross Required
+Not in this file
+Payment ID
+Order ID
+Batch ID
+Currency
+Gross
+Fee
+Net
+Settlement Date
+Type
+Refund ID
+As confirmed earlier for this upload.
+Decimal separator in Gross
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Fee Required
+Not in this file
+Payment ID
+Order ID
+Batch ID
+Currency
+Gross
+Fee
+Net
+Settlement Date
+Type
+Refund ID
+As confirmed earlier for this upload.
+Decimal separator in Fee
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Net Required
+Not in this file
+Payment ID
+Order ID
+Batch ID
+Currency
+Gross
+Fee
+Net
+Settlement Date
+Type
+Refund ID
+As confirmed earlier for this upload.
+Decimal separator in Net
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Settlement date Optional
+Not in this file
+Payment ID
+Order ID
+Batch ID
+Currency
+Gross
+Fee
+Net
+Settlement Date
+Type
+Refund ID
+As confirmed earlier for this upload.
+Date order in Settlement Date
+
+Every date in the first rows could be day/month or month/day. Choose the order.
+
+Day/month/year (30/11/2026)
+Month/day/year (11/30/2026)
+Line type (payment or refund) Optional
+Not in this file
+Payment ID
+Order ID
+Batch ID
+Currency
+Gross
+Fee
+Net
+Settlement Date
+Type
+Refund ID
+As confirmed earlier for this upload.
+What each word in Type means
+
+Words from the first rows. A row whose word is not mapped is rejected, never guessed.
+
+“payment”
+Not mapped (row rejected)
+payment
+refund
+“refund”
+Not mapped (row rejected)
+payment
+refund
+Another word in Type
+Add word
+Refund ID Optional
+Not in this file
+Payment ID
+Order ID
+Batch ID
+Currency
+Gross
+Fee
+Net
+Settlement Date
+Type
+Refund ID
+As confirmed earlier for this upload.
+Template name
+Saved templates are offered again when a file with the same columns arrives. Saving again under the same name makes a new version.
+Save as template
+Confirm mapping
+
+Validation report
+Validate again
+
+13124
+Rows
+13124
+Accepted
+0
+Accepted with a warning
+0
+Rejected
+0
+Duplicates
+All rows
+Accepted
+Accepted with a warning
+Rejected
+Duplicate (already imported)
+
+Rows 1–50 of 13124. Reasons name the field, never the value.
+
+Row in file	Status	Reason
+2	Accepted	—
+3	Accepted	—
+4	Accepted	—
+5	Accepted	—
+6	Accepted	—
+7	Accepted	—
+8	Accepted	—
+9	Accepted	—
+10	Accepted	—
+11	Accepted	—
+12	Accepted	—
+13	Accepted	—
+14	Accepted	—
+15	Accepted	—
+16	Accepted	—
+17	Accepted	—
+18	Accepted	—
+19	Accepted	—
+20	Accepted	—
+21	Accepted	—
+22	Accepted	—
+23	Accepted	—
+24	Accepted	—
+25	Accepted	—
+26	Accepted	—
+27	Accepted	—
+28	Accepted	—
+29	Accepted	—
+30	Accepted	—
+31	Accepted	—
+32	Accepted	—
+33	Accepted	—
+34	Accepted	—
+35	Accepted	—
+36	Accepted	—
+37	Accepted	—
+38	Accepted	—
+39	Accepted	—
+40	Accepted	—
+41	Accepted	—
+42	Accepted	—
+43	Accepted	—
+44	Accepted	—
+45	Accepted	—
+46	Accepted	—
+47	Accepted	—
+48	Accepted	—
+49	Accepted	—
+50	Accepted	—
+51	Accepted	—
+Page 1 of 263
+Next page
+
+No downloadable error report is offered: the report lists row numbers and reasons only, so it can be kept without the file’s contents.
+
+Confirm and reconcile
+
+Your decision is bound to the file and to the validation report you reviewed; if either changed, the server refuses it.
+
+File SHA-256
+752468b0ed8f120a1b0ff53db9249a04db00b853cecc217d22e2d870ccffa145
+Report SHA-256
+f9cd6e38a3a7ef6b6be79ea8a6d1e14de391d7acf492765d0e1e0e0546960b41
+Reason for your decision
+For example what you checked the file against. At least 3 characters.
+Confirm upload
+Decline
+
+Delete this upload
+Delete upload
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

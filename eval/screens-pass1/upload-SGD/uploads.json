@@ -1,0 +1,56 @@
+[
+ {
+  "file": "orders.csv",
+  "url": "http://127.0.0.1:4061/control/merchant/uploads/e41b7f0f-b571-44f6-b3bb-050f5618f04c",
+  "mapped": true,
+  "val": "Validated 1266 rows: 1266 accepted, 0 with warnings, 0 rejected, 0 duplicates.",
+  "conf": "Confirmed: 1266 row(s) can now be brought into reconciliation.",
+  "t": {
+   "upload": 1.921,
+   "validate": 2.003
+  },
+  "brought": true
+ },
+ {
+  "file": "provider-export.csv",
+  "url": "http://127.0.0.1:4061/control/merchant/uploads/9a0f506e-3a84-4518-8a57-d0b3d152c132",
+  "mapped": true,
+  "val": "Validated 1265 rows: 0 accepted, 958 with warnings, 307 rejected, 0 duplicates.",
+  "conf": "Confirmed: 958 row(s) can now be brought into reconciliation.",
+  "t": {
+   "upload": 1.763,
+   "validate": 2.345
+  },
+  "brought": true
+ },
+ {
+  "file": "settlement-report.csv",
+  "url": "http://127.0.0.1:4061/control/merchant/uploads/61e813c3-256e-4bdc-a7c1-2737f95a4910",
+  "mapped": true,
+  "val": "Validated 30 rows: 30 accepted, 0 with warnings, 0 rejected, 0 duplicates.",
+  "conf": "Confirmed: 30 row(s) can now be brought into reconciliation.",
+  "t": {
+   "upload": 1.761,
+   "validate": 2.059
+  },
+  "brought": true
+ },
+ {
+  "file": "settlement-payments.csv",
+  "url": "http://127.0.0.1:4061/control/merchant/uploads/90e201b6-595e-4d1d-8df1-1dbe7e0620d4",
+  "mapped": true,
+  "val": "Validated 1260 rows: 1260 accepted, 0 with warnings, 0 rejected, 0 duplicates.",
+  "conf": "Confirmed: 1260 row(s) can now be brought into reconciliation.",
+  "t": {
+   "upload": 1.794,
+   "validate": 2.071
+  },
+  "brought": true
+ },
+ {
+  "file": "bank-statement.csv",
+  "url": "http://127.0.0.1:4061/control/merchant/uploads/aaf90668-9be2-479f-9b30-25650f4f3833",
+  "mapped": false,
+  "brought": true
+ }
+]

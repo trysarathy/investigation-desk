@@ -1,0 +1,277 @@
+http://127.0.0.1:4061/control/merchant/uploads/91425467-1561-4872-bac0-f1a0384297ed
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796792012853@example.com) · Finance · Notifications 0
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+
+← All uploads
+
+bank-statement.csv
+
+Bank statement for Harbourline Pay SGD settlements (ENT-SGD) · bank account Settlement SGD (•••• 0111, SGD) · uploaded by Fin Ops · Validated, awaiting confirmation
+
+1. Upload
+2. Preview
+3. Map columns
+4. Validate
+5. Confirm
+6. Reconcile
+
+Validated 23 rows: 23 accepted, 0 with warnings, 0 rejected, 0 duplicates.
+
+What Clearline read
+Format
+CSV
+Text encoding
+UTF-8
+Columns separated by
+semicolons
+Header row
+Row 1
+Rows
+23 data rows
+Decimals and dates
+Decided per column in the mapping below; where the first rows cannot decide, you choose.
+Size
+2 KB, stored encrypted; deleted after 2027-03-09
+First 20 rows
+#	Booking Date	Value Date	Bank Reference	Description	Amount	Currency	Balance
+1	02.11.2026	02.11.2026	FHBSGD000001	HARBOURLINE PAY SETTLEMENT HB-SGD-20261101+HB-SGD-20261102	3.266.062,67	SGD	
+2	04.11.2026	04.11.2026	FHBSGD000002	HARBOURLINE PAY SETTLEMENT HB-SGD-20261103	1.621.502,50	SGD	
+3	05.11.2026	05.11.2026	FHBSGD000003	HARBOURLINE PAY SETTLEMENT HB-SGD-20261104	1.609.270,93	SGD	
+4	06.11.2026	06.11.2026	FHBSGD000004	HARBOURLINE PAY SETTLEMENT HB-SGD-20261105	1.865.122,02	SGD	
+5	07.11.2026	07.11.2026	FHBSGD000005	HARBOURLINE PAY SETTLEMENT HB-SGD-20261106+HB-SGD-20261107	3.355.023,44	SGD	
+6	09.11.2026	09.11.2026	FHBSGD000006	HARBOURLINE PAY SETTLEMENT HB-SGD-20261108	1.627.736,66	SGD	
+7	10.11.2026	10.11.2026	FHBSGD000007	HARBOURLINE PAY SETTLEMENT HB-SGD-20261109	2.001.102,46	SGD	
+8	11.11.2026	11.11.2026	FHBSGD000008	HARBOURLINE PAY SETTLEMENT HB-SGD-20261110	1.875.678,84	SGD	
+9	12.11.2026	12.11.2026	FHBSGD000009	HARBOURLINE PAY SETTLEMENT HB-SGD-20261111	1.638.275,05	SGD	
+10	13.11.2026	13.11.2026	FHBSGD000010	HARBOURLINE PAY SETTLEMENT HB-SGD-20261112	1.661.342,09	SGD	
+11	14.11.2026	14.11.2026	FHBSGD000011	HARBOURLINE PAY SETTLEMENT HB-SGD-20261113+HB-SGD-20261114	3.696.009,21	SGD	
+12	16.11.2026	16.11.2026	FHBSGD000012	HARBOURLINE PAY SETTLEMENT HB-SGD-20261115	1.830.870,08	SGD	
+13	17.11.2026	17.11.2026	FHBSGD000013	HARBOURLINE PAY SETTLEMENT HB-SGD-20261116	1.859.624,94	SGD	
+14	18.11.2026	18.11.2026	FHBSGD000014	HARBOURLINE PAY SETTLEMENT HB-SGD-20261117+HB-SGD-20261118	3.925.569,58	SGD	
+15	20.11.2026	20.11.2026	FHBSGD000015	HARBOURLINE PAY SETTLEMENT HB-SGD-20261119	1.952.820,08	SGD	
+16	21.11.2026	21.11.2026	FHBSGD000016	HARBOURLINE PAY SETTLEMENT HB-SGD-20261120	1.944.826,57	SGD	
+17	22.11.2026	22.11.2026	FHBSGD000017	HARBOURLINE PAY SETTLEMENT HB-SGD-20261121+HB-SGD-20261122	3.535.022,75	SGD	
+18	24.11.2026	24.11.2026	FHBSGD000018	HARBOURLINE PAY SETTLEMENT HB-SGD-20261123	1.747.212,81	SGD	
+19	25.11.2026	25.11.2026	FHBSGD000019	HARBOURLINE PAY SETTLEMENT HB-SGD-20261124	1.903.957,93	SGD	
+20	26.11.2026	26.11.2026	FHBSGD000020	HARBOURLINE PAY SETTLEMENT HB-SGD-20261125+HB-SGD-20261126	3.523.405,35	SGD	
+Map columns
+
+Mapped. You can change it until the upload is confirmed; changing it clears the validation report.
+
+Bank account Required
+Not in this file
+Booking Date
+Value Date
+Bank Reference
+Description
+Amount
+Currency
+Balance
+One fixed value for every row
+As confirmed earlier for this upload.
+Fixed bank account
+Value date Required
+Not in this file
+Booking Date
+Value Date
+Bank Reference
+Description
+Amount
+Currency
+Balance
+As confirmed earlier for this upload.
+Date order in Booking Date
+
+Detected from the first rows: Day/month/year (30/11/2026).
+
+Year-month-day (2026-11-30)
+Day/month/year (30/11/2026)
+Month/day/year (11/30/2026)
+Day, month name, year (30 Nov 2026)
+Spreadsheet date numbers (46356)
+Booking date Optional
+Not in this file
+Booking Date
+Value Date
+Bank Reference
+Description
+Amount
+Currency
+Balance
+As confirmed earlier for this upload.
+Amount Required
+Not in this file
+Booking Date
+Value Date
+Bank Reference
+Description
+Amount
+Currency
+Balance
+As confirmed earlier for this upload.
+Decimal separator in Amount
+
+Detected from the first rows: decimal comma (1.234,56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Currency Required
+Not in this file
+Booking Date
+Value Date
+Bank Reference
+Description
+Amount
+Currency
+Balance
+One fixed value for every row
+As confirmed earlier for this upload.
+Direction (credit or debit) Optional
+Not in this file
+Booking Date
+Value Date
+Bank Reference
+Description
+Amount
+Currency
+Balance
+As confirmed earlier for this upload.
+Reference Optional
+Not in this file
+Booking Date
+Value Date
+Bank Reference
+Description
+Amount
+Currency
+Balance
+As confirmed earlier for this upload.
+Counterparty Optional
+Not in this file
+Booking Date
+Value Date
+Bank Reference
+Description
+Amount
+Currency
+Balance
+As confirmed earlier for this upload.
+Bank reference Optional
+Not in this file
+Booking Date
+Value Date
+Bank Reference
+Description
+Amount
+Currency
+Balance
+As confirmed earlier for this upload.
+Description Optional
+Not in this file
+Booking Date
+Value Date
+Bank Reference
+Description
+Amount
+Currency
+Balance
+As confirmed earlier for this upload.
+Template name
+Saved templates are offered again when a file with the same columns arrives. Saving again under the same name makes a new version.
+Save as template
+Confirm mapping
+
+Validation report
+Validate again
+
+23
+Rows
+23
+Accepted
+0
+Accepted with a warning
+0
+Rejected
+0
+Duplicates
+All rows
+Accepted
+Accepted with a warning
+Rejected
+Duplicate (already imported)
+
+Rows 1–23 of 23. Reasons name the field, never the value.
+
+Row in file	Status	Reason
+2	Accepted	—
+3	Accepted	—
+4	Accepted	—
+5	Accepted	—
+6	Accepted	—
+7	Accepted	—
+8	Accepted	—
+9	Accepted	—
+10	Accepted	—
+11	Accepted	—
+12	Accepted	—
+13	Accepted	—
+14	Accepted	—
+15	Accepted	—
+16	Accepted	—
+17	Accepted	—
+18	Accepted	—
+19	Accepted	—
+20	Accepted	—
+21	Accepted	—
+22	Accepted	—
+23	Accepted	—
+24	Accepted	—
+
+No downloadable error report is offered: the report lists row numbers and reasons only, so it can be kept without the file’s contents.
+
+Confirm and reconcile
+
+Waiting for a second person (an Approver who did not upload it). Bank statements are confirmed by an Approver other than the person who uploaded them; you uploaded this one, so you cannot confirm it. Imported statements stay “imported, not bank-authenticated”.
+
+Delete this upload
+Delete upload
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

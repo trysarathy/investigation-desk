@@ -1,0 +1,1099 @@
+http://127.0.0.1:4061/control/merchant/uploads/80f92d26-585e-452d-afd6-c550ca235f1d
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796791601665@example.com) · Finance · Notifications 0
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+
+← All uploads
+
+provider-export.csv
+
+Provider export for Harbourline Pay SGD settlements (ENT-SGD) · uploaded by Fin Ops · Validated, awaiting confirmation
+
+1. Upload
+2. Preview
+3. Map columns
+4. Validate
+5. Confirm
+6. Reconcile
+
+Validated 1379 rows: 0 accepted, 1373 with warnings, 6 rejected, 0 duplicates.
+
+What Clearline read
+Format
+CSV
+Text encoding
+UTF-8
+Columns separated by
+commas
+Header row
+Row 1
+Rows
+1,379 data rows
+Decimals and dates
+Decided per column in the mapping below; where the first rows cannot decide, you choose.
+Size
+477 KB, stored encrypted; deleted after 2027-03-09
+First 20 rows
+#	Order Ref	Quote	Amount Quoted	Amount Received	Asset	Chain	Tx Hash	From	Status	Settled In	Created (SGT)	Payment ID	Payment Link	Deposit Address	Rate	Quoted Rate	Rate Source	Quote Expires (SGT)	Credited (SGD)
+1	HL-SG-2611-00001	QT-HL-SG-2611-00001	8,532.24	8,532.24	USDT	TRON	b6bf48447aaeb95022d8d234d7f2e25489c05a0cc8eee98f87b7cf23d7d240ae	T1ZiMKiuhyU8fuE3hDFaHYyEqUb7A9JhmE	Completed	HB-SGD-20261122	22/11/2026 08:19	PAY-2611-000001		TDLxYo5tmKjfhceEbMp8MbrmwdKXUGzh3G	1.3361110330	1.3361110330	Harbourline Pay quote (fictional)	22/11/2026 08:49	11,400.02
+2	HL-SG-2611-00002	QT-HL-SG-2611-00002	1,012.08	1,012.08	USDT	TRON	b1f432a4903b83405613d71641fc8a2bbf0f9e3bbbd67cf155191141a6f55e3c	TQ4YW8C6Pa18s4FN65ktMhUdSMmT9hMw2A	Completed	HB-SGD-20261107	07/11/2026 01:52	PAY-2611-000005		TUNHMEvapSc3qdePkAxoTgGgMjAqcG7A9H	1.3335704687	1.3335704687	Harbourline Pay quote (fictional)	07/11/2026 02:22	1,349.68
+3	HL-SG-2611-00003	QT-HL-SG-2611-00003	1,010.08	1,010.08	USDT	TRON	cf1eb95d1da3ef1ad4cad0096a23ce5efc159dde17fda039cb93f5229666f46c	TAEzGWa9vY5NtBeEwcYnhRz9s6QsRwHzuw	Completed	HB-SGD-20261128	28/11/2026 05:37	PAY-2611-000006		TyALZiof7Jm7wwYb3iAwbAUEtQpLPSAu2h	1.3371812134	1.3371812134	Harbourline Pay quote (fictional)	28/11/2026 06:07	1,350.66
+4	HL-SG-2611-00004	QT-HL-SG-2611-00004	45.15	45.15	USDT	TRON	dd82245c2a779eec09bd8762ed4006ff70dc634613158ffc48f27af27e8da0f5	TpNZ5RtyNRSqGgAhytkei2icLYkjGWVnQB	Completed	HB-SGD-20261125	25/11/2026 21:38	PAY-2611-000007		TzwXAgoSeAdGsHfFBWqH8S5wUtycZ2Y3NA	1.3342192691	1.3342192691	Harbourline Pay quote (fictional)	25/11/2026 22:08	60.24
+5	HL-SG-2611-00005	QT-HL-SG-2611-00005	12,633.55	12,633.55	USDC	Ethereum	0xa4c73ca6c8e172e045971b3f72631fd603378c9130599ae887892de0d262acb9	0x4083ff9ff2b615c21ad09e1319b11f9a0ea1cc64	Completed	HB-SGD-20261115	15/11/2026 16:28	PAY-2611-000008		0x2a74b78a1ecdf377db0fbc7e4dc43a776ac0089c	1.3346873998	1.3346873998	Harbourline Pay quote (fictional)	15/11/2026 16:58	16,861.84
+6	HL-SG-2611-00006	QT-HL-SG-2611-00006	322.32	322.32	USDT	TRON	c4c6b4f37c4cf01d30286b79a024809d4143f06d3fe574001200cd083462bb64	TRgt2Jt4wtBhECsPKeDzx55qC9Z4LpUuPr	Completed	HB-SGD-20261124	24/11/2026 06:07	PAY-2611-000009		TeZC4PfnxuUfV3DXkJ4jz2259BfHQ153cB	1.3327438570	1.3327438570	Harbourline Pay quote (fictional)	24/11/2026 06:37	429.57
+7	HL-SG-2611-00007	QT-HL-SG-2611-00007	11,948.15	11,948.15	USDT	TRON	f1ab2b09c8466da0f286a9d2e35580a7fe937b5f8e51ead4f656919533336f41	T6YtQZ4oUMZ9oR2d8aPLAdLXqcV5RqVfb6	Completed	HB-SGD-20261111	11/11/2026 09:22	PAY-2611-000010		TyTRMpNbAjqZ5i4jobKEVdBtQGFHHtvyyt	1.3373409273	1.3373409273	Harbourline Pay quote (fictional)	11/11/2026 09:52	15,978.75
+8	HL-SG-2611-00008	QT-HL-SG-2611-00008	245.55	245.55	USDT	TRON	9ed1c461300865ad3ad3ac7fb687191269635898493501b27798df787bff9a5a	Tz5Jkbg634rZQh5s9QHnGtP558jrTWRADm	Completed	HB-SGD-20261127	27/11/2026 19:19	PAY-2611-000011		Tgyd9kNtCCdJJ7qY4Ret6L9veVYupFi9W3	1.3341478314	1.3341478314	Harbourline Pay quote (fictional)	27/11/2026 19:49	327.60
+9	HL-SG-2611-00009	QT-HL-SG-2611-00009	380.97	380.97	USDT	TRON	4ac8f51c59bae86c4c2e6ec1ece7bc20d16bb386fc6991dbee5f3c57ef785080	TQcRG2VoceoH1cpito6GT6DtJYAgZpC6aD	Completed	HB-SGD-20261102	02/11/2026 14:38	PAY-2611-000013		Tz1uHRu5SwNUkb5TKDmspDesAevGSFT5bj	1.3356432265	1.3356432265	Harbourline Pay quote (fictional)	02/11/2026 15:08	508.84
+10	HL-SG-2611-00010	QT-HL-SG-2611-00010	8,361.54	8,361.54	USDC	Ethereum	0xcc9cf14ee1f4551eae7e7d857e73929820d3adfb7db6442f913447b1ca857cea	0x12aae0b3ceb75f0434a5b047b86bec2c8a79dc26	Completed	HB-SGD-20261109	09/11/2026 04:02	PAY-2611-000014		0x0200bd40eca72201a40449558be609bdfbb046fa	1.3345268934	1.3345268934	Harbourline Pay quote (fictional)	09/11/2026 04:32	11,158.70
+11	HL-SG-2611-00011	QT-HL-SG-2611-00011	307.16	307.16	USDT	TRON	9e4244d409c06f2ef81ef286e966ef8b6da6518056c81a79afb225a87fdc6e2a	TK31kKXhAZ1GXGnesduJP1oQmjwzyzDDxZ	Completed	HB-SGD-20261101	01/11/2026 08:15	PAY-2611-000015		TFKvAKsKxK4od4mQJPdKzBTHDoFp5ba2b9	1.3326605027	1.3326605027	Harbourline Pay quote (fictional)	01/11/2026 08:45	409.34
+12	HL-SG-2611-00012	QT-HL-SG-2611-00012	190.44	190.44	USDT	TRON	1fc69decb8dad0872f6e42830f28804a8bfd1d294903f54dccf18c34778eb09f	TeoZwdw6ouCrip351eU4RzSC1UdrgfT1Cr	Completed	HB-SGD-20261130	30/11/2026 17:14	PAY-2611-000016		ThQG9HMWZsVsKkbjWJPjuCbmF5VGfuZqNQ	1.3375341315	1.3375341315	Harbourline Pay quote (fictional)	30/11/2026 17:44	254.72
+13	HL-SG-2611-00013	QT-HL-SG-2611-00013	266.31	266.31	USDT	TRON	90b2c640cb40a7c4452aabe8267dee558f1cbe1558bf4e5bee30a9220536eb4a	TKEmPvqTNT8ZBvUmrVNiRDGVDXfF4o4nQw	Completed	HB-SGD-20261120	20/11/2026 17:27	PAY-2611-000017		TMfss9UqaoV2GYJKftKW6gc1XSEwCyFKgw	1.3358867485	1.3358867485	Harbourline Pay quote (fictional)	20/11/2026 17:57	355.76
+14	HL-SG-2611-00014	QT-HL-SG-2611-00014	8,686.14	8,686.14	USDT	TRON	a58c6b5660be5d5a2fa8d81c8d52f48ae719b4e69f3ae4fece1056a6d6199bd1	TLsP22YFGE8rsSwY7nPKz37amftpAtm9Av	Completed	HB-SGD-20261114	14/11/2026 09:03	PAY-2611-000018		TPmC13jkPx6KUnUZhhKRXC5hTs16kjbQt7	1.3328601657	1.3328601657	Harbourline Pay quote (fictional)	14/11/2026 09:33	11,577.41
+15	HL-SG-2611-00015	QT-HL-SG-2611-00015	1,430.71	1,430.71	USDT	TRON	a0549b4f44cb5afef122885e484e275dad5df65104d4ee1b675ee3872a0bc8de	TMqd8cTHsVUApeJwCUcVRh12isduBLHf41	Completed	HB-SGD-20261107	07/11/2026 15:46	PAY-2611-000019		Tc9hUArijtjf4Qbepvb3qrXmMYkDbenSvx	1.3327368929	1.3327368929	Harbourline Pay quote (fictional)	07/11/2026 16:16	1,906.76
+16	HL-SG-2611-00016	QT-HL-SG-2611-00016	243.76	243.76	USDT	Ethereum	0x85b0e9c884eb64c2f2eb1df0650bc7b7c0ffd99452b9b99c1b34c0414ccc660c	0x97084c1a94167dff276c8f2dda53119a708a9041	Completed	HB-SGD-20261112	12/11/2026 15:30	PAY-2611-000020		0x34c0d1297ca67282fb131bbbc8c06a3737cf12de	1.3345503774	1.3345503774	Harbourline Pay quote (fictional)	12/11/2026 16:00	325.31
+17	HL-SG-2611-00017	QT-HL-SG-2611-00017	100.66	100.66	USDT	TRON	199b6651a33889c995e2eef8e05677300a1cf9cc6f710de92e69521855388bb9	T2j2Gb7Vcy6nxRtRFJuVg459zvds4jaz1e	Completed	HB-SGD-20261107	07/11/2026 21:29	PAY-2611-000022		THrJ1R6RQGYjH7Uu6z7wtTS32ppWu9xs2d	1.3333995629	1.3333995629	Harbourline Pay quote (fictional)	07/11/2026 21:59	134.22
+18	HL-SG-2611-00018	QT-HL-SG-2611-00018	260.97	260.97	USDT	TRON	d61066783d889b17b96e3a4bd8d8ccc8b65f70926c0b5ee7aed1432273130969	Ts1P7K1j5KtK3cTHcHdS9XDEyD6sonS5yD	Completed	HB-SGD-20261129	29/11/2026 03:32	PAY-2611-000023		TL2ueFEgw61axZRVAeeCTPvUWPdeD7RFb2	1.3330651033	1.3330651033	Harbourline Pay quote (fictional)	29/11/2026 04:02	347.89
+19	HL-SG-2611-00019	QT-HL-SG-2611-00019	8,465.91	8,465.91	USDT	TRON	9d6ab0964714a887b1e0a750d06f9f6b0ef3932b3b4ef4cdb313ed9d08bcc8e4	Tm5Rx5h2Ze81cwNXvNipVCgfwhE4QdrTrH	Completed	HB-SGD-20261113	13/11/2026 01:55	PAY-2611-000024		THYrXeZFDm4aZi9HKrAtLD26ZwhpHbnDVb	1.3326057093	1.3326057093	Harbourline Pay quote (fictional)	13/11/2026 02:25	11,281.72
+20	HL-SG-2611-00020	QT-HL-SG-2611-00020	570.93	570.93	USDT	TRON	6daf780fb34c7fe49b6c5ac6b98f11a99e4525b0e0b989c676a0beca6a9c1e7f	TJuS5gTjxcb58EfM8MEak4u9wovEtumzy8	Completed	HB-SGD-20261101	01/11/2026 15:59	PAY-2611-000025		T6DrTZihBSe756nZ3t1Y8w45JCvkvCY9fU	1.3367312981	1.3367312981	Harbourline Pay quote (fictional)	01/11/2026 16:29	763.18
+Map columns
+
+Mapped. You can change it until the upload is confirmed; changing it clears the validation report.
+
+Order ID Required
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Quote ID Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Payment ID Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Payment link ID Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Invoice amount Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Currency Required
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+One fixed value for every row
+As confirmed earlier for this upload.
+Fixed currency
+Entity Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Quoted token amount Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Decimal separator in Amount Quoted
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Received token amount Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Decimal separator in Amount Received
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Credited fiat amount Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Decimal separator in Credited (SGD)
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Quoted rate Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Decimal separator in Rate
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Rate source Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+One fixed value for every row
+As confirmed earlier for this upload.
+Executed rate Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Decimal separator in Quoted Rate
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Token symbol Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Token contract Required
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+One fixed value for every row
+Work out from the network and token symbol (configured tokens)
+As confirmed earlier for this upload.
+
+Each row's contract will be the one configured token on its network with its symbol. A row whose network and symbol match no token, or two, is rejected — nothing is guessed.
+
+Network Required
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+One fixed value for every row
+As confirmed earlier for this upload.
+Networks in Chain
+
+Usual network names are recognised; map any other word here.
+
+“TRON”
+Recognise automatically
+tron
+ethereum
+polygon
+solana
+arbitrum one
+ton
+base
+“Ethereum”
+Recognise automatically
+tron
+ethereum
+polygon
+solana
+arbitrum one
+ton
+base
+Transaction hash Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Log index Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Deposit address Required
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Sender address Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Status Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+What each word in Status means
+
+Words from the first rows. A row whose word is not mapped is rejected, never guessed.
+
+“Completed”
+Not mapped (row rejected)
+paid
+underpaid
+overpaid
+held for review
+re quoted
+partially paid
+pending
+“Overpaid”
+Not mapped (row rejected)
+paid
+underpaid
+overpaid
+held for review
+re quoted
+partially paid
+pending
+“Underpaid”
+Not mapped (row rejected)
+paid
+underpaid
+overpaid
+held for review
+re quoted
+partially paid
+pending
+“Partially paid”
+Not mapped (row rejected)
+paid
+underpaid
+overpaid
+held for review
+re quoted
+partially paid
+pending
+Another word in Status
+Add word
+Settlement batch ID Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Fee Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Quote created at Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Date order in Created (SGT)
+
+Detected from the first rows: Day/month/year (30/11/2026).
+
+Year-month-day (2026-11-30)
+Day/month/year (30/11/2026)
+Month/day/year (11/30/2026)
+Day, month name, year (30 Nov 2026)
+Spreadsheet date numbers (46356)
+Time zone of times in Created (SGT) written without one
+Choose a UTC offset
+UTC−12:00
+UTC−10:00
+UTC−08:00
+UTC−07:00
+UTC−06:00
+UTC−05:00
+UTC−04:00
+UTC−03:00
+UTC−02:00
+UTC−01:00
+UTC+00:00
+UTC+01:00
+UTC+02:00
+UTC+03:00
+UTC+04:00
+UTC+05:00
+UTC+05:30
+UTC+05:45
+UTC+06:00
+UTC+07:00
+UTC+08:00
+UTC+09:00
+UTC+09:30
+UTC+10:00
+UTC+11:00
+UTC+12:00
+UTC+13:00
+UTC+14:00
+Quote expires at Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Date order in Quote Expires (SGT)
+
+Detected from the first rows: Day/month/year (30/11/2026).
+
+Year-month-day (2026-11-30)
+Day/month/year (30/11/2026)
+Month/day/year (11/30/2026)
+Day, month name, year (30 Nov 2026)
+Spreadsheet date numbers (46356)
+Time zone of times in Quote Expires (SGT) written without one
+Choose a UTC offset
+UTC−12:00
+UTC−10:00
+UTC−08:00
+UTC−07:00
+UTC−06:00
+UTC−05:00
+UTC−04:00
+UTC−03:00
+UTC−02:00
+UTC−01:00
+UTC+00:00
+UTC+01:00
+UTC+02:00
+UTC+03:00
+UTC+04:00
+UTC+05:00
+UTC+05:30
+UTC+05:45
+UTC+06:00
+UTC+07:00
+UTC+08:00
+UTC+09:00
+UTC+09:30
+UTC+10:00
+UTC+11:00
+UTC+12:00
+UTC+13:00
+UTC+14:00
+Paid at Optional
+Not in this file
+Order Ref
+Quote
+Amount Quoted
+Amount Received
+Asset
+Chain
+Tx Hash
+From
+Status
+Settled In
+Created (SGT)
+Payment ID
+Payment Link
+Deposit Address
+Rate
+Quoted Rate
+Rate Source
+Quote Expires (SGT)
+Credited (SGD)
+As confirmed earlier for this upload.
+Template name
+Saved templates are offered again when a file with the same columns arrives. Saving again under the same name makes a new version.
+Save as template
+Confirm mapping
+
+Validation report
+Validate again
+
+1379
+Rows
+0
+Accepted
+1373
+Accepted with a warning
+6
+Rejected
+0
+Duplicates
+All rows
+Accepted
+Accepted with a warning
+Rejected
+Duplicate (already imported)
+
+Rows 1–50 of 1379. Reasons name the field, never the value.
+
+Row in file	Status	Reason
+2	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+3	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+4	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+5	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+6	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+7	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+8	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+9	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+10	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+11	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+12	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+13	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+14	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+15	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+16	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+17	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+18	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+19	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+20	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+21	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+22	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+23	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+24	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+25	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+26	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+27	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+28	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+29	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+30	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+31	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+32	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+33	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+34	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+35	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+36	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+37	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+38	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+39	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+40	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+41	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+42	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+43	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+44	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+45	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+46	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+47	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+48	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+49	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+50	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+51	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+Page 1 of 28
+Next page
+
+No downloadable error report is offered: the report lists row numbers and reasons only, so it can be kept without the file’s contents.
+
+Confirm and reconcile
+
+Your decision is bound to the file and to the validation report you reviewed; if either changed, the server refuses it.
+
+File SHA-256
+eb42b7fa71e2401e3b0ae2c30f264ab749faf1a135db6a0f54fc3187dd3f7800
+Report SHA-256
+475d7c83de9ed8b349d1659385c28ff851698b6ebe173cca1fed010ead66f42d
+Reason for your decision
+For example what you checked the file against. At least 3 characters.
+Confirm upload
+Decline
+
+Delete this upload
+Delete upload
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

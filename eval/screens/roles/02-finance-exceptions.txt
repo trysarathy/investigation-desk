@@ -1,0 +1,263 @@
+http://127.0.0.1:4061/control/merchant/exceptions
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796791813068@example.com) · Finance · Notifications 24
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+Exceptions
+Updated just now
+
+Every open exception has an owner, a plain-English reason and a next step. Open one to assign it, add a note, attach evidence or propose a resolution for a second person to approve.
+
+Download: open exceptions (CSV) · matched payments (CSV)
+
+Open exceptions (1119)
+
+Keys: j / k move, Enter opens, a assigns, e adds evidence.
+
+1119 rows
+Columns
+EXCEPTION
+	OWNER
+	AGE
+	REASON
+	NEXT STEP
+	EVIDENCE
+	STATUS
+
+EX-22e4fe898c322358aceed576c545da772a5095cee8b3805e22d47b31cf24c0a1-23	Treasury
+Unassigned	15 min	
+Sent to TD5ZWq…4Xtn9v, which matches the deposit address TD5Zsd…VJtn9v of QT-HL-SG-2611-01278 only at both ends: a different address (address poisoning suspected).
+	
+Do not credit this. Tell the customer the address they paid only looks like yours, and make sure nobody copies addresses from transaction history.
+	None	
+Open
+
+EX-301a9112401c22433a2cb73beee723db72acb6ff4fdea9bbbf4a0aece003f75c-33	Treasury
+Unassigned	15 min	
+Sent to TPQPD6…hUksFH, which matches the deposit address TPQPmA…PFksFH of QT-HL-SG-2611-00804 only at both ends: a different address (address poisoning suspected).
+	
+Do not credit this. Tell the customer the address they paid only looks like yours, and make sure nobody copies addresses from transaction history.
+	None	
+Open
+
+EX-6b55d825ff0347c896c269754a11d6cb0a7f05a16691f07d739faf5037e32345-8	Treasury
+Unassigned	15 min	
+A dust transfer (1 base units) to the deposit address T7aoMT…PX67mf from TdhnMW…QGrnps, which looks like the real sender TdhnER…5qrnps at both ends but is a different address (address poisoning suspected).
+	
+Do not credit this. Tell the customer the address they paid only looks like yours, and make sure nobody copies addresses from transaction history.
+	None	
+Open
+
+EX-729bb9e1348a330972af65e0ed3e6067a82609097dfa4d04e46a53400e8c8d89-37	Treasury
+Unassigned	15 min	
+Sent to TMmUjh…j4m76a, which matches the deposit address TMmUK8…G6m76a of QT-HL-SG-2611-00532 only at both ends: a different address (address poisoning suspected).
+	
+Do not credit this. Tell the customer the address they paid only looks like yours, and make sure nobody copies addresses from transaction history.
+	None	
+Open
+
+EX-HL-SG-2611-00001
+Payment HL-SG-2611-00001	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261122 does not tie to the cent (noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00002
+Payment HL-SG-2611-00002	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261107 does not tie to the cent (netEqualsBankLine, noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00003
+Payment HL-SG-2611-00003	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261128 does not tie to the cent (noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00007
+Payment HL-SG-2611-00007	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261111 does not tie to the cent (noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00008
+Payment HL-SG-2611-00008	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261127 does not tie to the cent (netEqualsBankLine).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00009
+Payment HL-SG-2611-00009	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261102 does not tie to the cent (netEqualsBankLine, noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00010
+Payment HL-SG-2611-00010	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261109 does not tie to the cent (netEqualsBankLine).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00011
+Payment HL-SG-2611-00011	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261101 does not tie to the cent (netEqualsBankLine, noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00012
+Payment HL-SG-2611-00012	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261130 does not tie to the cent (noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00015
+Payment HL-SG-2611-00015	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261107 does not tie to the cent (netEqualsBankLine, noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00016
+Payment HL-SG-2611-00016	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261112 does not tie to the cent (noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00017
+Payment HL-SG-2611-00017	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261107 does not tie to the cent (netEqualsBankLine, noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00019
+Payment HL-SG-2611-00019	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261113 does not tie to the cent (noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00020
+Payment HL-SG-2611-00020	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261101 does not tie to the cent (netEqualsBankLine, noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00023
+Payment HL-SG-2611-00023	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261101 does not tie to the cent (netEqualsBankLine, noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+EX-HL-SG-2611-00024
+Payment HL-SG-2611-00024	Payment Operations
+Unassigned	15 min	
+Settlement batch HB-SGD-20261113 does not tie to the cent (noUnexplained).
+	
+Get the settlement report and the bank statement for this batch and find the gap.
+	None	
+Open
+
+
+Suggested for review (14)
+14 rows
+Columns
+PAYMENT
+	OWNER
+	REASON
+	NEXT STEP
+
+HL-SG-2611-00049	Payment Operations	No settlement batch ID. Grouping PG-SGD-2026-11-30 is only proposed.	Confirm the grouping against the provider's settlement report and the bank line; the engine never closes it.
+HL-SG-2611-00123	Payment Operations	No settlement batch ID. Grouping PG-SGD-2026-11-30 is only proposed.	Confirm the grouping against the provider's settlement report and the bank line; the engine never closes it.
+HL-SG-2611-00368	Payment Operations	No settlement batch ID. Grouping PG-SGD-2026-11-30 is only proposed.	Confirm the grouping against the provider's settlement report and the bank line; the engine never closes it.
+HL-SG-2611-00485	Payment Operations	No settlement batch ID. Grouping PG-SGD-2026-11-30 is only proposed.	Confirm the grouping against the provider's settlement report and the bank line; the engine never closes it.
+HL-SG-2611-00669	Treasury	Batch HB-SGD-20261117 ties, but its bank line is imported, not bank-authenticated.	Confirm the credit in the bank feed before treating settlement as verified.
+HL-SG-2611-00724	Payment Operations	No final transfer yet. A provider 'paid' or 'completed' status is a claim, not proof.	Wait for the network's finality rule, then rerun.
+HL-SG-2611-00742	Payment Operations	No final transfer yet. A provider 'paid' or 'completed' status is a claim, not proof.	Wait for the network's finality rule, then rerun.
+HL-SG-2611-00895	Treasury	Batch HB-SGD-20261120 ties, but its bank line is imported, not bank-authenticated.	Confirm the credit in the bank feed before treating settlement as verified.
+HL-SG-2611-01092	Treasury	Batch HB-SGD-20261120 ties, but its bank line is imported, not bank-authenticated.	Confirm the credit in the bank feed before treating settlement as verified.
+HL-SG-2611-01104	Payment Operations	No settlement batch ID. Grouping PG-SGD-2026-11-30 is only proposed.	Confirm the grouping against the provider's settlement report and the bank line; the engine never closes it.
+HL-US-2611-00203	Payment Operations	No final transfer yet. A provider 'paid' or 'completed' status is a claim, not proof.	Wait for the network's finality rule, then rerun.
+HL-US-2611-00343	Payment Operations	No settlement batch ID. Grouping PG-USD-2026-11-30 is only proposed.	Confirm the grouping against the provider's settlement report and the bank line; the engine never closes it.
+HL-US-2611-00435	Payment Operations	No final transfer yet. A provider 'paid' or 'completed' status is a claim, not proof.	Wait for the network's finality rule, then rerun.
+HL-US-2611-00454	Payment Operations	No final transfer yet. A provider 'paid' or 'completed' status is a claim, not proof.	Wait for the network's finality rule, then rerun.
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

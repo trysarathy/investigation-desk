@@ -1,0 +1,107 @@
+http://127.0.0.1:4061/control/merchant/setup?step=entities
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Gia Gateway (ops-admin1796791343677@example.com) · Admin · Notifications 0
+unread
+ · Security · Sign out
+
+Your data
+
+Set up two-factor sign-in (a passkey or an authenticator app) within 24 hours. After that, Clearline asks for it before you can continue. Set up now
+
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+Setup
+Admin
+Access review
+Setup
+
+Set up Harbourline Pay Pte Ltd (fictional): its entities, ledger, bank accounts, matching tolerance, provider, mapping templates and people. 0 of 7 steps done.
+
+1
+1.
+Entities and currencies
+2
+2.
+Ledger
+3
+3.
+Bank accounts
+4
+4.
+Matching tolerance
+5
+5.
+Payment provider
+6
+6.
+Mapping templates
+7
+7.
+Users and roles
+8
+8.
+Finish
+Step 1: Entities and currencies
+
+Each legal entity has one functional currency (SGD, USD or AED) and one business day (its time zone). Neither changes once it holds data. Each entity starts with the approved default matching policy.
+
+Entities
+ENTITY	LEGAL NAME	CURRENCY	TIME ZONE	UTC OFFSET
+ENT-SGD	Harbourline Pay SGD settlements	SGD	Asia/Singapore	480 min
+ENT-USD	Harbourline Pay USD settlements	USD	Asia/Singapore	480 min
+Entity code
+
+Letters, digits, dashes or underscores, e.g. SG-OPS. It never changes.
+
+Legal name
+Functional currency
+SGD
+USD
+AED
+Time zone
+
+An IANA time zone; the entity's business day follows its UTC offset.
+
+Fixed UTC offset (optional)
+
+e.g. +08:00. Leave empty to use the time zone's current offset.
+
+Add entity
+
+Mark "Entities and currencies" done
+
+Next: Ledger
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

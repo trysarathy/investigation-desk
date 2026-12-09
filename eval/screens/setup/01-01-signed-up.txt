@@ -1,0 +1,126 @@
+http://127.0.0.1:4061/control/merchant/getting-started
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Gia Gateway (ops-admin1796792012853@example.com) · Admin · Notifications 0
+unread
+ · Security · Sign out
+
+Your data
+
+Set up two-factor sign-in (a passkey or an authenticator app) within 24 hours. After that, Clearline asks for it before you can continue. Set up now
+
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+Setup
+Admin
+Access review
+How to get started
+
+Pilot: anonymised or sample files only until your data agreement is signed. Clearline is read-only: it never holds, sends or converts money.
+
+Your organisation is ready
+
+You are its Admin. Start by creating your first entity in Setup: its base currency is filled in as SGD and its time zone as Asia/Singapore.
+
+Set up two-factor sign-in on the Security page: a passkey (Face ID, Touch ID, Windows Hello or a security key) or an authenticator app. You can work without it until 10 Dec 2026, 12:53 (Asia/Singapore).
+
+You can also look around the sample company (fictional data) with the organisation switcher at the top of the page.
+
+Your checklist
+
+0 of 6 steps done.
+
+Create your entity
+Next
+Admin
+
+In Setup, add the legal entity whose payments you reconcile, with its base currency and time zone.
+
+Invite a Finance person and an Approver
+To do
+Admin
+
+Clearline keeps preparing and approving apart: an Admin manages people but cannot upload or approve. On the Admin page, invite one person as Finance (uploads and prepares) and a different person as Approver. This step is done when both have accepted their invitation.
+
+Set up two-factor sign-in
+To do
+Admins and Approvers
+
+On the Security page, add a passkey or an authenticator app. Admins and Approvers need it before they can work.
+
+Upload your orders and a provider export
+To do
+Finance
+
+On Uploads, upload your orders or invoices first, then your provider's payment export. Check the mapping, validate, confirm, then bring each file into reconciliation.
+
+Run reconciliation
+To do
+Finance
+
+On Runs, press “Run reconciliation” for the entity. Each payment then shows what matched and why.
+
+Review exceptions and approve
+To do
+Approver
+
+Work through Exceptions; an Approver decides each request on Approvals. Then export from Accounting export or Month-end.
+
+How each step works
+Sign in with the address you signed up with.
+Set up two-factor sign-in. Admins and Approvers must add a passkey or an authenticator app (Security page) before they can work.
+Create your entity (Admin): Setup → entity name, base currency, time zone, tolerance, provider and the wallet addresses to watch. To try the sample files, create the entity with ID ENT-SG-SYN in SGD.
+Upload your files (Finance): Uploads → choose the entity and the file type, upload, check the column mapping, validate, and confirm. A bank statement needs a second person to confirm it.
+Run reconciliation: Runs → “Run reconciliation” for the entity.
+Review exceptions: Exceptions → each one has an owner, a reason and a next step. Assign it, add a note, or prepare a write-off.
+Approve (Approver, a different person from the one who prepared it): Approvals.
+Export: Accounting export (journal file preview), Month-end pack, and Evidence packs.
+
+A payment is matched only when the chain transfer, the provider record and your order agree by reference, with exact amounts after typed differences. An amount alone never closes a match; anything uncertain goes to review.
+
+Download sample files
+
+A fictional company (“Kestrelbay Synthetic”, entity ENT-SG-SYN, SGD). Every name, number, address and hash in them is made up, so on a live deployment the chain cannot confirm these payments and they go to review rather than being matched.
+
+Provider settlement / payout report (CSV)
+(upload as “Provider export”)
+kestrelbay-sample-provider-settlement-report.csv
+Bank statement (CSV)
+(upload as “Bank statement”)
+kestrelbay-sample-bank-statement.csv
+Invoices / orders (CSV)
+(upload as “Orders or invoices”)
+kestrelbay-sample-invoices-orders.csv
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

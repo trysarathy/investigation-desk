@@ -1,0 +1,6 @@
+# Regenerate with: python3 eval/scripts/generate_month.py --scale 10 --supported-only
+data-x10-supported/
+# Older passes' screenshots are kept locally only (large); text captures are committed
+screens-pass*/*/*.png
+screens/*/*.png
+!screens/roles/*.png

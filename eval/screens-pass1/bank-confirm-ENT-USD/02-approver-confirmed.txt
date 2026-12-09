@@ -1,0 +1,166 @@
+http://127.0.0.1:4061/control/merchant/uploads/7f50ce05-8da6-450f-8284-6bb1b1e17e18
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as App Rover (ops-approver1796790940519@example.com) · Approver · Notifications 2
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+
+← All uploads
+
+bank-statement.csv
+
+Bank statement for Harbourline Pay USD settlements (ENT-USD) · bank account Settlement USD (•••• 0222, USD) · uploaded by Fin Ops · Confirmed
+
+1. Upload
+2. Preview
+3. Map columns
+4. Validate
+5. Confirm
+6. Reconcile
+
+What Clearline read
+Format
+CSV
+Text encoding
+UTF-8
+Columns separated by
+semicolons
+Header row
+Row 1
+Rows
+27 data rows
+Decimals and dates
+Decided per column in the mapping below; where the first rows cannot decide, you choose.
+Size
+3 KB, stored encrypted; deleted after 2027-03-09
+First 20 rows
+#	Booking Date	Value Date	Bank Reference	Description	Amount	Currency	Balance
+1	02.11.2026	02.11.2026	FHBUSD000001	HARBOURLINE PAY SETTLEMENT HB-USD-20261101	71.565,13	USD	
+2	03.11.2026	03.11.2026	FHBUSD000002	HARBOURLINE PAY SETTLEMENT HB-USD-20261102	48.466,13	USD	
+3	04.11.2026	04.11.2026	FHBUSD000003	HARBOURLINE PAY SETTLEMENT HB-USD-20261103	84.870,29	USD	
+4	05.11.2026	05.11.2026	FHBUSD000004	HARBOURLINE PAY SETTLEMENT HB-USD-20261104+HB-USD-20261105	169.973,74	USD	
+5	07.11.2026	07.11.2026	FHBUSD000005	HARBOURLINE PAY SETTLEMENT HB-USD-20261106+HB-USD-20261107	54.139,97	USD	
+6	09.11.2026	09.11.2026	FHBUSD000006	HARBOURLINE PAY SETTLEMENT HB-USD-20261108	76.826,26	USD	
+7	10.11.2026	10.11.2026	FHBUSD000007	HARBOURLINE PAY SETTLEMENT HB-USD-20261109	85.010,34	USD	
+8	11.11.2026	11.11.2026	FHBUSD000008	HARBOURLINE PAY SETTLEMENT HB-USD-20261110	69.290,18	USD	
+9	12.11.2026	12.11.2026	FHBUSD000009	HARBOURLINE PAY SETTLEMENT HB-USD-20261111	52.492,96	USD	
+10	13.11.2026	13.11.2026	FHBUSD000010	HARBOURLINE PAY SETTLEMENT HB-USD-20261112	84.870,21	USD	
+11	14.11.2026	14.11.2026	FHBUSD000011	HARBOURLINE PAY SETTLEMENT HB-USD-20261113	14.180,11	USD	
+12	15.11.2026	15.11.2026	FHBUSD000012	HARBOURLINE PAY SETTLEMENT HB-USD-20261114	46.650,64	USD	
+13	16.11.2026	16.11.2026	FHBUSD000013	HARBOURLINE PAY SETTLEMENT HB-USD-20261115	74.548,76	USD	
+14	17.11.2026	17.11.2026	FHBUSD000014	HARBOURLINE PAY SETTLEMENT HB-USD-20261116	60.586,89	USD	
+15	18.11.2026	18.11.2026	FHBUSD000015	HARBOURLINE PAY SETTLEMENT HB-USD-20261117	80.842,66	USD	
+16	19.11.2026	19.11.2026	FHBUSD000016	HARBOURLINE PAY SETTLEMENT HB-USD-20261118	115.924,99	USD	
+17	20.11.2026	20.11.2026	FHBUSD000017	HARBOURLINE PAY SETTLEMENT HB-USD-20261119+HB-USD-20261120	68.162,93	USD	
+18	22.11.2026	22.11.2026	FHBUSD000018	HARBOURLINE PAY SETTLEMENT HB-USD-20261121	123.152,70	USD	
+19	23.11.2026	23.11.2026	FHBUSD000019	HARBOURLINE PAY SETTLEMENT HB-USD-20261122	81.198,15	USD	
+20	24.11.2026	24.11.2026	FHBUSD000020	HARBOURLINE PAY SETTLEMENT HB-USD-20261123	69.796,60	USD	
+Map columns
+Amount
+Amount · decimal “,”
+Currency
+Currency
+Value date
+Booking Date · dates dmy
+Description
+Description
+Bank account
+fixed value “0222”
+Bank reference
+Bank Reference
+Validation report
+27
+Rows
+27
+Accepted
+0
+Accepted with a warning
+0
+Rejected
+0
+Duplicates
+All rows
+Accepted
+Accepted with a warning
+Rejected
+Duplicate (already imported)
+
+Rows 1–27 of 27. Reasons name the field, never the value.
+
+Row in file	Status	Reason
+2	Accepted	—
+3	Accepted	—
+4	Accepted	—
+5	Accepted	—
+6	Accepted	—
+7	Accepted	—
+8	Accepted	—
+9	Accepted	—
+10	Accepted	—
+11	Accepted	—
+12	Accepted	—
+13	Accepted	—
+14	Accepted	—
+15	Accepted	—
+16	Accepted	—
+17	Accepted	—
+18	Accepted	—
+19	Accepted	—
+20	Accepted	—
+21	Accepted	—
+22	Accepted	—
+23	Accepted	—
+24	Accepted	—
+25	Accepted	—
+26	Accepted	—
+27	Accepted	—
+28	Accepted	—
+
+No downloadable error report is offered: the report lists row numbers and reasons only, so it can be kept without the file’s contents.
+
+Confirm and reconcile
+
+Confirmed by a second person: 27 row(s) can now be brought into reconciliation.
+
+Confirmed by App Rover. 27 row(s) are ready to be brought into reconciliation.
+
+Bring into reconciliation
+
+Confirmed data is deleted on the retention schedule, on 2027-03-09.
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

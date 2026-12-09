@@ -1,0 +1,18 @@
+2026-12-09T04:28:04.697Z signup done
+2026-12-09T04:28:06.957Z entity ENT-SGD added
+2026-12-09T04:28:09.233Z entity ENT-USD added
+2026-12-09T04:28:09.899Z entity ENT-EUR: EUR is NOT offered (options: SGD|USD|AED)
+2026-12-09T04:28:16.148Z setup complete in 15s (signup, entities, 2 invites accepted)
+2026-12-09T04:29:02.876Z [SGD] orders.csv | Validated 1266 rows: 1266 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 1266 row(s) can now be brought into reconciliation. | upload 2.035 s validate 2.055 s
+2026-12-09T04:29:10.628Z [SGD] provider-export.csv | Validated 1265 rows: 0 accepted, 933 with warnings, 332 rejected, 0 duplicates. | Confirmed: 933 row(s) can now be brought into reconciliation. | upload 1.908 s validate 2.012 s
+2026-12-09T04:29:17.936Z [SGD] settlement-payments.csv | Validated 1260 rows: 1256 accepted, 0 with warnings, 4 rejected, 0 duplicates. | Confirmed: 1256 row(s) can now be brought into reconciliation. | upload 1.826 s validate 2.027 s
+2026-12-09T04:31:19.069Z [SGD] ERR page.waitForURL: Timeout 120000ms exceeded.
+2026-12-09T04:33:54.281Z [SGD] provider-export-corrections.csv | Validated 25 rows: 0 accepted, 25 with warnings, 0 rejected, 0 duplicates. | Confirmed: 25 row(s) can now be brought into reconciliation. | upload 1.863 s validate 2.264 s
+2026-12-09T04:33:56.032Z [SGD] provider-export-corrections.csv Brought into reconciliation: 0 row(s) added, 0 already present, 0 skipped, 25 in conflict. (1.0s)
+2026-12-09T04:33:58.694Z [SGD] orders_invoices (earlier upload) Brought into reconciliation: 1266 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.9s)
+2026-12-09T04:34:00.461Z [SGD] settlement_payments (earlier upload) Brought into reconciliation: 0 row(s) added, 0 already present, 0 skipped, 1256 in conflict. (0.9s)
+2026-12-09T04:34:03.292Z [SGD] provider_export (earlier upload) Brought into reconciliation: 933 row(s) added, 0 already present, 0 skipped, 0 in conflict. (2.0s)
+2026-12-09T04:35:02.845Z [SGD] settlement-report.csv | Validated 30 rows: 30 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 30 row(s) can now be brought into reconciliation. | upload 1.928 s validate 1.612 s
+2026-12-09T04:35:04.575Z [SGD] settlement-report.csv Brought into reconciliation: 30 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.0s)
+2026-12-09T04:35:14.373Z [SGD] settlement-payments-reupload.csv | Validated 1260 rows: 4 accepted, 0 with warnings, 0 rejected, 1256 duplicates. | Confirmed: 4 row(s) can now be brought into reconciliation. | upload 1.879 s validate 2.133 s
+2026-12-09T04:35:16.037Z [SGD] settlement-payments-reupload.csv Brought into reconciliation: 0 row(s) added, 0 already present, 1256 skipped, 4 in conflict. (1.0s)

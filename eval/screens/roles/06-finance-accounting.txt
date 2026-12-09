@@ -1,0 +1,131 @@
+http://127.0.0.1:4061/control/merchant/accounting
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796791813068@example.com) · Finance · Notifications 24
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+Accounting export
+
+Journal proposals from the reconciliation, previewed line by line and exported through the Accounting Bridge as a file only. There is no live ledger connection.
+
+Sandbox/demo company only; posting rules pending sign-off. These entries are proposals derived from the case figures. Import the file only into a sandbox or demo company.
+Entity
+Harbourline Pay SGD settlements (ENT-SGD, SGD)
+Harbourline Pay USD settlements (ENT-USD, USD)
+Month
+2026-11
+2026-12
+Show
+Export file
+
+5 proposals for ENT-SGD, 2026-12, in a ledger journal import layout. The export is recorded in the audit history with its SHA-256; it changes no proposal and posts nothing. Marked “sandbox/demo company only; posting rules pending sign-off”.
+
+Download journal CSV (sandbox)
+Download journal JSON (sandbox)
+Journal preview (5)
+
+Your data
+Proposed from your reconciled data; nothing is posted to a ledger.
+
+Provider confirmation · JP-CONF-PAY-2611-000075
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-12-01 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000075 for HL-SG-2611-00049, backed by transfer 1bc865ae62518892c050a043b74cc0699f1a553401861ef0e36334faf66492fc. Not in any settlement: clearing stays open as a receivable from the provider.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 1,726.02		HL-SG-2611-00049
+Accounts receivable		SGD 1,726.02	HL-SG-2611-00049
+Total	SGD 1,726.02	SGD 1,726.02	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000176
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-12-01 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000176 for HL-SG-2611-00123, backed by transfer ea2f755ff230983b61092529322395774b66f0412884239f162d6b4eb4a22691. Not in any settlement: clearing stays open as a receivable from the provider.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 9,651.57		HL-SG-2611-00123
+Accounts receivable		SGD 9,651.57	HL-SG-2611-00123
+Total	SGD 9,651.57	SGD 9,651.57	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000523
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-12-01 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000523 for HL-SG-2611-00368, backed by transfer fc4ca24a2ef8e07a6b0b68baefd9cd043f8821d3c2bba1eb0da16d5908ba9d08. Not in any settlement: clearing stays open as a receivable from the provider.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 2,063.34		HL-SG-2611-00368
+Accounts receivable		SGD 2,063.34	HL-SG-2611-00368
+Total	SGD 2,063.34	SGD 2,063.34	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000691
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-12-01 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000691 for HL-SG-2611-00485, backed by transfer fa67f2e8c6c1b087dccb7bc66550bbafb36ead4242d5be8a9eeda36e8e6bfe7e. Not in any settlement: clearing stays open as a receivable from the provider.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 668.08		HL-SG-2611-00485
+Accounts receivable		SGD 668.08	HL-SG-2611-00485
+Total	SGD 668.08	SGD 668.08	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-001570
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-12-01 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-001570 for HL-SG-2611-01104, backed by transfer d64f3eafc4f24cd06d934c0edc3f088aebbd5216beca9679d554ea591fa9e40a. Not in any settlement: clearing stays open as a receivable from the provider.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 460.99		HL-SG-2611-01104
+Accounts receivable		SGD 460.99	HL-SG-2611-01104
+Total	SGD 460.99	SGD 460.99	
+Balanced
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

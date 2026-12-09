@@ -1,0 +1,166 @@
+http://127.0.0.1:4061/control/merchant
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796791813068@example.com) · Finance · Notifications 24
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+Daily report
+Updated just now
+
+What happened to every entity on one day, and what still needs a person.
+
+DATA FRESHNESS
+Provider file
+2026-12-09 04:52 UTC newest upload
+Bank statement
+2026-12-09 04:52 UTC newest upload
+Chain
+2026-12-09 04:52 UTC newest transfer
+Entity
+All entities
+Harbourline Pay SGD settlements (ENT-SGD, SGD)
+Harbourline Pay USD settlements (ENT-USD, USD)
+Date (merchant day)
+2026-11-01
+2026-11-02
+2026-11-03
+2026-11-04
+2026-11-05
+2026-11-06
+2026-11-07
+2026-11-08
+2026-11-09
+2026-11-10
+2026-11-11
+2026-11-12
+2026-11-13
+2026-11-14
+2026-11-15
+2026-11-16
+2026-11-17
+2026-11-18
+2026-11-19
+2026-11-20
+2026-11-21
+2026-11-22
+2026-11-23
+2026-11-24
+2026-11-25
+2026-11-26
+2026-11-27
+2026-11-28
+2026-11-29
+2026-11-30
+2026-12-01
+2026-12-09
+Show report
+Summary for 2026-12-09
+
+5 payments · 0 settlements tied · 5 exceptions · 0 write-offs awaiting approval
+
+Cut-off: provider day = UTC. ENT-SGD merchant day = Asia/Singapore (UTC+08:00); ENT-USD merchant day = Asia/Singapore (UTC+08:00).
+
+5
+Payments on this day
+0 of 0
+Settlements tied to the cent
+5
+Open exceptions
+0
+Write-offs awaiting approval
+Per entity, 2026-12-09
+2 rows
+Columns
+ENTITY
+	PAYMENTS
+	SETTLEMENTS TIED
+	EXCEPTIONS
+	WRITE-OFFS AWAITING APPROVAL
+	MERCHANT DAY
+
+Harbourline Pay SGD settlements ENT-SGD	3	0 of 0
+0 settled	3	0	Asia/Singapore
+Harbourline Pay USD settlements ENT-USD	2	0 of 0
+0 settled	2	0	Asia/Singapore
+Per date
+32 rows
+Columns
+DATE
+	SUMMARY
+
+2026-11-01	52 payments · 0 settlements tied · 52 exceptions · 0 write-offs awaiting approval
+2026-11-02	70 payments · 1 settlement tied · 55 exceptions · 0 write-offs awaiting approval
+2026-11-03	49 payments · 1 settlement tied · 35 exceptions · 0 write-offs awaiting approval
+2026-11-04	63 payments · 0 settlements tied · 63 exceptions · 0 write-offs awaiting approval
+2026-11-05	44 payments · 1 settlement tied · 29 exceptions · 0 write-offs awaiting approval
+2026-11-06	54 payments · 1 settlement tied · 46 exceptions · 0 write-offs awaiting approval
+2026-11-07	57 payments · 0 settlements tied · 57 exceptions · 0 write-offs awaiting approval
+2026-11-08	66 payments · 1 settlement tied · 16 exceptions · 0 write-offs awaiting approval
+2026-11-09	62 payments · 0 settlements tied · 62 exceptions · 0 write-offs awaiting approval
+2026-11-10	59 payments · 0 settlements tied · 59 exceptions · 0 write-offs awaiting approval
+2026-11-11	65 payments · 0 settlements tied · 65 exceptions · 0 write-offs awaiting approval
+2026-11-12	49 payments · 0 settlements tied · 49 exceptions · 0 write-offs awaiting approval
+2026-11-13	70 payments · 1 settlement tied · 54 exceptions · 0 write-offs awaiting approval
+2026-11-14	63 payments · 1 settlement tied · 20 exceptions · 0 write-offs awaiting approval
+2026-11-15	54 payments · 1 settlement tied · 17 exceptions · 0 write-offs awaiting approval
+2026-11-16	75 payments · 0 settlements tied · 75 exceptions · 0 write-offs awaiting approval
+2026-11-17	49 payments · 1 settlement tied · 17 exceptions · 0 write-offs awaiting approval
+2026-11-18	61 payments · 2 settlements tied · 0 exceptions · 0 write-offs awaiting approval
+2026-11-19	54 payments · 2 settlements tied · 1 exception · 0 write-offs awaiting approval
+2026-11-20	55 payments · 1 settlement tied · 15 exceptions · 0 write-offs awaiting approval
+2026-11-21	65 payments · 1 settlement tied · 50 exceptions · 0 write-offs awaiting approval
+2026-11-22	74 payments · 1 settlement tied · 57 exceptions · 0 write-offs awaiting approval
+2026-11-23	66 payments · 2 settlements tied · 0 exceptions · 0 write-offs awaiting approval
+2026-11-24	51 payments · 1 settlement tied · 13 exceptions · 0 write-offs awaiting approval
+2026-11-25	49 payments · 1 settlement tied · 15 exceptions · 0 write-offs awaiting approval
+2026-11-26	60 payments · 2 settlements tied · 2 exceptions · 0 write-offs awaiting approval
+2026-11-27	69 payments · 1 settlement tied · 51 exceptions · 0 write-offs awaiting approval
+2026-11-28	63 payments · 0 settlements tied · 63 exceptions · 0 write-offs awaiting approval
+2026-11-29	60 payments · 2 settlements tied · 3 exceptions · 0 write-offs awaiting approval
+2026-11-30	68 payments · 1 settlement tied · 53 exceptions · 0 write-offs awaiting approval
+2026-12-01	6 payments · 0 settlements tied · 0 exceptions · 0 write-offs awaiting approval
+2026-12-09	5 payments · 0 settlements tied · 5 exceptions · 0 write-offs awaiting approval
+Reconciliation runs
+
+Reconciliation reads the ingested provider export, settlement reports, recorded chain transfers and bank lines, and stores the result. An identical rerun changes nothing.
+
+Run reconciliation for ENT-SGD
+
+Run reconciliation for ENT-USD
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

@@ -1,0 +1,61 @@
+[
+ {
+  "file": "orders.csv",
+  "url": "http://127.0.0.1:4061/control/merchant/uploads/2fabfdf9-c1d8-4617-8ef4-238967f56f07",
+  "mapped": true,
+  "val": "Validated 462 rows: 462 accepted, 0 with warnings, 0 rejected, 0 duplicates.",
+  "conf": "Confirmed: 462 row(s) can now be brought into reconciliation.",
+  "t": {
+   "upload": 1.984,
+   "validate": 1.539
+  },
+  "brought": true
+ },
+ {
+  "file": "provider-export.csv",
+  "url": "http://127.0.0.1:4061/control/merchant/uploads/b47e96f2-a5d0-4ec3-9713-18432e52f232",
+  "mapped": true,
+  "val": "Validated 460 rows: 0 accepted, 459 with warnings, 1 rejected, 0 duplicates.",
+  "conf": "Confirmed: 459 row(s) can now be brought into reconciliation.",
+  "t": {
+   "upload": 1.909,
+   "validate": 2.35
+  },
+  "brought": true
+ },
+ {
+  "file": "settlement-report.csv",
+  "url": "http://127.0.0.1:4061/control/merchant/uploads/98c07968-54b5-4196-9e85-07baf76c0078",
+  "mapped": true,
+  "val": "Validated 30 rows: 30 accepted, 0 with warnings, 0 rejected, 0 duplicates.",
+  "conf": "Confirmed: 30 row(s) can now be brought into reconciliation.",
+  "t": {
+   "upload": 1.857,
+   "validate": 1.555
+  },
+  "brought": true
+ },
+ {
+  "file": "settlement-payments.csv",
+  "url": "http://127.0.0.1:4061/control/merchant/uploads/f91b5b97-8bb1-4713-b138-2e0d5e428ca6",
+  "mapped": true,
+  "val": "Validated 458 rows: 458 accepted, 0 with warnings, 0 rejected, 0 duplicates.",
+  "conf": "Confirmed: 458 row(s) can now be brought into reconciliation.",
+  "t": {
+   "upload": 1.808,
+   "validate": 2.201
+  },
+  "brought": true
+ },
+ {
+  "file": "bank-statement.csv",
+  "url": "http://127.0.0.1:4061/control/merchant/uploads/3438571b-73f5-417a-af4b-d9410a67516e",
+  "mapped": false,
+  "val": "Validated 27 rows: 27 accepted, 0 with warnings, 0 rejected, 0 duplicates.",
+  "conf": "second person (an Approver who did not upload it). Bank statements are confirmed by an Approver other than the person who uploaded them; you uploaded this one, so you cannot confirm it. Imported statements stay “imported, not bank-authenticated”.",
+  "t": {
+   "upload": 1.866,
+   "validate": 2.395
+  }
+ }
+]

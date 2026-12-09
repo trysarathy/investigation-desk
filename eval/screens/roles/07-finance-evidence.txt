@@ -1,0 +1,84 @@
+http://127.0.0.1:4061/control/merchant/evidence
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796791813068@example.com) · Finance · Notifications 24
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+Evidence packs
+
+A pack holds the chain proof, the provider’s record, the bank line, every approval and the audit trail: what an auditor or a customer needs to follow a payment from the chain to the books. Per-payment packs are on each payment’s page.
+
+Entity
+Harbourline Pay SGD settlements (ENT-SGD, SGD)
+Harbourline Pay USD settlements (ENT-USD, USD)
+Month
+2026-11
+2026-12
+Show
+Month pack: ENT-SGD, 2026-12
+
+Every payment of Harbourline Pay SGD settlements whose transfer falls in 2026-12 (merchant day, Asia/Singapore). Each download is recorded in the audit history with its SHA-256. CSV cells that a spreadsheet could run as a formula are escaped.
+
+Download PDF summary
+ENT-SGD · 2026-12 · for reading
+Download CSV
+ENT-SGD · 2026-12 · for a spreadsheet
+Download JSON
+ENT-SGD · 2026-12 · for a program
+Download signed pack (ZIP)
+all three, with an inclusion proof for every record and a Clearline signature; check it on Verify a pack
+Tamper-evident records
+
+Every audit event is chained to the one before it by its SHA-256, and every day’s events and imported files are sealed in a signed daily root. An edited, removed or back-dated record breaks the check.
+
+Audit chain intact
+ 64 events checked.
+
+No signing key is configured: daily roots and packs are marked UNSIGNED.
+
+No daily root yet. One is sealed after each day ends, and whenever a pack or proof is made.
+
+How bank evidence is labelled
+
+The labels Clearline uses for a payment’s bank evidence. An imported bank statement is not bank-authenticated.
+
+Bank evidence: none
+Bank evidence: imported, not yet confirmed
+Bank evidence: imported, second-person confirmed
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

@@ -1,0 +1,171 @@
+http://127.0.0.1:4061/control/merchant/uploads/684bd9a2-1987-41ac-9fb0-f211036960b7
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as App Rover (ops-approver1796791601665@example.com) · Approver · Notifications 2
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+
+← All uploads
+
+bank-statement.csv
+
+Bank statement for Harbourline Pay USD settlements (ENT-USD) · bank account Settlement USD (•••• 0222, USD) · uploaded by Fin Ops · Validated, awaiting confirmation
+
+1. Upload
+2. Preview
+3. Map columns
+4. Validate
+5. Confirm
+6. Reconcile
+
+What Clearline read
+Format
+CSV
+Text encoding
+UTF-8
+Columns separated by
+semicolons
+Header row
+Row 1
+Rows
+27 data rows
+Decimals and dates
+Decided per column in the mapping below; where the first rows cannot decide, you choose.
+Size
+3 KB, stored encrypted; deleted after 2027-03-09
+First 20 rows
+#	Booking Date	Value Date	Bank Reference	Description	Amount	Currency	Balance
+1	02.11.2026	02.11.2026	FHBUSD000001	HARBOURLINE PAY SETTLEMENT HB-USD-20261101	65.871,25	USD	
+2	03.11.2026	03.11.2026	FHBUSD000002	HARBOURLINE PAY SETTLEMENT HB-USD-20261102	67.804,04	USD	
+3	04.11.2026	04.11.2026	FHBUSD000003	HARBOURLINE PAY SETTLEMENT HB-USD-20261103	49.183,65	USD	
+4	05.11.2026	05.11.2026	FHBUSD000004	HARBOURLINE PAY SETTLEMENT HB-USD-20261104	31.233,96	USD	
+5	06.11.2026	06.11.2026	FHBUSD000005	HARBOURLINE PAY SETTLEMENT HB-USD-20261105	89.907,34	USD	
+6	07.11.2026	07.11.2026	FHBUSD000006	HARBOURLINE PAY SETTLEMENT HB-USD-20261106	46.023,03	USD	
+7	08.11.2026	08.11.2026	FHBUSD000007	HARBOURLINE PAY SETTLEMENT HB-USD-20261107	38.596,04	USD	
+8	09.11.2026	09.11.2026	FHBUSD000008	HARBOURLINE PAY SETTLEMENT HB-USD-20261108	61.207,98	USD	
+9	10.11.2026	10.11.2026	FHBUSD000009	HARBOURLINE PAY SETTLEMENT HB-USD-20261109+HB-USD-20261110	155.556,65	USD	
+10	12.11.2026	12.11.2026	FHBUSD000010	HARBOURLINE PAY SETTLEMENT HB-USD-20261111+HB-USD-20261112	71.376,22	USD	
+11	14.11.2026	14.11.2026	FHBUSD000011	HARBOURLINE PAY SETTLEMENT HB-USD-20261113	58.756,55	USD	
+12	15.11.2026	15.11.2026	FHBUSD000012	HARBOURLINE PAY SETTLEMENT HB-USD-20261114+HB-USD-20261115	81.037,66	USD	
+13	17.11.2026	17.11.2026	FHBUSD000013	HARBOURLINE PAY SETTLEMENT HB-USD-20261116	69.268,80	USD	
+14	18.11.2026	18.11.2026	FHBUSD000014	HARBOURLINE PAY SETTLEMENT HB-USD-20261117	44.155,61	USD	
+15	19.11.2026	19.11.2026	FHBUSD000015	HARBOURLINE PAY SETTLEMENT HB-USD-20261118	52.666,12	USD	
+16	20.11.2026	20.11.2026	FHBUSD000016	HARBOURLINE PAY SETTLEMENT HB-USD-20261119	48.408,25	USD	
+17	21.11.2026	21.11.2026	FHBUSD000017	HARBOURLINE PAY SETTLEMENT HB-USD-20261120	59.785,07	USD	
+18	22.11.2026	22.11.2026	FHBUSD000018	HARBOURLINE PAY SETTLEMENT HB-USD-20261121	70.863,23	USD	
+19	23.11.2026	23.11.2026	FHBUSD000019	HARBOURLINE PAY SETTLEMENT HB-USD-20261122	73.649,65	USD	
+20	24.11.2026	24.11.2026	FHBUSD000020	HARBOURLINE PAY SETTLEMENT HB-USD-20261123	40.420,56	USD	
+Map columns
+Amount
+Amount · decimal “,”
+Currency
+Currency
+Value date
+Booking Date · dates dmy
+Description
+Description
+Bank account
+fixed value “0222”
+Bank reference
+Bank Reference
+Validation report
+27
+Rows
+27
+Accepted
+0
+Accepted with a warning
+0
+Rejected
+0
+Duplicates
+All rows
+Accepted
+Accepted with a warning
+Rejected
+Duplicate (already imported)
+
+Rows 1–27 of 27. Reasons name the field, never the value.
+
+Row in file	Status	Reason
+2	Accepted	—
+3	Accepted	—
+4	Accepted	—
+5	Accepted	—
+6	Accepted	—
+7	Accepted	—
+8	Accepted	—
+9	Accepted	—
+10	Accepted	—
+11	Accepted	—
+12	Accepted	—
+13	Accepted	—
+14	Accepted	—
+15	Accepted	—
+16	Accepted	—
+17	Accepted	—
+18	Accepted	—
+19	Accepted	—
+20	Accepted	—
+21	Accepted	—
+22	Accepted	—
+23	Accepted	—
+24	Accepted	—
+25	Accepted	—
+26	Accepted	—
+27	Accepted	—
+28	Accepted	—
+
+No downloadable error report is offered: the report lists row numbers and reasons only, so it can be kept without the file’s contents.
+
+Confirm and reconcile
+
+You are the second person: you did not upload this statement. Bank statements are confirmed by an Approver other than the person who uploaded them. Imported statements stay “imported, not bank-authenticated”.
+
+Your decision is bound to the file and to the validation report you reviewed; if either changed, the server refuses it.
+
+File SHA-256
+4a4b49f2b2ea1de936e6d682ab628aa712677fd339d65ffc40fd340d0d1de8d0
+Report SHA-256
+508d1bcda4348b10256f284228b6af33240d9c33f9fddd2a0e8bd45a6ef59239
+Reason for your decision
+For example what you checked the file against. At least 3 characters.
+Confirm upload
+Decline
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

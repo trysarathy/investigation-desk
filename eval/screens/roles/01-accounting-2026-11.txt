@@ -1,0 +1,721 @@
+http://127.0.0.1:4061/control/merchant/accounting?entity=ENT-SGD&month=2026-11
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796791813068@example.com) · Finance · Notifications 24
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+Accounting export
+
+Journal proposals from the reconciliation, previewed line by line and exported through the Accounting Bridge as a file only. There is no live ledger connection.
+
+Sandbox/demo company only; posting rules pending sign-off. These entries are proposals derived from the case figures. Import the file only into a sandbox or demo company.
+Entity
+Harbourline Pay SGD settlements (ENT-SGD, SGD)
+Harbourline Pay USD settlements (ENT-USD, USD)
+Month
+2026-11
+2026-12
+Show
+Export file
+
+1327 proposals for ENT-SGD, 2026-11, in a ledger journal import layout. The export is recorded in the audit history with its SHA-256; it changes no proposal and posts nothing. Marked “sandbox/demo company only; posting rules pending sign-off”.
+
+Download journal CSV (sandbox)
+Download journal JSON (sandbox)
+Journal preview (1327)
+
+Your data
+Proposed from your reconciled data; nothing is posted to a ledger.
+
+Showing entries 1–50 of 1327.
+
+Provider confirmation · JP-CONF-PAY-2611-000001
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-22 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000001 for HL-SG-2611-00001, backed by transfer b6bf48447aaeb95022d8d234d7f2e25489c05a0cc8eee98f87b7cf23d7d240ae.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 11,400.02		HL-SG-2611-00001
+Accounts receivable		SGD 11,400.02	HL-SG-2611-00001
+Total	SGD 11,400.02	SGD 11,400.02	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000005
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-07 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000005 for HL-SG-2611-00002, backed by transfer b1f432a4903b83405613d71641fc8a2bbf0f9e3bbbd67cf155191141a6f55e3c.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 1,349.68		HL-SG-2611-00002
+Accounts receivable		SGD 1,349.68	HL-SG-2611-00002
+Total	SGD 1,349.68	SGD 1,349.68	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000006
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-28 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000006 for HL-SG-2611-00003, backed by transfer cf1eb95d1da3ef1ad4cad0096a23ce5efc159dde17fda039cb93f5229666f46c.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 1,350.66		HL-SG-2611-00003
+Accounts receivable		SGD 1,350.66	HL-SG-2611-00003
+Total	SGD 1,350.66	SGD 1,350.66	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000007
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-25 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000007 for HL-SG-2611-00004, backed by transfer dd82245c2a779eec09bd8762ed4006ff70dc634613158ffc48f27af27e8da0f5.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 60.24		HL-SG-2611-00004
+Accounts receivable		SGD 60.24	HL-SG-2611-00004
+Total	SGD 60.24	SGD 60.24	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000008
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-15 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000008 for HL-SG-2611-00005, backed by transfer 0xa4c73ca6c8e172e045971b3f72631fd603378c9130599ae887892de0d262acb9.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 16,861.84		HL-SG-2611-00005
+Accounts receivable		SGD 16,861.84	HL-SG-2611-00005
+Total	SGD 16,861.84	SGD 16,861.84	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000009
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-24 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000009 for HL-SG-2611-00006, backed by transfer c4c6b4f37c4cf01d30286b79a024809d4143f06d3fe574001200cd083462bb64.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 429.57		HL-SG-2611-00006
+Accounts receivable		SGD 429.57	HL-SG-2611-00006
+Total	SGD 429.57	SGD 429.57	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000010
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-11 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000010 for HL-SG-2611-00007, backed by transfer f1ab2b09c8466da0f286a9d2e35580a7fe937b5f8e51ead4f656919533336f41.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 15,978.75		HL-SG-2611-00007
+Accounts receivable		SGD 15,978.75	HL-SG-2611-00007
+Total	SGD 15,978.75	SGD 15,978.75	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000011
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-27 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000011 for HL-SG-2611-00008, backed by transfer 9ed1c461300865ad3ad3ac7fb687191269635898493501b27798df787bff9a5a.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 327.60		HL-SG-2611-00008
+Accounts receivable		SGD 327.60	HL-SG-2611-00008
+Total	SGD 327.60	SGD 327.60	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000013
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-02 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000013 for HL-SG-2611-00009, backed by transfer 4ac8f51c59bae86c4c2e6ec1ece7bc20d16bb386fc6991dbee5f3c57ef785080.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 508.84		HL-SG-2611-00009
+Accounts receivable		SGD 508.84	HL-SG-2611-00009
+Total	SGD 508.84	SGD 508.84	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000014
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-09 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000014 for HL-SG-2611-00010, backed by transfer 0xcc9cf14ee1f4551eae7e7d857e73929820d3adfb7db6442f913447b1ca857cea.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 11,158.70		HL-SG-2611-00010
+Accounts receivable		SGD 11,158.70	HL-SG-2611-00010
+Total	SGD 11,158.70	SGD 11,158.70	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000015
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-01 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000015 for HL-SG-2611-00011, backed by transfer 9e4244d409c06f2ef81ef286e966ef8b6da6518056c81a79afb225a87fdc6e2a.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 409.34		HL-SG-2611-00011
+Accounts receivable		SGD 409.34	HL-SG-2611-00011
+Total	SGD 409.34	SGD 409.34	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000016
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-30 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000016 for HL-SG-2611-00012, backed by transfer 1fc69decb8dad0872f6e42830f28804a8bfd1d294903f54dccf18c34778eb09f.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 254.72		HL-SG-2611-00012
+Accounts receivable		SGD 254.72	HL-SG-2611-00012
+Total	SGD 254.72	SGD 254.72	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000017
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-20 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000017 for HL-SG-2611-00013, backed by transfer 90b2c640cb40a7c4452aabe8267dee558f1cbe1558bf4e5bee30a9220536eb4a.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 355.76		HL-SG-2611-00013
+Accounts receivable		SGD 355.76	HL-SG-2611-00013
+Total	SGD 355.76	SGD 355.76	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000018
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-14 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000018 for HL-SG-2611-00014, backed by transfer a58c6b5660be5d5a2fa8d81c8d52f48ae719b4e69f3ae4fece1056a6d6199bd1.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 11,577.41		HL-SG-2611-00014
+Accounts receivable		SGD 11,577.41	HL-SG-2611-00014
+Total	SGD 11,577.41	SGD 11,577.41	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000019
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-07 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000019 for HL-SG-2611-00015, backed by transfer a0549b4f44cb5afef122885e484e275dad5df65104d4ee1b675ee3872a0bc8de.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 1,906.76		HL-SG-2611-00015
+Accounts receivable		SGD 1,906.76	HL-SG-2611-00015
+Total	SGD 1,906.76	SGD 1,906.76	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000020
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-12 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000020 for HL-SG-2611-00016, backed by transfer 0x85b0e9c884eb64c2f2eb1df0650bc7b7c0ffd99452b9b99c1b34c0414ccc660c.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 325.31		HL-SG-2611-00016
+Accounts receivable		SGD 325.31	HL-SG-2611-00016
+Total	SGD 325.31	SGD 325.31	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000022
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-07 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000022 for HL-SG-2611-00017, backed by transfer 199b6651a33889c995e2eef8e05677300a1cf9cc6f710de92e69521855388bb9.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 134.22		HL-SG-2611-00017
+Accounts receivable		SGD 134.22	HL-SG-2611-00017
+Total	SGD 134.22	SGD 134.22	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000023
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-29 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000023 for HL-SG-2611-00018, backed by transfer d61066783d889b17b96e3a4bd8d8ccc8b65f70926c0b5ee7aed1432273130969.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 347.89		HL-SG-2611-00018
+Accounts receivable		SGD 347.89	HL-SG-2611-00018
+Total	SGD 347.89	SGD 347.89	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000024
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-13 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000024 for HL-SG-2611-00019, backed by transfer 9d6ab0964714a887b1e0a750d06f9f6b0ef3932b3b4ef4cdb313ed9d08bcc8e4.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 11,281.72		HL-SG-2611-00019
+Accounts receivable		SGD 11,281.72	HL-SG-2611-00019
+Total	SGD 11,281.72	SGD 11,281.72	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000025
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-01 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000025 for HL-SG-2611-00020, backed by transfer 6daf780fb34c7fe49b6c5ac6b98f11a99e4525b0e0b989c676a0beca6a9c1e7f.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 763.18		HL-SG-2611-00020
+Accounts receivable		SGD 763.18	HL-SG-2611-00020
+Total	SGD 763.18	SGD 763.18	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000028
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-14 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000028 for HL-SG-2611-00021, backed by transfer 80b2585396894d5f609598f78ea99b7f31709b86801ac08a26f5e4a6bce319e2.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 265.70		HL-SG-2611-00021
+Accounts receivable		SGD 265.70	HL-SG-2611-00021
+Total	SGD 265.70	SGD 265.70	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000029
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-20 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000029 for HL-SG-2611-00022, backed by transfer de977c86082f9b222cf3597a1a4af48b80a4aebd9c558aa87955dd5a2c8b17da.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 5,085.67		HL-SG-2611-00022
+Accounts receivable		SGD 5,085.67	HL-SG-2611-00022
+Total	SGD 5,085.67	SGD 5,085.67	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000030
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-01 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000030 for HL-SG-2611-00023, backed by transfer 452c1f979f6fbae423e6ffbcd188e56c729a946bd7a5e651fd6d04a8cacbf09e.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 1,065.75		HL-SG-2611-00023
+Accounts receivable		SGD 1,065.75	HL-SG-2611-00023
+Total	SGD 1,065.75	SGD 1,065.75	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000032
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-13 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000032 for HL-SG-2611-00024, backed by transfer ba695c5431c2dd6eb9f218b64cdaa09073e9bbf7f7e553f85c4beaa796845ff2.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 154.66		HL-SG-2611-00024
+Accounts receivable		SGD 154.66	HL-SG-2611-00024
+Total	SGD 154.66	SGD 154.66	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000033
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-28 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000033 for HL-SG-2611-00025, backed by transfer fe3e1e5570a2f56835086277ed94dd42ad35eab92813e50faff970742915cc28.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 1,562.59		HL-SG-2611-00025
+Accounts receivable		SGD 1,562.59	HL-SG-2611-00025
+Total	SGD 1,562.59	SGD 1,562.59	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000035
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-26 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000035 for HL-SG-2611-00026, backed by transfer 0xee983f159833c28c18dafaa1715de38e79c9aac24cfe19ca0c9373f46c7a9816.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 1,318.03		HL-SG-2611-00026
+Accounts receivable		SGD 1,318.03	HL-SG-2611-00026
+Total	SGD 1,318.03	SGD 1,318.03	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000037
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-07 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000037 for HL-SG-2611-00027, backed by transfer bd2c48fd0d9ff41cb95609bfa55eca55df9891c9ebefc795afca9c69911a3561.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 2,678.40		HL-SG-2611-00027
+Accounts receivable		SGD 2,678.40	HL-SG-2611-00027
+Total	SGD 2,678.40	SGD 2,678.40	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000038
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-28 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000038 for HL-SG-2611-00028, backed by transfer 47628b62215d547a99f073f87670029595e0ecfd8f517d7018336214f8fd876f.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 234.16		HL-SG-2611-00028
+Accounts receivable		SGD 234.16	HL-SG-2611-00028
+Total	SGD 234.16	SGD 234.16	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000039
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-27 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000039 for HL-SG-2611-00029, backed by transfer c28530c38d671fd06d2ac759a394a4486b30309c13d64688c3ef50344234286d.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 974.35		HL-SG-2611-00029
+Accounts receivable		SGD 974.35	HL-SG-2611-00029
+Total	SGD 974.35	SGD 974.35	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000042
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-26 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000042 for HL-SG-2611-00030, backed by transfer dd2ef426b21f2133f64061706d62e9de5b51578a5720238b7caf75cb15ab09af.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 1,978.95		HL-SG-2611-00030
+Accounts receivable		SGD 1,978.95	HL-SG-2611-00030
+Total	SGD 1,978.95	SGD 1,978.95	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000044
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-29 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000044 for HL-SG-2611-00031, backed by transfer 2f17f84359e0ee68c393e316e0462b4e321e6016161535ce0c1423acd7a312cb.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 15,623.70		HL-SG-2611-00031
+Accounts receivable		SGD 15,623.70	HL-SG-2611-00031
+Total	SGD 15,623.70	SGD 15,623.70	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000045
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-04 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000045 for HL-SG-2611-00032, backed by transfer cc577e146b45a168ad9f267f6e615996e0859b3adb70ea4cdd12354706c9eb6b.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 13,686.07		HL-SG-2611-00032
+Accounts receivable		SGD 13,686.07	HL-SG-2611-00032
+Total	SGD 13,686.07	SGD 13,686.07	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000047
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-19 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000047 for HL-SG-2611-00033, backed by transfer 0x02c943c58352b412b50d28b04e955363751867f604c9d41bf31b8886088e00cc.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 331.45		HL-SG-2611-00033
+Accounts receivable		SGD 331.45	HL-SG-2611-00033
+Total	SGD 331.45	SGD 331.45	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000050
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-09 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000050 for HL-SG-2611-00034, backed by transfer f7f6f8aa831adb69a7494c84696e8029d765fb5caa0ca5526c36fe0102851ee3.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 14,446.11		HL-SG-2611-00034
+Accounts receivable		SGD 14,446.11	HL-SG-2611-00034
+Total	SGD 14,446.11	SGD 14,446.11	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000051
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-29 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000051 for HL-SG-2611-00035, backed by transfer ddce015dfc16d178f8084e204856712610d3cadcace35a8903bb1958db58dc72.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 29.09		HL-SG-2611-00035
+Accounts receivable		SGD 29.09	HL-SG-2611-00035
+Total	SGD 29.09	SGD 29.09	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000052
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-27 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000052 for HL-SG-2611-00036, backed by transfer 0xfb83d7096ca3c857891c02fe59accec39d608e7f03e3a17a668da2d9ba4c9d92.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 208.65		HL-SG-2611-00036
+Accounts receivable		SGD 208.65	HL-SG-2611-00036
+Total	SGD 208.65	SGD 208.65	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000057
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-28 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000057 for HL-SG-2611-00037, backed by transfer 68308cc99be7b88db15839ddc24c7be794337e6769caaf326cfd8bab1bf3bb1d.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 67.02		HL-SG-2611-00037
+Accounts receivable		SGD 67.02	HL-SG-2611-00037
+Total	SGD 67.02	SGD 67.02	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000058
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-09 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000058 for HL-SG-2611-00038, backed by transfer 9e3f4d2fcbad09cf73b92c26a610a102ae0563ce607d82f31886b451483e9a66.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 9,085.52		HL-SG-2611-00038
+Accounts receivable		SGD 9,085.52	HL-SG-2611-00038
+Total	SGD 9,085.52	SGD 9,085.52	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000059
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-01 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000059 for HL-SG-2611-00039, backed by transfer a8f314096a7148efb4078e227f8b9cebcbd736c4c527610395535e8cdfb3e32b.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 41.36		HL-SG-2611-00039
+Accounts receivable		SGD 41.36	HL-SG-2611-00039
+Total	SGD 41.36	SGD 41.36	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000060
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-02 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000060 for HL-SG-2611-00040, backed by transfer 0x0a149bf512c83f170e04d5fe6c770ac41144ce0e48bc477fe8337086a1c23f21.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 629.57		HL-SG-2611-00040
+Accounts receivable		SGD 629.57	HL-SG-2611-00040
+Total	SGD 629.57	SGD 629.57	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000061
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-28 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000061 for HL-SG-2611-00041, backed by transfer 909b5a6dd22941bb56c87a284914e9b3c9e6dfa0422a1d2db50519e61dee6720.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 1,599.10		HL-SG-2611-00041
+Accounts receivable		SGD 1,599.10	HL-SG-2611-00041
+Total	SGD 1,599.10	SGD 1,599.10	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000063
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-25 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000063 for HL-SG-2611-00042, backed by transfer 0x9ddf6091160e47716a64b7907aa68df050c549487359f05b51373e3e2cb734ff.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 942.75		HL-SG-2611-00042
+Accounts receivable		SGD 942.75	HL-SG-2611-00042
+Total	SGD 942.75	SGD 942.75	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000065
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-11 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000065 for HL-SG-2611-00043, backed by transfer f3273de38a845c0bc76dc546fc70d71bc4aca149e509f1de12aeddd2296ecd95.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 77.16		HL-SG-2611-00043
+Accounts receivable		SGD 77.16	HL-SG-2611-00043
+Total	SGD 77.16	SGD 77.16	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000067
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-20 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000067 for HL-SG-2611-00044, backed by transfer f5c3871935f82cd18e9991e1ca0f7dcf1ee2441b78feaa1474bcca5a76ac4243.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 4,388.95		HL-SG-2611-00044
+Accounts receivable		SGD 4,388.95	HL-SG-2611-00044
+Total	SGD 4,388.95	SGD 4,388.95	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000068
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-17 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000068 for HL-SG-2611-00045, backed by transfer 0x2314e5adb67ca172eb000f958a14cff921ea3d461b395f8f3e6ff3a06deeca30.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 71.16		HL-SG-2611-00045
+Accounts receivable		SGD 71.16	HL-SG-2611-00045
+Total	SGD 71.16	SGD 71.16	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000070
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-04 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000070 for HL-SG-2611-00046, backed by transfer e361c0ce1947314e91292ac38aaf7bfd6d3ad76178bc8df3806703870ab9d50a.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 7,214.11		HL-SG-2611-00046
+Accounts receivable		SGD 7,214.11	HL-SG-2611-00046
+Total	SGD 7,214.11	SGD 7,214.11	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000071
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-12 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000071 for HL-SG-2611-00047, backed by transfer 0xb58d719e2e65c9ac8009f4bcad400e0524270235876ca04ce06c47c4c33c1d96.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 27.55		HL-SG-2611-00047
+Accounts receivable		SGD 27.55	HL-SG-2611-00047
+Total	SGD 27.55	SGD 27.55	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000074
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-05 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000074 for HL-SG-2611-00048, backed by transfer 0xed55c90322a914e8b7ad7980c0e2247abfb4c7cd9844e6e8102a63e887738141.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 10,978.31		HL-SG-2611-00048
+Accounts receivable		SGD 10,978.31	HL-SG-2611-00048
+Total	SGD 10,978.31	SGD 10,978.31	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000077
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-22 · rule J.confirmation.overpayment_liability
+
+Provider confirmation of PAY-2611-000077 for HL-SG-2611-00050, backed by transfer cfe2b42b402cacbe3b739d41016c334dfa2f3e85d2c5a9da54565aa6e4140451.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 20,896.92		HL-SG-2611-00050
+Accounts receivable		SGD 17,909.84	HL-SG-2611-00050
+Customer overpayments (liability)		SGD 2,987.08	HL-SG-2611-00050
+Total	SGD 20,896.92	SGD 20,896.92	
+Balanced
+Provider confirmation · JP-CONF-PAY-2611-000079
+
+Posting rules pending sign-off
+Proposed
+Entry date 2026-11-16 · rule J.confirmation.chain_evidenced
+
+Provider confirmation of PAY-2611-000079 for HL-SG-2611-00051, backed by transfer edaac16ed6ad80b83d5c265ba8286ca14a49a009928ce154a644eb873698511c.
+
+Account	Debit	Credit	Reference
+Provider clearing	SGD 176.41		HL-SG-2611-00051
+Accounts receivable		SGD 176.41	HL-SG-2611-00051
+Total	SGD 176.41	SGD 176.41	
+Balanced
+Page 1 of 27
+Next page
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

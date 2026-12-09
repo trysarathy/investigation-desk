@@ -1,0 +1,92 @@
+http://127.0.0.1:4061/control/merchant/runs
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796792012853@example.com) · Finance · Notifications 0
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+Runs
+
+Each reconciliation run: when it ran, why, under which rules, and what it decided. A run on the same data under the same rules writes nothing and says “No change”. Payments a person closed are never changed by a run.
+
+Upload files
+
+Daily schedule
+
+Rules in force: rc6-merchant-engine/1#d25dabb86e04. When the rules or an entity’s matching policy change, its next pass re-runs the payments nobody has closed.
+
+Harbourline Pay SGD settlements ENT-SGD
+
+No daily run. Runs happen when someone reconciles.
+
+Daily run time for ENT-SGD (merchant time)
+Run ENT-SGD every day
+Save daily run for ENT-SGD
+
+Run reconciliation for ENT-SGD
+
+Run ENT-SGD in the background
+
+Harbourline Pay USD settlements ENT-USD
+
+No daily run. Runs happen when someone reconciles.
+
+Daily run time for ENT-USD (merchant time)
+Run ENT-USD every day
+Save daily run for ENT-USD
+
+Run reconciliation for ENT-USD
+
+Run ENT-USD in the background
+
+A daily run acts for the person who set it and stops if their access is removed. It needs the job worker running (npm run worker).
+
+Job queue
+
+Runs in the background are done by the worker, one stage at a time; this list follows them live. A job that fails is retried with a growing wait, and after its last attempt it stays here as failed with its error code until an operator re-queues it.
+
+No jobs yet.
+
+Recent runs
+No runs yet.
+Rule change would differ
+
+A payment a person closed keeps its decision. When newer rules or policy would decide it differently, it is listed here for a person to look at; nothing was changed.
+
+No closed payment would be decided differently.
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

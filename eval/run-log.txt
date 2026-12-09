@@ -1,0 +1,40 @@
+2026-12-09T04:50:17.273Z signup done
+2026-12-09T04:50:19.573Z entity ENT-SGD added
+2026-12-09T04:50:22.031Z entity ENT-USD added
+2026-12-09T04:50:22.770Z entity ENT-EUR: EUR is NOT offered (options: SGD|USD|AED)
+2026-12-09T04:50:29.061Z setup complete in 16s (signup, entities, 2 invites accepted)
+2026-12-09T04:50:47.626Z [SGD] orders.csv | Validated 1377 rows: 1377 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 1377 row(s) can now be brought into reconciliation. | upload 2.054 s validate 2.106 s
+2026-12-09T04:50:49.961Z [SGD] orders.csv Brought into reconciliation: 1377 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.6s)
+2026-12-09T04:50:58.098Z [SGD] provider-export.csv | Validated 1379 rows: 0 accepted, 1373 with warnings, 6 rejected, 0 duplicates. | Confirmed: 1373 row(s) can now be brought into reconciliation. | upload 1.872 s validate 2.267 s
+2026-12-09T04:51:01.484Z [SGD] provider-export.csv Brought into reconciliation: 1373 row(s) added, 0 already present, 0 skipped, 0 in conflict. (2.5s)
+2026-12-09T04:51:07.943Z [SGD] settlement-report.csv | Validated 30 rows: 30 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 30 row(s) can now be brought into reconciliation. | upload 1.588 s validate 1.416 s
+2026-12-09T04:51:09.675Z [SGD] settlement-report.csv Brought into reconciliation: 30 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.0s)
+2026-12-09T04:51:17.088Z [SGD] settlement-payments.csv | Validated 1374 rows: 1374 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 1374 row(s) can now be brought into reconciliation. | upload 1.816 s validate 2.134 s
+2026-12-09T04:51:20.269Z [SGD] settlement-payments.csv Brought into reconciliation: 1374 row(s) added, 0 already present, 0 skipped, 0 in conflict. (2.4s)
+2026-12-09T04:51:27.862Z [SGD] bank-statement.csv | Validated 27 rows: 27 accepted, 0 with warnings, 0 rejected, 0 duplicates. | second person (an Approver who did not upload it). Bank statements are confirmed by an Approver other than the person who uploaded them; you uploaded this one, so you cannot confirm it. Imported statements stay “imported, not bank-authenticated”. | upload 1.853 s validate 2.431 s
+2026-12-09T04:51:48.143Z [run] ENT-SGD run: No change”. Payments a person closed are never changed by a run. (8.1s)
+2026-12-09T04:51:58.362Z [USD] orders.csv | Validated 462 rows: 462 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 462 row(s) can now be brought into reconciliation. | upload 1.984 s validate 1.539 s
+2026-12-09T04:52:00.206Z [USD] orders.csv Brought into reconciliation: 462 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.0s)
+2026-12-09T04:52:08.185Z [USD] provider-export.csv | Validated 460 rows: 0 accepted, 459 with warnings, 1 rejected, 0 duplicates. | Confirmed: 459 row(s) can now be brought into reconciliation. | upload 1.909 s validate 2.35 s
+2026-12-09T04:52:10.388Z [USD] provider-export.csv Brought into reconciliation: 459 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.4s)
+2026-12-09T04:52:17.523Z [USD] settlement-report.csv | Validated 30 rows: 30 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 30 row(s) can now be brought into reconciliation. | upload 1.857 s validate 1.555 s
+2026-12-09T04:52:19.302Z [USD] settlement-report.csv Brought into reconciliation: 30 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.0s)
+2026-12-09T04:52:26.800Z [USD] settlement-payments.csv | Validated 458 rows: 458 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 458 row(s) can now be brought into reconciliation. | upload 1.808 s validate 2.201 s
+2026-12-09T04:52:28.639Z [USD] settlement-payments.csv Brought into reconciliation: 458 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.1s)
+2026-12-09T04:52:36.208Z [USD] bank-statement.csv | Validated 27 rows: 27 accepted, 0 with warnings, 0 rejected, 0 duplicates. | second person (an Approver who did not upload it). Bank statements are confirmed by an Approver other than the person who uploaded them; you uploaded this one, so you cannot confirm it. Imported statements stay “imported, not bank-authenticated”. | upload 1.866 s validate 2.395 s
+2026-12-09T04:52:58.191Z [run] ENT-USD run: No change”. Payments a person closed are never changed by a run. (8.1s)
+2026-12-09T04:53:37.363Z signup done
+2026-12-09T04:53:39.675Z entity ENT-SGD added
+2026-12-09T04:53:42.060Z entity ENT-USD added
+2026-12-09T04:53:42.783Z entity ENT-EUR: EUR is NOT offered (options: SGD|USD|AED)
+2026-12-09T04:53:49.151Z setup complete in 16s (signup, entities, 2 invites accepted)
+2026-12-09T04:54:10.057Z [SGD] orders.csv | Validated 13167 rows: 13167 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 13167 row(s) can now be brought into reconciliation. | upload 2.391 s validate 4.038 s
+2026-12-09T04:54:18.942Z [SGD] orders.csv Brought into reconciliation: 13167 row(s) added, 0 already present, 0 skipped, 0 in conflict. (7.5s)
+2026-12-09T04:54:29.767Z [SGD] provider-export.csv | Validated 13179 rows: 0 accepted, 13150 with warnings, 29 rejected, 0 duplicates. | Confirmed: 13150 row(s) can now be brought into reconciliation. | upload 2.218 s validate 4.811 s
+2026-12-09T04:59:31.446Z [SGD] provider-export.csv BRING-IN FAILED: Refused: This workspace has reached its limit of 20,000 payment rows, so nothing was imported. Ask Clearline to raise it: reply to any Clearline email or write to us through clearlineconnect.org. (300.1s)
+2026-12-09T04:59:38.978Z [SGD] settlement-report.csv | Validated 30 rows: 30 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 30 row(s) can now be brought into reconciliation. | upload 1.91 s validate 2.106 s
+2026-12-09T04:59:40.760Z [SGD] settlement-report.csv Brought into reconciliation: 30 row(s) added, 0 already present, 0 skipped, 0 in conflict. (1.1s)
+2026-12-09T04:59:50.121Z [SGD] settlement-payments.csv | Validated 13124 rows: 13124 accepted, 0 with warnings, 0 rejected, 0 duplicates. | Confirmed: 13124 row(s) can now be brought into reconciliation. | upload 2.099 s validate 3.567 s
+2026-12-09T05:04:51.413Z [SGD] settlement-payments.csv BRING-IN FAILED: Refused: This workspace has reached its limit of 20,000 payment rows, so nothing was imported. Ask Clearline to raise it: reply to any Clearline email or write to us through clearlineconnect.org. (300.1s)
+2026-12-09T05:04:59.080Z [SGD] bank-statement.csv | Validated 23 rows: 23 accepted, 0 with warnings, 0 rejected, 0 duplicates. | second person (an Approver who did not upload it). Bank statements are confirmed by an Approver other than the person who uploaded them; you uploaded this one, so you cannot confirm it. Imported statements stay “imported, not bank-authenticated”. | upload 1.85 s validate 2.512 s
+2026-12-09T05:06:38.228Z [run] ENT-SGD run: No change”. Payments a person closed are never changed by a run. (8.1s)

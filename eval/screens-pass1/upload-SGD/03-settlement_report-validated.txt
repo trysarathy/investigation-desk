@@ -1,0 +1,390 @@
+http://127.0.0.1:4061/control/merchant/uploads/61e813c3-256e-4bdc-a7c1-2737f95a4910
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796790940519@example.com) · Finance · Notifications 0
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+
+← All uploads
+
+settlement-report.csv
+
+Settlement report for Harbourline Pay SGD settlements (ENT-SGD) · uploaded by Fin Ops · Validated, awaiting confirmation
+
+1. Upload
+2. Preview
+3. Map columns
+4. Validate
+5. Confirm
+6. Reconcile
+
+Validated 30 rows: 30 accepted, 0 with warnings, 0 rejected, 0 duplicates.
+
+What Clearline read
+Format
+CSV
+Text encoding
+UTF-8
+Columns separated by
+commas
+Header row
+Row 1
+Rows
+30 data rows
+Decimals and dates
+Decided per column in the mapping below; where the first rows cannot decide, you choose.
+Size
+3 KB, stored encrypted; deleted after 2027-03-09
+First 20 rows
+#	Batch ID	Provider Day	Settlement Date	Currency	Bank Account	Gross	Fees	Refunds	Net
+1	HB-SGD-20261101	01/11/2026	02/11/2026	SGD	FHB-SG-0000111	202171.35	1617.36	0.00	200553.99
+2	HB-SGD-20261102	02/11/2026	03/11/2026	SGD	FHB-SG-0000111	161302.96	1290.42	0.00	160012.54
+3	HB-SGD-20261103	03/11/2026	04/11/2026	SGD	FHB-SG-0000111	161980.30	1295.85	0.00	160684.45
+4	HB-SGD-20261104	04/11/2026	05/11/2026	SGD	FHB-SG-0000111	156151.01	1249.21	0.00	154901.80
+5	HB-SGD-20261105	05/11/2026	06/11/2026	SGD	FHB-SG-0000111	176776.70	1414.19	4039.33	171323.18
+6	HB-SGD-20261106	06/11/2026	07/11/2026	SGD	FHB-SG-0000111	169700.38	1357.62	0.00	168342.76
+7	HB-SGD-20261107	07/11/2026	08/11/2026	SGD	FHB-SG-0000111	144244.00	1153.96	0.00	143090.04
+8	HB-SGD-20261108	08/11/2026	09/11/2026	SGD	FHB-SG-0000111	190546.22	1524.40	0.00	189021.82
+9	HB-SGD-20261109	09/11/2026	10/11/2026	SGD	FHB-SG-0000111	158587.54	1268.70	0.00	157318.84
+10	HB-SGD-20261110	10/11/2026	11/11/2026	SGD	FHB-SG-0000111	126562.41	1012.51	0.00	125549.90
+11	HB-SGD-20261111	11/11/2026	12/11/2026	SGD	FHB-SG-0000111	140835.48	1126.70	0.00	139708.78
+12	HB-SGD-20261112	12/11/2026	13/11/2026	SGD	FHB-SG-0000111	213468.38	1707.74	0.00	211760.64
+13	HB-SGD-20261113	13/11/2026	14/11/2026	SGD	FHB-SG-0000111	108649.97	869.21	268.98	107511.78
+14	HB-SGD-20261114	14/11/2026	15/11/2026	SGD	FHB-SG-0000111	153307.70	1226.43	0.00	152081.27
+15	HB-SGD-20261115	15/11/2026	16/11/2026	SGD	FHB-SG-0000111	165888.07	1327.11	0.00	164560.96
+16	HB-SGD-20261116	16/11/2026	17/11/2026	SGD	FHB-SG-0000111	166844.61	1334.79	0.00	165509.82
+17	HB-SGD-20261117	17/11/2026	18/11/2026	SGD	FHB-SG-0000111	213761.83	1710.07	1219.81	210831.95
+18	HB-SGD-20261118	18/11/2026	19/11/2026	SGD	FHB-SG-0000111	143064.16	1144.50	0.00	141919.66
+19	HB-SGD-20261119	19/11/2026	20/11/2026	SGD	FHB-SG-0000111	156110.32	1248.85	0.00	154861.47
+20	HB-SGD-20261120	20/11/2026	21/11/2026	SGD	FHB-SG-0000111	224395.15	1795.16	0.00	222599.99
+Map columns
+
+Mapped. You can change it until the upload is confirmed; changing it clears the validation report.
+
+How is the report laid out? Required
+One row per payment or refund line
+One row per batch, with totals only
+Settlement batch ID Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Provider day Required
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Date order in Provider Day
+
+Detected from the first rows: Day/month/year (30/11/2026).
+
+Year-month-day (2026-11-30)
+Day/month/year (30/11/2026)
+Month/day/year (11/30/2026)
+Day, month name, year (30 Nov 2026)
+Spreadsheet date numbers (46356)
+Settlement date Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Date order in Settlement Date
+
+Detected from the first rows: Day/month/year (30/11/2026).
+
+Year-month-day (2026-11-30)
+Day/month/year (30/11/2026)
+Month/day/year (11/30/2026)
+Day, month name, year (30 Nov 2026)
+Spreadsheet date numbers (46356)
+Settlement currency Required
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+One fixed value for every row
+As confirmed earlier for this upload.
+Bank account Required
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+One fixed value for every row
+As confirmed earlier for this upload.
+Payment ID Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Refund ID Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Order ID Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Line amount Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Line type (payment, refund or fee) Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Gross Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Decimal separator in Gross
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Fees Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Decimal separator in Fees
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Refunds Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Decimal separator in Refunds
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Net Optional
+Not in this file
+Batch ID
+Provider Day
+Settlement Date
+Currency
+Bank Account
+Gross
+Fees
+Refunds
+Net
+As confirmed earlier for this upload.
+Decimal separator in Net
+
+Detected from the first rows: decimal point (1,234.56).
+
+Decimal point: 1,234.56
+Decimal comma: 1.234,56
+Template name
+Saved templates are offered again when a file with the same columns arrives. Saving again under the same name makes a new version.
+Save as template
+Confirm mapping
+
+Validation report
+Validate again
+
+30
+Rows
+30
+Accepted
+0
+Accepted with a warning
+0
+Rejected
+0
+Duplicates
+All rows
+Accepted
+Accepted with a warning
+Rejected
+Duplicate (already imported)
+
+Rows 1–30 of 30. Reasons name the field, never the value.
+
+Row in file	Status	Reason
+2	Accepted	—
+3	Accepted	—
+4	Accepted	—
+5	Accepted	—
+6	Accepted	—
+7	Accepted	—
+8	Accepted	—
+9	Accepted	—
+10	Accepted	—
+11	Accepted	—
+12	Accepted	—
+13	Accepted	—
+14	Accepted	—
+15	Accepted	—
+16	Accepted	—
+17	Accepted	—
+18	Accepted	—
+19	Accepted	—
+20	Accepted	—
+21	Accepted	—
+22	Accepted	—
+23	Accepted	—
+24	Accepted	—
+25	Accepted	—
+26	Accepted	—
+27	Accepted	—
+28	Accepted	—
+29	Accepted	—
+30	Accepted	—
+31	Accepted	—
+
+No downloadable error report is offered: the report lists row numbers and reasons only, so it can be kept without the file’s contents.
+
+Confirm and reconcile
+
+Your decision is bound to the file and to the validation report you reviewed; if either changed, the server refuses it.
+
+File SHA-256
+b758bc19c65531f57706c138c65ea1304acbba931c77a44dd918f371b95690d9
+Report SHA-256
+e3232d1663a41e4b51f9e84888053740c9f8dd2356e27da4d8db514c7a6e8c8f
+Reason for your decision
+For example what you checked the file against. At least 3 characters.
+Confirm upload
+Decline
+
+Delete this upload
+Delete upload
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)

@@ -1,0 +1,368 @@
+http://127.0.0.1:4061/control/merchant/uploads/978d3ad3-e653-4cec-b170-69fb15a0d95d
+
+Pilot — evaluation (fictional data)
+
+Skip to content
+CL
+
+Clearline
+
+Merchant reconciliation · Harbourline Pay Pte Ltd (fictional)
+
+Search
+⌘K
+Updated just now
+
+Signed in as Fin Ops (ops-finance1796792012853@example.com) · Finance · Notifications 1
+unread
+ · Security · Sign out
+
+Your data
+Get started
+Overview
+Daily report
+Payments
+Exceptions
+Batches
+Uploads
+Runs
+Approvals
+Notifications
+Month-end
+Evidence packs
+Accounting export
+Ledger
+Posting rules
+Pilot metrics
+Settings
+
+← All uploads
+
+provider-export.csv
+
+Provider export for Harbourline Pay SGD settlements (ENT-SGD) · uploaded by Fin Ops · Confirmed
+
+1. Upload
+2. Preview
+3. Map columns
+4. Validate
+5. Confirm
+6. Reconcile
+
+What Clearline read
+Format
+CSV
+Text encoding
+UTF-8
+Columns separated by
+commas
+Header row
+Row 1
+Rows
+13,179 data rows
+Decimals and dates
+Decided per column in the mapping below; where the first rows cannot decide, you choose.
+Size
+4.5 MB, stored encrypted; deleted after 2027-03-09
+First 20 rows
+#	Order Ref	Quote	Amount Quoted	Amount Received	Asset	Chain	Tx Hash	From	Status	Settled In	Created (SGT)	Payment ID	Payment Link	Deposit Address	Rate	Quoted Rate	Rate Source	Quote Expires (SGT)	Credited (SGD)
+1	HL-SG-2611-00001	QT-HL-SG-2611-00001	62.41	62.41	USDC	Ethereum	0xd69ea5a207925167b2e847995dc3fc6c213b75af10a3ecf4993c4b7eae799c61	0xd3f4d375d53724ac03b3de73c375b09a6af459f3	Completed	HB-SGD-20261108	08/11/2026 01:08	PAY-2611-000001		0x1d5a41aa2fe4c751c06f0e51d7eb0865e2a9b3b1	1.3366447685	1.3366447685	Harbourline Pay quote (fictional)	08/11/2026 01:38	83.42
+2	HL-SG-2611-00002	QT-HL-SG-2611-00002	1,271.59	1,271.59	USDT	TRON	86f79f81dbbc58bea4de7d905f5842c241814742b40be10e4584788a0fba3f4b	TVcXHVgpX45VPsgkNdD4UAkdKMY66L9mKZ	Completed	HB-SGD-20261105	05/11/2026 20:52	PAY-2611-000004		Tz9aSjAdD1DDayRUXJPitWsS5pZuxN7Ka6	1.3366651200	1.3366651200	Harbourline Pay quote (fictional)	05/11/2026 21:22	1,699.69
+3	HL-SG-2611-00003	QT-HL-SG-2611-00003	3,678.19	3,678.19	USDT	TRON	d3aa0b69d7a860311abbe73a4a77f29400c7db00cbb96d9ea01119fbf80f57ed	TnS9X4sGk6p7Xdj5VmthiYW8RXRPFcdbaW	Completed	HB-SGD-20261113	13/11/2026 14:32	PAY-2611-000006		T9UvMhr4vAU6apjitsFUEt82Z8jcVkefPb	1.3373643015	1.3373643015	Harbourline Pay quote (fictional)	13/11/2026 15:02	4,919.08
+4	HL-SG-2611-00004	QT-HL-SG-2611-00004	34.54	34.54	USDT	Ethereum	0x12a37ede32cf6c2bae4164d935d2b806da19c29de38f1cc8087892dea08cf259	0x84711ca977fbd754e94d7c5405d426400907be44	Completed	HB-SGD-20261112	12/11/2026 20:34	PAY-2611-000007		0x20a6eb63a80439000a02fba898f7b4b1753b87d8	1.3349739433	1.3349739433	Harbourline Pay quote (fictional)	12/11/2026 21:04	46.11
+5	HL-SG-2611-00005	QT-HL-SG-2611-00005	70.31	70.31	USDT	TRON	643d9ff8afa8ffe36adecd557a982533c1556cb57369ce348874aa074174645e	T6NNKz2ToKb7QsYrpoZM8Y31htrhQ7Gyyn	Completed	HB-SGD-20261118	18/11/2026 10:27	PAY-2611-000009		TMJgP9bA67z7umoRVKz1LnpoJi3e6E55W1	1.3350874698	1.3350874698	Harbourline Pay quote (fictional)	18/11/2026 10:57	93.87
+6	HL-SG-2611-00006	QT-HL-SG-2611-00006	1,843.74	1,843.74	USDT	TRON	47e8e46a8fcbd5a13e4d679d13b3be189d06e410333ad78f607fad3fd63151ad	TcjBnbYW5z6ZF2Te2EWmYqcBxxupXFvD1r	Completed	HB-SGD-20261125	25/11/2026 02:02	PAY-2611-000010		TRMXB8HUZTrJ3S7QV9LzLzY3oD79Ma7vyr	1.3372384393	1.3372384393	Harbourline Pay quote (fictional)	25/11/2026 02:32	2,465.52
+7	HL-SG-2611-00007	QT-HL-SG-2611-00007	1,348.10	1,348.10	USDT	Ethereum	0xe62498140c31ef5fd0d139ccdb35dc0fecfd5021bcb3775b629ad11eef023804	0x67c8c45b6707739d620e4bf7296ea66066a8a6c5	Completed	HB-SGD-20261127	27/11/2026 07:08	PAY-2611-000011		0xd073bd5e99bbddaaa76fa2eaca045076230a775a	1.3327275425	1.3327275425	Harbourline Pay quote (fictional)	27/11/2026 07:38	1,796.65
+8	HL-SG-2611-00008	QT-HL-SG-2611-00008	9,640.39	9,640.39	USDT	TRON	f37f1004acd99a0d9c76316e8421426aaf7c6a9b20c7fec1c4fe938b5f959b87	TVopWbkjC1xDL2qGDTnSJ3zJBa4Qe88xxp	Completed	HB-SGD-20261107	07/11/2026 09:11	PAY-2611-000012		T8tbbQaaqNbZzGTsfKhj1dz6Yw1gMrd2Xz	1.3350154921	1.3350154921	Harbourline Pay quote (fictional)	07/11/2026 09:41	12,870.07
+9	HL-SG-2611-00009	QT-HL-SG-2611-00009	275.35	275.35	USDC	Ethereum	0x88413a3b8458f0d757bb00a23e13f837ee71f5fb3743414725d6d8ed897e6138	0x638fb09a2a0c4ed06b4d7902e9e53166ae3f0cd0	Completed	HB-SGD-20261110	10/11/2026 00:21	PAY-2611-000013		0x93a0230eca50be30d70af764364e91672ddbfedd	1.3338659887	1.3338659887	Harbourline Pay quote (fictional)	10/11/2026 00:51	367.28
+10	HL-SG-2611-00010	QT-HL-SG-2611-00010	1,424.97	1,424.97	USDT	TRON	e4d0aab1b1a851affa94517e5375227d1154170382ef8127daa93e18bc438517	T5VJnLdCLV3qr2cvJNMJNAfKbwF62A9V67	Completed	HB-SGD-20261101	01/11/2026 03:40	PAY-2611-000014		TFNRNt5dsqwHhx2F76k9UTh3cFWJUpAf5Q	1.3366246307	1.3366246307	Harbourline Pay quote (fictional)	01/11/2026 04:10	1,904.65
+11	HL-SG-2611-00011	QT-HL-SG-2611-00011	2,665.91	2,665.91	USDT	TRON	547a416b86f47f53ccf08f8b6f46f099c62b6685cd910732852dfbf75dbd1e26	TTBwsKLuuvL2Lysw25C2VxWbsaQL3sGMtB	Completed	HB-SGD-20261127	27/11/2026 06:30	PAY-2611-000015		T3kUgkEz5K7ZxdGMTVmnWZbZfzJzK83b8n	1.3330832624	1.3330832624	Harbourline Pay quote (fictional)	27/11/2026 07:00	3,553.88
+12	HL-SG-2611-00012	QT-HL-SG-2611-00012	1,296.98	1,296.98	USDC	Ethereum	0x893098796711a85567abdf776966b5a9c84ce17c453592869164c98242f40151	0x70d4ae82aba1181e3b768e088cea35571a8631ea	Completed	HB-SGD-20261101	01/11/2026 12:29	PAY-2611-000016		0x3c42ad948e84090dd0c606c56d3bdec5fb135b02	1.3329581027	1.3329581027	Harbourline Pay quote (fictional)	01/11/2026 12:59	1,728.82
+13	HL-SG-2611-00013	QT-HL-SG-2611-00013	1,626.63	1,626.63	USDT	TRON	e7b0eb55cb7ea85df39ae1465f760705d0b356050c6636b06134dea4a2829b04	TsQpT4TjCWAzgWP26YHXqZU3yfXSKUqJ3N	Completed	HB-SGD-20261126	26/11/2026 05:08	PAY-2611-000018		TYoHzDJNgXuguGfsppLnzGegF56qe9mHDU	1.3360383123	1.3360383123	Harbourline Pay quote (fictional)	26/11/2026 05:38	2,173.24
+14	HL-SG-2611-00014	QT-HL-SG-2611-00014	880.23	880.23	USDT	TRON	12e3e331aa6d207a030db38c921f2e50f51b7ec7291b25faf73470e218a4f5d0	ThQRruq6bz2rf6UWXkk2omxaGBrYcsBWzm	Completed	HB-SGD-20261119	19/11/2026 02:00	PAY-2611-000021		TCfucBfzRUqd6UDoVfyycZYwxHR3yE1jg1	1.3362984674	1.3362984674	Harbourline Pay quote (fictional)	19/11/2026 02:30	1,176.25
+15	HL-SG-2611-00015	QT-HL-SG-2611-00015	455.39	455.39	USDT	TRON	fdb96b2262f0c1abe3525b2018b914128ce3c8a09b3bc1b0f4d58aca9cddea36	TYp6Gtakeg86MX6792cL5rVxNWTct7cm5Y	Completed	HB-SGD-20261116	16/11/2026 07:32	PAY-2611-000022		ToJSVyowKskx1jGn5s5W7YfYMi8tLvUeKg	1.3333626123	1.3333626123	Harbourline Pay quote (fictional)	16/11/2026 08:02	607.20
+16	HL-SG-2611-00016	QT-HL-SG-2611-00016	103.58	103.58	USDT	TRON	eab5e3f71a2a9a87c9a3ae8407db3ff60d669639831e9c672f2284dd227d978c	TxbrjeD84kSQcoZBsQDFBqR1z23yoRSrdD	Completed	HB-SGD-20261106	06/11/2026 17:41	PAY-2611-000023		TdhVr9mZ5ZhxqG1yxtEufF3HhynzATjuPL	1.3330758834	1.3330758834	Harbourline Pay quote (fictional)	06/11/2026 18:11	138.08
+17	HL-SG-2611-00017	QT-HL-SG-2611-00017	2,466.73	2,466.73	USDT	Ethereum	0xa928919c9694439c478a8d72a4b634341910cc14a906328406bd5380d085d8e8	0x4befbe788e8a57ff73d83e666ea7041d40ec71b9	Completed	HB-SGD-20261119	19/11/2026 17:00	PAY-2611-000025		0x92629aa0f6d1dde47ad8d45caea2d1107d022ef5	1.3328455080	1.3328455080	Harbourline Pay quote (fictional)	19/11/2026 17:30	3,287.77
+18	HL-SG-2611-00018	QT-HL-SG-2611-00018	2,063.29	2,063.29	USDT	TRON	a063e21813effbfe6667e256ca6b340a822f6d5a100369ec7a529fc85b4a764a	TGLBznJWZCvi1PwvaxaKdQFRzN219vQF86	Completed	HB-SGD-20261123	23/11/2026 12:41	PAY-2611-000027		T1KWT2613ChmqxSZvmyr3civyhbB1ErnDj	1.3344512890	1.3344512890	Harbourline Pay quote (fictional)	23/11/2026 13:11	2,753.36
+19	HL-SG-2611-00019	QT-HL-SG-2611-00019	73.60	73.60	USDT	Ethereum	0x634c8083afaf135bd6c3ff4d86bdbf11a7f766b27863667ff32a6baf8a56a139	0x63ccd4eb1822492617d59a3781f820bf587d0266	Completed	HB-SGD-20261102	02/11/2026 20:49	PAY-2611-000029		0xc96b0de735eb0a40c629883701230052cd41d46c	1.3332880435	1.3332880435	Harbourline Pay quote (fictional)	02/11/2026 21:19	98.13
+20	HL-SG-2611-00020	QT-HL-SG-2611-00020	10,745.90	10,745.90	USDT	Ethereum	0x577693fe0dc8b83c4cf17db24e19d20741d02fb0ab771ca21793c0c3203bbc17	0x5e7d64af90f5ab6ae35c2f33ea2916e51cee0a12	Completed	HB-SGD-20261106	06/11/2026 07:43	PAY-2611-000030		0x1c34beac12a8ac50c94d12fc1890a41f3a2a9813	1.3357001275	1.3357001275	Harbourline Pay quote (fictional)	06/11/2026 08:13	14,353.30
+Map columns
+Sender address
+From
+Status
+Status
+Network
+Chain
+Transaction hash
+Tx Hash
+Settlement batch ID
+Settled In
+Currency
+fixed value “SGD”
+Order ID
+Order Ref
+Quote ID
+Quote
+Quote created at
+Created (SGT) · dates dmy
+Quote expires at
+Quote Expires (SGT) · dates dmy
+Payment ID
+Payment ID
+Quoted rate
+Rate · decimal “.”
+Rate source
+Rate Source
+Token symbol
+Asset
+Credited fiat amount
+Credited (SGD) · decimal “.”
+Executed rate
+Quoted Rate · decimal “.”
+Token contract
+worked out from the network and token symbol (configured tokens)
+Deposit address
+Deposit Address
+Payment link ID
+Payment Link
+Quoted token amount
+Amount Quoted · decimal “.”
+Received token amount
+Amount Received · decimal “.”
+Validation report
+13179
+Rows
+0
+Accepted
+13150
+Accepted with a warning
+29
+Rejected
+0
+Duplicates
+All rows
+Accepted
+Accepted with a warning
+Rejected
+Duplicate (already imported)
+
+Rows 1–50 of 13179. Reasons name the field, never the value.
+
+Row in file	Status	Reason
+2	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+3	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+4	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+5	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+6	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+7	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+8	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+9	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+10	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+11	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+12	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+13	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+14	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+15	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+16	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+17	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+18	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+19	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+20	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+21	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+22	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+23	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+24	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+25	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+26	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+27	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+28	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+29	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+30	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+31	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+32	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+33	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+34	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+35	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+36	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+37	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+38	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+39	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+40	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+41	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+42	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+43	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+44	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+45	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+46	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+47	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+48	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+49	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+50	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+
+51	Accepted with a warning	
+Warning
+Log index is not in the file; the transfer is found from chain data (never assumed).
+Page 1 of 264
+Next page
+
+No downloadable error report is offered: the report lists row numbers and reasons only, so it can be kept without the file’s contents.
+
+Confirm and reconcile
+
+Confirmed by Fin Ops. 13150 row(s) are ready to be brought into reconciliation.
+
+Bring into reconciliation
+
+Confirmed data is deleted on the retention schedule, on 2027-03-09.
+
+Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof; imported bank statements are not bank-authenticated. Your data.
+
+powered by Clearline
+
+Terms (draft) · Privacy (draft)
