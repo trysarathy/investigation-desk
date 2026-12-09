@@ -40,6 +40,8 @@ jobs:
       PGPASSWORD: ci-only-superuser-password
       CLEARLINE_MERCHANT_E2E_OWNER_URL: postgres://clearline_owner:ci-owner-pw@127.0.0.1:5432/clearline_e2e_merchant
       CLEARLINE_MERCHANT_E2E_RUNTIME_URL: postgres://clearline_runtime:ci-runtime-pw@127.0.0.1:5432/clearline_e2e_merchant
+      # invitation acceptance uses the provisioning login; setup-local.sh above creates it with ci-provisioning-pw
+      CLEARLINE_MERCHANT_E2E_PROVISIONING_URL: postgres://clearline_provisioning:ci-provisioning-pw@127.0.0.1:5432/clearline_e2e_merchant
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
