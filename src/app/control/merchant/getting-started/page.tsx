@@ -5,8 +5,21 @@ import { merchantMember } from "@/server/merchant-page";
 import { selfServeOrgOf } from "@/server/self-signup/org";
 import { mfaGraceOf } from "@/server/mfa-gate";
 import s from "@/components/control/control.module.css";
+import { gettingStartedFacts, gettingStartedSteps, type StepState } from "@/server/getting-started";
 
 export const metadata: Metadata = { title: "How to get started" };
+
+const STATE_LABEL: Record<StepState, string> = { done: "Done", next: "Next", todo: "To do", unknown: "Not visible to your role" };
+
+/** What each checklist step asks, with the screen that does it. */
+const HELP: Record<string, React.ReactNode> = {
+  entity: <>In <Link href="/control/merchant/setup">Setup</Link>, add the legal entity whose payments you reconcile, with its base currency and time zone.</>,
+  team: <>Clearline keeps preparing and approving apart: an Admin manages people but cannot upload or approve. On the <Link href="/control/merchant/admin">Admin page</Link>, invite one person as Finance (uploads and prepares) and a different person as Approver. This step is done when both have accepted their invitation.</>,
+  mfa: <>On the <Link href="/control/security">Security page</Link>, add a passkey or an authenticator app. Admins and Approvers need it before they can work.</>,
+  files: <>On <Link href="/control/merchant/uploads">Uploads</Link>, upload your orders or invoices first, then your provider&apos;s payment export. Check the mapping, validate, confirm, then bring each file into reconciliation.</>,
+  run: <>On <Link href="/control/merchant/runs">Runs</Link>, press &ldquo;Run reconciliation&rdquo; for the entity. Each payment then shows what matched and why.</>,
+  approve: <>Work through <Link href="/control/merchant/exceptions">Exceptions</Link>; an Approver decides each request on <Link href="/control/merchant/approvals">Approvals</Link>. Then export from <Link href="/control/merchant/accounting">Accounting export</Link> or <Link href="/control/merchant/month-end">Month-end</Link>.</>,
+};
 
 const SAMPLES = [
   { file: "kestrelbay-sample-provider-settlement-report.csv", label: "Provider settlement / payout report (CSV)", type: "Provider export" },
@@ -21,6 +34,8 @@ export default async function GettingStartedPage() {
   const own = ctx.role === "admin" ? await selfServeOrgOf(ctx) : null;
   const welcome = own && own.ownerUserId === ctx.userId ? own : null;
   const grace = mfaGraceOf(ctx);
+  const checklist = gettingStartedSteps(await gettingStartedFacts(ctx), grace != null);
+  const doneCount = checklist.filter((x) => x.state === "done").length;
   return (
     <>
       <h1 className={s.title}>How to get started</h1>
@@ -33,8 +48,22 @@ export default async function GettingStartedPage() {
           <p className={s.small}>You can also look around the sample company (fictional data) with the organisation switcher at the top of the page.</p>
         </section>
       ) : null}
+      <section className={s.section} aria-labelledby="checklist" data-testid="start-checklist">
+        <h2 className={s.h2} id="checklist">Your checklist</h2>
+        <p className={s.small} data-testid="start-progress">{doneCount} of {checklist.length} steps done{doneCount === checklist.length ? ": your first reconciliation is complete." : "."}</p>
+        <ol className={g.checklist}>
+          {checklist.map((x) => (
+            <li key={x.key} data-state={x.state} data-testid={`start-step-${x.key}`} aria-current={x.state === "next" ? "step" : undefined}>
+              <span className={g.stepTitle}>{x.title}</span>
+              <span className={`${s.tag} ${x.state === "done" ? s.tagVerified : ""}`}>{STATE_LABEL[x.state]}</span>
+              <span className={g.stepWho}>{x.who}</span>
+              <p className={g.stepHelp}>{HELP[x.key]}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
       <section className={s.section} aria-labelledby="steps">
-        <h2 className={s.h2} id="steps">Steps</h2>
+        <h2 className={s.h2} id="steps">How each step works</h2>
         <ol className={g.steps}>
           <li><strong>Sign in</strong> {welcome ? "with the address you signed up with." : "with the link your administrator sent you, and choose a password."}</li>
           <li><strong>Set up two-factor sign-in.</strong> Admins and Approvers must add a passkey or an authenticator app (Security page) before they can work.</li>
