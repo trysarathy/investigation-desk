@@ -51,35 +51,61 @@ async function monthJournals(tx: Tx, ctx: TenantContext, entityId: string, month
     ne(t.merchantJournalProposals.status, "superseded"))).orderBy(asc(t.merchantJournalProposals.id));
   type Ev = { entryDate?: string | null; memo?: string; orderIds?: string[]; requiresApprovalOf?: string | null };
   const month_ = js.filter((j) => { const d = (j.evidenceRefs as Ev).entryDate; return d === null || d === undefined || d.startsWith(month); });
-  const approval = await reconciliationApprovals(tx, ctx, entityId, month_.map((j) => j.evidenceRefs as Ev));
+  const approval = await reconciliationApprovals(tx, ctx, entityId, month_.map((j) => ({ ...(j.evidenceRefs as Ev), id: j.id, lines: j.lines as DraftJournal["lines"] })));
+  // feat/xero-part2: a journal Clearline posted to Xero (or holds any Xero record of) never goes into the file as well
+  const ids = month_.map((j) => j.id);
+  // A journal already sent to Xero by Clearline (Post to Xero, or a draft journal), even if that attempt then failed
+  // (its answer may have been lost), stays out of the file: it is in Xero, or may be, never twice.
+  const posted = new Set(ids.length ? [
+    ...(await tx.select({ id: t.ledgerPostings.proposalId }).from(t.ledgerPostings)
+      .where(and(eq(t.ledgerPostings.orgId, ctx.orgId), inArray(t.ledgerPostings.proposalId, ids), eq(t.ledgerPostings.sentToXero, true)))).map((r) => r.id),
+    ...(await tx.select({ id: t.ledgerJournalDrafts.proposalId }).from(t.ledgerJournalDrafts)
+      .where(and(eq(t.ledgerJournalDrafts.orgId, ctx.orgId), inArray(t.ledgerJournalDrafts.proposalId, ids)))).map((r) => r.id),
+  ] : []);
   return month_.map((j) => {
     const ev = j.evidenceRefs as Ev;
-    return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"], approval: approval(ev) };
+    if (posted.has(j.id)) return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"], approval: { approved: false, reason: "was sent to Xero by Clearline (posted, or written as a draft journal; see the Ledger page)" } };
+    return { id: j.id, pattern: j.pattern, status: j.status, postingRuleStatus: j.postingRuleStatus, entryDate: ev.entryDate ?? null, memo: ev.memo ?? "", lines: j.lines as DraftJournal["lines"], approval: approval({ ...ev, id: j.id, lines: j.lines as DraftJournal["lines"] }) };
   });
 }
 
 const RECONCILED = ["matched", "matched_with_difference"];
+/** Q1 (approved 2026-12-08): a part payment's own differences. The rest stays owed on the open invoice. */
+const PART_PAID_TYPES = ["partial_payment_open", "underpayment"];
+const PART_PAID_RULES = ["M4.tolerance.explained_outside_band", "M4.tolerance.underpayment_beyond_band"];
+export interface ReconEvidence { id?: string; orderIds?: string[]; requiresApprovalOf?: string | null; lines?: { account: string; side: string }[] }
 /**
- * docs/POSTING_RULES.md §0.6, "approved reconciliation": the journal names at least one payment; every payment it
- * covers has a stored match decision of matched (or matched with a difference) and no open or in-review exception;
- * and a journal that waits for an approval ("(on approval)" lines) waits for a write-off the second person approved.
- * A re-quote sent for review (resolution:<order>) is never approved here. Read-only.
+ * docs/POSTING_RULES.md §0.6, "approved reconciliation" (as approved 2026-12-08, Q1): the journal names at least one
+ * payment; every payment it covers has a stored match decision of matched (or matched with a difference) and no open or
+ * in-review exception; and a journal that waits for an approval ("(on approval)" lines) waits for a write-off the
+ * second person approved. A re-quote sent for review (resolution:<order>) is never approved here.
+ * Q1: a PART PAYMENT's own confirmation (JP-CONF-…, no approval lines, no overpayment line, the payment's only
+ * differences are "part paid" or "underpaid") is approved as it is: it credits receivable with what arrived, and the
+ * invoice stays open for the rest (its exception tracks that). A settlement or refund still waits until every payment
+ * in its batch is matched. Read-only.
  */
-async function reconciliationApprovals(tx: Tx, ctx: TenantContext, entityId: string, evs: { orderIds?: string[]; requiresApprovalOf?: string | null }[]) {
+export async function reconciliationApprovals(tx: Tx, ctx: TenantContext, entityId: string, evs: ReconEvidence[]) {
   const wos = [...new Set(evs.map((e) => e.requiresApprovalOf).filter((x): x is string => !!x))];
   // only the payments these journals name, by primary key (org_id, order_id): no join, so the plan never depends on
   // table statistics (a join by entity timed out on a large, unanalysed test database)
   const orders = [...new Set(evs.flatMap((e) => e.orderIds ?? []))];
-  const decided = new Map(orders.length ? (await tx.select({ o: t.matchRecords.orderId, d: t.matchRecords.decision }).from(t.matchRecords)
-    .where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, orders)))).map((r) => [r.o, r.d]) : []);
+  const decided = new Map(orders.length ? (await tx.select({ o: t.matchRecords.orderId, d: t.matchRecords.decision, r: t.matchRecords.ruleId, x: t.matchRecords.explanation }).from(t.matchRecords)
+    .where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, orders)))).map((r) => [r.o, r]) : []);
   const openEx = new Set((await tx.select({ o: t.reconExceptions.orderId }).from(t.reconExceptions)
     .where(and(eq(t.reconExceptions.orgId, ctx.orgId), eq(t.reconExceptions.entityId, entityId), ne(t.reconExceptions.status, "resolved")))).map((r) => r.o));
   const woStatus = new Map(wos.length ? (await tx.select({ id: t.writeoffProposals.id, s: t.writeoffProposals.status }).from(t.writeoffProposals)
     .where(and(eq(t.writeoffProposals.orgId, ctx.orgId), inArray(t.writeoffProposals.id, wos)))).map((r) => [r.id, r.s]) : []);
-  return (ev: { orderIds?: string[]; requiresApprovalOf?: string | null }): { approved: boolean; reason?: string } => {
+  const partPaid = (o: string) => {
+    const m = decided.get(o);
+    const diffs = ((m?.x as { differences?: { type: string }[] } | undefined)?.differences) ?? [];
+    return !!m && PART_PAID_RULES.includes(m.r) && diffs.length > 0 && diffs.every((d) => PART_PAID_TYPES.includes(d.type));
+  };
+  return (ev: ReconEvidence): { approved: boolean; reason?: string } => {
     const os = ev.orderIds ?? [];
     if (!os.length) return { approved: false, reason: "names no payment, so there is no reconciliation to approve" };
-    const notMatched = os.filter((o) => !RECONCILED.includes(decided.get(o) ?? ""));
+    const confirmation = !!ev.id?.startsWith("JP-CONF-") && !ev.requiresApprovalOf && !(ev.lines ?? []).some((l) => l.account === "customer_overpayments");
+    if (confirmation && os.length === 1 && partPaid(os[0])) return { approved: true };
+    const notMatched = os.filter((o) => !RECONCILED.includes(decided.get(o)?.d ?? ""));
     if (notMatched.length) return { approved: false, reason: `payment ${notMatched.join(", ")} is not matched` };
     const ex = os.filter((o) => openEx.has(o));
     if (ex.length) return { approved: false, reason: `payment ${ex.join(", ")} has an open exception` };

@@ -86,7 +86,13 @@ export function ReadInvoicesForm({ connectionId, entities }: { connectionId: str
   );
 }
 
-export function AccountMapForm({ connectionId, accounts, current }: { connectionId: string; accounts: { key: string; label: string }[]; current: Record<string, string> }) {
+export interface ChartAccount { code: string; name: string; type: string; enablePayments: boolean }
+
+/**
+ * Map Clearline's accounts to the organisation's own accounts. With the Xero chart read, each account is a choice of
+ * the org's active accounts (code, name, type); without it, a typed account code.
+ */
+export function AccountMapForm({ connectionId, accounts, current, chart }: { connectionId: string; accounts: { key: string; label: string; hint?: string }[]; current: Record<string, string>; chart?: ChartAccount[] | null }) {
   const x = useMutation(`ledger-accounts:${connectionId}`);
   const id = useId();
   return (
@@ -95,15 +101,38 @@ export function AccountMapForm({ connectionId, accounts, current }: { connection
       const f = new FormData(ev.currentTarget);
       const map: Record<string, string> = {};
       for (const a of accounts) { const v = String(f.get(a.key) ?? "").trim(); if (v) map[a.key] = v; }
-      void x.run("POST", `${API}/accounts`, { connectionId, accounts: map }, (d) => `Saved ${String(d?.mapped ?? 0)} account code(s).`);
+      void x.run("POST", `${API}/accounts`, { connectionId, accounts: map }, (d) => `Saved ${String(d?.mapped ?? 0)} account mapping(s).`);
     }}>
       {accounts.map((a) => (
         <div className={s.field} key={a.key}>
-          <label className={s.label} htmlFor={`${id}-${a.key}`}>{a.label}: ledger account code</label>
-          <input className={s.input} id={`${id}-${a.key}`} name={a.key} defaultValue={current[a.key] ?? ""} maxLength={30} pattern="[A-Za-z0-9._\-]{1,30}" />
+          <label className={s.label} htmlFor={`${id}-${a.key}`}>{a.label}{chart ? ": Xero account" : ": ledger account code"}</label>
+          {a.hint ? <p className={s.small} id={`${id}-${a.key}-hint`}>{a.hint}</p> : null}
+          {chart ? (
+            <select className={s.input} id={`${id}-${a.key}`} name={a.key} defaultValue={current[a.key] ?? ""} aria-describedby={a.hint ? `${id}-${a.key}-hint` : undefined} data-testid={`map-${a.key}`}>
+              <option value="">Not mapped</option>
+              {current[a.key] && !chart.some((c) => c.code === current[a.key]) ? <option value={current[a.key]}>{current[a.key]} (not an active account in Xero)</option> : null}
+              {chart.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name} ({c.type.toLowerCase()}{c.enablePayments ? ", takes payments" : ""})</option>)}
+            </select>
+          ) : (
+            <input className={s.input} id={`${id}-${a.key}`} name={a.key} defaultValue={current[a.key] ?? ""} maxLength={30} pattern="[A-Za-z0-9._\-]{1,30}" />
+          )}
         </div>
       ))}
-      <div><Submit busy={x.busy} variant="secondary">Save account codes</Submit></div>
+      <div><Submit busy={x.busy} variant="secondary">Save account mapping</Submit></div>
+      <Result outcome={x.outcome} />
+    </form>
+  );
+}
+
+/** Post one approved journal to Xero (also the posting log's Retry). The page reloads to show the stored outcome. */
+export function PostToXeroButton({ connectionId, proposalId, retry }: { connectionId: string; proposalId: string; retry?: boolean }) {
+  const x = useMutation(`ledger-post:${proposalId}`);
+  return (
+    <form autoComplete="off" onSubmit={(ev) => {
+      ev.preventDefault();
+      void x.run("POST", `${API}/post`, { connectionId, proposalId }, (d) => d?.replayed ? `${proposalId} was already posted to Xero; nothing was sent again.` : `Sent ${proposalId} to Xero: payments applied; any manual journal is a draft there for you to review and post.`);
+    }}>
+      <Submit busy={x.busy} variant={retry ? "secondary" : undefined}>{retry ? "Retry" : "Post to Xero"}</Submit>
       <Result outcome={x.outcome} />
     </form>
   );

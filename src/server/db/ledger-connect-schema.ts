@@ -3,7 +3,7 @@
  * DRAFT journals written to a ledger. Security, constraints and transitions: drizzle/0059_ledger_connections.sql and
  * drizzle/0060_ledger_journal_drafts.sql (hand-written).
  */
-import { integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
@@ -21,6 +21,8 @@ export const ledgerConnections = pgTable("ledger_connections", {
   xeroConnectionId: text("xero_connection_id"),
   tenantChoices: jsonb("tenant_choices"),
   baseCurrency: text("base_currency"),
+  /** C2: the ledger organisation's timezone (IANA), null when unknown; posting dates use it (POSTING_RULES.md §11.1 P3). */
+  orgTimezone: text("org_timezone"),
   accessTokenSealed: text("access_token_sealed"),
   refreshTokenSealed: text("refresh_token_sealed"),
   pendingTokensSealed: text("pending_tokens_sealed"),
@@ -78,3 +80,39 @@ export const ledgerJournalDrafts = pgTable("ledger_journal_drafts", {
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.orgId, t.id], name: "ledger_journal_drafts_pk" })]);
+
+/** feat/xero-part2 (drizzle/0107): the posting log. What Clearline posted to Xero for one journal proposal. */
+export const LEDGER_POSTING_STATUSES = ["refused", "sending", "posted", "failed", "partly_posted"] as const;
+export type LedgerPostingStatus = (typeof LEDGER_POSTING_STATUSES)[number];
+export interface LedgerPostingPart {
+  kind: "payment" | "manual_journal";
+  /** payment: the invoice number; manual_journal: "journal" */
+  ref: string;
+  /** exact decimal text (a payment's amount, or a journal's total debits) */
+  amount: string;
+  idempotencyKey: string;
+  externalId: string | null;
+}
+
+export const ledgerPostings = pgTable("ledger_postings", {
+  orgId: uuid("org_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  connectionId: uuid("connection_id").notNull(),
+  ledgerTenantId: text("ledger_tenant_id").notNull(),
+  entityId: text("entity_id").notNull(),
+  proposalId: text("proposal_id").notNull(),
+  idempotencyKey: text("idempotency_key").notNull(),
+  requestSha256: text("request_sha256"),
+  postingRulesVersion: text("posting_rules_version"),
+  status: text("status").$type<LedgerPostingStatus>().notNull(),
+  parts: jsonb("parts").$type<LedgerPostingPart[]>().notNull().default([]),
+  errorCode: text("error_code"),
+  error: text("error"),
+  attempts: integer("attempts").notNull().default(1),
+  createdBy: text("created_by").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+  postedAt: ts("posted_at"),
+  /** Set once the posting reached "sending" (Xero may hold a record of it); never cleared. drizzle/0107. */
+  sentToXero: boolean("sent_to_xero").notNull().default(false),
+}, (t) => [primaryKey({ columns: [t.orgId, t.id], name: "ledger_postings_pk" })]);

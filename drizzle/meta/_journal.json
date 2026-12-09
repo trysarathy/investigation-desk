@@ -617,6 +617,27 @@
       "when": 1797050000000,
       "tag": "0104_chain_check_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1797060000000,
+      "tag": "0105_ledger_tokens_kms",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797070000000,
+      "tag": "0106_ledger_org_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1797080000000,
+      "tag": "0107_ledger_postings",
+      "breakpoints": true
     }
   ]
 }

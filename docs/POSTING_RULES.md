@@ -3,8 +3,8 @@
 **Status: Approved by Aashmiin 2026-11-01 for the rules in §9 marked Approved.** Every other rule is still
 **DRAFT** and is not built. Approved rules are built as small PRs, each **approval-only** (posting to
 Xero/QuickBooks is on the approval-only list, `company/OPERATING_MODEL.md` §2): never auto-merged; each needs her
-merge click. Open questions are listed in §10. **§0 (v0.3, 2026-12-07) is the five-account draft for the Xero export, not
-yet approved; its questions are in §0.8.**
+merge click. Open questions are listed in §10. **§0 (v0.4) is APPROVED by Aashmiin 2026-12-08** with her answers to
+Q1-Q6 (§0.8); §0.9 says how an approved journal is posted to Xero (feat/xero-part2).
 
 - Author: accounting-integrations-engineer · Drafted 2026-11-01 (SGT) · **Version 0.2** (2026-11-01: Aashmiin's five
   decisions recorded in §9; cases rewritten to the clearing-account model; rounding, FX, shortfall and finality rules
@@ -21,12 +21,12 @@ yet approved; its questions are in §0.8.**
   (`info.version: 19.1.0`), saved 2026-11-01 and re-read from that saved copy on 2026-11-01 for this version.
   Accounting-standard points are [ASSUMPTION: secondary] (`team/knowledge/accounting-integrations-engineer/stablecoin-accounting.md`).
 
-## 0. Five-account posting rules for the Xero export — **v0.3 DRAFT, waiting for Aashmiin's "approved"**
+## 0. Five-account posting rules for Xero — **v0.4, APPROVED by Aashmiin 2026-12-08**
 
-**Status.** Nothing in §0 is approved yet. It is written for her sign-off before Part 2 (posting to Xero) starts. What is
-built from it (PR 1) is a **file only**: the Xero Manual Journal CSV. Clearline posts nothing, holds no money and moves
-no money. The signed decisions in §9 still stand. Where §0 differs from them, §0.8 asks the question rather than
-deciding it. Drafted 2026-12-07 (feat/xero), checked against `v1/integrated` @ `032d8b8`.
+**Status.** Approved 2026-12-08, with the answers recorded in §0.8. Built from it: the Xero Manual Journal CSV (PR 1,
+`feat/xero`) and "Post to Xero" (Part 2, `feat/xero-part2`, §0.9). Clearline holds no money and moves no money: posting
+records in the organisation's own Xero books what already happened. The signed decisions in §9 still stand. Drafted
+2026-12-07 (v0.3, feat/xero) against `v1/integrated` @ `032d8b8`; v0.4 records the approval and adds §0.9.
 
 ### 0.1 Rules for every journal
 - **Exact amounts.** Integer minor units (`bigint`) end to end. They become decimal text only in the file
@@ -79,8 +79,8 @@ Each one is asserted line by line in `tests/clearline/exports/xero-manual-journa
 Dr Stablecoin Clearing 1,000.00 / Cr Accounts Receivable 1,000.00. Invoice paid.
 
 **2. Partial payment.** 400.00 credited, 600.00 still due.
-Dr Stablecoin Clearing 400.00 / Cr Accounts Receivable 400.00. Invoice open for 600.00. No write-off. The engine
-records it as not yet `matched`, so under §0.6 it stays out of the file today (Q1).
+Dr Stablecoin Clearing 400.00 / Cr Accounts Receivable 400.00. Invoice open for 600.00. No write-off. **Approved
+(Q1): it goes into the file and is posted**, although the engine records the payment as not fully `matched` (§0.6 rule 2a).
 
 **3. Overpayment.** 1,005.00 credited.
 Dr Stablecoin Clearing 1,005.00 / Cr Accounts Receivable 1,000.00 / Cr Customer overpayments 5.00. The 5.00 stays a
@@ -114,15 +114,23 @@ never sends money and does not see that transfer (C13).
 ### 0.5 Period lock
 - A journal dated **on or before the lock date** is **left out** of the file and listed with its reason. It is never
   re-dated into the next open period. A person decides: unlock in Xero, or post a correcting journal in an open period.
-- The export takes the lock date as `?lockDate=YYYY-MM-DD` (a person types Xero's lock date until Part 2 reads it).
-  Part 2 reads it from the Xero organisation (period lock and end-of-year lock dates [ASSUMPTION: field names
-  unchecked]) and uses the later of the two.
+- The export takes the lock date as `?lockDate=YYYY-MM-DD` (a person types Xero's lock date).
+  Posting (§0.9) reads it from the Xero organisation (`PeriodLockDate`, `EndOfYearLockDate` [ASSUMPTION: field names
+  from Xero's API, unchecked against the Demo Company]) and uses the later of the two: a journal dated on or before it
+  is refused, never re-dated.
 - Clearline's own locked months are unchanged: a proposal in a locked month is never rewritten (`merchant.ts`).
 
 ### 0.6 What counts as an approved reconciliation (built in `src/server/exports.ts`)
 A journal goes into the Xero file only if **all** of these hold:
 1. It names at least one payment.
-2. Every payment it covers has a stored match decision of `matched` or `matched_with_difference`.
+2. Every payment it covers has a stored match decision of `matched` or `matched_with_difference` (engine "matched" is
+   enough; no extra review, Q1), **except**:
+   2a. **A part payment (Q1).** A provider confirmation (`JP-CONF-…`) for exactly one invoice, whose only difference is
+       "part paid, the rest still due" (`partial_payment_open` / `underpayment`, rules
+       `M4.tolerance.explained_outside_band` / `M4.tolerance.underpayment_beyond_band`), with no write-off waiting for
+       approval and no overpayment line, is approved: it reduces the invoice by what was paid and nothing more.
+   2b. **A settlement stays held while any payment in its batch is not matched** (Q1). A part payment counts as not
+       matched here, so a settlement (`JP-SETL-…` / `JP-RFND-…`) covering one is held until it is.
 3. None of those payments has an open or in-review exception.
 4. If it waits for an approval ("(on approval)" lines), that is a write-off **approved by a second person**. A re-quote
    sent for review (`resolution:<order>`) is never treated as approved.
@@ -130,9 +138,13 @@ A journal goes into the Xero file only if **all** of these hold:
 6. It has a date and is after the lock date (§0.5).
 The file response carries `X-Skipped-Journals` (a count). The audit row lists the ids of the journals left out. The
 reasons are returned to the caller.
-**Effect on the demo month (ENT-SG-01, 2026-11), measured in the control test:** 0 journals go into the file. BK-24817
-waits for its write-off approval. BK-24823 (partial), BK-24830 (overpaid) and BK-24836 (re-quote) are not `matched`.
-The B-1124-001 settlement covers those three payments, so it is held back too (Q1).
+7. It has not been posted to Xero by Clearline (posted or being posted, §0.9): a journal is in the file or in Xero, never
+   both.
+**Effect (v0.3 → v0.4).** Under v0.3 the demo month (ENT-SG-01, 2026-11) exported 0 journals. Under v0.4 the part
+payment (BK-24823) is exportable; BK-24817 still waits for its write-off approval, BK-24830 (overpaid) and BK-24836
+(re-quote) are still not `matched`, and the B-1124-001 settlement covering them is still held [ASSUMPTION: follows from
+the rules; not re-measured on the demo month]. Measured in `tests/control/exports.test.ts` on the live SG fixture: the
+part payment's confirmation is in the file, and no settlement covering a part-paid payment is.
 
 ### 0.7 The file (Xero Manual Journal import)
 Columns `*Narration, *Date, Description, *AccountCode, *TaxRate, *Amount, TrackingName1, TrackingOption1, TrackingName2,
@@ -142,8 +154,20 @@ TrackingOption2`. Date `DD/MM/YYYY`. Debit positive, credit negative. Tax rate `
 from the build environment on 2026-12-07, so it is still unchecked. The Demo Company import in the PR's test steps is
 the check.] The date format follows the Xero organisation's region [ASSUMPTION]; a US-region org may need MM/DD/YYYY.
 
-### 0.8 Questions for Aashmiin (nothing decided here)
-| # | Question | What the code does until you answer |
+### 0.8 Questions and Aashmiin's answers (approved 2026-12-08)
+| # | Answer (2026-12-08) | Built |
+|---|---|---|
+| Q1 | **Allow partial payments (case 2) into the export. Keep holding a settlement batch while any payment in it is not matched. Engine "matched" is enough; no extra review.** | §0.6 rules 2, 2a, 2b (`src/server/exports.ts`) |
+| Q2 | **Keep a separate `UNDERPAYMENT_WRITE_OFF` account.** | Unchanged: `payment_shortfall_expense` |
+| Q3 | **Agreed: no FX journals on Payments; FX journals only for clearing/bank movements Xero doesn't see.** | §0.9: a journal must be in the org's base currency; Payments carry no FX line |
+| Q4 | **Yes, keep the four extra accounts.** | Unchanged |
+| Q5 | **Yes, but as a separate PR later, not now.** | Not in this PR; §0.3 gap stands |
+| Q6 | **Yes, the org chooses its rounding account.** | Mapped on the Xero accounts screen; no default |
+| D1 | **Decision 1 changed (PR #253, 2026-12-08): send manual journals to Xero as DRAFT for now, not posted. Payments stay as they are. The draft-journal export and posting must never create the same journal twice.** | §0.9 |
+
+The questions as asked (v0.3, 2026-12-07):
+
+| # | Question | What the code did until answered |
 |---|---|---|
 | Q1 | Is "approved reconciliation" right as §0.6? In particular: should a **partial payment** (case 2) and a **settlement whose batch contains a not-yet-matched payment** be exportable? Should engine `matched` count, or do you want a person's review (`match_reviews` verdict "correct") as well? | Strict, as §0.6 (the demo month exports nothing) |
 | Q2 | Underpayment write-offs: the brief's five accounts have no write-off account. Signed decision 2 says an org-chosen account. Keep that, or post within-tolerance write-offs to **Rounding** or **Provider Fees**? | Separate `UNDERPAYMENT_WRITE_OFF` (decision 2) |
@@ -151,6 +175,63 @@ the check.] The date format follows the Xero organisation's region [ASSUMPTION];
 | Q4 | Are the four extra accounts in §0.2 (Customer overpayments, Rate difference, Bank, Sales refunds) acceptable? Without them cases 3, 5 and 8 cannot balance. | Used, with placeholder keys |
 | Q5 | Fix the fixed-offset timezone (§0.3) to a named zone before any non-Singapore/UAE entity? Engine change, so a separate PR. | Unchanged |
 | Q6 | Rounding: an org-chosen account (no default), as in Q-R3? | Org maps it; key `ROUNDING` until then |
+
+### 0.9 Posting to Xero (feat/xero-part2, built from §0 as approved 2026-12-08)
+**Who and what.** Finance (`accounting_prepare`) presses "Post to Xero" on one journal. Only a journal §0.6 approves (or
+a split payment two people approved, below) is posted, only once the posting rules are signed, and only to an active
+Xero connection. Clearline sends **records of what already happened**; it moves no money.
+
+**How one journal becomes Xero records** (`src/lib/accounting/post/xero-plan.ts`, pure, integer minor units):
+- Every credit to **Accounts Receivable** becomes a Xero **Payment** against that invoice (found by its invoice number),
+  paid **from the Stablecoin Clearing account**. Xero then books Dr Clearing / Cr Receivable itself and shows the invoice
+  paid or part paid (case 2). The Clearing account must allow payments in Xero ("Enable payments to this account").
+- Every other line (overpayment, write-off, rounding, fees, bank, refunds, rate difference) goes into **one Manual
+  Journal, written to Xero as a DRAFT** (decision 1, changed by Aashmiin 2026-12-08: drafts for now; a person reviews
+  and posts it in Xero). Clearing is reduced by what the Payments already debited. Lines on one account are netted; a
+  journal that nets to nothing (a plain full or part payment) is not sent. A manual journal cannot reduce an invoice,
+  so a write-off (case 4) or rounding (case 7) posts as **Payment of the full invoice + a draft Manual Journal Dr
+  write-off or Rounding / Cr Clearing**. Until that draft is posted in Xero, Xero's Clearing balance differs from
+  Clearline's by the draft's amount; the posting log lists every draft by its Xero id.
+- **Split payments.** One provider payment split across invoices by two people (`payment_allocations`, approved
+  maker-checker) posts **one Payment per invoice**. The split must equal what the journal credits to receivable plus
+  any customer overpayment, or nothing is posted (`SPLIT_MISMATCH`). Its two-person approval counts as the reconciliation.
+- **FX (Q3).** No FX journal on Payments. The journal's currency must be the organisation's base currency.
+- Payments and the Manual Journal together equal the approved journal, account by account (unit tests, every case).
+- **Payments are applied at once** (unchanged): Xero has no draft payment.
+
+**Refused before anything is sent** (plain-English reason in the posting log): posting rules not signed; not an
+approved reconciliation; already drafted to Xero as a draft journal; no posting date; an account not mapped; the Xero
+organisation's **base currency** or **timezone** differs from the entity's; the date is **on or before Xero's lock
+date**; an invoice not found, not open, in another currency, or with less due than the payment; with
+`CLEARLINE_LEDGER_ENV=sandbox`, an organisation that is not the Xero Demo Company.
+
+**Never twice.** One idempotency key per journal and Xero organisation (`cl-xp-` + 40 hex), one per record
+(`…-p0`, `…-p1`, `…-mj`), sent as Xero's `Idempotency-Key`. Each Xero id is stored as soon as it returns; Retry sends
+only the records that have none, with the same keys. A posted journal answers "already posted" and sends nothing.
+
+**One way into Xero per journal.** A journal reaches Xero either through Post to Xero or as a draft journal (the
+earlier "Draft journal" button, `draftJournalToLedger`), never both, and a journal that went either way is left out of
+the CSV export:
+- A posting is marked `sent_to_xero` the first time it is sent, and the mark is never cleared, also when that attempt
+  then fails (Xero may have kept the record although its answer was lost). Such a posting blocks the draft journal
+  (`JOURNAL_POSTED`) and the file. Only a posting refused before sending (nothing sent) blocks neither.
+- Any draft-journal row, a failed one included, blocks posting (`ALREADY_DRAFTED`) and the file.
+- The database enforces it (`ledger_send_once`, migration 0107): under one lock per organisation, Xero organisation
+  and journal, a draft cannot be inserted once a posting was sent, and a posting cannot start sending once a draft
+  exists, so two people pressing both buttons at once still send it once.
+
+**Posting log** (`ledger_postings`, migration 0107): one row per journal and organisation, status (refused, sending,
+posted, failed, partly posted), each record with its Xero id, the error in plain English, the number of tries, and a
+Retry button. Rows are never deleted; a posted row never changes; a recorded Xero id never changes. "Posted" means
+every record was accepted by Xero: Payments applied, the manual journal (if any) a draft there. Every outcome is
+audited (ids and codes only, never a token).
+
+**Rate limits and tokens.** Xero's 429 is waited out when it asks for a minute or less (up to 3 tries), otherwise the
+posting fails with "press Retry later". An access token about to expire is refreshed first (existing connection code).
+
+[ASSUMPTION, checked only by the Demo Company test in the PR] Xero accepts a (draft) Manual Journal line on a
+bank-type Clearing account; replays the same `Idempotency-Key` with the original record; and reads a positive `LineAmount` as a
+debit.
 
 ## 1. How to read this
 Each rule says, in plain accounting language: when it applies, the **debit and credit lines** (to the cent), which
