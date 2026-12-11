@@ -1,7 +1,7 @@
 /** rc6 merchant reconciliation entry point. Pure: same input, same output; no I/O, no clock, no randomness. */
 import { indexesOf } from "./indexes";
 import { resolveClaimedTransfers } from "./claims";
-import { buildBridges, type BatchBridge, type ProposedGrouping } from "./bridge";
+import { buildBridges, carveOutNote, type BatchBridge, type ProposedGrouping } from "./bridge";
 import { matchPayments, type MatchOutput } from "./match";
 import { active, type RuleId } from "./rules";
 import { EVIDENCE_KINDS, SINGLE_USE_RULE, batchClaims, heldOfKinds, mergePlans, paymentClaims, planConsumers, type EvidencePlan, type HeldConsumption } from "./evidence-use";
@@ -60,7 +60,9 @@ function namingAny<T>(list: readonly T[], index: ReadonlyMap<string, number[]>, 
 function applyStep5(rec: MatchRecord, bridges: BatchBridge[], groupings: ProposedGrouping[], knownBatches: ReadonlySet<string>,
   ix: { bridges: ReadonlyMap<string, number[]>; groupings: ReadonlyMap<string, number[]> }, blocked: (r: MatchRecord) => boolean): { decision: Decision; ruleId: RuleId; attention?: Attention; note?: HistoryEntry } | null {
   const ids = new Set(rec.provider.records.map((r) => r.providerPaymentId));
-  const mine = namingAny(bridges, ix.bridges, ids);
+  // B-03: a batch that carves this payment out (it is already an exception) neither ties nor settles it
+  const carves = (b: BatchBridge) => !!b.carvedOut?.some((c) => ids.has(c.paymentId));
+  const mine = namingAny(bridges, ix.bridges, ids).map((b) => (carves(b) ? { ...b, tied: false, settlementVerified: false, settled: false } : b));
   const grouped = namingAny(groupings, ix.groupings, ids);
   rec.bank = {
     ...rec.bank,
@@ -115,7 +117,11 @@ export function reconcile(raw: ReconcileInput, opts: ReconcileOptions = {}): Rec
     const id = r?.ref.linkId ?? r?.ref.quoteId;
     return (id === undefined ? undefined : ix.linkById.get(id)?.orderId ?? ix.quoteById.get(id)?.orderId) ?? "unknown";
   };
-  const built = buildBridges(input, orderOf);
+  // B-03: payments already raised as exceptions at steps 1–4 are carved out of their batch's tie-out instead of holding
+  // the whole batch open; they stay exceptions (step 5 never relaxes an exception, applyStep5)
+  const exceptionPayments = new Map<string, { exceptionId: string }>();
+  for (const rec of matched.records) if (rec.explanation.decision === "exception") for (const r of rec.provider.records) exceptionPayments.set(r.providerPaymentId, { exceptionId: `EX-${rec.orderId}` });
+  const built = buildBridges(input, orderOf, exceptionPayments);
   const groupings = built.groupings;
   // v1/ledger-grade part 3, phase 1: a tied batch consumes its bank line once; a refused one is not tied
   const held = opts.consumed ?? [];
@@ -123,7 +129,8 @@ export function reconcile(raw: ReconcileInput, opts: ReconcileOptions = {}): Rec
   const refusedBatch = new Map(p1.refusals.map((r) => [r.consumer.id, r] as const));
   const bridges = built.bridges.map((b): BatchBridge => {
     const r = refusedBatch.get(b.batchId);
-    return r ? { ...b, checks: { ...b.checks, bankLineSingleUse: false }, tied: false, settlementVerified: false, settled: false, singleUse: r.attention } : b;
+    return r ? { ...b, checks: { ...b.checks, bankLineSingleUse: false }, tied: false, settlementVerified: false, settled: false, singleUse: r.attention,
+      ...(b.carvedOut ? { carveOutNote: carveOutNote({ ...b, tied: false, carvedOut: b.carvedOut }) } : {}) } : b;
   });
   const exceptions = [...matched.exceptions];
   const knownBatches = new Set(input.batches.map((b) => b.batchId));

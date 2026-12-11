@@ -304,6 +304,7 @@ function Waterfall({ br, b }: { br: BatchBridge; b: Book }) {
         {bank ? <>Bank credit <span className={c.code}>{bank.bankLineId}</span> on {bank.valueDate} to {bank.account} (fictional): <strong className={c.num}>{money(bank.amountMinor, bank.currency)}</strong>. </> : "No bank line found. "}
         {br.tied ? "The batch ties to the cent: gross − fees − refunds = net = the bank line." : "The batch does not tie."}{" "}
         {br.settlementVerified ? "Settlement is verified from the bank feed." : "Settlement is not verified."}
+        {br.carveOutNote ? <>{" "}{br.carveOutNote}</> : null}
       </p>
     </section>
   );
