@@ -30,6 +30,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
   const before = Number(one((await searchParams).before) ?? "");
   const unscoped = ctx.entityScope === null;
+  const exportTo = new Date().toISOString().slice(0, 10), exportFrom = `${exportTo.slice(0, 8)}01`;
   const [view, users, audit] = await Promise.all([unscoped ? membersView(ctx) : null, listOrgUsers(ctx), auditLogPage(ctx, Number.isInteger(before) && before > 0 ? { before } : {})]);
   const sessions = new Map(users.map((u) => [u.userId, u.activeSessions]));
   const canWrite = view?.invitations != null;
@@ -97,6 +98,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {audit.events.length === 0 ? <Empty>No audit events.</Empty> : (
           <AuditTable rows={audit.events.map((e) => ({ seq: e.seq, at: when(e.at), action: e.action, subject: e.entityType ? `${e.entityType}:${e.entityId ?? ""}` : "—", actor: e.actorUserId ?? e.source }))} />
         )}
+        <form method="get" action="/api/control/audit/export" className={x.links} aria-label="Export the audit log" data-testid="audit-export">
+          <label className={s.field}><span className={s.label}>From (UTC)</span><input className={s.input} type="date" name="from" required defaultValue={exportFrom} /></label>
+          <label className={s.field}><span className={s.label}>To (UTC)</span><input className={s.input} type="date" name="to" required defaultValue={exportTo} /></label>
+          <label className={s.field}><span className={s.label}>Format</span><select className={s.select} name="format" defaultValue="csv"><option value="csv">CSV</option><option value="json">JSON</option></select></label>
+          <button className={s.buttonSecondary} type="submit">Export audit log</button>
+        </form>
+        <p className={s.small}>Every event in the range, with the hash-chain check of the whole log and of the exported rows written into the file. The export is itself recorded here.</p>
         <p className={x.links}>
           {paged ? <a className={x.linkButton} href="/control/merchant/admin">Newest</a> : null}
           {audit.nextBefore ? <a className={x.linkButton} href={`/control/merchant/admin?before=${audit.nextBefore}`}>Older events</a> : null}
