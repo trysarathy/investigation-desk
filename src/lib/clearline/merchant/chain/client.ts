@@ -14,6 +14,7 @@ import { EthereumReader, type EvmNetwork } from "./ethereum";
 import { type ChainReader, FallbackChainReader } from "./fallback";
 import { FLAGGED_NETWORKS, NETWORK_READ_SPECS, networkFlagOn } from "./networks";
 import { SolanaReader } from "./solana";
+import { usdcAdapter } from "./adapters";
 import { type Env, assertLiveChainAllowed, processEnv } from "./guard";
 import { type ChainNetwork, type ChainTransferFact, type IncomingOutcome, type TransferOutcome, requiredConfirmations } from "./model";
 import { type ChainFactCache, MemoryChainFactCache, RateLimiter, DEFAULT_RATE_LIMITS, type Runtime, systemRuntime } from "./resilience";
@@ -196,7 +197,15 @@ export function liveReadersFromEnv(env: Env = processEnv(), o: LiveOptions = {})
       const mk = (rpcUrl: string, provider: string) => new SolanaReader({ transport, runtime, cache: cache(), rpcUrl, provider, limiter: new RateLimiter(DEFAULT_RATE_LIMITS["solana-rpc"], runtime) });
       const second = independent("solana", primaryUrl, fallbackUrl);
       readers.byNetwork!.solana = pair(mk(primaryUrl, "primary"), second ? mk(second, "fallback") : undefined);
-    } else readers.byNetwork![network] = evm(network, primaryUrl, fallbackUrl);
+    } else {
+      // platform plan A5: a network with a registered USDC adapter is read through it (Base today)
+      const a = usdcAdapter(network);
+      if (a) {
+        const mk = (rpcUrl: string, provider: string) => a.reader({ rpcUrl, provider, transport, runtime, cache: cache(), limiter: new RateLimiter(DEFAULT_RATE_LIMITS[a.rateLimitSource], runtime) });
+        const second = independent(network, primaryUrl, fallbackUrl);
+        readers.byNetwork![network] = pair(mk(primaryUrl, "primary"), second ? mk(second, "fallback") : undefined);
+      } else readers.byNetwork![network] = evm(network, primaryUrl, fallbackUrl);
+    }
   }
   return readers;
 }
