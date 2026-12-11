@@ -39,7 +39,9 @@ export function contactLine(supportEmail: string | undefined): string {
 export function limitMessage(kind: LimitKind, limit: number, contact: string): string {
   switch (kind) {
     case "uploads": return `This workspace has reached its limit of ${megabytes(limit)} of uploads, so nothing was stored. Delete files you no longer need, or ask Clearline to raise it: ${contact}.`;
-    case "payment_rows": return `This workspace has reached its limit of ${count(limit)} payment rows, so nothing was imported. Ask Clearline to raise it: ${contact}.`;
+    // B-14: said the same way whether the workspace is already full or this file would take it past the limit (the
+    // database refuses the whole bring-in either way)
+    case "payment_rows": return `This workspace's limit is ${count(limit)} payment rows and bringing these rows in would go past it, so nothing was imported. Contact us to raise it: ${contact}.`;
     case "members": return `This workspace has reached its limit of ${count(limit)} members (people with access plus pending invitations). Ask Clearline to raise it: ${contact}.`;
   }
 }

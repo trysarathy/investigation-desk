@@ -21,7 +21,7 @@ const API = "/api/control/merchant/uploads";
 const MAX_BYTES = 20 * 1024 * 1024;
 const FLASH = "clearline.control.flash";
 
-function newKey() {
+export function newKey() {
   const c = globalThis.crypto;
   return `ui-${typeof c.randomUUID === "function" ? c.randomUUID() : Array.from(c.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("")}`;
 }
