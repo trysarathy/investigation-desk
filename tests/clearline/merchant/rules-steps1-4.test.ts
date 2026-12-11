@@ -83,6 +83,25 @@ describe("step 3: checks", () => {
     const input = base();
     expect(verdict({ ...input, invoices: [{ ...input.invoices[0], amountMinor: minor("1351.00") }] }, "BK-24817")).toEqual(["exception", 3, "M3.quote.invoice_mismatch"]);
   });
+  it("[M3.quote.invoice_mismatch] B-02: the rounding a rate's printed precision allows is half a unit in its last place × quoted, +1 minor unit", () => {
+    // 1,000 USDT × 0.00005 = 0.05 SGD → 5 minor units, +1 for rounding the product
+    expect(merchant.rateRoundingToleranceMinor(units("1000.00"), 6, "1.3412", "SGD")).toBe(6n);
+    expect(merchant.rateRoundingToleranceMinor(units("1000.00"), 6, "1.35", "SGD")).toBe(501n); // 0.005 × 1,000 = 5.00 SGD
+    expect(merchant.rateRoundingToleranceMinor(units("0.01"), 6, "1.3412", "SGD")).toBe(2n); // any rounding at all rounds up
+    expect(merchant.rateRoundingToleranceMinor(units("1000.00"), 6, "1", "USD")).toBe(1n); // no decimals: taken as exact
+  });
+  it("[M3.quote.invoice_mismatch] B-02: an invoice 0.03 off quote × rate (rate printed to 4 places) is a rounding difference, not a mismatch", () => {
+    const input = base();
+    const r = recOf({ ...input, invoices: [{ ...input.invoices[0], amountMinor: minor("1350.03") }] }, "BK-24817");
+    expect(r.explanation.ruleId).not.toBe("M3.quote.invoice_mismatch");
+    expect(r.explanation.decision).toBe("matched_with_difference"); // as the exact 1,350.00 invoice (999 USDT received)
+    const note = r.explanation.history.find((h) => h.ruleId === "M3.quote.invoice_mismatch");
+    expect(note?.outcome).toBe("pass");
+    expect(note?.detail).toContain("Rounding difference, not an FX mismatch");
+    expect(note?.detail).toContain("SGD 0.03 difference is within the SGD 0.06");
+    // 0.07 is beyond what a 4-place rate can cause on 1,000 USDT: still a mismatch
+    expect(verdict({ ...input, invoices: [{ ...input.invoices[0], amountMinor: minor("1350.07") }] }, "BK-24817")).toEqual(["exception", 3, "M3.quote.invoice_mismatch"]);
+  });
   it("[M3.provider.no_record] final referenced transfer without a provider record → exception", () => {
     expect(verdict({ ...base(), providerRecords: [] }, "BK-24817")).toEqual(["exception", 3, "M3.provider.no_record"]);
   });
