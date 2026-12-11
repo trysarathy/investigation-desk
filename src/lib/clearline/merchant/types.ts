@@ -216,7 +216,14 @@ export interface SettlementBatchLine {
 
 export interface BankLine {
   bankLineId: string;
+  /** The account as the statement row printed it (free text, e.g. "…0111"). */
   account: string;
+  /**
+   * B-04: the configured bank account this line's statement was uploaded under (the upload's bank_account_id), with the
+   * last four characters of its number as configured. A settlement batch's target account is matched against this,
+   * not against the free text above. Absent for a line with no configured account (e.g. a seeded feed line).
+   */
+  configuredAccount?: { id: string; last4: string };
   currency: FiatCurrency;
   valueDate: string;
   amountMinor: bigint;

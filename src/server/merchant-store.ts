@@ -153,7 +153,12 @@ export async function loadReconcileInput(tx: Tx, orgId: string, entityId: string
   // than the uploader), read from the stored confirmation, never from the file. It sets the line's bank evidence level
   // (imported_two_person_confirmed); nothing here can make a line bank-authenticated.
   const confirmed = await secondPersonConfirmed(tx, orgId, bk);
-  const bankLines: BankLine[] = bk.map((b) => ({ bankLineId: b.lineId, account: b.account, currency: b.currency as FiatCurrency, valueDate: b.valueDate, amountMinor: b.amountMinor, description: b.description, source: imported(b.source) ? "csv_import" : "bank_feed", provenance: b.provenance ?? b.source,
+  // B-04: the configured account each statement was uploaded under (its last four characters), to tie on, not the free text
+  const accts = new Map((await tx.select({ id: t.bankAccounts.id, last4: t.bankAccounts.accountLast4 }).from(t.bankAccounts)
+    .where(and(eq(t.bankAccounts.orgId, orgId), eq(t.bankAccounts.entityId, entityId)))).map((a) => [a.id, a.last4]));
+  const bankLines: BankLine[] = bk.map((b) => ({ bankLineId: b.lineId, account: b.account,
+    ...(b.bankAccountId && accts.has(b.bankAccountId) ? { configuredAccount: { id: b.bankAccountId, last4: accts.get(b.bankAccountId)! } } : {}),
+    currency: b.currency as FiatCurrency, valueDate: b.valueDate, amountMinor: b.amountMinor, description: b.description, source: imported(b.source) ? "csv_import" : "bank_feed", provenance: b.provenance ?? b.source,
     ...(b.endToEndId ? { endToEndId: b.endToEndId } : {}), ...(b.remittanceRef ? { remittanceRef: b.remittanceRef } : {}),
     ...(imported(b.source) && confirmed.has(b.lineId) ? { secondPersonConfirmed: true as const } : {}) }));
   const fx = await tx.select().from(t.fxRates).where(and(eq(t.fxRates.orgId, orgId), eq(t.fxRates.entityId, entityId))).orderBy(asc(t.fxRates.pair), asc(t.fxRates.source), asc(t.fxRates.observedAt));
