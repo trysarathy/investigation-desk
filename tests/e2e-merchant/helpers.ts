@@ -48,9 +48,11 @@ export async function nav(page: Page, label: string) {
   // into its section's menu
   const top = menu.getByRole("link", { name: label, exact: true });
   const row = page.getByTestId("section-nav").getByRole("link", { name: label, exact: true });
-  if (await top.isVisible()) return top.click();
+  const group = menu.locator("details").filter({ has: page.getByRole("link", { name: label, exact: true, includeHidden: true }) });
+  // wait for the menu itself: isVisible() does not wait, so checking before it renders picked the wrong path
+  await expect(menu.getByRole("link").or(menu.locator("summary")).first()).toBeVisible();
   if (await row.isVisible()) return row.click();
-  await menu.locator("details").filter({ has: page.getByRole("link", { name: label, exact: true, includeHidden: true }) }).locator("summary").click();
+  if ((await group.count()) > 0 && !(await top.isVisible())) await group.locator("summary").click();
   await top.click();
 }
 
