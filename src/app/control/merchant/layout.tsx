@@ -3,10 +3,10 @@ import { themeVars } from "@/lib/clearline/merchant/theme";
 import { ROLE_LABELS } from "@/server/authz";
 import { merchantPage } from "@/server/merchant-page";
 import { unreadCount } from "@/server/notifications";
-import { SignOutButton } from "@/components/control/forms";
+import { OrphanFlash, SignOutButton } from "@/components/control/forms";
 import { MerchantNav } from "@/components/merchant/Nav";
 import { merchantActionsFor, merchantNavFor } from "@/server/merchant-nav";
-import { CommandPalette, LiveRefresh, ShortcutSheet, ThemeToggle } from "@/components/ui";
+import { CommandPalette, LiveRefresh, ShortcutSheet, ThemeToggle, Toaster } from "@/components/ui";
 import { NavPendingFrame } from "@/components/ui/NavPending";
 import { DataChip, SampleNotice } from "@/components/merchant/ui";
 import { sampleStatus } from "@/server/sample-company/shell";
@@ -65,6 +65,8 @@ export default async function MerchantLayout({ children }: { children: ReactNode
       <MerchantNav items={nav} label={shell.kind === "provider" ? "Provider console" : "Merchant reconciliation"} />
       <main className={m.mmain} id="main"><WorkspaceNotices notice={selfServe} contact={supportContact()} /><NavPendingFrame>{children}</NavPendingFrame></main>
       <ShortcutSheet />
+      <Toaster />
+      <OrphanFlash />
       <footer className={m.mfooter}>
         <p>Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof{shell.dataMode === "demo" ? "; imported bank statements are not bank-authenticated; chain data in this demo build is recorded (fictional)" : shell.dataMode === "sample_company" ? "; this is a fictional sample company: its chain data is fictional sample data, not chain-verified, and its packs are never signed" : shell.dataMode === "live" ? "; imported bank statements are not bank-authenticated" : "; chain data in this pilot is a recorded fixture"}. {shell.label}.</p>
         <p className={m.powered}>powered by Clearline</p>

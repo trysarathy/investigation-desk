@@ -292,3 +292,19 @@ the focus ring is `--cl-on-brand` (white); inside a provider's header it is the 
 - Old faint text (`--text-3` #8a8d94, about 3.3:1 on white) on the older pages now points at `--cl-muted`.
 - `--cl-ev-imported` moved from blue (#1d4c78) to cyan (#155e75) and `--cl-st-approved` from indigo (#4535a6) to
   violet (#5b21b6), so neither reads as the brand blue.
+
+## Confirmations, buttons and the demo bar (UX 6)
+
+- **Toasts** (`src/components/ui/Toaster.tsx`) show the server's confirmation bottom right (bottom of the screen on a
+  phone) after a mutation reloads the page. They are success only, never an error, and never shown before the server
+  confirmed. Each one closes after 6 s (paused while hovered or focused) or with its Dismiss button.
+  - The inline `role="status"` message next to the control stays. It is what screen readers hear, so the toast itself
+    is not a live region.
+  - When the control is gone after the reload (for example "Mark all as read" once nothing is unread), `OrphanFlash`
+    still shows the confirmation, and the Toaster's own polite live region speaks it.
+  - Tokens: surface, border and shadow, plus a 4 px matched-green edge and icon. Motion is off under
+    `prefers-reduced-motion`.
+- **Form buttons** size to their label on desktop, so one page has one visually primary action, and are full width
+  on a phone (≤ 600 px).
+- **Demo bar:** the demo label and the demo controls sit in one wrapping row with 8 / 16 px gaps. On a phone the role
+  switcher takes its own row. Nothing in it is hidden: the "Demo · fictional data" label always comes first.
