@@ -17,6 +17,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import { closeJobs, closeOwner, jobsDb, ownerDb, PASSWORD, resetBlank, signInWithMfa } from "./harness";
 import { seedLiveMerchants, useTestStorage, type LiveSeed } from "./upload-harness";
 import { seedSgLive } from "./live-data";
@@ -27,7 +29,7 @@ import { grantPlatformOperator } from "../../src/server/onboarding/operator";
 import { platformOrgs } from "../../src/server/onboarding/platform";
 import { resolveTenant, withTenant, type Principal, type TenantContext } from "../../src/server/tenant";
 import { batchBridge, decideWriteoff, proposeWriteoff } from "../../src/server/merchant";
-import { evidencePack, merchantShell } from "../../src/server/merchant-ui";
+import { entityMatchRecords, evidencePack, merchantShell } from "../../src/server/merchant-ui";
 import { monthEndPack, monthEndSignedPack } from "../../src/server/exports";
 import { paymentProof } from "../../src/server/integrity/disclosure";
 import { signedEvidencePack } from "../../src/server/integrity/evidence";
@@ -46,6 +48,8 @@ import { POST as stepPOST } from "../../src/app/api/control/platform/sample-comp
 import { POST as resetPOST } from "../../src/app/api/control/platform/sample-company/reset/route";
 
 if (!process.env.CLEARLINE_TEST_PROVISIONING_URL) throw new Error("BLOCKED: set CLEARLINE_TEST_PROVISIONING_URL (clearline_provisioning)");
+// a superuser of the throwaway test server (CI sets it in .github/workflows/ci.yml); without it some tests here cannot run
+if (!process.env.CLEARLINE_TEST_SUPER_URL) throw new Error("BLOCKED: set CLEARLINE_TEST_SUPER_URL (a superuser of the test server)");
 process.env.DATABASE_PROVISIONING_URL = process.env.CLEARLINE_TEST_PROVISIONING_URL;
 const ORIGIN = process.env.CLEARLINE_ORIGIN!;
 
@@ -327,6 +331,44 @@ describe("create, step and reset: platform operators only", () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ orgId: first, finished: true, unitsDone: SAMPLE_UNITS_TOTAL });
   });
+});
+
+describe("an entity's match records before the planner has statistics for the organisation (fix/ci-control-db)", () => {
+  // The reset's second build exported month-end packs for a company whose rows were newer than the tables' statistics.
+  // The old join then took a nested loop over every invoice for every record (34 s here, statement timeout 15 s).
+  // This recreates that state exactly: analyse the tables, then copy the sample company into a new organisation inside
+  // one uncommitted transaction (rows the statistics cannot know), and read its records as a member, under row-level
+  // security and the app's 15 s statement timeout. Everything is rolled back.
+  it("reads them with the same rows as the join, well inside the statement timeout", async () => {
+    const pool = new Pool({ connectionString: process.env.CLEARLINE_TEST_SUPER_URL, max: 1 });
+    const c = await pool.connect();
+    const copy = (table: string, extra: string) =>
+      c.query(`insert into ${table} select (jsonb_populate_record(null::${table}, to_jsonb(r) || ${extra})).* from ${table} r where r.${table === "organizations" ? "id" : "org_id"} = $1`, [first]);
+    try {
+      await c.query("analyze invoices; analyze match_records");
+      await c.query("begin");
+      const fresh = String((await c.query("select gen_random_uuid() as id")).rows[0].id);
+      await c.query("set local session_replication_role = replica");
+      await copy("organizations", `jsonb_build_object('id', '${fresh}'::text, 'slug', r.slug || '-stats')`);
+      for (const table of ["merchant_entities", "invoices", "match_records"]) await copy(table, `jsonb_build_object('org_id', '${fresh}'::text)`);
+      await c.query("insert into organization_memberships (org_id, user_id, role) values ($1, $2, 'admin')", [fresh, operator.userId]);
+      const expected = Number((await c.query("select count(*) n from match_records m join invoices i using (org_id, order_id) where m.org_id = $1 and i.entity_id = 'NW-SG'", [fresh])).rows[0].n);
+      expect(expected).toBeGreaterThan(500);
+      await c.query("set local session_replication_role = origin");
+      await c.query("set local role clearline_runtime");
+      await c.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [operator.userId, fresh]);
+      await c.query("set local statement_timeout = '15s'");
+      const started = Date.now();
+      const got = await entityMatchRecords(drizzle(c) as never, fresh, "NW-SG");
+      const ms = Date.now() - started;
+      expect(got.length).toBe(expected);
+      expect(got.every(({ m, inv }) => m.orderId === inv.orderId && inv.entityId === "NW-SG")).toBe(true);
+      expect(ms).toBeLessThan(5_000);
+    } finally {
+      await c.query("rollback").catch(() => undefined);
+      c.release(); await pool.end();
+    }
+  }, 120_000);
 });
 
 describe("reset", () => {
