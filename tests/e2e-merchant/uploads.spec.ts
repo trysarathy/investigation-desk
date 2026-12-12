@@ -191,6 +191,8 @@ test("live merchant: upload, map, validate, confirm (bank by a second person), r
   // 6. The same file again is refused before anything is stored
   await page.goto("/control/merchant/uploads");
   await page.getByLabel("Entity").selectOption("ENT-SG-SYN");
+  // The guided checklist preselects the next file the entity still needs, so choose the type explicitly
+  await page.getByRole("radio", { name: /^Provider export/ }).check();
   await page.getByLabel("File", { exact: true }).setInputFiles({ name: "again.csv", mimeType: "text/csv", buffer: Buffer.from(f.providerSg.bytes) });
   await page.getByRole("button", { name: "Upload file" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "This file was already uploaded for ENT-SG-SYN" })).toBeVisible();
