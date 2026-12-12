@@ -3,7 +3,7 @@
  * inputs are re-sorted canonically, so arrival order never changes a result. The sender never decides a match and
  * an amount alone never closes one: a transfer is tied to an order only through a deposit address issued for it.
  */
-import { abs, bpsOf, fmtFiat, fmtPct, fmtToken, instantMs, maxBig, minBig, parseRate, sum, toFiatMinor } from "./amounts";
+import { abs, bpsOf, fmtFiat, fmtPct, fmtToken, instantMs, maxBig, minBig, parseRate, rateRoundingToleranceMinor, sum, toFiatMinor } from "./amounts";
 import { normAddress } from "./config";
 import { indexesOf } from "./indexes";
 import { EVM_NETWORKS, isEvm, looksAlike, shortAddress } from "./poisoning";
@@ -274,8 +274,17 @@ function evaluateOrder(inv: Invoice, states: TState[], input: ReconcileInput, am
     ...(links.some((l) => l.requestedUnknown) ? ["quoted_amount" as const] : [])])].sort();
   const knows = (term: QuoteTerm) => !unknownTerms.includes(term);
   if (inv.currency !== cur && active("M3.currency.invoice_currency")) return stop(3, "M3.currency.invoice_currency", `Invoice is in ${inv.currency}; the entity's functional currency is ${cur}.`);
-  if (!inv.price && knows("rate") && knows("quoted_amount") && toFiatMinor(quote.quotedBaseUnits, qTok.decimals, quote.rate, cur) !== inv.amountMinor && active("M3.quote.invoice_mismatch"))
-    return stop(3, "M3.quote.invoice_mismatch", `Quote ${quote.quoteId} at ${quote.rate} does not equal the invoice ${fmtFiat(inv.amountMinor, cur)}.`);
+  if (!inv.price && knows("rate") && knows("quoted_amount") && active("M3.quote.invoice_mismatch")) {
+    // B-02: an exported rate is rounded to the places it is printed with, so quote × rate may miss the invoice by that
+    // rounding alone. Only a gap beyond what the rate's precision can cause is an FX mismatch.
+    const atRate = toFiatMinor(quote.quotedBaseUnits, qTok.decimals, quote.rate, cur);
+    const gap = abs(atRate - inv.amountMinor);
+    const allowed = rateRoundingToleranceMinor(quote.quotedBaseUnits, qTok.decimals, quote.rate, cur);
+    if (gap > allowed)
+      return stop(3, "M3.quote.invoice_mismatch", `Quote ${quote.quoteId} at ${quote.rate} does not equal the invoice ${fmtFiat(inv.amountMinor, cur)}.`);
+    if (gap > 0n)
+      note(3, "M3.quote.invoice_mismatch", "pass", `Rounding difference, not an FX mismatch: quote ${quote.quoteId} at ${quote.rate} gives ${fmtFiat(atRate, cur)}; the invoice is ${fmtFiat(inv.amountMinor, cur)}. The ${fmtFiat(gap, cur)} difference is within the ${fmtFiat(allowed, cur)} a rate printed to ${quote.rate.split(".")[1]?.length ?? 0} decimal places can cause.`);
+  }
   for (const { s, rec } of pairs) {
     if (!s.inbound && active("M3.direction.outbound")) return stop(3, "M3.direction.outbound", `${s.t.txHash} leaves the deposit address; it is not a payment in.`);
     if (normAddress(s.t.network, s.t.tokenContract) !== normAddress(s.ref!.token.network, s.ref!.token.contract) && active("M3.currency.token_mismatch"))
