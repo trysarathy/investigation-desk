@@ -10,6 +10,7 @@ import { splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { NEEDS_A_RATE, NEEDS_RATE_STATUS, differenceNeedsRate, ledgerWire, minorOrNull } from "@/lib/clearline/merchant/fiat-value";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
+import { anyOf } from "./db/bulk";
 import { approvalStatementsFor, recordApprovalStatement } from "./integrity/approval-statement";
 import { VERIFIERS, publishedKeys } from "./integrity/signing";
 import { checkSignature } from "@/lib/clearline/integrity/algorithms";
@@ -590,8 +591,7 @@ export async function monthEndView(ctx: TenantContext, entityId: string, month: 
     // the entity's own facts and its batches' currencies (the full reconcile input is not needed here)
     const ent = await entityOnly(tx, ctx, entityId);
     const batchCurrencies = (await tx.select({ c: t.settlementBatches.currency }).from(t.settlementBatches).where(and(eq(t.settlementBatches.orgId, ctx.orgId), eq(t.settlementBatches.entityId, entityId))).orderBy(asc(t.settlementBatches.batchId))).map((b) => b.c);
-    const recs = await tx.select({ m: t.matchRecords }).from(t.matchRecords).innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
-      .where(and(eq(t.matchRecords.orgId, ctx.orgId), eq(t.invoices.entityId, entityId))).orderBy(asc(t.matchRecords.orderId));
+    const recs = await entityMatchRecords(tx, ctx.orgId, entityId);
     const receivable = receivableFromProvider(recs.map((r) => r.m), month, ent.utcOffsetMinutes);
     const orders = new Set(recs.map((r) => r.m.orderId));
     const ex = (await tx.select().from(t.reconExceptions).where(and(eq(t.reconExceptions.orgId, ctx.orgId), sql`${t.reconExceptions.status} <> 'resolved'`))).filter((e) => e.orderId && orders.has(e.orderId));
@@ -626,6 +626,25 @@ export const SAMPLE_PACK_NOTE = "Sample · fictional data. Read-only evidence of
 export type PackScope = { kind: "payment"; orderId: string } | { kind: "month"; entityId: string; month: string };
 export const PackFormat = z.enum(["json", "csv", "pdf"]);
 
+/**
+ * fix/ci-control-db: an entity's match records with their invoices, as TWO single-table reads instead of one join.
+ *
+ * The join (match_records ⋈ invoices on org_id and order_id, filtered by entity) has no safe plan when the planner has
+ * no statistics yet for the organisation's rows: right after an upload or a sample-company build, before autovacuum
+ * analyses the tables. It then estimates ONE row per side and picks a nested loop that re-reads all the organisation's
+ * invoices for every match record, running the row-level-security functions on each: 1,471 records x ~870 invoices
+ * took 34 s (statement timeout 15 s) for a fresh sample company, measured with EXPLAIN ANALYZE. Two reads, each one
+ * index scan on the organisation, cost the same whatever the statistics say (about 0.15 s for the same data).
+ * Same rows, same order (by order id) as the join.
+ */
+export async function entityMatchRecords(tx: Tx, orgId: string, entityId: string): Promise<{ m: typeof t.matchRecords.$inferSelect; inv: typeof t.invoices.$inferSelect }[]> {
+  const invs = await tx.select().from(t.invoices).where(and(eq(t.invoices.orgId, orgId), eq(t.invoices.entityId, entityId)));
+  if (!invs.length) return [];
+  const byOrder = new Map(invs.map((i) => [i.orderId, i]));
+  const recs = await tx.select().from(t.matchRecords).where(and(eq(t.matchRecords.orgId, orgId), anyOf(t.matchRecords.orderId, [...byOrder.keys()]))).orderBy(asc(t.matchRecords.orderId));
+  return recs.map((m) => ({ m, inv: byOrder.get(m.orderId)! }));
+}
+
 export async function packData(tx: Tx, ctx: TenantContext, scope: PackScope) {
   let orderIds: string[];
   let entityId: string;
@@ -641,8 +660,7 @@ export async function packData(tx: Tx, ctx: TenantContext, scope: PackScope) {
     const [ent] = await tx.select().from(t.merchantEntities).where(and(eq(t.merchantEntities.orgId, ctx.orgId), eq(t.merchantEntities.id, scope.entityId)));
     if (!ent) throw new AccessDenied(404, "Not found.");
     entityId = ent.id;
-    const rows = await tx.select({ m: t.matchRecords, inv: t.invoices }).from(t.matchRecords).innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
-      .where(and(eq(t.matchRecords.orgId, ctx.orgId), eq(t.invoices.entityId, ent.id))).orderBy(asc(t.matchRecords.orderId));
+    const rows = await entityMatchRecords(tx, ctx.orgId, ent.id);
     orderIds = rows.filter(({ m, inv }) => { const ts = partsOf(m).chain.transfers.map((x) => localDate(x.timestamp, ent.utcOffsetMinutes)); return ts.length ? ts.some((d) => d.startsWith(scope.month)) : inv.issuedAt.toISOString().startsWith(scope.month); }).map(({ m }) => m.orderId);
   }
   const [ent] = await tx.select().from(t.merchantEntities).where(and(eq(t.merchantEntities.orgId, ctx.orgId), eq(t.merchantEntities.id, entityId)));
