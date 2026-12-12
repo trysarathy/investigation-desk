@@ -77,7 +77,10 @@ async function settledFiles(dir: string, minAgeMs: number, now: number) {
     if (name.startsWith(".") || /\.(tmp|part|partial|filepart)$/i.test(name)) continue;
     const full = path.join(dir, name);
     const st = await lstat(full).catch(() => null);
-    if (!st || !st.isFile() || now - st.mtimeMs < minAgeMs) continue; // a file still being written waits for the next run
+    // a file still being written waits for the next run. With no minimum age nothing waits: Date.now() is a whole
+    // millisecond and mtimeMs has a fraction, so a file written in the current millisecond would otherwise look
+    // 0.x ms "in the future" and be skipped (it made the Maildir test flaky on fast CI runners).
+    if (!st || !st.isFile() || (minAgeMs > 0 && now - st.mtimeMs < minAgeMs)) continue;
     out.push({ name, full, size: st.size, mtimeMs: st.mtimeMs });
   }
   return out;
