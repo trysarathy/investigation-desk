@@ -8,6 +8,7 @@ import { BANK_EVIDENCE_LABEL, BANK_EVIDENCE_SHORT, MERCHANT_ACCOUNTS, fmtFiat, l
 import { safeTheme, type SafeTheme } from "@/lib/clearline/merchant/theme";
 import { splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { NEEDS_A_RATE, NEEDS_RATE_STATUS, differenceNeedsRate, ledgerWire, minorOrNull } from "@/lib/clearline/merchant/fiat-value";
+import { displayIds } from "@/lib/clearline/exception-inbox";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
 import { approvalStatementsFor, recordApprovalStatement } from "./integrity/approval-statement";
@@ -325,13 +326,18 @@ export async function exceptionsView(ctx: TenantContext) {
     const pending = ids.length ? await tx.select({ subjectId: t.approvalRequests.subjectId, version: t.approvalRequests.version }).from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.subjectKind, "merchant_resolution"), eq(t.approvalRequests.status, "pending"), inArray(t.approvalRequests.subjectId, ids))) : [];
     const inv = ex.some((e) => e.orderId) ? await tx.select({ orderId: t.invoices.orderId, entityId: t.invoices.entityId }).from(t.invoices).where(and(eq(t.invoices.orgId, ctx.orgId), inArray(t.invoices.orderId, ex.map((e) => e.orderId).filter((x): x is string => !!x)))) : [];
     const names = await memberNames(tx, ctx.orgId);
+    // display only: the rule behind each exception's payment (its cause) and a readable id numbered over every
+    // exception the organisation opened (resolved ones too, so resolving never renumbers)
+    const orderIds = ex.map((e) => e.orderId).filter((x): x is string => !!x);
+    const rules = new Map((orderIds.length ? await tx.select({ orderId: t.matchRecords.orderId, ruleId: t.matchRecords.ruleId }).from(t.matchRecords).where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, orderIds))) : []).map((r) => [r.orderId, r.ruleId]));
+    const shown = displayIds((await tx.select({ id: t.reconExceptions.id, openedAt: t.reconExceptions.openedAt }).from(t.reconExceptions).where(eq(t.reconExceptions.orgId, ctx.orgId))).map((r) => ({ id: r.id, openedAt: r.openedAt.toISOString() })));
     const recs = (await tx.select({ orderId: t.matchRecords.orderId, decision: t.matchRecords.decision, ruleId: t.matchRecords.ruleId, explanation: t.matchRecords.explanation, entityId: t.invoices.entityId }).from(t.matchRecords)
       .innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
       .where(and(eq(t.matchRecords.orgId, ctx.orgId), eq(t.matchRecords.decision, "suggested_for_review"))).orderBy(asc(t.matchRecords.orderId))).filter((r) => inEntityScope(ctx, r.entityId));
     return {
       label: await orgLabel(tx, ctx.orgId),
       exceptions: ex.map((e) => ({
-        id: e.id, orderId: e.orderId, entityId: inv.find((i) => i.orderId === e.orderId)?.entityId ?? e.entityId, ownerRole: e.ownerRole,
+        id: e.id, displayId: shown.get(e.id) ?? e.id, ruleId: (e.orderId ? rules.get(e.orderId) : null) ?? null, orderId: e.orderId, entityId: inv.find((i) => i.orderId === e.orderId)?.entityId ?? e.entityId, ownerRole: e.ownerRole,
         ownerName: e.ownerUserId ? names.get(e.ownerUserId) ?? "A former member" : null, reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(),
         evidenceCount: notes.filter((n) => n.exceptionId === e.id && n.kind === "evidence").length, noteCount: notes.filter((n) => n.exceptionId === e.id && n.kind === "note").length,
         pendingResolutionVersion: pending.find((p) => p.subjectId === e.id)?.version ?? null,
