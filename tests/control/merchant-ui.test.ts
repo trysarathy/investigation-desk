@@ -175,6 +175,9 @@ describe("read models", () => {
     const me = await monthEndView(fin, "ENT-SG-02", "2026-11", null);
     expect(me.receivableFromProvider).toEqual([{ batchId: "(no settlement batch)", orderIds: ["BK-24871"], creditedMinor: "120000", reason: "Held by the provider; in no settlement." }]);
     expect(me.exceptionAges.flatMap((a) => a.ids)).toEqual(["EX-BK-24871"]);
+    // the Close view's buckets: the month's payments by stored decision (BK-24871 is an exception in 2026-11)
+    expect(me.paymentsByDecision.exception).toBeGreaterThanOrEqual(1);
+    expect((await monthEndView(fin, "ENT-SG-02", "2001-01", null)).paymentsByDecision).toEqual({});
     expect(me.postingRuleStatus).toBe("pending_sign_off");
     expect(me.journals.length).toBeGreaterThan(0);
   });
