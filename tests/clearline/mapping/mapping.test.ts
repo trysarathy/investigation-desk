@@ -3,7 +3,7 @@
  * Every value is fictional except the two public token contracts.
  */
 import { describe, expect, it } from "vitest";
-import { CATALOGUE, FIELD_KINDS, FILE_TYPES, applyMapping, headerTokens, normalisedHeaderList, suggestMapping, validateMapping, type Mapping } from "@/lib/clearline/mapping";
+import { CATALOGUE, FIELD_KINDS, FILE_TYPES, STATUS_TARGETS, applyMapping, columnWords, headerTokens, normalisedHeaderList, proposeWordMap, suggestMapping, validateMapping, type Mapping } from "@/lib/clearline/mapping";
 import { USDC_ETHEREUM, USDT_TRON } from "@/lib/clearline/merchant/config";
 import { readDelimited } from "@/lib/clearline/ingest";
 
@@ -189,5 +189,35 @@ describe("applyMapping", () => {
   it("an invalid mapping applies nothing and says why", () => {
     const r = applyMapping(table(["a"], [["1"]]), { fileType: "orders_invoices", columns: { order_id: { header: "a" } } });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("B-01: status words are read from the whole file, not the 20 preview rows", () => {
+  // The customer test: 20 ordinary rows, then words a provider uses for edge cases, first appearing after row 20
+  const LATER = ["Overpaid", "Underpaid", "Partially paid", "Short paid"];
+  const rows = [
+    ...Array.from({ length: 20 }, (_, i) => peRow({ Order: `ORD-${i + 1}`, Payment: `P-${i + 1}`, Hash: "0x" + hash(i + 1).toUpperCase() })),
+    ...LATER.map((w, i) => peRow({ Order: `ORD-${21 + i}`, Payment: `P-${21 + i}`, Hash: "0x" + hash(21 + i).toUpperCase(), Status: w })),
+  ];
+  const file = table(PE_HEADERS, rows);
+  const targets = STATUS_TARGETS.provider_export!.status;
+  const withWords = (words: string[]): Mapping => ({ ...PE, columns: { ...PE.columns, status: { header: "Status", statusValueMap: proposeWordMap(targets, words, {}) } } });
+  const unmapped = (m: Mapping) => { const r = applyMapping(file, m); if (!r.ok) throw new Error("mapping"); return r.rows.filter((x) => x.errors.some((e) => e.code === "unmapped_status")).map((x) => x.rowNumber); };
+
+  it("every distinct status word in the file is offered, in the order it first appears", () => {
+    expect(columnWords(file.headers, file.rows).Status).toEqual(["Completed", ...LATER]);
+  });
+  it("mapping the whole file's words leaves no row unmapped (from the preview's words alone, the later rows were rejected)", () => {
+    const words = columnWords(file.headers, file.rows).Status;
+    expect(withWords(words).columns.status.statusValueMap).toEqual({ Completed: "paid", Overpaid: "overpaid", Underpaid: "underpaid", "Partially paid": "partially_paid" });
+    expect(unmapped(withWords(words))).toEqual([25]); // "Short paid" has no Clearline spelling: the person still chooses it
+    expect(unmapped({ ...withWords(words), columns: { ...withWords(words).columns, status: { header: "Status", statusValueMap: proposeWordMap(targets, words, { "Short paid": "underpaid" }) } } })).toEqual([]);
+    // what happened before: only the 20 preview rows' words were proposed
+    const preview = columnWords(file.headers, file.rows.slice(0, 20)).Status;
+    expect(unmapped(withWords(preview))).toEqual([22, 23, 24, 25]);
+  });
+  it("only word lists are read: a column with more than 100 values or a value over 80 characters is left out", () => {
+    const many = table(["Id", "Status", "Note"], Array.from({ length: 150 }, (_, i) => [`ID-${i}`, i % 2 ? "Completed" : "Overpaid", i === 7 ? "x".repeat(81) : "ok"]));
+    expect(columnWords(many.headers, many.rows)).toEqual({ Status: ["Overpaid", "Completed"] });
   });
 });
