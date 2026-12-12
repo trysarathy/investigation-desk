@@ -50,22 +50,23 @@ export function Toaster() {
     const t = setTimeout(() => setItems((cur) => cur.slice(1)), SHOW_MS);
     return () => clearTimeout(t);
   }, [items, paused]);
-  const live = <p className={u.srOnly} role="status" aria-live="polite" data-testid="toast-live">{spoken}</p>;
-  if (!items.length) return live;
+  // Always inside a labelled region landmark, so the toast text is never content outside a landmark (axe "region").
   return (
-    <>
-    {live}
-    <div className={u.toaster} data-testid="toaster" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      {items.map((t) => (
-        <div key={t.id} className={u.toast} data-testid="toast">
-          <svg className={u.toastIcon} viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          <p className={u.toastText}>{t.message}</p>
-          <button type="button" className={u.toastClose} onClick={() => setItems((cur) => cur.filter((x) => x.id !== t.id))}>
-            <span aria-hidden="true">×</span><span className={u.srOnly}>Dismiss</span>
-          </button>
+    <section aria-label="Confirmations">
+      <p className={u.srOnly} role="status" aria-live="polite" data-testid="toast-live">{spoken}</p>
+      {items.length ? (
+        <div className={u.toaster} data-testid="toaster" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+          {items.map((t) => (
+            <div key={t.id} className={u.toast} data-testid="toast">
+              <svg className={u.toastIcon} viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <p className={u.toastText}>{t.message}</p>
+              <button type="button" className={u.toastClose} onClick={() => setItems((cur) => cur.filter((x) => x.id !== t.id))}>
+                <span aria-hidden="true">×</span><span className={u.srOnly}>Dismiss</span>
+              </button>
+            </div>
+          ))}
         </div>
-      ))}
-    </div>
-    </>
+      ) : null}
+    </section>
   );
 }
