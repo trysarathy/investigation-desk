@@ -134,6 +134,17 @@ describe("local stand-ins", () => {
     expect(items.map((i) => i.refusal ?? i.fileName)).toEqual(["invoices.csv", "EMAIL_NOT_AUTHENTICATED", "EMAIL_SENDER_NOT_ALLOWED", "EMAIL_NO_ATTACHMENT"]);
   });
 
+  it("a message written in the current millisecond is not skipped when there is no minimum age (fix/ci-pickup-same-ms)", async () => {
+    // Date.now() is a whole millisecond and mtimeMs has a fraction: before the fix this file looked 0.7 ms "in the
+    // future" and was skipped, which made the Maildir test above flaky on fast CI runners
+    for (const sub of ["new", "cur"]) mkdirSync(path.join(root, "mail-ms", sub), { recursive: true });
+    const file = path.join(root, "mail-ms/new", "1.fict");
+    writeFileSync(file, mail());
+    utimesSync(file, 1_800_000_000.0007, 1_800_000_000.0007);
+    const items = await new MaildirSource(root, "mail-ms", ["@vendor.example"], { now: () => 1_800_000_000_000 }).list();
+    expect(items.map((i) => i.refusal ?? i.fileName)).toEqual(["invoices.csv"]);
+  });
+
   it("the factory needs CLEARLINE_PICKUP_ROOT and any credential a source names; it never echoes a credential", () => {
     expect(() => pickupSourceFor({ kind: "sftp", location: "sftp/in", credentialRef: null, allowedSenders: [] }, {})).toThrow(/CLEARLINE_PICKUP_ROOT/);
     expect(() => pickupSourceFor({ kind: "sftp", location: "sftp/in", credentialRef: "CLEARLINE_PICKUP_VENDOR", allowedSenders: [] }, { CLEARLINE_PICKUP_ROOT: root })).toThrow(/CLEARLINE_PICKUP_VENDOR is not set/);
