@@ -5,7 +5,7 @@
  */
 import { abs, bpsOf, fmtFiat, fmtPct, fmtToken, instantMs, maxBig, minBig, parseRate, sum, toFiatMinor } from "./amounts";
 import { normAddress } from "./config";
-import { indexesOf } from "./indexes";
+import { indexesOf, type InputIndexes } from "./indexes";
 import { EVM_NETWORKS, isEvm, looksAlike, shortAddress } from "./poisoning";
 import { resolveClaimedTransfers } from "./claims";
 import { active, type RuleId } from "./rules";
@@ -38,6 +38,12 @@ export function buildDepositIndex(input: ReconcileInput): Map<string, DepositRef
   for (const l of [...input.paymentLinks].sort(byKey((x: PaymentLink) => x.linkId)))
     index.set(`${l.token.network}|${normAddress(l.token.network, l.depositAddress)}`, { orderId: l.orderId, quoteId: l.quoteId, linkId: l.linkId, token: l.token });
   return index;
+}
+
+/** The provider record that claims a transfer: the one naming it, else the one naming its link or quote without a transfer. */
+function recordFor(s: TState, ix: InputIndexes): ProviderPaymentRecord | undefined {
+  return ix.recordByTransfer.get(tkey(s.t)) ?? firstOf(ix.recordPos,
+    s.ref?.linkId ? ix.untransferredByLink.get(s.ref.linkId) : undefined, s.ref?.quoteId !== undefined ? ix.untransferredByQuoteNoLink.get(s.ref.quoteId) : ix.untransferredNoRef);
 }
 
 /** Steps 1 and 2 for one transfer: identity, finality, then the deposit-address reference. Never the sender or amount. */
@@ -85,6 +91,7 @@ function attentionFor(ruleId: RuleId, detail: string): Attention {
   if (ruleId === "M1.identity.address_poisoning" || ruleId === "M2.reference.address_poisoning") return att("Treasury", detail, "Do not credit this. Tell the customer the address they paid only looks like yours, and make sure nobody copies addresses from transaction history.");
   if (ruleId === "M2.reference.wrong_network") return att("Payment Operations", detail, "Ask the provider which network the payment was made on. Credit nothing until the chain shows it at this order's deposit address.");
   if (ruleId.startsWith("M1.identity")) return att("Treasury", detail, "Do not credit this transfer. Confirm the token with the provider and the customer before anything else.");
+  if (ruleId === "M2.reference.unidentified_receipt") return att("Treasury", detail, "Ask the provider whether this transfer is one of their payments and, if so, for its missing record; if not, find the sender with the customer and agree a refund or credit. Credit nothing and never assign it to an order by amount or sender until then.");
   if (ruleId === "M2.reference.unattributed") return att("Payment Operations", `Unattributed transfer. ${detail}`, "Find the order with the customer or the provider. Never assign it by amount or by sender.");
   if (ruleId === "M3.batch.held_by_provider") return att("Treasury", detail, "Ask the provider why the payment is held and when it will be settled.");
   return att("Payment Operations", detail, "Check the order, the quote and the provider record, then decide by hand.");
@@ -103,9 +110,7 @@ function evaluateOrder(inv: Invoice, states: TState[], input: ReconcileInput, am
   const final = states.filter((s) => !s.fail && !s.pending);
   const ix = indexesOf(input);
   const quotes = [...(ix.quotesByOrder.get(inv.orderId) ?? [])].sort(byKey((q) => q.quoteId));
-  const recFor = (s: TState): ProviderPaymentRecord | undefined =>
-    ix.recordByTransfer.get(tkey(s.t)) ?? firstOf(ix.recordPos,
-      s.ref?.linkId ? ix.untransferredByLink.get(s.ref.linkId) : undefined, s.ref?.quoteId !== undefined ? ix.untransferredByQuoteNoLink.get(s.ref.quoteId) : ix.untransferredNoRef);
+  const recFor = (s: TState): ProviderPaymentRecord | undefined => recordFor(s, ix);
   const pairs = final.map((s) => ({ s, rec: recFor(s) })).sort((a, b) => instantMs(a.s.t.timestamp) - instantMs(b.s.t.timestamp));
   const links = [...(ix.linksByOrder.get(inv.orderId) ?? [])].sort(byKey((l) => l.linkId));
   /** The validity window of the reference used: the payment link's when it has one, else the quote's. */
@@ -546,5 +551,30 @@ export function matchPayments(raw: ReconcileInput): MatchOutput {
     if (record.explanation.decision === "exception")
       exceptions.push({ id: `EX-${inv.orderId}`, step: record.explanation.decidingStep, ruleId: record.explanation.ruleId, orderId: inv.orderId, ...record.attention! });
   }
+  unidentifiedReceipts(states, input, ix, transferFindings, exceptions);
   return { records, transferFindings, exceptions: exceptions.sort(byKey((e) => e.id)), writeOffs };
+}
+
+/**
+ * B-05: a final inbound transfer of a configured token that reached a deposit address issued for an order, but that no
+ * provider record claims (by its transaction, or by its quote or link), was otherwise silent when its order is not
+ * evaluated (and only an order-level fact when it is). Auditors ask about these first: possible misdirected funds or a
+ * missing provider record. One Treasury exception per transfer, keyed by the transfer so a re-run writes the same row.
+ * It never matches, credits or closes anything. Transfers with their own handling are left to it: not final (pending),
+ * any step-1 failure (unknown or look-alike token, disabled or wrong network, address poisoning), outbound, or one whose
+ * chain read this run is unavailable or conflicting.
+ */
+function unidentifiedReceipts(states: readonly TState[], input: ReconcileInput, ix: InputIndexes, findings: TransferFinding[], exceptions: ExceptionItem[]): void {
+  if (!active("M2.reference.unidentified_receipt")) return;
+  const unread = input.chainUnavailable ?? [];
+  for (const s of states) {
+    if (!s.ref || s.fail || s.pending || !s.inbound || !s.token || recordFor(s, ix)) continue;
+    const { t } = s;
+    if (unread.some((u) => u.network === t.network && ((u.txHash !== undefined && u.txHash.toLowerCase() === t.txHash.toLowerCase())
+      || (u.address !== undefined && normAddress(t.network, u.address) === normAddress(t.network, t.to))))) continue;
+    const issued = s.ref.linkId ? `payment link ${s.ref.linkId} (order ${s.ref.orderId})` : `quote ${s.ref.quoteId} (order ${s.ref.orderId})`;
+    const detail = `Unidentified receipt: ${fmtToken(t.amountBaseUnits, t.decimals, s.token.symbol)} on ${t.network} reached deposit address ${t.to}, issued for ${issued}, in transaction ${t.txHash} (log ${t.logIndex}), but no provider record claims it. Possible misdirected funds or a missing provider record.`;
+    findings.push({ transfer: refOf(t), step: 2, ruleId: "M2.reference.unidentified_receipt", kind: "exception", detail, orderId: s.ref.orderId });
+    exceptions.push({ id: `EX-UR-${t.network}-${t.txHash}-${t.logIndex}`, step: 2, ruleId: "M2.reference.unidentified_receipt", transfer: refOf(t), ...attentionFor("M2.reference.unidentified_receipt", detail) });
+  }
 }
