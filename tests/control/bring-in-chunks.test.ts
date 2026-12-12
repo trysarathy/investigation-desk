@@ -145,7 +145,7 @@ describe("B-14: a large bring-in", () => {
     const id = await confirmed("settlement-300.csv", csv, sc.SG_SETTLEMENT_MAPPING);
     expect((await normaliseUpload(fin, id, key())).body.counts).toEqual({ created: lines, existing: 0, conflict: 0, skipped: 0 });
     expect(await num(sql`select count(*) as n from settlement_batch_lines where org_id = ${orgId} and batch_id = 'B-BULK-1'`)).toBe(lines);
-    expect(await rows(sql`select target_table, count(*)::int as n from upload_row_targets where upload_id = ${id} group by 1 order by 1 collate "C"`))
+    expect(await rows(sql`select target_table, count(*)::int as n from upload_row_targets where upload_id = ${id} group by 1 order by target_table collate "C"`))
       .toEqual([{ target_table: "settlement_batch_lines", n: lines }, { target_table: "settlement_batches", n: lines }]);
     // each row names its own line (the one carrying its payment ID)
     expect(await num(sql`select count(*) as n from upload_row_targets r join settlement_batch_lines l on l.org_id = r.org_id and r.target_key = l.batch_id || '|' || l.line_no
