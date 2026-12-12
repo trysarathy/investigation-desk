@@ -57,3 +57,30 @@ export function merchantActionsFor(ctx: Pick<TenantContext, "role">, nav: readon
     ...(has("/control/merchant/month-end") ? [{ href: "/control/merchant/month-end", label: "Check the month-end close" }] : []),
   ];
 }
+
+/** A top-level menu entry: one section and the pages under it, in menu order. */
+export interface NavGroup { label: string; items: NavItem[] }
+
+/**
+ * UX 1 (navigation): the merchant menu's ~17 pages, grouped into six sections a finance controller reads at a glance.
+ * Every page keeps its address and its label (the command palette still lists each one); only the menu nests them.
+ * Sections with no page for this role are left out, so an Auditor (one page) or a provider (three) is not grouped
+ * into empty menus. A page not listed here goes to Settings, so no page can drop out of the menu.
+ */
+const SECTIONS: { label: string; hrefs: string[] }[] = [
+  { label: "Inbox", hrefs: ["/control/merchant/exceptions", "/control/merchant", "/control/merchant/approvals", "/control/merchant/notifications", "/control/merchant/getting-started"] },
+  { label: "Payments", hrefs: ["/control/merchant/payments", "/control/merchant/batches", "/control/merchant/runs", "/control/merchant/trade"] },
+  { label: "Close", hrefs: ["/control/merchant/month-end", "/control/merchant/ledger", "/control/merchant/accounting", "/control/merchant/posting-rules"] },
+  { label: "Uploads", hrefs: ["/control/merchant/uploads"] },
+  { label: "Reports", hrefs: ["/control/merchant/overview", "/control/merchant/evidence", "/control/merchant/pilot", "/control/merchant/audit"] },
+  { label: "Settings", hrefs: ["/control/merchant/settings", "/control/merchant/setup", "/control/merchant/admin", "/control/merchant/access-review"] },
+];
+
+export function merchantNavGroups(items: readonly NavItem[], kind: "merchant" | "provider"): NavGroup[] {
+  // a provider console (three pages) or a single-page role keeps a flat menu: one entry per page
+  if (kind === "provider" || items.length <= SECTIONS.length) return items.map((i) => ({ label: i.label, items: [i] }));
+  const groups = SECTIONS.map((s) => ({ label: s.label, items: s.hrefs.flatMap((h) => items.filter((i) => i.href === h)) }));
+  const known = new Set(SECTIONS.flatMap((s) => s.hrefs));
+  groups[groups.length - 1].items.push(...items.filter((i) => !known.has(i.href)));
+  return groups.filter((g) => g.items.length > 0);
+}
