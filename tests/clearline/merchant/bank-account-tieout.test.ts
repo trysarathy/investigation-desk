@@ -20,7 +20,7 @@ const bridge = (i: ReconcileInput) => reconcile(i).bridges[0];
 
 describe("B-04: a settlement batch ties to the bank line of its configured account, whatever text the statement printed", () => {
   it("a statement uploaded under the configured account ending 0111 ties a batch naming FHB-SG-0000111", () => {
-    const b = bridge(input({ configuredAccount: { id: "00000000-0000-4000-8000-000000000111", last4: "0111" } }));
+    const b = bridge(input({ configuredAccount: { last4: "0111" } }));
     expect([b.checks.netEqualsBankLine, b.tied, b.bankLineId]).toEqual([true, true, "BL-SG-1125-01"]);
     expect(b.bankAccountNote).toBe('Settlement report account "FHB-SG-0000111" ends in 0111, the configured bank account this statement was uploaded under; the statement printed it as "…0111".');
   });
@@ -29,16 +29,16 @@ describe("B-04: a settlement batch ties to the bank line of its configured accou
     expect([b.checks.netEqualsBankLine, b.tied, b.bankLineId]).toEqual([false, false, null]);
   });
   it("a statement uploaded under another configured account (ending 0112) never ties the batch", () => {
-    const b = bridge(input({ configuredAccount: { id: "00000000-0000-4000-8000-000000000112", last4: "0112" } }));
+    const b = bridge(input({ configuredAccount: { last4: "0112" } }));
     expect([b.checks.netEqualsBankLine, b.tied]).toEqual([false, false]);
   });
   it("the account still only makes the line a candidate: a wrong amount on the right account does not tie", () => {
-    const b = bridge(input({ configuredAccount: { id: "00000000-0000-4000-8000-000000000111", last4: "0111" }, amountMinor: 596_123n }));
+    const b = bridge(input({ configuredAccount: { last4: "0111" }, amountMinor: 596_123n }));
     expect([b.checks.netEqualsBankLine, b.tied]).toEqual([false, false]);
   });
   it("matching rules: same text; last four of the configured account, ignoring case and punctuation; nothing shorter", () => {
     const line = (account: string, last4?: string): BankLine => ({ bankLineId: "L", account, currency: "SGD", valueDate: "2026-11-25", amountMinor: 1n, description: "", source: "csv_import", provenance: "",
-      ...(last4 === undefined ? {} : { configuredAccount: { id: "A", last4 } }) });
+      ...(last4 === undefined ? {} : { configuredAccount: { last4 } }) });
     expect(bankAccountMatch(line("FHB-SG-0000111"), "FHB-SG-0000111")?.by).toBe("same_text");
     expect(bankAccountMatch(line("…0111", "0111"), "fhb sg 0000 111")?.by).toBe("configured_account");
     expect(bankAccountMatch(line("…ab12", "AB12"), "DE89 3704 0044 0532 01AB 12")?.by).toBe("configured_account");

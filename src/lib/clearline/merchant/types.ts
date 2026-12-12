@@ -222,8 +222,10 @@ export interface BankLine {
    * B-04: the configured bank account this line's statement was uploaded under (the upload's bank_account_id), with the
    * last four characters of its number as configured. A settlement batch's target account is matched against this,
    * not against the free text above. Absent for a line with no configured account (e.g. a seeded feed line).
+   * Only the last four characters are carried, never the account's database id: the engine input must be the same for
+   * the same content in any organisation (its hash is compared across organisations and with field encryption on).
    */
-  configuredAccount?: { id: string; last4: string };
+  configuredAccount?: { last4: string };
   currency: FiatCurrency;
   valueDate: string;
   amountMinor: bigint;

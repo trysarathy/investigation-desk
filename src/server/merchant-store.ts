@@ -157,7 +157,7 @@ export async function loadReconcileInput(tx: Tx, orgId: string, entityId: string
   const accts = new Map((await tx.select({ id: t.bankAccounts.id, last4: t.bankAccounts.accountLast4 }).from(t.bankAccounts)
     .where(and(eq(t.bankAccounts.orgId, orgId), eq(t.bankAccounts.entityId, entityId)))).map((a) => [a.id, a.last4]));
   const bankLines: BankLine[] = bk.map((b) => ({ bankLineId: b.lineId, account: b.account,
-    ...(b.bankAccountId && accts.has(b.bankAccountId) ? { configuredAccount: { id: b.bankAccountId, last4: accts.get(b.bankAccountId)! } } : {}),
+    ...(b.bankAccountId && accts.has(b.bankAccountId) ? { configuredAccount: { last4: accts.get(b.bankAccountId)! } } : {}),
     currency: b.currency as FiatCurrency, valueDate: b.valueDate, amountMinor: b.amountMinor, description: b.description, source: imported(b.source) ? "csv_import" : "bank_feed", provenance: b.provenance ?? b.source,
     ...(b.endToEndId ? { endToEndId: b.endToEndId } : {}), ...(b.remittanceRef ? { remittanceRef: b.remittanceRef } : {}),
     ...(imported(b.source) && confirmed.has(b.lineId) ? { secondPersonConfirmed: true as const } : {}) }));
