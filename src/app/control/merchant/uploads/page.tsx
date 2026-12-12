@@ -5,7 +5,7 @@ import { merchantMember } from "@/server/merchant-page";
 import { uploadsOverview } from "@/server/upload-ui";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
-import { UploadForm } from "@/components/merchant/upload-forms";
+import { UploadChecklist } from "@/components/merchant/upload-checklist";
 import { FlashMessage } from "@/components/control/forms";
 import { Chip, Empty } from "@/components/merchant/ui";
 import { FILE_TYPE_LABELS, statusLabel } from "@/lib/clearline/upload-words";
@@ -26,22 +26,28 @@ export default async function UploadsPage() {
   return (
     <>
       <h1 className={s.title}>Uploads</h1>
-      <p className={s.lede}>Bring in your own files: provider exports, settlement reports, orders or invoices, and bank statements. You map the columns once, check the validation report, and confirm before anything reaches reconciliation.</p>
+      <p className={s.lede}>Bring in a month&rsquo;s files in five steps, in order: orders, provider export, settlement report, settlement lines, then the bank statement. For each file you map the columns once, check the validation report, and confirm before anything reaches reconciliation.</p>
       <FlashMessage flashKey="upload:deleted" />
       <p className={s.lede} data-testid="pilot-upload-notice"><strong>Pilot: anonymised or sample files only until your data agreement is signed.</strong> Need files to try it? <Link href="/control/merchant/getting-started#samples">Download sample files</Link>.</p>
 
-      <section className={s.section} aria-labelledby="new-upload">
-        <h2 className={s.h2} id="new-upload">Upload a file</h2>
-        {!usesUploadPipeline(v.dataMode) ? (
-          <Empty>This organisation holds sample data ({v.label}). Files are uploaded to your live organisation, where they are shown as &ldquo;Your data&rdquo;.</Empty>
-        ) : !mayUpload ? (
-          <p className={s.small} data-testid="read-only-note">Finance or Payment Operations upload files. Your role ({ROLE_LABELS[ctx.role]}) can read the list below.</p>
-        ) : v.entities.length === 0 ? (
-          <Empty>No entities are set up yet, so there is nothing to upload a file for.</Empty>
-        ) : (
-          <div className={s.panel}><UploadForm entities={v.entities} bankAccounts={v.bankAccounts} /></div>
-        )}
-      </section>
+      {usesUploadPipeline(v.dataMode) && v.entities.length > 0 ? (
+        <>
+          {!mayUpload ? <p className={s.small} data-testid="read-only-note">Finance or Payment Operations upload files. Your role ({ROLE_LABELS[ctx.role]}) can read the list below.</p> : null}
+          <UploadChecklist entities={v.entities} bankAccounts={v.bankAccounts} mayUpload={mayUpload}
+            uploads={v.uploads.map((u) => ({ id: u.id, entityId: u.entityId, fileType: u.fileType, status: u.status, originalName: u.originalName, rows: u.counts.rows, createdAt: u.createdAt, broughtInAt: u.broughtInAt, declineReason: u.declineReason }))} />
+        </>
+      ) : (
+        <section className={s.section} aria-labelledby="new-upload">
+          <h2 className={s.h2} id="new-upload">Upload a file</h2>
+          {!usesUploadPipeline(v.dataMode) ? (
+            <Empty>This organisation holds sample data ({v.label}). Files are uploaded to your live organisation, where they are shown as &ldquo;Your data&rdquo;.</Empty>
+          ) : !mayUpload ? (
+            <p className={s.small} data-testid="read-only-note">Finance or Payment Operations upload files. Your role ({ROLE_LABELS[ctx.role]}) can read the list below.</p>
+          ) : (
+            <Empty>No entities are set up yet, so there is nothing to upload a file for.</Empty>
+          )}
+        </section>
+      )}
 
       <section className={s.section} aria-labelledby="list">
         <h2 className={s.h2} id="list">Your uploads</h2>
