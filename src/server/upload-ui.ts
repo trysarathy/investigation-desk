@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
 import { can } from "./authz";
@@ -31,9 +31,13 @@ export async function uploadsOverview(ctx: TenantContext) {
       .where(eq(t.merchantEntities.orgId, ctx.orgId)).orderBy(asc(t.merchantEntities.id));
     const accounts = await tx.select({ id: t.bankAccounts.id, entityId: t.bankAccounts.entityId, displayName: t.bankAccounts.displayName, accountLast4: t.bankAccounts.accountLast4, currency: t.bankAccounts.currency })
       .from(t.bankAccounts).where(and(eq(t.bankAccounts.orgId, ctx.orgId), eq(t.bankAccounts.status, "active"))).orderBy(asc(t.bankAccounts.entityId), asc(t.bankAccounts.displayName));
+    // the guided checklist: when a file was brought in, and the reason a person gave for declining one (read only)
+    const decided = new Map((await tx.select({ id: t.uploads.id, normalisedAt: t.uploads.normalisedAt, decisionReason: t.uploads.decisionReason }).from(t.uploads)
+      .where(and(eq(t.uploads.orgId, ctx.orgId), inArray(t.uploads.status, ["normalised", "rejected"])))).map((r) => [r.id, r]));
     return {
       ...(await dataModeOf(tx, ctx.orgId)), entities: ents.filter((e) => inEntityScope(ctx, e.id)), bankAccounts: accounts.filter((a) => inEntityScope(ctx, a.entityId)), retentionDays: s?.d ?? DEFAULT_RETENTION_DAYS,
-      uploads: uploads.slice().reverse().map((u) => ({ ...u, uploadedByName: who.get(u.uploadedBy) ?? "A former member", confirmedByName: u.confirmedBy ? who.get(u.confirmedBy) ?? "A former member" : null })),
+      uploads: uploads.slice().reverse().map((u) => ({ ...u, uploadedByName: who.get(u.uploadedBy) ?? "A former member", confirmedByName: u.confirmedBy ? who.get(u.confirmedBy) ?? "A former member" : null,
+        broughtInAt: u.status === "normalised" ? decided.get(u.id)?.normalisedAt?.toISOString() ?? null : null, declineReason: u.status === "rejected" ? decided.get(u.id)?.decisionReason ?? null : null })),
     };
   });
 }

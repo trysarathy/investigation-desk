@@ -6,6 +6,7 @@ import type { ColumnMapping, MappingSuggestion } from "@/lib/clearline/mapping";
 import { detectDateFormat } from "@/lib/clearline/ingest/dates";
 import { detectDecimalSeparator } from "@/lib/clearline/ingest/decimal";
 import { ACCEPT, FILE_TYPE_HINTS, FILE_TYPE_LABELS, LIMITS_TEXT, bankAccountLabel } from "@/lib/clearline/upload-words";
+import { UPLOAD_STEPS } from "@/lib/clearline/upload-steps";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
 import g from "./screens-g2.module.css";
@@ -88,12 +89,21 @@ function UploadProgress({ sent, size }: { sent: number; size: number }) {
   );
 }
 
+/** The file types in the order the uploads checklist asks for them; ledger invoices (optional) last. */
+const TYPE_ORDER: readonly FileType[] = [...UPLOAD_STEPS.map((x) => x.fileType), ...FILE_TYPES.filter((t) => !UPLOAD_STEPS.some((x) => x.fileType === t))];
+
 export interface BankAccountChoice { id: string; entityId: string; displayName: string; accountLast4: string; currency: string }
 
-export function UploadForm({ entities, bankAccounts = [] }: { entities: { id: string; name: string; currency: string }[]; bankAccounts?: BankAccountChoice[] }) {
+/** The guided checklist owns the entity choice (its select joins this form through the `form` attribute) and the file type. */
+export interface UploadFormControl { formId: string; entityId: string; fileType: FileType; onFileType: (t: FileType) => void }
+
+export function UploadForm({ entities, bankAccounts = [], control }: { entities: { id: string; name: string; currency: string }[]; bankAccounts?: BankAccountChoice[]; control?: UploadFormControl }) {
   const id = useId();
-  const [entityId, setEntityId] = useState(entities.length === 1 ? entities[0].id : "");
-  const [fileType, setFileType] = useState<string>(FILE_TYPES[0]);
+  const [ownEntityId, setEntityId] = useState(entities.length === 1 ? entities[0].id : "");
+  const [ownFileType, setOwnFileType] = useState<FileType>(FILE_TYPES[0]);
+  const entityId = control ? control.entityId : ownEntityId;
+  const fileType = control ? control.fileType : ownFileType;
+  const setFileType = control ? control.onFileType : setOwnFileType;
   /** v1: a bank statement belongs to one of the entity's active bank accounts (chosen by the person; preselected only when there is one). */
   const accounts = bankAccounts.filter((a) => a.entityId === entityId);
   const input = useRef<HTMLInputElement>(null);
@@ -118,7 +128,7 @@ export function UploadForm({ entities, bankAccounts = [] }: { entities: { id: st
     pick(f);
   };
   return (
-    <form className={s.form} autoComplete="off" aria-describedby={`${id}-limits`} onSubmit={async (ev) => {
+    <form id={control?.formId} className={s.form} autoComplete="off" aria-describedby={`${id}-limits`} onSubmit={async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.currentTarget);
       if (!file) { setError("Choose a file to upload."); return; }
@@ -134,19 +144,19 @@ export function UploadForm({ entities, bankAccounts = [] }: { entities: { id: st
       reloadWith(`upload:${up.id}`, `Stored “${up.originalName}”. Check the preview, then map its columns.`, `/control/merchant/uploads/${encodeURIComponent(up.id)}`);
     }}>
       <p className={s.hint} id={`${id}-limits`}>{LIMITS_TEXT}</p>
-      <div className={m.formGrid}>
-        <div className={s.field}>
+      <div className={control ? g.formOne : m.formGrid}>
+        {control ? null : <div className={s.field}>
           <label className={s.label} htmlFor={`${id}-entity`}>Entity</label>
           <select className={s.select} id={`${id}-entity`} name="entityId" required value={entityId} onChange={(ev) => setEntityId(ev.currentTarget.value)}>
             {entities.length === 1 ? null : <option value="" disabled>Choose an entity</option>}
             {entities.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.id}, {e.currency})</option>)}
           </select>
-        </div>
+        </div>}
         <fieldset className={s.fieldset}>
           <legend>File type</legend>
-          {FILE_TYPES.map((t, i) => (
+          {TYPE_ORDER.map((t) => (
             <div className={s.check} key={t}>
-              <input type="radio" id={`${id}-${t}`} name="fileType" value={t} required defaultChecked={i === 0} aria-describedby={`${id}-${t}-hint`} onChange={(ev) => { if (ev.currentTarget.checked) setFileType(t); }} />
+              <input type="radio" id={`${id}-${t}`} name="fileType" value={t} required checked={fileType === t} aria-describedby={`${id}-${t}-hint`} onChange={(ev) => { if (ev.currentTarget.checked) setFileType(t); }} />
               <label htmlFor={`${id}-${t}`}>{FILE_TYPE_LABELS[t]} <span className={s.hint} id={`${id}-${t}-hint`}>{FILE_TYPE_HINTS[t]}</span></label>
             </div>
           ))}
