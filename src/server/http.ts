@@ -36,3 +36,29 @@ export function errorResponse(e: unknown): Response {
   log.error("api_unexpected_error", e);
   return json(500, { error: { code: "INTERNAL", message: "Something went wrong. Nothing was changed." } });
 }
+
+/** B-14: the media type of a streamed answer: one JSON object per line. */
+export const NDJSON = "application/x-ndjson";
+export const wantsNdjson = (req: Request) => (req.headers.get("accept") ?? "").split(",").some((x) => x.trim().split(";")[0] === NDJSON);
+
+/**
+ * B-14: run `work` while streaming its progress, one JSON line per step ({"progress": …}), then exactly one final line:
+ * {"done": {"status": <the HTTP status the plain request would have had>, "body": <its JSON body>}}. A refusal is mapped
+ * exactly as errorResponse maps it (so a workspace limit reads the same plain message). Started after the request's
+ * own checks (Origin, session, organisation, Idempotency-Key), which still answer with a normal status. A stream that
+ * ends without a "done" line was cut off: the client says so instead of waiting.
+ */
+export function progressStream<P>(work: (progress: (p: P) => void) => Promise<Response>): Response {
+  const enc = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let open = true;
+      const line = (x: unknown) => { if (open) { try { controller.enqueue(enc.encode(`${JSON.stringify(x)}\n`)); } catch { open = false; } } };
+      let res: Response;
+      try { res = await work((p) => line({ progress: p })); } catch (e) { res = errorResponse(e); }
+      line({ done: { status: res.status, body: await res.json().catch(() => null) } });
+      if (open) controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { "Content-Type": `${NDJSON}; charset=utf-8`, "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
+}

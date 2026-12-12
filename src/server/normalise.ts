@@ -31,7 +31,12 @@ import { cipherFor } from "./crypto/org-keys";
 
 type Outcome = "created" | "existing" | "conflict" | "skipped";
 interface Target { table: string; key: string }
-interface RowResult { outcome: Outcome; targets: Target[] }
+/**
+ * `perRow`: what each row of a group became, when rows share one result (a settlement batch: every row names the batch,
+ * and a line row also its own line). Without it every row of the group is recorded against every target, which for a
+ * batch of n lines is n × n upload_row_targets rows (B-14: a 13,000-row settlement file never finished).
+ */
+interface RowResult { outcome: Outcome; targets: Target[]; perRow?: Map<number, Target[]> }
 class Conflict extends Error {}
 const str = (v: MappedValue | undefined) => (typeof v === "string" ? v : undefined);
 const big = (v: MappedValue | undefined) => (typeof v === "bigint" ? v : undefined);
@@ -296,15 +301,19 @@ async function batchRows(c: Ctx, batchId: string, rows: AnalysedRow[], lines: bo
   }, async () => (await c.tx.select().from(t.settlementBatches).where(and(eq(t.settlementBatches.orgId, c.orgId), eq(t.settlementBatches.batchId, batchId))))[0],
   (r) => [r.currency, r.targetBankAccount, r.grossMinor, r.feesMinor, r.refundsMinor, r.netMinor, ms(r.dayStart as Date)], targets);
   if (!lines) return { outcome, targets };
+  const batchTarget = targets[targets.length - 1];
+  const perRow = new Map<number, Target[]>(rows.map((r) => [r.rowNumber, [batchTarget]]));
   const sorted = [...rows].filter((r) => !feeLine(r)).sort((a, b) => { const ka = `${refund(a) ? "refund" : "payment"}${str(a.values.payment_id) ?? str(a.values.refund_id)}`, kb = `${refund(b) ? "refund" : "payment"}${str(b.values.payment_id) ?? str(b.values.refund_id)}`; return ka < kb ? -1 : 1; });
   for (const [i, r] of sorted.entries()) {
     const kind = refund(r) ? "refund" : "payment";
     const values = { orgId: c.orgId, batchId, lineNo: i + 1, kind, ref: (kind === "payment" ? str(r.values.payment_id) : str(r.values.refund_id)) ?? "", amountMinor: big(r.values.line_amount)!, orderId: str(r.values.order_id) ?? null, ...c.prov(r.rowNumber) };
+    const before = targets.length;
     await put(c, t.settlementBatchLines, "settlement_batch_lines", `${batchId}|${i + 1}`, values,
       async () => (await c.tx.select().from(t.settlementBatchLines).where(and(eq(t.settlementBatchLines.orgId, c.orgId), eq(t.settlementBatchLines.batchId, batchId), eq(t.settlementBatchLines.lineNo, i + 1))))[0],
       (x) => [x.kind, x.ref, x.amountMinor, x.orderId], targets);
+    perRow.get(r.rowNumber)!.push(...targets.slice(before));
   }
-  return { outcome, targets };
+  return { outcome, targets, perRow };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -341,14 +350,31 @@ async function loadExisting(tx: Tx, orgId: string, name: string, keys: string[],
   return out;
 }
 
+/** B-14: rows per INSERT statement when a file is brought in (the self-serve row limit is checked once per statement). */
+export const BRING_IN_CHUNK = 1000;
+
+/**
+ * B-14: where a bring-in is, for the person waiting (streamed to the upload page). "writing": `written` of `total`
+ * planned rows are inserted, `chunk` of `chunks` INSERT statements (each at most BRING_IN_CHUNK rows of one table).
+ * Everything happens in one transaction: until the final answer nothing is visible to anyone else, and a refusal (for
+ * example the workspace's row limit, checked as each chunk is inserted) leaves nothing written.
+ */
+export type BringInProgress =
+  | { stage: "reading" | "checking" | "row_by_row" | "recording" }
+  | { stage: "writing"; table: string; rows: number; written: number; total: number; chunk: number; chunks: number };
+
 /** Write the planned rows in bulk, parents first; anything not inserted exactly as planned undoes the bulk write. */
-async function writeBulk(tx: Tx, creates: Pending[], cipher: OrgCipher | null) {
-  for (const name of WRITE_ORDER) {
-    const rows = creates.filter((p) => p.name === name);
-    for (let i = 0; i < rows.length; i += 500) {
-      const chunk = rows.slice(i, i + 500);
-      const done = await tx.insert(LOADERS[name].table).values(chunk.map((p) => sealed({ cipher }, name, p.values))).onConflictDoNothing().returning();
-      if (done.length !== chunk.length) throw new BulkMiss(name);
+async function writeBulk(tx: Tx, creates: Pending[], cipher: OrgCipher | null, onProgress?: (p: BringInProgress) => void) {
+  const byTable = WRITE_ORDER.map((name) => [name, creates.filter((p) => p.name === name)] as const);
+  const chunks = byTable.reduce((n, [, rows]) => n + Math.ceil(rows.length / BRING_IN_CHUNK), 0);
+  let written = 0, chunk = 0;
+  for (const [name, rows] of byTable) {
+    for (let i = 0; i < rows.length; i += BRING_IN_CHUNK) {
+      const part = rows.slice(i, i + BRING_IN_CHUNK);
+      const done = await tx.insert(LOADERS[name].table).values(part.map((p) => sealed({ cipher }, name, p.values))).onConflictDoNothing().returning();
+      if (done.length !== part.length) throw new BulkMiss(name);
+      written += part.length;
+      onProgress?.({ stage: "writing", table: name, rows: part.length, written, total: creates.length, chunk: ++chunk, chunks });
     }
   }
 }
@@ -359,7 +385,9 @@ export interface NormaliseResult { uploadId: string; status: "normalised"; chang
  * Normalise a confirmed upload into the merchant tables. The file is re-read and re-validated: if its validation no
  * longer matches what the confirmer reviewed (e.g. the token configuration changed), nothing is written.
  */
-export async function normaliseUpload(ctx: TenantContext, uploadId: string, idempotencyKey: string, storage: UploadStorage = uploadStorage({ tenant: ctx }), opts: { rowByRow?: boolean } = {}) {
+export async function normaliseUpload(ctx: TenantContext, uploadId: string, idempotencyKey: string, storage: UploadStorage = uploadStorage({ tenant: ctx }),
+  opts: { rowByRow?: boolean; onProgress?: (p: BringInProgress) => void } = {}) {
+  const progress = opts.onProgress ?? (() => {});
   if (!can(ctx.role, "merchant_upload") && !can(ctx.role, "confirm_import")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   const key = IdempotencyKey.parse(idempotencyKey);
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => idempotent(tx, ctx, key, { op: "upload_normalise", uploadId }, async () => {
@@ -368,6 +396,7 @@ export async function normaliseUpload(ctx: TenantContext, uploadId: string, idem
     if (u.status !== "confirmed") throw new RequestRefused(409, "UPLOAD_NOT_CONFIRMED", `This upload is ${u.status}; only a confirmed upload is normalised.`);
     // v1/self-serve: a full self-serve workspace is refused before the file is read (drizzle/0102 counts every row written)
     await assertPaymentRowsRoom(tx);
+    progress({ stage: "reading" });
     const analysis = await analyseUpload(tx, u, await storage.get(ctx.orgId, u.storageKey!));
     const stored = await tx.select().from(t.uploadRows).where(and(eq(t.uploadRows.orgId, ctx.orgId), eq(t.uploadRows.uploadId, uploadId)));
     const byRow = new Map(stored.map((r) => [r.rowNumber, r]));
@@ -420,6 +449,7 @@ export async function normaliseUpload(ctx: TenantContext, uploadId: string, idem
       }
     };
     const creates: Pending[] = [];
+    progress({ stage: "checking" });
     if (opts.rowByRow) c.mode = "db"; // the row-by-row path only (the equivalence test compares both)
     await runRows(); // collect (or, row by row, everything)
     if (c.mode === "collect") {
@@ -428,9 +458,10 @@ export async function normaliseUpload(ctx: TenantContext, uploadId: string, idem
       for (const r of live) results.delete(r.rowNumber);
       await runRows();
       try {
-        await tx.transaction(async () => writeBulk(tx, creates, c.cipher));
+        await tx.transaction(async () => writeBulk(tx, creates, c.cipher, progress));
       } catch (e) {
         if (!(e instanceof BulkMiss)) throw e;
+        progress({ stage: "row_by_row" });
         c.mode = "db";
         for (const r of live) results.delete(r.rowNumber);
         await runRows();
@@ -454,13 +485,14 @@ export async function normaliseUpload(ctx: TenantContext, uploadId: string, idem
         results.set(d.rowNumber, { outcome: targets.length ? "existing" : "skipped", targets });
       }
     }
+    progress({ stage: "recording" });
     const counts: Record<Outcome, number> = { created: 0, existing: 0, conflict: 0, skipped: 0 };
     const tables: Record<string, number> = {};
     const targetRows: { orgId: string; uploadId: string; rowNumber: number; targetTable: string; targetKey: string }[] = [];
     const outcomes: [number, Outcome, string | null][] = [];
     for (const [rowNumber, res] of [...results.entries()].sort(([a], [b]) => a - b)) {
       counts[res.outcome]++;
-      const targets = [...new Map(res.targets.map((x) => [`${x.table}|${x.key}`, x])).values()];
+      const targets = [...new Map((res.perRow?.get(rowNumber) ?? res.targets).map((x) => [`${x.table}|${x.key}`, x])).values()];
       for (const x of targets) targetRows.push({ orgId: ctx.orgId, uploadId, rowNumber, targetTable: x.table, targetKey: x.key });
       for (const x of targets) if (res.outcome === "created") tables[x.table] = (tables[x.table] ?? 0) + 1;
       const primary = targets.find((x) => ["provider_payment_records", "bank_lines", "settlement_batches", "invoices", "ledger_invoices", "settlement_payment_lines"].includes(x.table)) ?? targets[0];
