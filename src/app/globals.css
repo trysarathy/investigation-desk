@@ -154,6 +154,26 @@
   --cl-ease: cubic-bezier(0.2, 0, 0, 1);
   --cl-row-h: 32px;
   --cl-radius: 6px;
+  /* UX 1: one spacing scale on an 8-pt grid (half step for icon gaps and badge padding only) */
+  --cl-space-half: 4px;
+  --cl-space-1: 8px;
+  --cl-space-2: 16px;
+  --cl-space-3: 24px;
+  --cl-space-4: 32px;
+  --cl-space-5: 40px;
+  --cl-space-6: 48px;
+  --cl-space-8: 64px;
+  /* UX 1: one type scale (px; line heights on the 4-px baseline) */
+  --cl-fs-xs: 12px;
+  --cl-fs-sm: 13px;
+  --cl-fs-base: 14px;
+  --cl-fs-md: 16px;
+  --cl-fs-lg: 20px;
+  --cl-fs-xl: 24px;
+  --cl-fs-2xl: 32px;
+  --cl-lh-tight: 1.25;
+  --cl-lh-body: 1.5;
+  --cl-radius-lg: 8px;
 }
 :root[data-theme="dark"] { color-scheme: dark; }
 

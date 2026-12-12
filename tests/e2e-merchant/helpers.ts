@@ -44,7 +44,14 @@ export async function signOut(page: Page) {
 
 export async function nav(page: Page, label: string) {
   const menu = page.getByRole("navigation", { name: /Merchant reconciliation|Provider console/ });
-  await menu.getByRole("link", { name: label, exact: true }).click();
+  // UX 1: the menu has six sections; a page is a top-level link, a link in the current section's row, or one click
+  // into its section's menu
+  const top = menu.getByRole("link", { name: label, exact: true });
+  const row = page.getByTestId("section-nav").getByRole("link", { name: label, exact: true });
+  if (await top.isVisible()) return top.click();
+  if (await row.isVisible()) return row.click();
+  await menu.locator("details").filter({ has: page.getByRole("link", { name: label, exact: true, includeHidden: true }) }).locator("summary").click();
+  await top.click();
 }
 
 /** A same-origin API call with the browser context's cookies (Origin and Idempotency-Key as the UI sends them). */

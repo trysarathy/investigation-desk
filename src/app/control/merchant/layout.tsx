@@ -5,7 +5,7 @@ import { merchantPage } from "@/server/merchant-page";
 import { unreadCount } from "@/server/notifications";
 import { SignOutButton } from "@/components/control/forms";
 import { MerchantNav } from "@/components/merchant/Nav";
-import { merchantActionsFor, merchantNavFor } from "@/server/merchant-nav";
+import { merchantActionsFor, merchantNavFor, merchantNavGroups } from "@/server/merchant-nav";
 import { CommandPalette, LiveRefresh, ShortcutSheet, ThemeToggle } from "@/components/ui";
 import { NavPendingFrame } from "@/components/ui/NavPending";
 import { DataChip, SampleNotice } from "@/components/merchant/ui";
@@ -62,7 +62,7 @@ export default async function MerchantLayout({ children }: { children: ReactNode
           <p className={m.graceInner}>Set up two-factor sign-in (a passkey or an authenticator app) within {graceHours === 1 ? "the next hour" : `${graceHours} hours`}. After that, Clearline asks for it before you can continue. <a href="/control/security">Set up now</a></p>
         </aside>
       ) : null}
-      <MerchantNav items={nav} label={shell.kind === "provider" ? "Provider console" : "Merchant reconciliation"} />
+      <MerchantNav groups={merchantNavGroups(nav, shell.kind)} label={shell.kind === "provider" ? "Provider console" : "Merchant reconciliation"} />
       <main className={m.mmain} id="main"><WorkspaceNotices notice={selfServe} contact={supportContact()} /><NavPendingFrame>{children}</NavPendingFrame></main>
       <ShortcutSheet />
       <footer className={m.mfooter}>

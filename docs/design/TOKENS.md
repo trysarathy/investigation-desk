@@ -292,3 +292,23 @@ the focus ring is `--cl-on-brand` (white); inside a provider's header it is the 
 - Old faint text (`--text-3` #8a8d94, about 3.3:1 on white) on the older pages now points at `--cl-muted`.
 - `--cl-ev-imported` moved from blue (#1d4c78) to cyan (#155e75) and `--cl-st-approved` from indigo (#4535a6) to
   violet (#5b21b6), so neither reads as the brand blue.
+
+## Spacing and type (UX 1)
+
+Non-colour tokens in the second `:root` block of `src/app/globals.css` (the same in both themes). New and changed CSS
+uses these instead of raw pixel values; older rules move onto them as they are touched.
+
+- **Spacing, an 8-pt grid:** `--cl-space-1` 8px, `-2` 16px, `-3` 24px, `-4` 32px, `-5` 40px, `-6` 48px, `-8` 64px, and
+  `--cl-space-half` 4px for icon gaps and badge padding only.
+- **Type scale:** `--cl-fs-xs` 12px (badges, small print), `-sm` 13px (secondary text, table meta), `-base` 14px (body,
+  tables), `-md` 16px (menu sections, lead text), `-lg` 20px (section headings), `-xl` 24px, `-2xl` 32px (page titles).
+  Line heights `--cl-lh-tight` 1.25 for headings and `--cl-lh-body` 1.5 for text.
+- **Radius:** `--cl-radius` 6px (controls), `--cl-radius-lg` 8px (cards, menus).
+
+## Navigation (UX 1)
+
+The merchant menu has six sections (Inbox, Payments, Close, Uploads, Reports, Settings; `merchantNavGroups` in
+`src/server/merchant-nav.ts`). A section with one page is a plain link; a section with several opens a small menu
+(native `<details>`: Enter, Space or click; Escape or a click elsewhere closes it), and the current section's pages are
+the second row (`data-testid="section-nav"`). Every page keeps its address and label, and the command palette (⌘K)
+still lists every page. A provider console or a single-page role keeps a flat menu.
