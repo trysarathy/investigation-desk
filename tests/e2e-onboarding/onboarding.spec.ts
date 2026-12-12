@@ -119,7 +119,7 @@ test("platform console → invitation → setup wizard → finish; a non-admin i
     await page.getByLabel("Functional currency").selectOption("SGD");
     await page.getByLabel("Time zone").fill("Asia/Singapore");
     await page.getByRole("button", { name: "Add entity" }).click();
-    await expect(page.getByText("Saved: the entity and its default policy were created.")).toBeVisible();
+    await expect(page.getByTestId("step-entities").getByText("Saved: the entity and its default policy were created.")).toBeVisible();
     await expect(page.getByTestId("entity-row")).toContainText(["SG-OPS"]);
     await expectNoAxeViolations(page, "entities after add");
     await markDone(page, "entities", "Entities and currencies");
