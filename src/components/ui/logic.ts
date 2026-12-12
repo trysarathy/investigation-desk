@@ -100,6 +100,7 @@ export const SHORTCUTS: readonly { keys: string[]; does: string }[] = [
   { keys: ["Enter"], does: "Open the selected row" },
   { keys: ["a"], does: "Exceptions: assign the selected or open exception (moves to its Owner control)" },
   { keys: ["e"], does: "Exceptions: add evidence to the selected or open exception" },
+  { keys: ["o"], does: "Exceptions: open or close the group of exceptions holding the focus" },
   { keys: ["Esc"], does: "Close a dialog" },
 ];
 
