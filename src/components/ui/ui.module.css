@@ -108,3 +108,15 @@
 .sheetList dt { display: flex; gap: 4px; }
 .sheetList dd { margin: 0; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* UX 6: confirmation toast (bottom right; full width above the bottom edge on a phone). Tokens only. */
+.toaster { position: fixed; z-index: 60; right: var(--cl-space-3, 24px); bottom: var(--cl-space-3, 24px); display: flex; flex-direction: column; gap: var(--cl-space-1, 8px); width: min(400px, calc(100vw - 2 * var(--cl-space-2, 16px))); }
+.toast { display: flex; align-items: flex-start; gap: var(--cl-space-1, 8px); padding: var(--cl-space-1, 8px) var(--cl-space-1, 8px) var(--cl-space-1, 8px) var(--cl-space-2, 16px); background: var(--cl-surface); color: var(--cl-text); border: 1px solid var(--cl-border); border-left: 4px solid var(--cl-st-matched-fg); border-radius: var(--cl-radius-lg, 8px); box-shadow: var(--cl-shadow); animation: toastIn 160ms ease-out; }
+.toastIcon { flex: none; width: 16px; height: 16px; margin-top: 4px; color: var(--cl-st-matched-fg); }
+.toastText { flex: 1; margin: 0; font-size: var(--cl-fs-base, 14px); line-height: var(--cl-lh-body, 1.5); padding: 2px 0; }
+.toastClose { flex: none; min-width: 28px; min-height: 28px; border: 0; border-radius: 4px; background: transparent; color: var(--cl-muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.toastClose:hover { background: var(--cl-tint); color: var(--cl-text); }
+.toastClose:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 1px; }
+@keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@media (max-width: 600px) { .toaster { right: var(--cl-space-2, 16px); bottom: var(--cl-space-2, 16px); } }
