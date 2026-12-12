@@ -61,7 +61,10 @@ details[open] > .mnavTop .mnavCaret { transform: rotate(180deg); }
   .mnav, .subnav { padding-left: var(--cl-space-2); padding-right: var(--cl-space-2); }
   .mnavList { gap: 0 var(--cl-space-2); }
   .mnavTop { font-size: var(--cl-fs-base); }
-  .mnavGroup:nth-last-child(-n + 3) .mnavMenu { left: auto; right: calc(-1 * var(--cl-space-1)); }
+  /* on a phone the sections wrap, so a menu spans the nav under the section rows instead of hanging off its section */
+  .mnav { position: relative; }
+  .mnavGroup { position: static; }
+  .mnavMenu { left: var(--cl-space-2); right: var(--cl-space-2); top: 100%; min-width: 0; max-width: none; }
 }
 .mfooter { max-width: 1240px; margin: 0 auto; padding: 0 24px 28px; color: var(--muted); font-size: 12px; }
 .powered { font-size: 11px; color: var(--muted); }
