@@ -1,0 +1,33 @@
+/* Month-end "Close" summary. Colours are --cl-* tokens only; status colours always come with a word (and an icon). */
+.close { background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: var(--cl-radius, 6px); padding: var(--cl-space-3, 24px); margin: 0 0 var(--cl-space-4, 32px); min-width: 0; }
+.h { font-size: var(--cl-fs-lg, 20px); font-weight: 600; margin: 0 0 var(--cl-space-1, 8px); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cl-space-1, 8px); }
+.sub { font-size: var(--cl-fs-sm, 13px); font-weight: 400; color: var(--cl-muted); }
+.sentence { font-size: var(--cl-fs-md, 16px); margin: 0 0 var(--cl-space-2, 16px); color: var(--cl-text); }
+.bar { display: flex; gap: 2px; height: 16px; border-radius: 999px; overflow: hidden; background: var(--cl-sunk); margin: 0 0 var(--cl-space-2, 16px); }
+.bar > span { flex-basis: 0; min-width: 6px; }
+.matched { background: var(--cl-st-matched-fg); }
+.review { background: var(--cl-st-review-fg); }
+.blocked { background: var(--cl-st-exception-fg); }
+.legend { list-style: none; margin: 0 0 var(--cl-space-3, 24px); padding: 0; display: flex; flex-wrap: wrap; gap: var(--cl-space-1, 8px) var(--cl-space-3, 24px); }
+.legend > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cl-space-1, 8px); min-width: 0; }
+.note { font-size: var(--cl-fs-sm, 13px); color: var(--cl-muted); margin: 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cl-space-1, 8px) var(--cl-space-2, 16px); margin: 0 0 var(--cl-space-3, 24px); }
+.actions > .note { flex-basis: 100%; }
+.close a.primary { display: inline-block; font-weight: 600; font-size: var(--cl-fs-base, 14px); color: var(--cl-on-strong); background: var(--cl-strong); border: 1px solid var(--cl-strong); border-radius: 3px; padding: var(--cl-space-1, 8px) var(--cl-space-2, 16px); text-decoration: none; }
+.close a.primary:hover { background: var(--cl-accent-hover); border-color: var(--cl-accent-hover); color: var(--cl-on-strong); }
+.close a.primary:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
+.h3 { font-size: var(--cl-fs-base, 14px); font-weight: 600; margin: 0 0 var(--cl-space-1, 8px); }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: var(--cl-space-1, 8px); }
+.step { counter-increment: step; display: grid; grid-template-columns: 2ch 9.5rem 1fr; align-items: baseline; gap: var(--cl-space-1, 8px); font-size: var(--cl-fs-base, 14px); }
+.step::before { content: counter(step) "."; color: var(--cl-muted); text-align: right; }
+.stepText { min-width: 0; overflow-wrap: anywhere; }
+.state { display: inline-flex; align-items: center; gap: var(--cl-space-half, 4px); font-size: var(--cl-fs-sm, 13px); font-weight: 600; }
+.done { color: var(--cl-st-matched-fg); }
+.todo { color: var(--cl-st-review-fg); }
+.waiting { color: var(--cl-st-awaiting-fg); }
+.manual { color: var(--cl-muted); }
+@media (max-width: 560px) {
+  .close { padding: var(--cl-space-2, 16px); }
+  .step { grid-template-columns: 2ch 1fr; }
+  .stepText { grid-column: 2; }
+}

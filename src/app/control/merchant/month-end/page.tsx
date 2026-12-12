@@ -14,6 +14,8 @@ import g from "@/components/merchant/screens-g2.module.css";
 import { NEEDS_A_RATE } from "@/lib/clearline/merchant/fiat-value";
 import { listPeriods } from "@/server/period-close";
 import { DecidePeriodLock, RequestPeriodLock } from "@/components/merchant/period-close";
+import { CloseOverview, type CloseStep } from "@/components/merchant/CloseOverview";
+import { closeProgress } from "@/components/merchant/close-progress";
 
 export const metadata: Metadata = { title: "Month-end" };
 
@@ -28,11 +30,30 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
   const ready = v.journals.filter((j) => j.status === "proposed");
   const periods = await listPeriods(ctx, entity.id);
   const lock = periods.periods.find((p) => p.period === month);
+  const progress = closeProgress(v.paymentsByDecision);
+  const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+  const listOf = (result: string) => `/control/merchant/payments?entity=${encodeURIComponent(entity.id)}&result=${result}`;
+  const allMonths = `Opens Payments for ${entity.id} filtered by status; it lists every month, not only ${month}.`;
+  const primary = progress.needsReview ? { href: listOf("suggested_for_review"), label: progress.needsReview === 1 ? "Review the 1 that needs you" : `Review the ${progress.needsReview} that need you`, note: allMonths }
+    : progress.blocked ? { href: listOf("exception"), label: `Clear the ${plural(progress.blocked, "blocked payment", "blocked payments")}`, note: allMonths }
+    : lock?.status !== "locked" ? { href: "#signoff", label: `Go to sign-off of ${month}` } : null;
+  const secondary = progress.needsReview && progress.blocked ? { href: listOf("exception"), label: `See the ${progress.blocked} blocked` } : null;
+  // ticks only where the page already knows the step is done; the rest are said to be checked by a person
+  const steps: CloseStep[] = [
+    { label: "Review the payments that need review", href: listOf("suggested_for_review"), state: progress.needsReview ? "todo" : "done", detail: progress.needsReview ? `${progress.needsReview} left this month.` : undefined },
+    { label: "Clear open exceptions", href: "#ages", state: v.openExceptions ? "todo" : "done", detail: v.openExceptions ? `${v.openExceptions} open for ${entity.id} (all months).` : undefined },
+    { label: "Decide pending write-offs", href: "#ages", state: v.writeoffs.pending ? "todo" : "done", detail: v.writeoffs.pending ? `${v.writeoffs.pending} not yet decided for ${entity.id} (all months).` : undefined },
+    { label: "Follow up money confirmed but not settled", href: "#recv", state: v.receivableFromProvider.length ? "todo" : "done", detail: v.receivableFromProvider.length ? `${plural(v.receivableFromProvider.length, "batch", "batches")} open.` : undefined },
+    { label: "Read the FX revaluation note", href: "#fx", state: "manual" },
+    { label: "Download the month-end pack and journal drafts", href: "#exports", state: "manual" },
+    { label: `Sign off ${month}`, href: "#signoff", state: lock?.status === "locked" ? "done" : lock?.status === "requested" ? "waiting" : "todo", detail: lock?.status === "requested" ? "Waiting for an Admin to lock it." : undefined },
+  ];
   return (
     <>
       <h1 className={s.title}>Month-end</h1>
-      <p className={s.lede}>What is still open at the end of {month} for {entity.name}: money the provider has confirmed but not yet settled, exceptions by age, foreign-currency balances and the journal proposals ready to export.</p>
+      <p className={s.lede}>Close {month} for {entity.name}: what is matched, what still needs you, and the steps before sign-off. The details follow below.</p>
       <EntityMonthForm action="/control/merchant/month-end" entities={shell.entities} entity={entity} month={month} label="Choose entity and month" />
+      <CloseOverview progress={progress} month={month} entityName={entity.name} primary={primary} secondary={secondary} steps={steps} />
 
       <section className={s.section} aria-labelledby="signoff">
         <h2 className={s.h2} id="signoff">Month-end sign-off</h2>

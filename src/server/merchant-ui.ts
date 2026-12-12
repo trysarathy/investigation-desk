@@ -590,10 +590,17 @@ export async function monthEndView(ctx: TenantContext, entityId: string, month: 
     // the entity's own facts and its batches' currencies (the full reconcile input is not needed here)
     const ent = await entityOnly(tx, ctx, entityId);
     const batchCurrencies = (await tx.select({ c: t.settlementBatches.currency }).from(t.settlementBatches).where(and(eq(t.settlementBatches.orgId, ctx.orgId), eq(t.settlementBatches.entityId, entityId))).orderBy(asc(t.settlementBatches.batchId))).map((b) => b.c);
-    const recs = await tx.select({ m: t.matchRecords }).from(t.matchRecords).innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
+    const recs = await tx.select({ m: t.matchRecords, issuedAt: t.invoices.issuedAt }).from(t.matchRecords).innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
       .where(and(eq(t.matchRecords.orgId, ctx.orgId), eq(t.invoices.entityId, entityId))).orderBy(asc(t.matchRecords.orderId));
     const receivable = receivableFromProvider(recs.map((r) => r.m), month, ent.utcOffsetMinutes);
     const orders = new Set(recs.map((r) => r.m.orderId));
+    // the month's payments by stored decision (display only), chosen as the month-end pack chooses them (packData):
+    // a chain transfer in the month (entity zone), or, with no transfer, an invoice issued in the month
+    const paymentsByDecision: Record<string, number> = {};
+    for (const { m, issuedAt } of recs) {
+      const ts = partsOf(m).chain.transfers.map((x) => localDate(x.timestamp, ent.utcOffsetMinutes));
+      if (ts.length ? ts.some((d) => d.startsWith(month)) : issuedAt.toISOString().startsWith(month)) paymentsByDecision[m.decision] = (paymentsByDecision[m.decision] ?? 0) + 1;
+    }
     const ex = (await tx.select().from(t.reconExceptions).where(and(eq(t.reconExceptions.orgId, ctx.orgId), sql`${t.reconExceptions.status} <> 'resolved'`))).filter((e) => e.orderId && orders.has(e.orderId));
     const ref = asOf ? Date.parse(asOf) : Date.now();
     const ages = AGE_BUCKETS.map((b, i) => ({ label: b.label, ids: ex.filter((e) => { const d = Math.max(0, (ref - e.openedAt.getTime()) / 86_400_000); return d < b.max && (i === 0 || d >= AGE_BUCKETS[i - 1].max); }).map((e) => e.id) }));
@@ -603,6 +610,7 @@ export async function monthEndView(ctx: TenantContext, entityId: string, month: 
       ...base,
       receivableFromProvider: receivable.map((g) => ({ batchId: g.batchId, orderIds: g.orderIds, creditedMinor: g.creditedMinor.toString(), reason: g.reason })),
       exceptionAges: ages,
+      paymentsByDecision,
       fx: { functionalCurrency: ent.functionalCurrency, foreignCurrencies: foreign, rates: fx.slice(0, 6).map((r) => ({ pair: r.pair, rate: r.rate, source: r.source, observedAt: r.observedAt.toISOString() })) },
     };
   });
