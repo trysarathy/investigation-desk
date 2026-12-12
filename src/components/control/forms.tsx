@@ -74,9 +74,13 @@ function takeAnyFlash(): string | null {
  * It waits one tick, so a control that is still on the page takes its own confirmation first.
  */
 export function OrphanFlash() {
+  // Only a confirmation nobody claimed: the page's own content can stream in after this layout, so wait for the
+  // window's load event and a short settle before taking what is left (a flash lives 30 s).
   useEffect(() => {
-    const t = setTimeout(() => { const m = takeAnyFlash(); if (m) toast(m, { announce: true }); }, 0);
-    return () => clearTimeout(t);
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const pick = () => { t = setTimeout(() => { const m = takeAnyFlash(); if (m) toast(m, { announce: true }); }, 1500); };
+    if (document.readyState === "complete") pick(); else window.addEventListener("load", pick, { once: true });
+    return () => { window.removeEventListener("load", pick); if (t) clearTimeout(t); };
   }, []);
   return null;
 }
