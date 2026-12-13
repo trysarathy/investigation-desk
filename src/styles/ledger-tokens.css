@@ -1,0 +1,160 @@
+/*
+ * "Clearline Ledger" design tokens (master prompt Part 3.2–3.4). Light is the default; dark follows data-theme="dark",
+ * or the system preference when no theme is stored. Not yet imported by the app: the existing --cl-* tokens in
+ * src/app/globals.css stay in force until the migration PR maps them onto these. The coded wireframes in
+ * docs/design/wireframes use this file directly.
+ *
+ * tests/ledger-tokens.test.ts recomputes every text pair (>= 4.5:1) and UI boundary (>= 3:1) from these hex values
+ * and fails CI below that. docs/design/LEDGER.md records the ratios and the two deviations from the brief:
+ *  1. --ld-accent-text (#0A6E6D) is added: the brief's teal #0E7C7B is 4.44:1 on --ld-accent-soft and 4.46:1 on
+ *     --ld-surface-sunken, below 4.5:1, so links and teal text use --ld-accent-text; #0E7C7B stays for buttons,
+ *     the clear line and the focus ring.
+ *  2. Dark-theme tokens the brief leaves open (ink-400, line, line-strong, nav, accent-hover, accent-soft, pending)
+ *     are derived here and checked by the same test.
+ * Keep the three colour blocks in step: light, dark, and dark repeated for prefers-color-scheme.
+ */
+
+/* ld-scale */
+:root {
+  /* 8-pt grid */
+  --ld-space-0-5: 4px;
+  --ld-space-1: 8px;
+  --ld-space-1-5: 12px;
+  --ld-space-2: 16px;
+  --ld-space-3: 24px;
+  --ld-space-4: 32px;
+  --ld-space-6: 48px;
+  --ld-radius: 6px;
+  --ld-radius-pill: 999px;
+  --ld-shadow-overlay: 0 12px 32px rgba(11, 27, 43, 0.18);
+  /* type: size / line-height / weight */
+  --ld-font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ld-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ld-num: "tnum" 1, "cv11" 1;
+  --ld-display: 600 28px/36px var(--ld-font-ui);
+  --ld-h1: 600 22px/30px var(--ld-font-ui);
+  --ld-h2: 600 18px/26px var(--ld-font-ui);
+  --ld-h3: 600 15px/22px var(--ld-font-ui);
+  --ld-body: 400 14px/22px var(--ld-font-ui);
+  --ld-table: 400 13px/20px var(--ld-font-ui);
+  --ld-label: 500 12px/16px var(--ld-font-ui);
+  --ld-label-tracking: 0.02em;
+  --ld-micro: 500 11px/16px var(--ld-font-ui);
+  /* layout */
+  --ld-nav-width: 240px;
+  --ld-nav-width-collapsed: 64px;
+  --ld-topbar-height: 56px;
+  --ld-banner-height: 32px;
+  --ld-drawer-width: 480px;
+  --ld-row-comfortable: 44px;
+  --ld-row-compact: 32px;
+  --ld-target-min: 24px;
+  /* motion: state transitions only */
+  --ld-motion: 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ld-motion: 0ms linear; }
+}
+
+/* ld-tokens:light */
+:root {
+  --ld-canvas: #f4f7fa;
+  --ld-surface: #ffffff;
+  --ld-surface-sunken: #eef2f6;
+  --ld-ink-900: #0b1b2b;
+  --ld-ink-600: #52667a;
+  --ld-ink-400: #5b6f84;
+  --ld-line: #d9e1ea;
+  --ld-line-strong: #7b8ca0;
+  --ld-nav: #0b1b2b;
+  --ld-nav-text: #c9d6e3;
+  --ld-nav-active: #7dd3c8;
+  --ld-accent: #0e7c7b;
+  --ld-accent-hover: #0a5f5e;
+  --ld-accent-text: #0a6e6d;
+  --ld-on-accent: #ffffff;
+  --ld-accent-soft: #e6f4f3;
+  --ld-focus: #0e7c7b;
+  --ld-focus-offset: #ffffff;
+  --ld-st-matched-fg: #15803d;
+  --ld-st-matched-bg: #ecfdf3;
+  --ld-st-review-fg: #b45309;
+  --ld-st-review-bg: #fff6e5;
+  --ld-st-exception-fg: #b42318;
+  --ld-st-exception-bg: #fef1f0;
+  --ld-st-claimed-fg: #6941c6;
+  --ld-st-claimed-bg: #f4f0ff;
+  --ld-st-onchain-fg: #175cd3;
+  --ld-st-onchain-bg: #eff4ff;
+  --ld-st-pending-fg: #475467;
+  --ld-st-pending-bg: #f2f4f7;
+}
+/* ld-tokens:dark */
+:root[data-theme="dark"] {
+  --ld-canvas: #0a1520;
+  --ld-surface: #0f1e2c;
+  --ld-surface-sunken: #0c1824;
+  --ld-ink-900: #e6edf3;
+  --ld-ink-600: #9fb0c2;
+  --ld-ink-400: #8c9db0;
+  --ld-line: #1f3044;
+  --ld-line-strong: #6a819c;
+  --ld-nav: #060e16;
+  --ld-nav-text: #c9d6e3;
+  --ld-nav-active: #7dd3c8;
+  --ld-accent: #2dd4bf;
+  --ld-accent-hover: #5eead4;
+  --ld-accent-text: #2dd4bf;
+  --ld-on-accent: #0a1520;
+  --ld-accent-soft: #133741;
+  --ld-focus: #2dd4bf;
+  --ld-focus-offset: #0f1e2c;
+  --ld-st-matched-fg: #4ade80;
+  --ld-st-matched-bg: #163536;
+  --ld-st-review-fg: #fbbf24;
+  --ld-st-review-bg: #2b312b;
+  --ld-st-exception-fg: #f97066;
+  --ld-st-exception-bg: #2b2833;
+  --ld-st-claimed-fg: #b39dfa;
+  --ld-st-claimed-bg: #232d45;
+  --ld-st-onchain-fg: #84adff;
+  --ld-st-onchain-bg: #1d2f45;
+  --ld-st-pending-fg: #a3b1c2;
+  --ld-st-pending-bg: #21303e;
+}
+/* ld-tokens:dark-media */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ld-canvas: #0a1520;
+    --ld-surface: #0f1e2c;
+    --ld-surface-sunken: #0c1824;
+    --ld-ink-900: #e6edf3;
+    --ld-ink-600: #9fb0c2;
+    --ld-ink-400: #8c9db0;
+    --ld-line: #1f3044;
+    --ld-line-strong: #6a819c;
+    --ld-nav: #060e16;
+    --ld-nav-text: #c9d6e3;
+    --ld-nav-active: #7dd3c8;
+    --ld-accent: #2dd4bf;
+    --ld-accent-hover: #5eead4;
+    --ld-accent-text: #2dd4bf;
+    --ld-on-accent: #0a1520;
+    --ld-accent-soft: #133741;
+    --ld-focus: #2dd4bf;
+    --ld-focus-offset: #0f1e2c;
+    --ld-st-matched-fg: #4ade80;
+    --ld-st-matched-bg: #163536;
+    --ld-st-review-fg: #fbbf24;
+    --ld-st-review-bg: #2b312b;
+    --ld-st-exception-fg: #f97066;
+    --ld-st-exception-bg: #2b2833;
+    --ld-st-claimed-fg: #b39dfa;
+    --ld-st-claimed-bg: #232d45;
+    --ld-st-onchain-fg: #84adff;
+    --ld-st-onchain-bg: #1d2f45;
+    --ld-st-pending-fg: #a3b1c2;
+    --ld-st-pending-bg: #21303e;
+  }
+}
+/* ld-tokens:end */

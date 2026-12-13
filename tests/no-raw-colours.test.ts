@@ -14,6 +14,7 @@ const rel = (p: string) => path.relative(ROOT, p).split(path.sep).join("/");
 
 /** Files that may hold colour literals, each with the reason (mirrored in docs/design/TOKENS.md). */
 export const RAW_COLOUR_EXCEPTIONS: Record<string, string> = {
+  "src/styles/ledger-tokens.css": "Clearline Ledger token file (master prompt Part 3.2): every colour is a token, guarded by tests/ledger-tokens.test.ts",
   "src/app/clearline/tokens.css": "token file of the legacy synthetic /clearline console: a verbatim copy of the website tokens, guarded by its own test",
   "src/lib/clearline/merchant/theme.ts": "contrast arithmetic for provider themes needs numbers; the Clearline values are checked equal to the tokens below",
   "src/server/merchant-seed.ts": "fictional provider white-label theme (data, as a provider would store it)",

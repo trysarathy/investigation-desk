@@ -98,6 +98,7 @@ hex colour, `rgb()`/`rgba()`, `hsl()`/`hsla()` or a named colour used as a CSS v
 
 | File | Why it keeps literal colours |
 |---|---|
+| `src/styles/ledger-tokens.css` | The Clearline Ledger token file (master prompt Part 3.2; not yet imported by the app). Every colour in it is a token; `tests/ledger-tokens.test.ts` checks each pair's contrast and `docs/design/LEDGER.md` records the ratios. |
 | `src/app/clearline/tokens.css` | Token file of the legacy synthetic `/clearline` console: a verbatim copy of the website's own tokens (already "Midnight & Electric Blue"), guarded by `tests/browser/clearline-console.spec.ts`. |
 | `src/lib/clearline/merchant/theme.ts` | The contrast check of a provider's theme needs numbers. `CLEARLINE_THEME` (#0B1F3A / #FFFFFF / #60A5FA) and `DARK_INK` (#0F1B2D) are the light `--cl-brand`, `--cl-on-brand`, `--cl-brand-accent` and `--cl-text` values, and the test fails if they drift from `globals.css`. On the page the Clearline header uses the tokens themselves. |
 | `src/server/merchant-seed.ts` | The fictional provider's white-label theme (Northwind), stored as data the way a provider's would be. |
