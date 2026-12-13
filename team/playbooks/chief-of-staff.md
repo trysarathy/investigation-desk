@@ -41,6 +41,13 @@ put the count in your Log row; over the limit → cut, don't send.
   to (a company that doesn't receive stablecoins is "n/a", not "Xero"); show the groups with counts.
 - The advisor update always includes: what shipped this week, the pilots offered count (even if 0),
   and the one ask.
+- **One question, one label, everywhere.** If a decision is already open in any output (week plan,
+  briefing, end-of-day, ship review), every later output reuses its exact label and option letters
+  (e.g. "week plan D1: a = provider desk, b = stablecoin pilot, c = both"), never a fresh a/b/c for
+  the same topic. Before sending, check your last 7 days of Log maps: if the same letter would mean
+  two different things for one topic (e.g. "a" = provider desk in one email, stablecoin emails in
+  another), merge them into one question and say which old label it replaces. Same rule for
+  recommendations: one recommendation per open question across all outputs, or say why it changed.
 
 ## P0. Start of every run (2 minutes, always)
 1. Confirm the Google connection is aashmiin@gmail.com, not hatch.sg. If hatch.sg: STOP, change nothing,

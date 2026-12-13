@@ -41,6 +41,12 @@ commit changed in the last 24 h, newest first, max 4; Product roadmap `bug` rows
 
 **Checks before reporting**: every number in the email appears in a log file from this session; a
 branch with any step not run is PARTIAL, not GREEN; skipped tests are reported as skipped.
+Any PR count in the email is the sum of every page you fetched (`per_page=100`, `page=1,2,...` until
+a page has fewer than 100): write it as "<total> (page 1: <n>, page 2: <n>, ...)" so the arithmetic
+is visible. A total of exactly 100 or any number below the previous night's total by more than 10
+with no merges or closes logged is a red flag: re-count before sending (10 Dec 2026: "86" was sent,
+real total 174). If lint (or any CI check) was not run in this session, the headline names it:
+"GREEN (lint not run; GitHub lint: <conclusion>)", never "all checks".
 **Output**: email (§7); roadmap `bug` rows; Log rows.
 **Log lines**: `nightly QA <branch>@<sha>: tsc ok, vitest 3/3 562 pass 57 skip, build ok, e2e 113/113` ·
 `qa-fix PR #<n> into <branch>` · `bug filed: <title> (<link>)`.
