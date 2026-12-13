@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exceptions · Clearline wireframe</title>
+<meta name="description" content="Screen C: exceptions queue">
+<link rel="stylesheet" href="wireframes.css">
+<script>try { const t = new URLSearchParams(location.search).get("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2" fill="currentColor"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 1.8l6.5 11.7H1.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v3.6M8 11.4v.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 16 16"><path d="M3 4h4v4H5c0 1.5.7 2.5 2 3M9 4h4v4h-2c0 1.5.7 2.5 2 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 014 4l-1 1M9 11.5l-1 1a2.8 2.8 0 01-4-4l1-1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<section class="banner" aria-label="Data notice"><svg width="14" height="14" aria-hidden="true"><use href="#i-quote"/></svg>Sample company · fictional data · wireframe, not the live app</section>
+<div class="shell">
+<nav class="nav" aria-label="Main">
+  <div class="brand"><svg width="28" height="12" viewBox="0 0 28 12" aria-hidden="true"><line x1="2" y1="6" x2="26" y2="6" stroke="currentColor" stroke-width="2"/><circle cx="2.5" cy="6" r="2.5" fill="currentColor"/><circle cx="14" cy="6" r="2.5" fill="currentColor"/><circle cx="25.5" cy="6" r="2.5" fill="currentColor"/></svg>Clearline</div>
+  <h2 id="g-close">Close</h2><ul aria-labelledby="g-close"><li><a href="cockpit.html">Month-end cockpit</a></li><li><a href="exceptions.html" aria-current="page">Exceptions</a></li><li><a href="#">Approvals</a></li></ul><h2 id="g-evidence">Evidence</h2><ul aria-labelledby="g-evidence"><li><a href="payment.html">Payments</a></li><li><a href="#">Batches</a></li><li><a href="#">Evidence packs</a></li><li><a href="#">Trade cases</a></li></ul><h2 id="g-data">Data</h2><ul aria-labelledby="g-data"><li><a href="#">Uploads</a></li><li><a href="#">Runs</a></li><li><a href="#">Daily report</a></li></ul><h2 id="g-accounting">Accounting</h2><ul aria-labelledby="g-accounting"><li><a href="#">Accounting export</a></li><li><a href="#">Posting rules</a></li><li><a href="#">Ledger</a></li></ul><h2 id="g-admin">Admin</h2><ul aria-labelledby="g-admin"><li><a href="#">Access review</a></li><li><a href="#">Security</a></li><li><a href="#">Settings</a></li><li><a href="#">Pilot metrics</a></li><li><a href="#">Notifications</a></li></ul>
+</nav>
+<div class="main">
+<header class="top">
+  <button class="menu" type="button" aria-label="Open navigation">☰</button>
+  <label class="sr" for="org">Organisation</label>
+  <select id="org"><option>Northwind Travel (sample)</option></select>
+  <label class="sr" for="period">Period</label>
+  <select id="period"><option>November 2026</option><option>October 2026</option></select>
+  <span class="known">What was known when: 13 Dec 2026, 09:41 SGT</span>
+  <span class="grow"></span>
+  <button type="button" class="wide" aria-keyshortcuts="Meta+K">Search <kbd>⌘K</kbd></button>
+  <button type="button" onclick="const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark'" >Theme<span class="sr">: switch light or dark</span></button>
+  <button type="button">MT<span class="sr">, account menu: Mei Tan (fictional), Finance</span></button>
+</header>
+<main id="main" class="page">
+
+<div class="head">
+  <div><h1>Exceptions</h1><p class="sub">64 open in November · 18,420.55 USD · grouped by type</p></div>
+  <div class="row"><span class="muted"><kbd>J</kbd>/<kbd>K</kbd> move · <kbd>Enter</kbd> open · <kbd>A</kbd> approve · <kbd>R</kbd> reject · <kbd>N</kbd> note · <kbd>E</kbd> request evidence · <kbd>?</kbd> all</span></div>
+</div>
+<nav class="tabs" aria-label="Exception types"><a href="#" aria-current="true">All <span class="num muted">64</span></a><a href="#">Underpaid <span class="num muted">21</span></a><a href="#">Overpaid <span class="num muted">6</span></a><a href="#">Late <span class="num muted">9</span></a><a href="#">Wrong network <span class="num muted">3</span></a><a href="#">Duplicate <span class="num muted">2</span></a><a href="#">Unidentified <span class="num muted">15</span></a><a href="#">Partial batch <span class="num muted">8</span></a></nav>
+<div class="row" style="margin-bottom:var(--ld-space-1)"><span class="muted">1 selected</span><button class="btn" type="button">Preview effect</button><span class="muted">Bulk actions show their effect first, then can be undone for 30 seconds.</span></div>
+<div class="withdrawer">
+  <div class="card scroll" style="padding:0" tabindex="0" role="region" aria-label="Exceptions table, scrolls sideways">
+    <table>
+      <thead><tr><th><span class="sr">Select</span></th><th>ID</th><th class="hide-sm">Evidence</th><th>Type</th><th class="hide-sm">Order / batch</th><th class="amt">Amount</th><th class="amt">Residual</th><th>Age</th><th class="hide-sm">Owner</th><th>Next step</th></tr></thead>
+      <tbody><tr class="sel" aria-selected="true"><td><input type="checkbox" aria-label="Select EX-2611-00023" checked></td><td class="mono">EX-2611-00023</td><td class="hide-sm"><span class="minirail" role="img" aria-label="Evidence: invoice proven, provider proven, chain on chain, batch broken, bank pending"><i class="m"></i><b class=""></b><i class="m"></i><b class=""></b><i class="o"></i><b class="x"></b><i class="x"></i><b class="p"></b><i class="p"></i></span></td><td><span class="chip st-exception" role="img" aria-label="Status: exception, a rule is broken"><svg aria-hidden="true"><use href="#i-alert"/></svg>Underpaid</span></td><td class="hide-sm">INV-10477</td><td class="amt">1,250.00 <span class="ccy">USD</span></td><td class="amt">−48.20</td><td>3 d</td><td class="hide-sm">Mei Tan</td><td><a href="#">Ask customer for 48.20 USD</a></td></tr><tr><td><input type="checkbox" aria-label="Select EX-2611-00031"></td><td class="mono">EX-2611-00031</td><td class="hide-sm"><span class="minirail" role="img" aria-label="Evidence: invoice pending, provider claimed, chain on chain, batch pending, bank pending"><i class="p"></i><b class=""></b><i class="c"></i><b class="c"></b><i class="o"></i><b class="p"></b><i class="p"></i><b class="p"></b><i class="p"></i></span></td><td><span class="chip st-exception" role="img" aria-label="Status: exception, a rule is broken"><svg aria-hidden="true"><use href="#i-alert"/></svg>Unidentified</span></td><td class="hide-sm">—</td><td class="amt">500.00 <span class="ccy">USD</span></td><td class="amt">+500.00</td><td>6 d</td><td class="hide-sm">Unassigned</td><td><a href="#">Find the order</a></td></tr><tr><td><input type="checkbox" aria-label="Select EX-2611-00038"></td><td class="mono">EX-2611-00038</td><td class="hide-sm"><span class="minirail" role="img" aria-label="Evidence: invoice proven, provider proven, chain broken, batch pending, bank pending"><i class="m"></i><b class=""></b><i class="m"></i><b class=""></b><i class="x"></i><b class="p"></b><i class="p"></i><b class="p"></b><i class="p"></i></span></td><td><span class="chip st-exception" role="img" aria-label="Status: exception, a rule is broken"><svg aria-hidden="true"><use href="#i-alert"/></svg>Wrong network</span></td><td class="hide-sm">INV-10502</td><td class="amt">200.00 <span class="ccy">USD</span></td><td class="amt">−200.00</td><td>2 d</td><td class="hide-sm">Treasury</td><td><a href="#">Contact customer</a></td></tr><tr><td><input type="checkbox" aria-label="Select EX-2611-00040"></td><td class="mono">EX-2611-00040</td><td class="hide-sm"><span class="minirail" role="img" aria-label="Evidence: invoice proven, provider proven, chain on chain, batch claimed, bank pending"><i class="m"></i><b class=""></b><i class="m"></i><b class=""></b><i class="o"></i><b class="c"></b><i class="c"></i><b class="p"></b><i class="p"></i></span></td><td><span class="chip st-review" role="img" aria-label="Status: possible match, a person must decide"><svg aria-hidden="true"><use href="#i-eye"/></svg>Partial batch</span></td><td class="hide-sm">B-1130-USD</td><td class="amt">8,410.00 <span class="ccy">USD</span></td><td class="amt">−12.40</td><td>1 d</td><td class="hide-sm">Ravi K.</td><td><a href="#">Get settlement lines</a></td></tr><tr><td><input type="checkbox" aria-label="Select EX-2611-00044"></td><td class="mono">EX-2611-00044</td><td class="hide-sm"><span class="minirail" role="img" aria-label="Evidence: invoice proven, provider proven, chain on chain, batch proven, bank broken"><i class="m"></i><b class=""></b><i class="m"></i><b class=""></b><i class="o"></i><b class=""></b><i class="m"></i><b class="x"></b><i class="x"></i></span></td><td><span class="chip st-exception" role="img" aria-label="Status: exception, a rule is broken"><svg aria-hidden="true"><use href="#i-alert"/></svg>Late</span></td><td class="hide-sm">INV-10519</td><td class="amt">730.00 <span class="ccy">USD</span></td><td class="amt">0.00</td><td>4 d</td><td class="hide-sm">Mei Tan</td><td><a href="#">Upload 28 Nov statement</a></td></tr><tr><td><input type="checkbox" aria-label="Select EX-2611-00047"></td><td class="mono">EX-2611-00047</td><td class="hide-sm"><span class="minirail" role="img" aria-label="Evidence: invoice proven, provider proven, chain on chain, batch proven, bank proven"><i class="m"></i><b class=""></b><i class="m"></i><b class=""></b><i class="o"></i><b class=""></b><i class="m"></i><b class=""></b><i class="m"></i></span></td><td><span class="chip st-exception" role="img" aria-label="Status: exception, a rule is broken"><svg aria-hidden="true"><use href="#i-alert"/></svg>Overpaid</span></td><td class="hide-sm">INV-10533</td><td class="amt">310.00 <span class="ccy">USD</span></td><td class="amt">+9.70</td><td>1 d</td><td class="hide-sm">Mei Tan</td><td><a href="#">Refund or credit note</a></td></tr><tr><td><input type="checkbox" aria-label="Select EX-2611-00052"></td><td class="mono">EX-2611-00052</td><td class="hide-sm"><span class="minirail" role="img" aria-label="Evidence: invoice proven, provider proven, chain on chain, batch on chain, bank pending"><i class="m"></i><b class=""></b><i class="m"></i><b class=""></b><i class="o"></i><b class=""></b><i class="o"></i><b class="p"></b><i class="p"></i></span></td><td><span class="chip st-exception" role="img" aria-label="Status: exception, a rule is broken"><svg aria-hidden="true"><use href="#i-alert"/></svg>Duplicate</span></td><td class="hide-sm">INV-10540</td><td class="amt">60.00 <span class="ccy">USD</span></td><td class="amt">+60.00</td><td>0 d</td><td class="hide-sm">Unassigned</td><td><a href="#">Compare both transfers</a></td></tr></tbody>
+    </table>
+  </div>
+  <aside class="drawer" aria-labelledby="dr-h">
+    <header><div><p class="label mono">EX-2611-00023</p><h2 class="h" id="dr-h">Underpaid by 48.20 USD</h2></div><button class="btn" type="button" aria-label="Close evidence drawer">Close</button></header>
+    <p>Halcyon Tours (fictional) paid 1,201.80 USDC against INV-10477 for 1,250.00 USD. The quote ID matches; the amount is 48.20 short, beyond the ±6.25 tolerance.</p>
+    <ol class="rail" style="margin:var(--ld-space-2) 0">
+      <li class="n-matched"><span class="dot" aria-hidden="true"></span><h3>Invoice</h3><p class="num">1,250.00</p></li>
+      <li class="n-matched"><span class="dot" aria-hidden="true"></span><h3>Provider</h3><p class="num">1,201.80</p></li>
+      <li class="n-onchain"><span class="dot" aria-hidden="true"></span><h3>Chain</h3><p class="num">1,201.80</p></li>
+      <li class="n-pending l-broken"><span class="gap" aria-hidden="true">⚠</span><span class="sr">Link chain to batch: broken.</span><span class="dot" aria-hidden="true"></span><h3>Batch</h3><p>—</p></li>
+      <li class="n-pending l-pending"><span class="dot" aria-hidden="true"></span><h3>Bank</h3><p>—</p></li>
+    </ol>
+    <details><summary>Technical detail</summary><p class="mono">M4.tolerance.underpayment_beyond_band · deciding step 4</p></details>
+    <div class="row" style="margin-top:var(--ld-space-2)"><button class="btn primary" type="button">Ask customer for 48.20 USD</button><button class="btn" type="button">Write off (needs Approver)</button><button class="btn" type="button">Add note</button></div>
+  </aside>
+</div>
+<p class="muted" style="margin-top:var(--ld-space-2)">Fictional data. Rule IDs appear only under "Technical detail".</p>
+
+</main>
+</div>
+</div>
+</body>
+</html>
