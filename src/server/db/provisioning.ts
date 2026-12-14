@@ -27,6 +27,9 @@ function provisioningDb(): ProvDb {
   return globalThis.__clearlineProvDb.db;
 }
 
+/** Whether this deployment has the provisioning login at all (the sample company's build needs it). */
+export const provisioningConfigured = () => !!(neonLoginUrl("provisioning") ?? process.env.DATABASE_PROVISIONING_URL);
+
 export async function closeProvisioningDatabase(): Promise<void> {
   const c = globalThis.__clearlineProvDb;
   globalThis.__clearlineProvDb = undefined;
@@ -62,6 +65,8 @@ export type ProvFunction =
   | "prov_platform_invite_targets" | "prov_platform_invite_person" | "prov_accept_invitation_batch"
   // v1/email-access part B (drizzle/0098): the sample company
   | "prov_sample_create" | "prov_sample_companies" | "prov_sample_people" | "prov_sample_lease" | "prov_sample_progress"
+  // fix/sample-company-server-build (drizzle/0108): the server-side driver and its recorded failures
+  | "prov_sample_due" | "prov_sample_failed" | "prov_sample_failures"
   // v1/self-serve part A (drizzle/0101): self sign-up creates the person's own organisation
   | "prov_selfserve_signup"
 

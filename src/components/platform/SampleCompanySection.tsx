@@ -8,7 +8,8 @@ import x from "@/components/control/screens.module.css";
  * v1/email-access part B: the platform console's SAMPLE COMPANY section (its own section and component: the live
  * organisation list and the other console sections are untouched). One click creates "Sample company (fictional)"
  * and builds it in short steps (each a request of a few seconds), showing where the build is ("Day 12 of 30"); the
- * build can be left and resumed at any time ("Continue building"). "Reset sample company" builds a fresh one; when it
+ * build can be left at any time: the server builds it in the background (fix/sample-company-server-build), and
+ * "Continue building" only nudges it (same lease). "Reset sample company" builds a fresh one; when it
  * is finished, the real people's memberships move to it and the old one is retired (nothing is deleted).
  * Every request is checked on the server (same origin, a platform operator); what is shown after it is what the
  * server answered.
@@ -16,7 +17,7 @@ import x from "@/components/control/screens.module.css";
 
 export interface SampleCompanyView {
   orgId: string; name: string; slug: string; createdAt: string; unitsDone: number; unitsTotal: number; progress: string;
-  finished: boolean; retired: boolean; replaces: string | null; realMembers: number;
+  finished: boolean; retired: boolean; replaces: string | null; realMembers: number; stopped?: string | null;
 }
 
 type State =
@@ -74,11 +75,12 @@ export function SampleCompanySection({ companies }: { companies: SampleCompanyVi
           <p key={c.orgId} className={x.note} data-testid="sample-company-row">
             <strong>{c.name}</strong> (<span className={x.mono}>{c.slug}</span>) · {c.finished ? "Ready" : `Still being prepared: ${c.progress} (${c.unitsDone} of ${c.unitsTotal} steps)`}
             {c.replaces ? " · replaces the current sample company when ready" : ""} · {c.realMembers} real member{c.realMembers === 1 ? "" : "s"}
+            {c.stopped ? <><br /><strong role="alert" data-testid="sample-company-stopped">{c.stopped}</strong></> : null}
           </p>
         ))}
         {state.kind === "building" ? (
           <div role="status" aria-live="polite" data-testid="sample-company-progress">
-            <p className={x.note}>{state.progress} · {state.unitsDone} of {state.unitsTotal} steps. Keep this page open; you can come back and continue at any time.</p>
+            <p className={x.note}>{state.progress} · {state.unitsDone} of {state.unitsTotal} steps. The server keeps building in the background; you can leave this page.</p>
             <progress max={state.unitsTotal} value={state.unitsDone} aria-label="Sample company build progress">{state.unitsDone} of {state.unitsTotal}</progress>
           </div>
         ) : null}

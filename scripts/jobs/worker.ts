@@ -25,6 +25,7 @@
  * (src/server/integrity/roots.ts sealPendingRoots, through the jobs login), signed with CLEARLINE_PACK_SIGNING_KEY when it
  * is set (UNSIGNED otherwise). CLEARLINE_DAILY_ROOTS=0 turns it off. v1/email-access: sample companies (fictional data) never get a daily root (the list it
  * seals, merkle_days_pending_live, leaves them out, and drizzle/0098 refuses one whoever writes it).
+ * fix/sample-company-server-build: with DATABASE_PROVISIONING_URL set, each pass also builds unfinished sample companies.
  */
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -39,6 +40,8 @@ import { alertSinkFromEnv } from "../../src/server/ops/alert-sinks";
 import { log } from "../../src/server/ops/log";
 import { recordHeartbeat, runAlertsOnce } from "../../src/server/ops/monitor";
 import { sealPendingRoots } from "../../src/server/integrity/roots";
+import { closeProvisioningDatabase, provisioningConfigured } from "../../src/server/db/provisioning";
+import { driveSampleCompanies } from "../../src/server/sample-company/platform";
 
 // wave 2: every worker line goes through the structured logger (E4: PII scrubber), one JSON line per event
 const out = (o: Record<string, unknown>) => { const { event, ...rest } = o; log.info(String(event), rest); };
@@ -88,6 +91,14 @@ async function main() {
           if (r.sealed) out({ event: "daily_roots_sealed", sealed: r.sealed, signed: r.signed });
         } catch (e) { log.error("daily_roots_failed", e); }
       }
+      // fix/sample-company-server-build: build unfinished sample companies (same lease as the cron route; needs the
+      // provisioning login, DATABASE_PROVISIONING_URL). CLEARLINE_SAMPLE_DRIVER=0 turns it off.
+      if (process.env.CLEARLINE_SAMPLE_DRIVER !== "0" && provisioningConfigured()) {
+        try {
+          const r = await driveSampleCompanies({ budgetMs: 25_000 });
+          if (r.stepped || r.failed.length) out({ event: "sample_company_built", stepped: r.stepped, units: r.units, finished: r.finished, failed: r.failed.length, codes: r.failed.map((f) => f.code).join(",") });
+        } catch (e) { log.error("sample_company_build_failed", e); }
+      }
       try {
         await recordHeartbeat(queue, workerId, new Date());
         if (alerts) {
@@ -102,6 +113,7 @@ async function main() {
   } finally {
     await pool.end();
     await retentionPool?.end();
+    await closeProvisioningDatabase();
     await closeDatabase();
   }
 }

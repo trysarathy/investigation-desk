@@ -60,13 +60,15 @@ export function DataChip({ label }: { label: string }) {
  * v1/email-access part B: next to the label in a sample company: what it is, and while the operator's build runs,
  * that it is still being prepared and where the build is ("Day 12 of 30").
  */
-export function SampleNotice({ status }: { status: { ready: boolean; unitsDone: number; unitsTotal: number; progress: string; retired: boolean } }) {
+export function SampleNotice({ status }: { status: { ready: boolean; unitsDone: number; unitsTotal: number; progress: string; retired: boolean; stopped?: string | null } }) {
   return (
     <span className={m.sampleNote} data-testid="sample-notice">
       {status.retired ? "This sample company was replaced by a newer one. " : null}
       {status.ready
         ? "Everything here is fictional: the company, its people, payments, bank lines and chain data. Its packs are never signed."
-        : <>Still being prepared ({status.progress}, {status.unitsDone} of {status.unitsTotal} steps). What you see is incomplete until it is ready.</>}
+        : status.stopped
+          ? <>{status.stopped} The platform operator sees this in the console; it is retried automatically. What you see is incomplete until it is ready.</>
+          : <>Still being prepared ({status.progress}, {status.unitsDone} of {status.unitsTotal} steps). What you see is incomplete until it is ready.</>}
     </span>
   );
 }

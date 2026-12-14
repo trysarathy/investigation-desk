@@ -21,4 +21,9 @@ export const sampleCompanies = pgTable("sample_companies", {
   retiredAt: ts("retired_at"),
   retiredBy: text("retired_by").references(() => users.id),
   replacedBy: uuid("replaced_by").references(() => organizations.id),
+  // fix/sample-company-server-build (drizzle/0108): the last failed step's reason code, and the driver's backoff
+  lastErrorCode: text("last_error_code"),
+  lastErrorAt: ts("last_error_at"),
+  failures: integer("failures").notNull().default(0),
+  nextAttemptAt: ts("next_attempt_at"),
 });

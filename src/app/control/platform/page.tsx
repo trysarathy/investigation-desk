@@ -15,7 +15,8 @@ import { when } from "@/components/control/ui";
 import { HeaderOrgSwitcher } from "@/components/control/HeaderOrgSwitcher";
 import { ORG_COOKIE } from "@/server/control-http";
 import { PlatformInvitePerson } from "@/components/onboarding/PlatformInvitePerson";
-import { sampleCompanies } from "@/server/sample-company/platform";
+import { sampleCompanies, sampleFailures } from "@/server/sample-company/platform";
+import { sampleFailureText } from "@/lib/clearline/sample/units";
 import { SampleCompanySection } from "@/components/platform/SampleCompanySection";
 import { SignupsSection } from "@/components/platform/SignupsSection";
 import { selfServeDaily, selfSignupEnabled, signupsSectionShown } from "@/server/self-serve/platform";
@@ -39,8 +40,10 @@ export default async function PlatformPage() {
   const deleted = new Set(signups.orgs.filter((o) => o.deletedAt).map((o) => o.orgId));
   if (deleted.size) orgs = orgs.filter((o) => !deleted.has(o.id));
   // v1/email-access part B: sample companies have their own section (the live list stays live-only)
+  const failures = new Map((await sampleFailures(p)).map((f) => [f.orgId, f]));
   const samples = (await sampleCompanies(p)).map((c) => ({ orgId: c.orgId, name: c.name, slug: c.slug, createdAt: c.createdAt, unitsDone: c.unitsDone, unitsTotal: c.unitsTotal,
-    progress: c.progress, finished: c.finishedAt !== null, retired: c.retiredAt !== null, replaces: c.replaces, realMembers: c.realMembers }));
+    progress: c.progress, finished: c.finishedAt !== null, retired: c.retiredAt !== null, replaces: c.replaces, realMembers: c.realMembers,
+    stopped: failures.has(c.orgId) && !c.finishedAt ? `${sampleFailureText(c.unitsDone, failures.get(c.orgId)!.code)} Failed ${failures.get(c.orgId)!.failures} time(s); next automatic try ${failures.get(c.orgId)!.nextAttemptAt ?? "soon"}.` : null }));
   const providers = orgs.filter((o) => o.kind === "provider");
   const unfinished = orgs.filter((o) => o.kind !== "provider" && !o.setupFinished).length;
   return (
