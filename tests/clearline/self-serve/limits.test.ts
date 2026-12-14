@@ -31,13 +31,14 @@ describe("limits and their messages", () => {
 
   it("says plainly which limit was reached and how to raise it", () => {
     expect(limitMessage("uploads", 50 * MB, "x@y.example")).toBe("This workspace has reached its limit of 50 MB of uploads, so nothing was stored. Delete files you no longer need, or ask Clearline to raise it: x@y.example.");
-    expect(limitMessage("payment_rows", 20_000, "x@y.example")).toBe("This workspace has reached its limit of 20,000 payment rows, so nothing was imported. Ask Clearline to raise it: x@y.example.");
+    expect(limitMessage("payment_rows", 20_000, "x@y.example")).toBe("This workspace's limit is 20,000 payment rows and bringing these rows in would go past it, so nothing was imported. Contact us to raise it: x@y.example.");
+    expect(limitMessage("payment_rows", 1_500_000, "c")).toContain("limit is 1,500,000 payment rows");
     expect(limitMessage("members", 5, "x@y.example")).toBe("This workspace has reached its limit of 5 members (people with access plus pending invitations). Ask Clearline to raise it: x@y.example.");
   });
 
   it("maps the database's refusals to an HTTP status and message, and nothing else", () => {
     expect(workspaceRefusalOf("workspace limit: uploads 52428800", "c")).toMatchObject({ status: 409, code: "WORKSPACE_LIMIT_REACHED", kind: "uploads", message: expect.stringContaining("50 MB") });
-    expect(workspaceRefusalOf("workspace limit: payment_rows 20000", "c")).toMatchObject({ status: 409, kind: "payment_rows" });
+    expect(workspaceRefusalOf("workspace limit: payment_rows 20000", "c")).toMatchObject({ status: 409, kind: "payment_rows", message: expect.stringContaining("limit is 20,000 payment rows") });
     expect(workspaceRefusalOf("workspace limit: members 5", "c")).toMatchObject({ status: 409, kind: "members" });
     expect(workspaceRefusalOf("workspace suspended", "c")).toMatchObject({ status: 403, code: "WORKSPACE_SUSPENDED" });
     expect(workspaceRefusalOf("workspace deleted", "c")).toMatchObject({ status: 403, code: "WORKSPACE_DELETED" });

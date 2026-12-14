@@ -1,10 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Result, Submit, useMutation } from "@/components/control/forms";
+import { Result, Submit, serverMessage, useMutation } from "@/components/control/forms";
+import { CUT_OFF_MESSAGE, bringInProgressText, readBringInStream, type StreamEnd } from "@/lib/clearline/bring-in-progress";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
-import { post, reloadWith } from "./upload-forms";
+import { newKey, post, reloadWith } from "./upload-forms";
 
 /**
  * rc7 upload review: validate, confirm or decline (bound to the file and report hashes reviewed), bring into
@@ -61,18 +62,40 @@ export function UploadDecisionForm({ uploadId, contentSha256, rowsSha256, import
   );
 }
 
+/**
+ * B-14: the rows are written in chunks of at most 1,000, all in one transaction; the server streams where it is, so a
+ * large file shows its progress instead of "Sending…" with no end, and a refusal (for example the workspace's row
+ * limit) or a cut connection is always said in plain words. Nothing is shown as done before the server's answer.
+ */
 export function NormaliseUpload({ uploadId }: { uploadId: string }) {
-  const x = useMutation(`normalise:${uploadId}`);
+  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState("");
+  const [error, setError] = useState("");
+  const done = (d: Record<string, unknown> | null) => {
+    const c = (d?.counts ?? {}) as Record<string, number>;
+    return d?.changed === false ? "Already in reconciliation: nothing changed." : `Brought into reconciliation: ${c.created ?? 0} row(s) added, ${c.existing ?? 0} already present, ${c.skipped ?? 0} skipped, ${c.conflict ?? 0} in conflict.`;
+  };
   return (
-    <form autoComplete="off" onSubmit={(ev) => {
+    <form autoComplete="off" onSubmit={async (ev) => {
       ev.preventDefault();
-      void x.run("POST", `${API}/${encodeURIComponent(uploadId)}/normalise`, {}, (d) => {
-        const c = (d?.counts ?? {}) as Record<string, number>;
-        return d?.changed === false ? "Already in reconciliation: nothing changed." : `Brought into reconciliation: ${c.created ?? 0} row(s) added, ${c.existing ?? 0} already present, ${c.skipped ?? 0} skipped, ${c.conflict ?? 0} in conflict.`;
-      });
+      setBusy(true); setError(""); setStep("Sending to the server…");
+      const fail = (message: string) => { setBusy(false); setStep(""); setError(message); };
+      let res: Response;
+      try {
+        res = await fetch(`${API}/${encodeURIComponent(uploadId)}/normalise`, { method: "POST", credentials: "same-origin", body: "{}",
+          headers: { "content-type": "application/json", accept: "application/x-ndjson", "idempotency-key": newKey() } });
+      } catch { fail("The server could not be reached. Nothing was brought in."); return; }
+      let end: StreamEnd;
+      if (res.ok && res.body && (res.headers.get("content-type") ?? "").startsWith("application/x-ndjson")) {
+        try { end = await readBringInStream(res.body, (p) => setStep(bringInProgressText(p))); } catch { end = null; }
+      } else end = { status: res.status, body: (await res.json().catch(() => null)) as Record<string, unknown> | null };
+      if (!end) { fail(CUT_OFF_MESSAGE); return; }
+      if (end.status < 200 || end.status >= 300) { fail(`Refused: ${serverMessage(end.status, end.body)}`); return; }
+      setStep("Saved by the server. Loading the stored state…");
+      reloadWith(`normalise:${uploadId}`, done(end.body));
     }}>
-      <Submit busy={x.busy}>Bring into reconciliation</Submit>
-      <Result outcome={x.outcome} />
+      <Submit busy={busy}>Bring into reconciliation</Submit>
+      <p role={error ? "alert" : "status"} aria-live="polite" data-testid="bring-in-progress" className={`${s.result} ${error ? s.resultError : s.resultOk}`}>{error || step}</p>
     </form>
   );
 }

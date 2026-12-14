@@ -3,6 +3,12 @@
  * day (entity time zone) to the bank credit: prior-batch timing, held, next-day timing, fees, refunds. A batch is
  * tied only when gross − fees − refunds = net = the bank line, to the cent. Without a batch ID a grouping is only
  * proposed (status "proposed_needs_confirmation") and never closed by the engine.
+ *
+ * B-03 (partial tie-out): a payment whose own match (steps 1–4) is already an exception no longer holds its whole batch
+ * open. When it is a payment the bridge cannot explain, it is carved out on its own line, named with its amount and
+ * exception, instead of being "unexplained". The arithmetic is unchanged and exact: gross = clean payments + carved-out
+ * payments, gross − fees − refunds = net = the bank line. The batch ties for its clean payments only; a carved-out
+ * payment stays open with its exception and is never closed, tied or settled by its batch (reconcile.ts).
  */
 import { fmtFiat, localDate, sum } from "./amounts";
 import { endOfLocalDay, valueIn } from "./fx";
@@ -11,7 +17,7 @@ import { active } from "./rules";
 import type { Attention, BankEvidenceLevel, BankLine, DifferenceType, FiatCurrency, FxValue, ReconcileInput, SettlementPaymentLine, TimeZoneRef } from "./types";
 import { BANK_EVIDENCE_RANK, IMPORTED_BANK_LINE_LABEL, TEST_MODE_LABEL, type TestModeLabel } from "./types";
 
-export type BridgeLineKind = "merchant_day" | "timing_prior_batch" | "held_by_provider" | "timing_next_batch" | "unexplained" | "gross" | "provider_fee" | "refund_netted" | "net";
+export type BridgeLineKind = "merchant_day" | "timing_prior_batch" | "held_by_provider" | "timing_next_batch" | "unexplained" | "exception_carved_out" | "gross" | "provider_fee" | "refund_netted" | "net";
 
 export interface BridgeLine {
   kind: BridgeLineKind;
@@ -37,6 +43,12 @@ export interface BatchBridge {
   bankLineId: string | null;
   bankLineSource: BankLine["source"] | null;
   bankLineLabel: typeof IMPORTED_BANK_LINE_LABEL | null;
+  /**
+   * B-04, only when the bank line was matched to the batch's account through the configured account it was uploaded
+   * under rather than by the same text: how, e.g. 'Settlement report account "FHB-SG-0000111" ends in 0111, the
+   * configured account this statement was uploaded under; the statement printed it as "…0111".'
+   */
+  bankAccountNote?: string;
   checks: {
     linesEqualGross: boolean; bridgeEqualsGross: boolean; grossLessFeesRefundsEqualsNet: boolean; netEqualsBankLine: boolean; noUnexplained: boolean;
     /**
@@ -70,6 +82,33 @@ export interface BatchBridge {
   settled: boolean;
   /** v1/ledger-grade part 3: why the bank line cannot settle this batch (present only when its single use is refused). */
   singleUse?: Attention;
+  /**
+   * B-03: payments already raised as exceptions that the bridge carves out (present only when there are any). They
+   * stay open with their exception; the batch never closes them.
+   */
+  carvedOut?: CarvedOutPayment[];
+  /** B-03: one sentence naming the carved-out payments, their amounts and exceptions, and whether the batch ties without them. */
+  carveOutNote?: string;
+}
+
+/** B-03: a payment carved out of its batch's tie-out because it is already an exception (steps 1–4). */
+export interface CarvedOutPayment { paymentId: string; orderId: string; amountMinor: bigint; currency: FiatCurrency; exceptionId: string; inBatch: boolean }
+
+/**
+ * B-03: the payments already raised as exceptions at steps 1–4, by provider payment id, with the exception that keeps
+ * each open. reconcile.ts builds it from the match records; without it nothing is carved out (the behaviour before B-03).
+ */
+export type ExceptionPayments = ReadonlyMap<string, { exceptionId: string }>;
+
+const carvedText = (c: CarvedOutPayment) => `${c.paymentId} (${c.orderId}), ${fmtFiat(c.amountMinor, c.currency)}, open as exception ${c.exceptionId}`;
+
+/** B-03: the sentence shown with a batch that carves payments out (recomputed whenever `tied` changes). */
+export function carveOutNote(b: Pick<BatchBridge, "batchId" | "tied" | "paymentIds"> & { carvedOut: readonly CarvedOutPayment[] }): string {
+  const named = b.carvedOut.map(carvedText).join("; ");
+  const rest = b.paymentIds.length - b.carvedOut.filter((c) => c.inBatch).length;
+  return b.tied
+    ? `Batch ${b.batchId} ties except ${named}. It ties for its other ${rest} payment${rest === 1 ? "" : "s"}; the carved-out payment${b.carvedOut.length === 1 ? " stays" : "s stay"} open and ${b.carvedOut.length === 1 ? "is" : "are"} never closed by the batch.`
+    : `Batch ${b.batchId} does not tie, even with ${named} carved out.`;
 }
 
 /**
@@ -122,7 +161,7 @@ const line = (kind: BridgeLineKind, label: string, ps: { paymentId: string; orde
   ...(differenceType ? { differenceType } : {}),
 });
 
-export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string) => string): { bridges: BatchBridge[]; groupings: ProposedGrouping[] } {
+export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string) => string, exceptionPayments: ExceptionPayments = new Map()): { bridges: BatchBridge[]; groupings: ProposedGrouping[] } {
   const cur = input.entity.functionalCurrency;
   const all = payments(input, orderOf);
   const batchOf = new Map(input.batchLines.filter((l) => l.kind === "payment" && l.providerPaymentId).map((l) => [l.providerPaymentId!, l.batchId]));
@@ -198,11 +237,21 @@ export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string)
     pushIf(outHeld, "held_by_provider", -1n, `Held for review (${outHeld.map((p) => p.orderId).join(", ")})`, "Shown as completed, in no settlement, held for review.", "held_by_provider");
     pushIf(outNext, "timing_next_batch", -1n, `${outNext.length} orders in a later batch`, "Merchant-day orders settled in a later batch.", "timing_next_batch");
     pushIf(inNext, "timing_next_batch", 1n, `${inNext.length} next-day orders`, "Next merchant-day orders inside this provider day (provider day is in another time zone).", "timing_next_batch");
-    const stray = [...out, ...inB.filter((p) => p.merchantDay !== D)].filter((p) => !explained.has(p.paymentId));
+    const allStray = [...out, ...inB.filter((p) => p.merchantDay !== D)].filter((p) => !explained.has(p.paymentId));
+    // B-03: a stray payment that is already an exception is carved out on its own line (same amount and sign, so the
+    // bridge still reaches the gross exactly); only the rest are unexplained and keep the batch untied
+    const carved = allStray.filter((p) => exceptionPayments.has(p.paymentId));
+    const stray = allStray.filter((p) => !exceptionPayments.has(p.paymentId));
     const strayIn = stray.filter((p) => batchOf.get(p.paymentId) === b.batchId);
     const strayOut = stray.filter((p) => batchOf.get(p.paymentId) !== b.batchId);
+    const carvedOut = carved.map((p): CarvedOutPayment => ({ paymentId: p.paymentId, orderId: p.orderId, amountMinor: p.creditedMinor, currency: p.currency, exceptionId: exceptionPayments.get(p.paymentId)!.exceptionId, inBatch: batchOf.get(p.paymentId) === b.batchId }));
     pushIf(strayIn, "unexplained", 1n, `${strayIn.length} payments in this batch with no merchant-day explanation`, "In the batch, but their timing could not be explained.", "unexplained");
     pushIf(strayOut, "unexplained", -1n, `${strayOut.length} merchant-day payments in no batch`, "Merchant-day payments the provider has not settled; any grouping is only proposed.", "unexplained");
+    carvedOut.forEach((c, i) => {
+      lines.push(line("exception_carved_out", `Carved out: ${carvedText(c)}`, [carved[i]], c.inBatch ? 1n : -1n, c.inBatch
+        ? "In the batch, but already an exception. Its amount is in the gross; the batch ties for the other payments and this one stays open."
+        : "A merchant-day payment in no batch that is already an exception. It stays open; it does not hold this batch."));
+    });
     const bridgeGross = sum(lines.map((l) => l.amountMinor));
     const refundLines = input.batchLines.filter((l) => l.batchId === b.batchId && l.kind === "refund");
     // v1 #174: refunds a per-payment file names (by refund ID, linked to the original payment by its payment ID)
@@ -216,12 +265,12 @@ export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string)
     lines.push({ kind: "net", label: "Net = bank credit", amountMinor: b.netMinor, paymentIds: allIds, orderIds: [], reason: "Settlement report net." });
     // reference-first: a line whose structured end-to-end id or remittance reference IS the batch id is preferred over
     // one that only mentions it in its free text (ledger-grade); either way the amount must still equal the net
-    const sorted = [...input.bankLines].sort((x, y) => (x.bankLineId < y.bankLineId ? -1 : 1)).filter((l) => l.account === b.targetBankAccount);
+    const sorted = [...input.bankLines].sort((x, y) => (x.bankLineId < y.bankLineId ? -1 : 1)).filter((l) => bankAccountMatch(l, b.targetBankAccount) !== null);
     const structured = sorted.filter((l) => structuredRefs(l).includes(b.batchId));
-    const named = structured.length ? structured : sorted.filter((l) => l.description.includes(b.batchId));
-    const bank = named.find((l) => l.currency === b.currency);
+    const naming = structured.length ? structured : sorted.filter((l) => l.description.includes(b.batchId));
+    const bank = naming.find((l) => l.currency === b.currency);
     // v1 (decision 9): a bank line naming this batch in another currency is a mismatch (an exception), never a tie
-    const otherCurrencyLine = !bank && named.some((l) => l.currency !== b.currency);
+    const otherCurrencyLine = !bank && naming.some((l) => l.currency !== b.currency);
     const offCurrency = inB.filter((p) => p.currency !== b.currency);
     const currencyCheck = b.currency !== cur || otherCurrencyLine || offCurrency.length > 0;
     const checks = {
@@ -231,6 +280,7 @@ export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string)
       bridgeEqualsGross: bridgeGross === b.grossMinor,
       grossLessFeesRefundsEqualsNet: b.grossMinor - b.feesMinor - b.refundsMinor === b.netMinor,
       netEqualsBankLine: !!bank && bank.amountMinor === b.netMinor,
+      // B-03: carved-out exception lines are explained (by their exception); every amount check above still holds exactly
       noUnexplained: !lines.some((l) => l.kind === "unexplained"),
       ...(perPayment(b.batchId).length || refundRows(b.batchId).length ? { perPaymentLines: perPaymentTie(b) } : {}),
       ...(currencyCheck ? { currencyAgrees: !otherCurrencyLine && offCurrency.length === 0 } : {}),
@@ -239,11 +289,14 @@ export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string)
     const imported = bank?.source === "csv_import";
     const importedBlocks = imported && !input.policy.allowImportedBankLinesAsVerified && active("M5.bank.imported_not_verified");
     const bankEvidence: BankEvidenceLevel = bank ? bankLineEvidence(bank) : "none";
+    const accountMatch = bank ? bankAccountMatch(bank, b.targetBankAccount) : null;
     return {
       label: TEST_MODE_LABEL, batchId: b.batchId, currency: b.currency, merchantDay: D, merchantTimeZone: input.entity.timeZone, providerDay: b.providerDay,
       providerTimeZone: b.providerTimeZone, lines, paymentIds: allIds, bankLineId: bank?.bankLineId ?? null, bankLineSource: bank?.source ?? null,
-      bankLineLabel: imported ? IMPORTED_BANK_LINE_LABEL : null, checks, tied, settlementVerified: tied && !importedBlocks,
+      bankLineLabel: imported ? IMPORTED_BANK_LINE_LABEL : null,
+      ...(accountMatch?.by === "configured_account" ? { bankAccountNote: accountMatch.note } : {}), checks, tied, settlementVerified: tied && !importedBlocks,
       bankEvidence, settled: tied && BANK_EVIDENCE_RANK[bankEvidence] >= BANK_EVIDENCE_RANK.imported_two_person_confirmed,
+      ...(carvedOut.length ? { carvedOut, carveOutNote: carveOutNote({ batchId: b.batchId, tied, carvedOut, paymentIds: allIds }) } : {}),
       ...(b.currency !== cur ? { entityValue: valueIn(b.netMinor, b.currency, cur, input.fiatRates ?? [],
         bank ? endOfLocalDay(bank.valueDate, input.entity.timeZone.utcOffsetMinutes) : endOfLocalDay(b.providerDay, b.providerTimeZone.utcOffsetMinutes)) } : {}),
     };
@@ -264,4 +317,25 @@ export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string)
     };
   });
   return { bridges, groupings };
+}
+
+/** Upper-case letters and digits only: "FHB-SG-0000111" → "FHBSG0000111". */
+const accountChars = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * B-04: whether a bank line is on the bank account a settlement batch names. The same text still matches. Otherwise the
+ * line must come from a statement uploaded under a configured account (the upload's bank_account_id, chosen by a person
+ * when they uploaded it) and the batch's account must end in that account's configured last four characters: a
+ * statement printing "…0111" and a settlement report naming "FHB-SG-0000111" are the same account. The free text a
+ * statement prints is never compared with the report's: formats differ between banks and providers. This only decides
+ * which lines are candidates; a batch still ties only on its reference and the exact net amount.
+ */
+export function bankAccountMatch(line: BankLine, targetBankAccount: string): { by: "same_text" | "configured_account"; note: string } | null {
+  if (line.account === targetBankAccount) return { by: "same_text", note: `Same account text "${targetBankAccount}".` };
+  const c = line.configuredAccount;
+  if (!c) return null;
+  const last4 = accountChars(c.last4);
+  const target = accountChars(targetBankAccount);
+  if (last4.length !== 4 || target.length < 4 || !target.endsWith(last4)) return null;
+  return { by: "configured_account", note: `Settlement report account "${targetBankAccount}" ends in ${last4}, the configured bank account this statement was uploaded under; the statement printed it as "${line.account}".` };
 }

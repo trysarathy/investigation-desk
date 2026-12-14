@@ -186,7 +186,7 @@ describe("the database enforces each limit for self-serve organisations only", (
     // the server answers in plain words with 409
     const res = errorResponse(e);
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: { code: "WORKSPACE_LIMIT_REACHED", message: expect.stringMatching(/^This workspace has reached its limit of 3 payment rows, so nothing was imported\. Ask Clearline to raise it: /) } });
+    expect(await res.json()).toEqual({ error: { code: "WORKSPACE_LIMIT_REACHED", message: expect.stringMatching(/^This workspace's limit is 3 payment rows and bringing these rows in would go past it, so nothing was imported\. Contact us to raise it: /) } });
     expect(workspaceRefusal(e)?.status).toBe(409);
     await rawInvoices(ss.orgId, ["R-3"]);
     await refused(rawInvoices(ss.orgId, ["R-5"]), /workspace limit: payment_rows 3/);
@@ -208,7 +208,7 @@ describe("the database enforces each limit for self-serve organisations only", (
     await rawInvoices(ss.orgId, ["F-1", "F-2"]);
     const e2 = await refused(normaliseUpload(ss.fin, up.upload.id, key()), /WORKSPACE_LIMIT_REACHED/);
     expect(e2).toBeInstanceOf(RequestRefused);
-    expect((e2 as Error).message).toContain("limit of 2 payment rows");
+    expect((e2 as Error).message).toContain("limit is 2 payment rows");
     await ownerDb().execute(sql`delete from invoices where org_id = ${ss.orgId}`);
     await setLimits(ss.orgId, { paymentRows: DEFAULT_LIMITS.paymentRows });
     expect((await normaliseUpload(ss.fin, up.upload.id, key())).body.counts.created).toBeGreaterThan(0);

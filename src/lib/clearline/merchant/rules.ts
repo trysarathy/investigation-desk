@@ -11,6 +11,7 @@ export const RULES = {
   "M1.identity.address_poisoning": { step: 1, text: "A3: address poisoning suspected: a zero-value or dust transfer to a deposit address from an address that looks like a real sender at both ends, or a transfer to an address that matches a deposit address only at both ends. Never credited." },
   "M1.finality.pending": { step: 1, text: "Fewer confirmations than the network's finality rule: ignored and recorded as pending." },
   "M2.reference.unattributed": { step: 2, text: "The transfer reaches no deposit address issued for an order." },
+  "M2.reference.unidentified_receipt": { step: 2, text: "B-05: a final inbound transfer of a configured token reached a deposit address issued for an order, but no provider record claims it (by its transaction, or by its quote or link): an unidentified receipt (possible misdirected funds or a missing provider record), one Treasury exception per transfer. Never matched, credited or closed." },
   "M2.reference.no_chain_transfer": { step: 2, text: "The provider reports a payment but no transfer reached this order's deposit address." },
   "M2.reference.provider_ref_mismatch": { step: 2, text: "The provider record names a different quote or link than the deposit address." },
   "M2.reference.wrong_network": { step: 2, text: "A3: the provider record names a transaction on another network than the one the order's quote or link was issued for." },

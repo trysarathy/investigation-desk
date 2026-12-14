@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Batch bridge" };
 
 const CHECKS: Record<string, string> = {
   linesEqualGross: "The batch's lines add up to its gross", bridgeEqualsGross: "The bridge from the merchant's day equals the gross",
-  grossLessFeesRefundsEqualsNet: "Gross − fees − refunds = net", netEqualsBankLine: "Net = the bank line", noUnexplained: "No unexplained amount",
+  grossLessFeesRefundsEqualsNet: "Gross − fees − refunds = net", netEqualsBankLine: "Net = the bank line", noUnexplained: "No unexplained amount (payments already raised as exceptions are carved out)",
   perPaymentLines: "Per-payment settlement lines add up to the batch and to the bank credit",
   currencyAgrees: "Payments and the bank line are in the batch's currency (never converted)",
   bankLineSingleUse: "The bank line settles this batch only (evidence is used once)",
@@ -27,7 +27,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
   const { ctx } = await merchantMember();
   const id = decodeURIComponent((await params).id);
   const b = await orNotFound(batchBridge(ctx, id));
-  const held = b.lines.filter((l) => l.kind === "held_by_provider" || l.kind === "unexplained").flatMap((l) => l.orderIds);
+  const held = b.lines.filter((l) => l.kind === "held_by_provider" || l.kind === "unexplained" || l.kind === "exception_carved_out").flatMap((l) => l.orderIds);
   const exceptions = await openExceptionsOf(ctx, held);
   const href = (orders: string[]) => (orders.length === 1 ? `/control/merchant/payments/${encodeURIComponent(orders[0])}` : `/control/merchant/payments?orders=${encodeURIComponent(orders.join(","))}`);
 
@@ -53,6 +53,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       <p className={s.small}><a href="/control/merchant/batches">← All batches</a></p>
       <h1 className={s.title}>Batch {b.batchId}</h1>
       <p className={s.lede}>From the merchant&rsquo;s day ({b.merchantDay}, {b.merchantTimeZone.name}) to the bank credit. Provider day {b.providerDay} ({b.cutOffNote}). {b.tied ? <StatusBadge kind="matched" label="Tied to the cent" data-testid="batch-tied" /> : <StatusBadge kind="exception" label="Not tied" data-testid="batch-tied" />}</p>
+      {b.carveOutNote ? <p className={s.small} role="note" data-testid="batch-carve-out">{b.carveOutNote}</p> : null}
 
       <section className={s.section} aria-labelledby="waterfall-h">
         <h2 className={s.h2} id="waterfall-h">Bridge</h2>
@@ -98,6 +99,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         <h2 className={s.h2} id="checks">Checks</h2>
         <ul className={s.plainList}>{Object.entries(b.checks).map(([k, v]) => <li key={k} className={s.row}>{v ? <StatusBadge kind="matched" label="Pass" /> : <StatusBadge kind="exception" label="Fail" />} {CHECKS[k] ?? k}</li>)}</ul>
         <p className={s.small}>Bank line: {b.bankLineId ? <span className={s.mono}>{b.bankLineId}</span> : "none yet"}{b.bankLineLabel ? ` (${b.bankLineLabel})` : ""}. Settlement {b.settlementVerified ? "verified by the bank line" : "not verified"}. <EvidenceBadge level={b.bankEvidence} label={BANK_EVIDENCE_LABEL[b.bankEvidence]} wrap /> {b.settled ? <StatusBadge kind="approved" label="Settled" data-testid="batch-settled" /> : <StatusBadge kind="awaiting_evidence" label="Not settled" data-testid="batch-settled" />}</p>
+        {b.bankAccountNote ? <p className={s.small} data-testid="batch-bank-account">Bank account: {b.bankAccountNote}</p> : null}
         {b.entityValue ? (b.entityValue.status === "rated"
           ? <p className={s.small} data-testid="batch-entity-value">In the entity&rsquo;s currency: {fiat(b.entityValue.amountMinor, b.entityValue.currency)} at {b.entityValue.pair} {b.entityValue.rate} ({b.entityValue.source}, as of {b.entityValue.asOf}). Shown only: the batch is tied in {b.currency}, never converted.</p>
           : <p className={s.small} data-testid="batch-entity-value"><Chip tone="warn" testId="batch-needs-rate">Needs a rate</Chip> In the entity&rsquo;s currency: not shown ({b.entityValue.reason}). The batch is tied in {b.currency}, never converted.</p>) : null}
