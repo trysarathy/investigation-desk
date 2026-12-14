@@ -30,7 +30,7 @@ export const LIVE = {
   ] as const satisfies readonly (readonly [string, "merchant" | "other", AppRole, string])[],
 } as const;
 
-const THEME = { name: "Kestrel Settle (fictional)", colours: { primary: "#234E52", accent: "#E9B949", surface: "#F7F9FB", text: "#14212B" }, logo: { kind: "placeholder", text: "KS", alt: "Kestrel Settle (fictional) logo placeholder" } };
+const THEME = { name: "Kestrel Settle (fictional)", colours: { primary: "#3730A3", accent: "#E9B949", surface: "#F7F9FB", text: "#14212B" }, logo: { kind: "placeholder", text: "KS", alt: "Kestrel Settle (fictional) logo placeholder" } };
 
 export async function seedLiveMerchant(db: Db, password: string) {
   const world = smallWorld();

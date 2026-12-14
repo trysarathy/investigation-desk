@@ -48,13 +48,13 @@
   --cl-line-strong: #7A889E;    /* Input/control borders: 3.59 white, 3.43 canvas (UI >= 3:1) */
 
   /* ---- Semantic financial status (text on its tint; all >= 4.5:1) ----
-     green  = genuinely evidenced success only (e.g. bank-statement match -> reconciliation matched)
-     amber  = pending, review, uncertain, waiting on a person or a source
+     azure  = genuinely evidenced success only (e.g. bank-statement match -> reconciliation matched); never green (v2)
+     orange = review, uncertain, waiting on a person or a source (orange tint, ink text)
      red    = failed, returned, contradictory, exception
      blue   = informational, navigation, primary action — NEVER an unverified financial event
      neutral= created / not started / nothing to show yet                                       */
-  --cl-success: #146C43;  --cl-success-bg: #E4F4EA;  /* 5.65:1 (6.44:1 on white) */
-  --cl-warning: #8A5300;  --cl-warning-bg: #FEF3D6;  /* 5.72:1 (6.32:1 on white) */
+  --cl-success: #0858B0;  --cl-success-bg: #E8F2FD;  /* azure: v2 never uses green for success */
+  --cl-warning: #0E1525;  --cl-warning-bg: #FFF1E6;  /* ink on the orange review tint (v2) */
   --cl-danger:  #B42318;  --cl-danger-bg:  #FDE8E6;  /* 5.59:1 (6.57:1 on white) */
   --cl-info:    #2F5BD0;  --cl-info-bg:    #E8EFFF;  /* 5.16:1 */
   --cl-neutral: #475569;  --cl-neutral-bg: #EEF2F6;  /* 6.73:1 */

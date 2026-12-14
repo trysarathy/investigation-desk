@@ -37,11 +37,11 @@ export const DEMO_MERCHANT = { slug: "northwind-travel-demo", name: "Northwind T
 export const DEMO_THEME = {
   label: "Demo · fictional data",
   name: "Provider P (demo)",
-  colours: { primary: "#2F5D62", accent: "#C98A2B", surface: "#F6F8F7", text: "#16242A" },
+  colours: { primary: "#4338CA", accent: "#C98A2B", surface: "#F6F8F7", text: "#16242A" },
   logo: { kind: "placeholder", text: "P", alt: "Provider P (demo) logo placeholder" },
 };
 /** The same mark as an SVG (docs and the runbook; nothing in the app loads it from the network). */
-export const DEMO_LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Provider P (demo) logo placeholder"><rect width="64" height="64" rx="14" fill="#2F5D62"/><path d="M22 46V18h12a9 9 0 0 1 0 18H28" fill="none" stroke="#F6F8F7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="46" cy="46" r="4" fill="#C98A2B"/></svg>';
+export const DEMO_LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Provider P (demo) logo placeholder"><rect width="64" height="64" rx="14" fill="#4338CA"/><path d="M22 46V18h12a9 9 0 0 1 0 18H28" fill="none" stroke="#F6F8F7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="46" cy="46" r="4" fill="#C98A2B"/></svg>';
 
 const SGT = { name: "Asia/Singapore", utcOffsetMinutes: 480 };
 const GST = { name: "Asia/Dubai", utcOffsetMinutes: 240 };
