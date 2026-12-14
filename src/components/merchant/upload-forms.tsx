@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState, type DragEvent } from "react";
-import { FILE_TYPES, NETWORK_IDS, STATUS_TARGETS, fieldsOf, validateMapping, type FieldDef, type FileType, type Mapping } from "@/lib/clearline/mapping";
+import { FILE_TYPES, NETWORK_IDS, STATUS_TARGETS, fieldsOf, proposeWord, proposeWordMap, validateMapping, type FieldDef, type FileType, type Mapping } from "@/lib/clearline/mapping";
 import type { ColumnMapping, MappingSuggestion } from "@/lib/clearline/mapping";
 import { detectDateFormat } from "@/lib/clearline/ingest/dates";
 import { detectDecimalSeparator } from "@/lib/clearline/ingest/decimal";
@@ -207,19 +207,6 @@ const isDate = (d: FieldDef) => d.kind === "date" || d.kind === "datetime";
 const needsZone = (d: FieldDef, det: ReturnType<typeof detectDateFormat> | null) =>
   d.kind === "datetime" && !!det && det.status !== "empty" && (det.status !== "decided" || (det.hasTime && det.offsets !== "all"));
 const distinct = (values: string[]) => [...new Set(values.map((x) => x.trim()).filter((x) => x))].slice(0, 30);
-/** Words payment providers commonly use for a status Clearline names differently (a proposal the person confirms). */
-const COMMON_WORDS: Readonly<Record<string, string>> = {
-  completed: "paid", complete: "paid", success: "paid", successful: "paid", succeeded: "paid", confirmed: "paid",
-  under_paid: "underpaid", over_paid: "overpaid", partial: "partially_paid", part_paid: "partially_paid", processing: "pending",
-};
-/** A word's target: the person's choice, else the Clearline value it spells exactly ("Partially paid" → partially_paid),
- *  else a common provider word for it ("Completed" → paid). Only a target this field allows is proposed. */
-const word = (targets: readonly string[] | undefined, v: { words: Record<string, string> }, w: string) => {
-  if (v.words[w] !== undefined) return v.words[w];
-  const k = w.trim().toLowerCase().replace(/[\s-]+/g, "_");
-  return targets?.find((t) => t === k) ?? targets?.find((t) => t === COMMON_WORDS[k]) ?? "";
-};
-
 interface FieldState { source: string; constant: string; dateFormat: string; offset: string; decimal: string; words: Record<string, string>; deduction: string }
 export interface TemplateRef { id: string; name: string; version: number; mapping: Mapping }
 
@@ -232,7 +219,7 @@ function initial(def: FieldDef, base: ColumnMapping | undefined, proposal: strin
   };
 }
 
-/** A status word that appears only further down the file (the preview shows the first 20 rows). */
+/** A word the file does not hold yet (every word in the file is already listed: B-01 reads the whole file). */
 function AddWord({ id, column, onAdd }: { id: string; column: string; onAdd: (word: string) => void }) {
   const [w, setW] = useState("");
   const add = () => { const x = w.trim(); if (x) { onAdd(x); setW(""); } };
@@ -247,8 +234,11 @@ function AddWord({ id, column, onAdd }: { id: string; column: string; onAdd: (wo
   );
 }
 
-export function MappingForm({ uploadId, fileType, headers, rows, suggestion, current, exact, currency, entityName }: {
-  uploadId: string; fileType: FileType; headers: string[]; rows: string[][]; suggestion: MappingSuggestion; current: Mapping | null; exact: TemplateRef | null; currency: string; entityName: string;
+export function MappingForm({ uploadId, fileType, headers, rows, columnWords, suggestion, current, exact, currency, entityName }: {
+  uploadId: string; fileType: FileType; headers: string[]; rows: string[][];
+  /** B-01: each word-list column's distinct values across the whole file (the server's preview); absent → preview rows. */
+  columnWords?: Readonly<Record<string, string[]>>;
+  suggestion: MappingSuggestion; current: Mapping | null; exact: TemplateRef | null; currency: string; entityName: string;
 }) {
   const id = useId();
   const defs = fieldsOf(fileType);
@@ -265,6 +255,8 @@ export function MappingForm({ uploadId, fileType, headers, rows, suggestion, cur
   const [saved, setSaved] = useState<{ id: string; json: string; message: string } | null>(null);
   const [tplError, setTplError] = useState("");
   const column = (h: string) => { const i = headers.indexOf(h); return i < 0 ? [] : rows.map((r) => r[i] ?? ""); };
+  /** B-01: the words of a column across the whole file when the server read them, else those in the preview rows. */
+  const wordsOf = (h: string, preview: string[]) => columnWords?.[h] ?? distinct(preview);
   const set = (key: string, patch: Partial<FieldState>) => { setState((x) => ({ ...x, [key]: { ...x[key], ...patch } })); setTouched((t) => new Set(t).add(key)); setSaved(null); };
 
   const plans = useMemo(() => Object.fromEntries(defs.map((d) => {
@@ -300,7 +292,7 @@ export function MappingForm({ uploadId, fileType, headers, rows, suggestion, cur
         else if (needsOffset) problems.push(`${d.label}: choose the time zone of times written without one.`);
       }
       const targets = STATUS_TARGETS[fileType]?.[d.key];
-      if (targets && v.source !== CONSTANT) c.statusValueMap = Object.fromEntries([...distinct(p.values).map((w) => [w, word(targets, v, w)]), ...Object.entries(v.words)].filter(([, t]) => t));
+      if (targets && v.source !== CONSTANT) c.statusValueMap = proposeWordMap(targets, wordsOf(v.source, p.values), v.words);
       if (d.kind === "network" && v.source !== CONSTANT) { const w = Object.fromEntries(Object.entries(v.words).filter(([, t]) => t)); if (Object.keys(w).length) c.networkValueMap = w; }
       columns[d.key] = c;
     }
@@ -353,7 +345,7 @@ export function MappingForm({ uploadId, fileType, headers, rows, suggestion, cur
         {defs.map((d) => {
           const v = state[d.key], p = plans[d.key], fid = `${id}-${d.key}`;
           const targets = STATUS_TARGETS[fileType]?.[d.key];
-          const words = (targets || d.kind === "network") && v.source && v.source !== CONSTANT && v.source !== DERIVE ? [...new Set([...distinct(p.values), ...Object.keys(v.words)])] : [];
+          const words = (targets || d.kind === "network") && v.source && v.source !== CONSTANT && v.source !== DERIVE ? [...new Set([...wordsOf(v.source, p.values), ...Object.keys(v.words)])] : [];
           return (
             <li className={m.fieldRow} key={d.key} data-testid={`field-${d.key}`}>
               <div className={s.field}>
@@ -417,13 +409,13 @@ export function MappingForm({ uploadId, fileType, headers, rows, suggestion, cur
                   {words.map((w, i) => (
                     <div className={m.wordRow} key={w}>
                       <label className={s.label} htmlFor={`${fid}-w${i}`}>“{w}”</label>
-                      <select className={s.select} id={`${fid}-w${i}`} value={word(targets, v, w)} onChange={(ev) => set(d.key, { words: { ...v.words, [w]: ev.currentTarget.value } })}>
+                      <select className={s.select} id={`${fid}-w${i}`} value={proposeWord(targets, v.words, w)} onChange={(ev) => set(d.key, { words: { ...v.words, [w]: ev.currentTarget.value } })}>
                         <option value="">{targets ? "Not mapped (row rejected)" : "Recognise automatically"}</option>
                         {(targets ?? NETWORK_IDS).map((t) => <option key={t} value={t}>{t.replace(/_/g, " ")}</option>)}
                       </select>
                     </div>
                   ))}
-                  {targets ? <AddWord id={`${fid}-add`} column={v.source} onAdd={(w) => set(d.key, { words: { ...v.words, [w]: v.words[w] ?? word(targets, { words: {} }, w) } })} /> : null}
+                  {targets ? <AddWord id={`${fid}-add`} column={v.source} onAdd={(w) => set(d.key, { words: { ...v.words, [w]: v.words[w] ?? proposeWord(targets, {}, w) } })} /> : null}
                 </fieldset>
               ) : null}
             </li>
