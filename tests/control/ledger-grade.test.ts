@@ -29,6 +29,8 @@ import { verifyBytes, verifyRecordProof } from "../../src/lib/clearline/integrit
 import { checkSignature } from "../../src/lib/clearline/integrity/algorithms";
 import { fromBase64, utf8 } from "../../src/lib/clearline/integrity/bytes";
 import { readStoreZip } from "../../src/lib/clearline/exports/zip";
+// a superuser of the throwaway test server (CI sets it in .github/workflows/ci.yml); without it some tests here cannot run
+if (!process.env.CLEARLINE_TEST_SUPER_URL) throw new Error("BLOCKED: set CLEARLINE_TEST_SUPER_URL (a superuser of the test server)");
 
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
 let n = 0;
@@ -331,12 +333,25 @@ describe("migration 0092 on a database that already has audit events", () => {
     const ownerUrl = new URL(process.env.CLEARLINE_TEST_OWNER_URL!);
     const name = `${ownerUrl.pathname.slice(1)}_mig0092`;
     const admin = new Pool({ connectionString: superUrl.toString(), max: 1 });
+    // CI control-db (#265): pool.end() resolves before its backend has finished closing, and dropping the database
+    // "with (force)" then sends that client a FATAL 57P01 it no longer listens for: vitest reports it as an unhandled
+    // error and fails the whole run although every test passed. Wait (up to 10 s) for this test's own connections to
+    // the copy to be gone before the forced drop, and keep a listener on each pool so a late FATAL is never unhandled.
+    const quiet = (p: Pool) => { p.on("error", () => undefined); return p; };
+    const settle = async () => {
+      for (let i = 0; i < 100; i++) {
+        const { rows } = await admin.query("select count(*)::int as n from pg_stat_activity where datname = $1 and pid <> pg_backend_pid()", [name]);
+        if (rows[0].n === 0) return;
+        await new Promise((res) => setTimeout(res, 100));
+      }
+    };
+    quiet(admin);
     const dir = mkdtempSync(path.join(tmpdir(), "lg-mig-"));
     try {
       await admin.query(`drop database if exists "${name}" with (force)`);
       await admin.query(`create database "${name}" owner clearline_owner`);
       const su = new URL(superUrl.toString()); su.pathname = `/${name}`;
-      const s1 = new Pool({ connectionString: su.toString(), max: 1 });
+      const s1 = quiet(new Pool({ connectionString: su.toString(), max: 1 }));
       await s1.query("REVOKE ALL ON SCHEMA public FROM PUBLIC; GRANT USAGE, CREATE ON SCHEMA public TO clearline_owner; ALTER SCHEMA public OWNER TO clearline_owner;");
       await s1.end();
       // the production schema up to 0088, then data, then the full set
@@ -345,7 +360,7 @@ describe("migration 0092 on a database that already has audit events", () => {
       for (const f of readdirSync("drizzle").filter((f) => f.endsWith(".sql") && Number(f.slice(0, 4)) <= 88)) copyFileSync(path.join("drizzle", f), path.join(dir, f));
       writeFileSync(path.join(dir, "meta", "_journal.json"), JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.idx <= 88) }));
       const ou = new URL(ownerUrl.toString()); ou.pathname = `/${name}`;
-      const owner = new Pool({ connectionString: ou.toString(), max: 1 });
+      const owner = quiet(new Pool({ connectionString: ou.toString(), max: 1 }));
       try {
         await migrate(drizzle(owner), { migrationsFolder: dir });
         const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222";
@@ -372,6 +387,7 @@ describe("migration 0092 on a database that already has audit events", () => {
         await owner.query("rollback");
       } finally { await owner.end(); }
     } finally {
+      await settle().catch(() => undefined);
       await admin.query(`drop database if exists "${name}" with (force)`).catch(() => undefined);
       await admin.end();
       rmSync(dir, { recursive: true, force: true });

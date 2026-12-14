@@ -32,6 +32,22 @@ export function toFiatMinor(baseUnits: bigint, decimals: number, rate: string, c
   return divRoundHalfUp(baseUnits * r.num * 10n ** BigInt(FIAT_DECIMALS[currency]), r.den * 10n ** BigInt(decimals));
 }
 
+/**
+ * B-02: the most `quoted × rate` can differ from the invoice only because the exported rate was rounded to the decimal
+ * places it is printed with. A rate printed with d decimals is off by at most half a unit in its last place
+ * (0.5 × 10^-d), so the fiat amount is off by at most quoted × 0.5 × 10^-d, rounded UP to the currency's minor unit,
+ * plus 1 minor unit for rounding the product itself. 1,000 USDT at "1.3412" SGD: 0.05 SGD → 5 + 1 = 6 minor units.
+ * A rate printed with no decimals ("1") says nothing about its precision: it is taken as exact (1 minor unit), never as
+ * ±0.5, which would accept a gap of half the payment.
+ */
+export function rateRoundingToleranceMinor(baseUnits: bigint, decimals: number, rate: string, currency: FiatCurrency): bigint {
+  const r = parseRate(rate);
+  if (r.den === 1n) return 1n;
+  const num = abs(baseUnits) * 10n ** BigInt(FIAT_DECIMALS[currency]);
+  const den = 2n * r.den * 10n ** BigInt(decimals);
+  return (num + den - 1n) / den + 1n;
+}
+
 /** bps × amount / 10 000, rounded half-up (0.5% of 18,365.00 = 91.825 → 91.83). */
 export const bpsOf = (amountMinor: bigint, bps: number): bigint => divRoundHalfUp(amountMinor * BigInt(bps), 10_000n);
 
