@@ -3,7 +3,7 @@
  * driveSampleCompanies), against PostgreSQL 16. Proves: a failing step is recorded (reason code, time, backoff, one
  * audit event) without advancing and is retried on a later tick; two drivers at once never apply a unit twice (the
  * lease); a unit re-run after a crash leaves the same content; the driver alone finishes the company from 0 (no
- * browser); the cron route is authenticated like chain-checks.
+ * browser); nobody can be invited into it before it is finished; the cron route is authenticated like chain-checks.
  * Fictional organisations and people only.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -20,7 +20,7 @@ import type { Principal } from "../../src/server/tenant";
 import { runUnit } from "../../src/server/sample-company/build";
 import { sampleStatus } from "../../src/server/sample-company/shell";
 import { createSampleCompany, driveSampleCompanies, sampleFailures, stepSampleCompany } from "../../src/server/sample-company/platform";
-import { inviteTargets } from "../../src/server/onboarding/batch";
+import { invitePerson, inviteTargets } from "../../src/server/onboarding/batch";
 import { SAMPLE_UNITS_TOTAL } from "../../src/lib/clearline/sample/units";
 import { GET as cronGET } from "../../src/app/api/control/cron/sample-company/route";
 
@@ -89,6 +89,14 @@ describe("the server-side sample company driver", () => {
     expect(Number(before.failures)).toBeGreaterThanOrEqual(1);
   });
 
+  it("refuses invitations into the unfinished sample company (not in the list; refused by any path)", async () => {
+    expect((await inviteTargets(operator)).map((t) => t.id)).not.toContain(org);
+    await expect(invitePerson(operator, { email: "early-guest@sample-visit.example", organisations: [{ orgId: org, role: "viewer" }] })).rejects.toThrow(/still being prepared/i);
+    expect(await num(sql`select count(*) n from org_invitations where org_id = ${org}`)).toBe(0);
+    // the operator's own Admin membership is unchanged
+    expect(await num(sql`select count(*) n from organization_memberships where org_id = ${org} and user_id = ${operator.userId} and role = 'admin' and revoked_at is null`)).toBe(1);
+  });
+
   it("two drivers at once never apply a unit twice (the lease)", async () => {
     const a: string[] = [], b: string[] = [];
     const [ra, rb] = await Promise.all([driveSampleCompanies({ run: limited(2, a) }), driveSampleCompanies({ run: limited(2, b) })]);
@@ -115,7 +123,7 @@ describe("the server-side sample company driver", () => {
     expect(await fingerprint(org, code)).toEqual(after);
   });
 
-  it("finishes the company from where it is to done with no browser", async () => {
+  it("finishes the company from where it is to done with no browser, then it can be invited into", async () => {
     for (let i = 0; i < 400 && !(await row(org)).finished_at; i++) {
       const r = await driveSampleCompanies({ budgetMs: 20_000 });
       expect(r.failed).toEqual([]);
