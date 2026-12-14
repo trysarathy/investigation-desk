@@ -130,7 +130,8 @@ export function proposeJournals(input: ReconcileInput, result: ReconcileResult):
     const refundSeparately = batch.refundsMinor > 0n && active("J.settlement.refund_netted");
     out.push({
       ...base, id: `JP-SETL-${b.batchId}`, kind: "settlement", ruleId: "J.settlement.verified_batch", entryDate: bank.valueDate,
-      memo: `Settlement of ${b.batchId} to ${batch.targetBankAccount}${b.bankLineLabel ? ` (${b.bankLineLabel})` : ""}.`,
+      // B-03: the bank credit includes any carved-out payment (it is in the gross); say so, since that payment stays open
+      memo: `Settlement of ${b.batchId} to ${batch.targetBankAccount}${b.bankLineLabel ? ` (${b.bankLineLabel})` : ""}.${b.carveOutNote ? ` ${b.carveOutNote}` : ""}`,
       lines: [
         dr("bank", batch.netMinor, { ...tag, bankAccount: batch.targetBankAccount }), dr("payment_processing_fees", batch.feesMinor, tag),
         ...(refundSeparately ? [] : [dr("sales_refunds", batch.refundsMinor, tag)]), cr("provider_clearing", refundSeparately ? batch.grossMinor - batch.refundsMinor : batch.grossMinor, tag),

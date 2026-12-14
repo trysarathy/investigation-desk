@@ -6,7 +6,7 @@ import {
   IngestError, formatMinor, currencyPrecision, parseBai2, parseCamt053, parseCamt054, parseMt940, parseMt942, preview as previewRows, readTabular, sniffFile,
   type BankParseResult, type ParsedTable,
 } from "@/lib/clearline/ingest";
-import { FILE_TYPES, applyMapping, validateMapping, type AppliedRow, type FileType, type Mapping, type MappedValue } from "@/lib/clearline/mapping";
+import { FILE_TYPES, applyMapping, columnWords, validateMapping, type AppliedRow, type FileType, type Mapping, type MappedValue } from "@/lib/clearline/mapping";
 import { usesUploadPipeline, type DataLabel } from "@/lib/clearline/data-mode";
 import { fingerprintValues, otherCurrencies, rejectOtherCurrency, statementAccountsNotLast4, statementRowValues, statementsForAccount } from "@/lib/clearline/bank-accounts";
 import { isStatementFormat, STATEMENT_FORMATS, type StatementFormat } from "@/lib/clearline/upload-words";
@@ -254,6 +254,11 @@ const counts = (u: UploadSummary) => ({ ...u.counts });
 
 export interface Preview {
   headers: string[]; rows: string[][]; totalRows: number; excludedRows: number; sheet?: string; sheets?: string[]; warnings: string[];
+  /**
+   * B-01: for a table, each word-list column's distinct values across ALL its rows, not just the preview (a status word
+   * first appearing in row 25 must still be offered for mapping). Columns with many or long values are left out.
+   */
+  columnWords?: Record<string, string[]>;
   /** JSON: the list read ("" for a top-level array) and every list of the top-level object. */
   list?: string; lists?: string[];
   /** What the reader detected, for the person to check (CSV/TSV: encoding, byte-order mark, delimiter; tables: the header row). */
@@ -264,7 +269,7 @@ export interface Preview {
 function previewOf(p: Parsed, n = PREVIEW_ROWS): Preview {
   if ("table" in p) {
     const v = previewRows(p.table, n);
-    return { headers: v.headers, rows: v.rows.map((r) => r.cells), totalRows: p.table.rows.length, excludedRows: p.table.excludedRows.length, sheet: p.table.sheet, sheets: p.table.sheets, warnings: p.table.warnings.map((w) => w.code),
+    return { headers: v.headers, rows: v.rows.map((r) => r.cells), columnWords: columnWords(p.table.headers, p.table.rows), totalRows: p.table.rows.length, excludedRows: p.table.excludedRows.length, sheet: p.table.sheet, sheets: p.table.sheets, warnings: p.table.warnings.map((w) => w.code),
       ...(p.table.kind === "json" ? { list: p.table.list, lists: p.table.lists } : {}),
       encoding: p.table.encoding, bom: p.table.bom, delimiter: p.table.delimiter, headerRow: p.table.headerRowNumber };
   }

@@ -13,7 +13,7 @@ import * as t from "./db/schema";
 import { can } from "./authz";
 import { serverAudit } from "./control";
 import { MissingEntity, loadReconcileInput, normRate } from "./merchant-store";
-import { AGE_BUCKETS, memberNames, orgLabel, packData, partsOf, receivableFromProvider } from "./merchant-ui";
+import { AGE_BUCKETS, entityMatchRecords, memberNames, orgLabel, packData, partsOf, receivableFromProvider } from "./merchant-ui";
 import { journalSignOffLabel } from "./posting-rules";
 import { AccessDenied, requireEntity, type TenantContext, withTenant } from "./tenant";
 
@@ -49,8 +49,7 @@ export async function monthEndPackModel(tx: Tx, ctx: TenantContext, entityId: st
   const batchRows = new Map((bridges.length ? await tx.select().from(t.settlementBatches).where(and(eq(t.settlementBatches.orgId, ctx.orgId), inArray(t.settlementBatches.batchId, bridges.map((b) => b.batchId)))) : []).map((b) => [b.batchId, b]));
 
   // the entity's stored match records (receivable, evidence)
-  const recs = (await tx.select({ m: t.matchRecords }).from(t.matchRecords).innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
-    .where(and(eq(t.matchRecords.orgId, ctx.orgId), eq(t.invoices.entityId, entityId))).orderBy(asc(t.matchRecords.orderId))).map((r) => r.m);
+  const recs = (await entityMatchRecords(tx, ctx.orgId, entityId)).map((r) => r.m);
   const receivable = receivableFromProvider(recs, month, ent.utcOffsetMinutes);
 
   // exceptions of the entity's orders still open, by age

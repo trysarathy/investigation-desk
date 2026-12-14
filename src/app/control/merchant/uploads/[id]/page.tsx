@@ -118,7 +118,7 @@ export default async function UploadPage({ params, searchParams }: { params: Pro
           : mayMap && w.suggestion ? (
             <>
               {u.mapping ? <p className={s.small}>Mapped{w.templateName ? ` with template “${w.templateName}” v${u.templateVersion}` : ""}. You can change it until the upload is confirmed; changing it clears the validation report.</p> : null}
-              <MappingForm uploadId={u.id} fileType={u.fileType} headers={p.headers} rows={p.rows} suggestion={w.suggestion.suggestion} current={u.mapping}
+              <MappingForm uploadId={u.id} fileType={u.fileType} headers={p.headers} rows={p.rows} columnWords={p.columnWords} suggestion={w.suggestion.suggestion} current={u.mapping}
                 exact={exact ? { id: exact.id, name: exact.name, version: exact.version, mapping: exact.mapping } : null} currency={w.entity.currency} entityName={w.entity.name} />
             </>
           ) : u.mapping ? <MappingSummary mapping={u.mapping} /> : <p className={s.small}>Not mapped yet. Finance or Payment Operations map the columns.</p>}

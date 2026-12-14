@@ -8,6 +8,7 @@ export {
 } from "./catalogue";
 export { ColumnMapping, Mapping, NETWORK_IDS, droppedPayments, headersOf, requiredFields, validateMapping, type MappingCheck, type MappingIssue } from "./mapping";
 export { headerTokens, suggestMapping, type FieldSuggestion, type HeaderCandidate, type MappingSuggestion } from "./suggest";
+export { COLUMN_WORDS_MAX, COLUMN_WORD_LENGTH_MAX, COMMON_WORDS, columnWords, proposeWord, proposeWordMap } from "./words";
 export { applyMapping, type AppliedRow, type ApplyOptions, type ApplyResult, type ColumnIssue, type MappedValue, type RowIssue, type TableLike } from "./apply";
 
 /**

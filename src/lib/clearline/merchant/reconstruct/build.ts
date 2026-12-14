@@ -420,7 +420,7 @@ function figures(run: EngineRun, confirmed: EngineRun, cur: FiatCurrency): Repor
 
 const CHECK_TEXT: Record<keyof ReconcileResult["bridges"][number]["checks"], string> = {
   linesEqualGross: "Per-payment lines add up to the gross", bridgeEqualsGross: "Merchant-day bridge reaches the gross",
-  grossLessFeesRefundsEqualsNet: "Gross − fees − refunds = net", netEqualsBankLine: "Net = the bank line", noUnexplained: "Nothing unexplained",
+  grossLessFeesRefundsEqualsNet: "Gross − fees − refunds = net", netEqualsBankLine: "Net = the bank line", noUnexplained: "Nothing unexplained (payments already raised as exceptions are carved out)",
   perPaymentLines: "Per-payment settlement lines add up to the batch and to the bank credit",
   currencyAgrees: "Payments and the bank line are in the batch's currency (never converted)",
   bankLineSingleUse: "The bank line settles this batch only (it settles no other batch)",
