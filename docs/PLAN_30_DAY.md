@@ -1,105 +1,114 @@
-# 30-day plan: 14 Dec 2026 to 12 Jan 2027
+# 30-day plan: 14 Dec 2026 to 12 Jan 2027 (v2, Azure)
 
-Master prompt, "First output", item 6. The plan ends in two things: a **deterministic, accessible demo** and a **pilot-ready build**. Its inputs are `docs/STEP0_AUDIT.md` (what exists and what breaks), `docs/THEORY.md` (the maths), `docs/design/LEDGER.md` (tokens and components) and the wireframes in `docs/design/wireframes/`.
+Master prompt v2 (Azure), "First output", item 6. It replaces the 13 Dec plan, which targeted the teal Ledger palette. The plan ends in two things: a **deterministic, accessible demo** and a **pilot-ready build**. Inputs: `docs/STEP0_AUDIT.md` (§7 is the 14 Dec update), `docs/THEORY.md` (the maths, PR #280), the Azure tokens and notes (PR #279) and the wireframes for screens A, B and C (PR #281).
 
 How the plan works:
-- Each line is one PR of about 300 changed lines or less, a draft against `v1/integrated`, with tests. The founder merges. CI must be green first.
+- Each line is one PR of about 300 changed lines or less, a draft against `v1/integrated`, with tests. The founder merges. CI must be green first. Agents never merge, never push to main and never force-push.
 - **[APPROVAL]** marks matching, money, posting or audit-logic changes. These need the founder's sign-off on a written note before code. Nothing in this plan lets more payments match automatically.
 - **[FOUNDER]** marks a decision only the founder can make. **[LAWYER]** and **[ACCOUNTANT]** mark points to check with a professional. They are not settled here.
 - Dates assume one engineer-equivalent of agent work per day, with no work on 25 Dec or 1 Jan. They are a plan, not a promise. Slips are reported in the evening email.
+- Synthetic data only. Never a production or hosted database. The demo password lives only in an environment variable.
 
 ## Priorities, in order
 
-1. **Nothing false in front of a bank.** Fix the claims and copy listed in STEP0_AUDIT §6 before any new screen.
-2. **The demo must be the same every time.** Fixed clock, fixed data, no network, the same hashes on every run.
-3. **Accessible by test, not by opinion.** axe, contrast, keyboard and 390 px checks run in CI.
-4. **Screens A, B and C** on the Ledger system, replacing the current pages behind a flag.
-5. **Pilot hardening:** deletion that provably runs, error pages, and the sample-company build.
+1. **Nothing false in front of a bank.** The four embarrassments first (STEP0_AUDIT §7.4), then the unsupported claims (decision D5).
+2. **The demo is the same every time.** Fixed clock, fixed seed, no network, the same hashes on every run.
+3. **Accessible and on-palette by test, not by opinion.** Contrast, colour-blind simulation, palette lint, axe, keyboard and 390 px checks run in CI.
+4. **Screens A, B and C** on Azure, replacing the current pages behind a flag.
+5. **Pilot hardening:** error pages, teardown, backups, India data fields.
 
-## Week 0: decisions (14–15 Dec)
+## Decisions, already taken in the v2 brief
 
-| # | Decision | Owner | Default if no answer by 16 Dec |
-|---|---|---|---|
-| D1 | Merge #271, then #265–#270 (order in STEP0_AUDIT §0) | [FOUNDER] | Nothing merges; Week 1 work branches from #271's head instead |
-| D2 | Left navigation (Ledger brief) or top sections (#272) | [FOUNDER] | Left nav, reusing #272's groups and tests (LEDGER.md deviation 4) |
-| D3 | Keep `accent-text` #0A6E6D for teal text (the brief's #0E7C7B is 4.44:1 on tints) | [FOUNDER] | Keep it |
-| D4 | Confidence: deterministic auto-close with Fellegi–Sunter only to rank and explain (THEORY §3) | [FOUNDER] | Deterministic; no score shown until calibrated |
-| D5 | Which claims to remove vs qualify (STEP0_AUDIT §6.1) | [FOUNDER] | Remove from all copy until built |
+| # | Decision | What it means for the build |
+|---|---|---|
+| D2 | Left navigation, 240 px, collapsing to 64 px; groups Close, Payments, Exceptions, Batches, Evidence, Connect, Admin; 56 px top bar with company, period, data freshness, ⌘K, theme, user | #272's top sections are re-grouped into the left nav; its tests are kept |
+| D3 | Azure replaces teal. No green, teal, olive or brown anywhere; never green for success | Palette lint in CI; the 26 existing uses are removed in week 1 |
+| D4 | Confidence is High, Medium or Low with reasons; no number until calibrated | No percentages or weights on any screen |
+| D5 | Remove unbacked claims: Triple-A adapter, hosted KMS, bank-account encryption, USDC on TRON, probabilistic confidence | Copy pass in week 1 |
 
-## Week 1 (16–22 Dec): stop the embarrassments
+Still open for the founder **[FOUNDER]**: whether "Write a DRAFT journal in Xero" is gated like posting (default: gate it); whether staging's daily job switches from `purge-uploads` to the full retention pass so staging also writes deletion proof (default: switch); the 48-hour "no deletion run" warning threshold (default: keep 48 hours).
 
-| PR | What | Acceptance | Owner |
-|---|---|---|---|
-| 1.1 | Fix the `/verify` links on month-end and payment detail to `/control/verify` | e2e: both links return 200; a test that crawls every `href` in the merchant shell for 404s | frontend |
-| 1.2 | Month-end copy: replace "nothing is posted to any ledger" with what is true (Finance can post to the Xero sandbox after sign-off) | Copy test; live-wording test updated | frontend |
-| 1.3 | One status vocabulary: map `DecisionChip` and `StatusBadge` to the brief's words (Matched, Needs review, Exception, Claimed, On chain, Pending) | Unit test: every engine decision maps to exactly one label | frontend |
-| 1.4 | Rule IDs only under "Technical detail" on the six pages listed in STEP0_AUDIT §3(c) | Test: no `M[0-9]\.` text outside `<details>` | frontend |
-| 1.5 | Root `error.tsx` and `global-error.tsx`, plus ones for `/control/security` and `/control/platform` | e2e: a thrown error shows a plain message and a reference ID, never a stack | frontend |
-| 1.6 | Sample company: drive the build from the job worker, not the operator's tab; show a failure state with the reason; block invitations until finished | DB test: an unfinished sample company is not an invite target; job test: a failing unit records the error and retries; the "0 of 98" state cannot persist silently | backend |
-| 1.7 | Sample companies: hide "Upload a file" on the uploads page and say the data came from the sample pack | Test on `usesUploadPipeline` | frontend |
-
-## Week 2 (23 Dec–29 Dec, no work on 25 Dec): Ledger foundation
+## Week 1 (14–22 Dec): stop the embarrassments, land Azure
 
 | PR | What | Acceptance | Owner |
 |---|---|---|---|
-| 2.1 | Merge the Ledger tokens (this series' `design/ledger-tokens`) and add a contrast test that fails CI below 4.5:1 for text and 3:1 for UI | Already written; CI must stay green | design |
-| 2.2 | `--cl-*` → `--ld-*` aliases so existing pages pick up the Ledger palette without a rewrite | Token test: every `--cl-` colour resolves to an `--ld-` token; visual check at 1280/390 light and dark | design |
-| 2.3 | App shell: 240 px grouped left nav, 56 px top bar, 32 px fictional-data banner, period selector in the top bar (replaces per-page `EntityMonthForm`) | e2e: keyboard order, skip link, banner on every sample page, period survives navigation | frontend |
-| 2.4 | `StatusChip`, `AmountCell`, `TimeCell`, `HashPill` (rename and extend `Mono`) | Unit and axe tests; tabular figures; times show zone | frontend |
-| 2.5 | axe + 390 px horizontal-scroll check in CI for every merchant page (extends the crawl test) | CI job fails on any violation | qa |
+| 1.1 | `/verify` links → `/control/verify` | Test: every internal `href` in `src/app` has a page or route behind it; fails if the fix is reverted | frontend (done, PR to open) |
+| 1.2 | Xero posting preview-only unless `CLEARLINE_XERO_POSTING=1`; month-end and Ledger copy made true | Server refuses with 403 `POSTING_DISABLED`; no Xero call and no log row when off; copy tests | accounting (done, PR to open) [APPROVAL] |
+| 1.3 | Vercel cron for the 90-day retention pass; Admin sees recent deletion runs | Route tests (401, 503, run, failure); RLS test: an Admin sees only their own counts; production proof needs `DATABASE_RETENTION_URL` set by the founder | devops (done, PR to open) |
+| 1.4 | Sample company built server-side, idempotent and leased; visible failure state; no invites until finished | Two builds give the same rows; a failing step records the error and retries; "0 of 98" cannot persist silently | backend (in progress) |
+| 1.5 | Azure tokens, palette lint, contrast and colour-blind tests (PR #279, re-themed) | CI fails below 4.5:1 text or 3:1 UI, on any new forbidden hue, and on a snapshot change under simulated colour blindness | design (done, push pending) |
+| 1.6 | Remove the 26 baseline greens, teals and browns (STEP0_AUDIT §7.2): map `--cl-*` status tokens to Azure; report CSS; demo provider brand | Palette baseline file is empty; visual check at 1440 and 390, light and dark | design |
+| 1.7 | Claims pass (D5) over in-app copy, docs and the demo script | Every remaining claim is VERIFIED with a file; a test greps for the five removed claims | research |
 
-## Week 3 (30 Dec–5 Jan, no work on 1 Jan): screens A, B, C
+## Week 2 (23–29 Dec, no work on 25 Dec): Azure foundation and Storybook
 
 | PR | What | Acceptance | Owner |
 |---|---|---|---|
-| 3.1 | `EvidenceRail` (five nodes; proven, claimed and pending connectors; vertical under 720 px) | Text alternative lists each link's state; unit tests for every state | frontend |
-| 3.2 | `CompletenessMeter` and Screen A (month-end cockpit) behind `CLEARLINE_LEDGER_UI=1` | Every number links to the rows behind it; Lock disabled with the reason | frontend |
-| 3.3 | `CostWaterfall` from existing data (invoice → fees → FX → expected credit → residual), no new maths | Figures equal the engine's to the minor unit; a test per row | frontend |
-| 3.4 | Screen B (payment evidence) with `AuditTrail` and finality per record | No confidence score shown (D4); "What would change this" from existing reasons | frontend |
-| 3.5 | Screen C (exceptions queue): add R and N shortcuts, 480 px drawer, grouped tabs | e2e: every shortcut works; focus returns to the row after the drawer closes | frontend |
-| 3.6 | Bulk actions with preview and 30-second undo, for assign and note only | Undo restores the exact prior state; audit log records both actions | backend [APPROVAL] if it touches write-offs (it must not) |
+| 2.1 | Self-host Inter (tabular figures) and IBM Plex Mono (hashes only); type scale from the brief | No external font request; licence files committed with the fonts | design |
+| 2.2 | App shell per D2: left nav, top bar with data freshness, 32 px violet sample banner | e2e: keyboard order, skip link, banner on every sample page, period survives navigation | frontend |
+| 2.3 | Storybook with the Azure components: `StatusChip`, `AmountCell`, `TimeCell`, `HashPill`, `EvidenceRail`, `CompletenessMeter`, `ConfidenceReasons` | Every story passes axe in light and dark; stories run in CI | frontend |
+| 2.4 | axe and the 390 px horizontal-scroll check for every merchant page in CI | CI fails on any violation | qa |
+
+## Week 3 (30 Dec–5 Jan, no work on 1 Jan): screens A, B and C
+
+| PR | What | Acceptance | Owner |
+|---|---|---|---|
+| 3.1 | Screen A, month-end cockpit, behind `CLEARLINE_AZURE_UI=1`: completeness meter, auto-match rate, open exceptions, last data load, blockers | Every number links to the rows behind it; Lock disabled with the reason | frontend |
+| 3.2 | Screen B, payment evidence: rail (proven, claimed, pending, broken), cost waterfall, confidence with reasons and alternatives, finality, audit trail | Figures equal the engine's to the minor unit; no confidence number (D4) | frontend |
+| 3.3 | Screen C, exceptions queue: J/K/Enter/A/R/N/E, ⌘/Ctrl+Z undo, ?; 480 px drawer; grouped tabs | e2e: every shortcut works; focus returns to the row after the drawer closes | frontend |
+| 3.4 | Bulk actions with preview and 30-second undo, for assign and note only | Undo restores the exact prior state; the audit log records both actions | backend [APPROVAL] if it touches write-offs (it must not) |
+| 3.5 | Screens D to J from the brief as wireframes first (batches, evidence pack, connect, admin, etc.), founder picks the order | Each wireframe passes the same tests as A, B and C | design |
 
 ## Week 4 (6–12 Jan): deterministic demo, pilot-ready build
 
 | PR | What | Acceptance | Owner |
 |---|---|---|---|
-| 4.1 | Deterministic demo: fixed clock (13 Dec 2026, 09:41 SGT), fixed seed, recorded chain reads only, no outbound network | Two fresh runs produce byte-identical evidence-pack hashes; the run fails if any outbound request is attempted | backend |
-| 4.2 | Demo script walks screens A → C → B with keyboard only | Playwright runs the script with no mouse events; video recorded | qa |
-| 4.3 | Deletion proof: show `retention_runs` to Admins; schedule retention in the production worker | A production `retention_runs` row exists (founder confirms); until then, copy says "scheduled on staging" | devops |
-| 4.4 | Claims pass over the website, deck and in-app copy, against STEP0_AUDIT §4 | Every remaining claim is VERIFIED with a file or link | research |
-| 4.5 | Pilot-ready checklist: backups and restore tested, secret scan clean, dependency audit clean, error pages, uptime check, runbook | Checklist in `docs/OPERATIONS.md` with dates and who checked | devops |
+| 4.1 | Deterministic demo: fixed clock (13 Dec 2026, 09:41 SGT), fixed seed, recorded chain reads only, no outbound network | Two fresh runs give byte-identical evidence-pack hashes; the run fails if any outbound request is attempted | backend |
+| 4.2 | Demo script walks A → C → B by keyboard only | Playwright runs it with no mouse events | qa |
+| 4.3 | Demo teardown: one command removes the sample company, its uploads and its sessions, and writes a deletion record | DB test: no row for the company remains; the record lists what was removed | backend |
+| 4.4 | India data fields (for example PAN, GSTIN, state code on the customer record) as optional, validated fields with no tax logic | Format validation only; no tax conclusion in copy **[ACCOUNTANT]** | backend |
+| 4.5 | Pilot-ready checklist: backups and a tested restore, secret scan, dependency audit, error pages, uptime check, runbook | Checklist in `docs/OPERATIONS.md` with dates and who checked | devops |
+
+## Quality gates (every PR)
+
+- `tsc`, lint, unit, control-db and e2e suites green; no test reported as passed that did not run.
+- Palette lint, contrast (4.5:1 text, 3:1 UI) and colour-blind snapshots green.
+- axe 0 violations and no horizontal scroll at 390 px on any page the PR touches, light and dark.
+- Motion 120–180 ms and none under reduced motion; 8-point spacing; tabular figures for amounts.
+- PR body: what changed, what was tested, what is still assumed, and what could embarrass us in a bank's technical review.
 
 ## The last milestone: what "done" means on 12 Jan
 
 **Deterministic, accessible demo.**
 - [ ] Two clean runs give the same screens, numbers and pack hashes.
 - [ ] No network calls during the demo; recorded chain reads only.
-- [ ] axe: 0 violations on every demo page at 1280 and 390 px, light and dark.
-- [ ] Every token pair passes 4.5:1 (text) or 3:1 (UI); CI enforces it.
+- [ ] axe: 0 violations on every demo page at 1440 and 390 px, light and dark.
+- [ ] Every token pair passes 4.5:1 (text) or 3:1 (UI); no green, teal, olive or brown; CI enforces all three.
 - [ ] The whole script runs by keyboard alone; focus is always visible.
-- [ ] Every screen says "Sample · fictional data".
+- [ ] Every screen carries the violet "Sample · fictional data" banner.
 
 **Pilot-ready build.**
-- [ ] #265–#277 and this series merged (founder), CI green on `v1/integrated`.
-- [ ] No claim in the product, site or deck that STEP0_AUDIT §4 marks as an ASSUMPTION.
+- [ ] The four embarrassments fixed and merged (founder), CI green on `v1/integrated`.
+- [ ] No claim in the product, site or deck that STEP0_AUDIT marks as an ASSUMPTION.
 - [ ] Retention runs in production, with proof the Admin can see.
-- [ ] Sample-company build cannot get stuck silently.
+- [ ] Sample-company build cannot get stuck silently; teardown is one command.
 - [ ] Root error pages; no stack traces shown to users.
 - [ ] The posting rules are signed by the founder; accounting treatment reviewed by an accountant **[ACCOUNTANT]**.
-- [ ] Whether Clearline needs any licence or registration in Singapore reviewed by a lawyer **[LAWYER]**.
+- [ ] Whether Clearline needs any licence or registration in Singapore or India reviewed by a lawyer **[LAWYER]**.
 
 ## Not in these 30 days
 
 - Fellegi–Sunter scoring, calibration and any change to what auto-matches (THEORY §3, §5). This needs labelled data first and is [APPROVAL].
-- Candidate-combination view for batch matching (THEORY §4). The design is in THEORY; the build comes after the pilot starts.
-- "What was known when" as a true as-of replay. The top bar shows the data timestamp; replaying the past needs event sourcing.
+- Candidate-combination view for batch matching (THEORY §4).
+- "What was known when" as a true as-of replay. The top bar shows data freshness; replay needs event sourcing.
 - QuickBooks posting, a hosted KMS, more chains.
 
 ## Risks
 
 | Risk | Effect | Mitigation |
 |---|---|---|
-| D1 not made: #265–#270 stay open | Week 1 PRs conflict with them | Branch Week 1 from #271's head; rebase later |
-| Holidays (25 Dec, 1 Jan) and founder availability | Merges slip | Week 4 has slack; drop 3.6 first |
-| Ledger UI behind a flag drifts from the old UI | Two UIs to test | Retire the old pages in the first week after the pilot starts |
+| `DATABASE_RETENTION_URL` not set on Vercel | The cron refuses every day; no production proof | The refusal is visible (503, error event, Settings warning); the founder sets it |
+| UX PRs #272–#277 conflict with the Azure shell | Rework | Re-theme them onto Azure tokens before 2.2, or merge them first and re-group in 2.2 |
+| Holidays (25 Dec, 1 Jan) and founder availability | Merges slip | Week 4 has slack; drop 3.5 first |
+| Azure UI behind a flag drifts from the old UI | Two UIs to test | Retire the old pages in the first week after the pilot starts |
 | Citations unverified (hosts blocked here) | A wrong date or title in THEORY | Verify from an unrestricted network before anything is published |
