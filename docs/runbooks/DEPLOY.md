@@ -54,6 +54,7 @@ before a holiday for the pilot [ASSUMPTION].
 | `CLEARLINE_ALERTS` | `0` turns the worker's alert rules off (heartbeat stays) | on |
 | `CLEARLINE_ALERT_FILE`, `CLEARLINE_ALERT_EMAIL_TO`, `CLEARLINE_ALERT_STATE_FILE` | alert sinks and the sent-state file | log only, state in memory |
 | `CLEARLINE_ALERT_*` thresholds, `CLEARLINE_ALERT_WINDOW_MINUTES`, `CLEARLINE_ALERT_RENOTIFY_MINUTES` | rule tuning (src/server/ops/alerts.ts) | see the file |
+| `CLEARLINE_XERO_POSTING` | `1` lets Finance post approved journals to Xero from the Ledger page ("Posting is turned on for this server by the operator"). Anything else: the page shows a preview only and the post API answers 403 `POSTING_DISABLED` | unset: off |
 | `CLEARLINE_BACKUP_STATUS_FILE` | where `scripts/ops/backup.sh` records the last backup; enables the `backup_failure` rule | unset: backups not monitored by the worker |
 
 ## If something is wrong

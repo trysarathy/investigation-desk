@@ -46,7 +46,15 @@ const STALE_SEND_MS = 120_000;
 const MAX_TRIES = 3;
 const MAX_WAIT_S = 60;
 
-export interface PostingDeps extends LedgerDeps { sleep?: (ms: number) => Promise<void> }
+/**
+ * fix/xero-preview-only: posting to Xero is OFF unless the deployment sets CLEARLINE_XERO_POSTING=1 (anything else,
+ * unset included, is off). Off, the Ledger page shows a preview only and postJournalToXero refuses before reading
+ * anything. Tests turn it on through `deps.xeroPosting`.
+ */
+export const xeroPostingEnabled = (env: Readonly<Record<string, string | undefined>> = process.env): boolean => env.CLEARLINE_XERO_POSTING === "1";
+export const POSTING_DISABLED_MESSAGE = "Posting to Xero is turned off on this server. Nothing was sent. The journal stays a proposal: use the accounting export file, or ask the operator to turn posting on.";
+
+export interface PostingDeps extends LedgerDeps { sleep?: (ms: number) => Promise<void>; /** overrides CLEARLINE_XERO_POSTING (tests) */ xeroPosting?: boolean }
 export const PostInput = z.object({ connectionId: z.string().uuid(), proposalId: z.string().min(1).max(200) }).strict();
 
 type Ev = { entryDate?: string | null; memo?: string; orderIds?: string[]; providerPaymentIds?: string[]; txHashes?: string[]; requiresApprovalOf?: string | null };
@@ -96,10 +104,11 @@ function plain(e: unknown, part?: LedgerPostingPart): { code: string; message: s
 
 /**
  * Post one journal proposal to Xero (also the Retry button). Returns the posting log row. Throws RequestRefused only
- * for "not allowed / not found"; every other refusal is recorded in the posting log and returned with its reason.
+ * for "not allowed / not found" and POSTING_DISABLED (CLEARLINE_XERO_POSTING not set); every other refusal is recorded in the posting log and returned with its reason.
  */
 export async function postJournalToXero(ctx: TenantContext, input: z.input<typeof PostInput>, deps: PostingDeps = {}) {
   if (!can(ctx.role, "accounting_prepare")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow posting to Xero.`);
+  if (!(deps.xeroPosting ?? xeroPostingEnabled())) throw new RequestRefused(403, "POSTING_DISABLED", POSTING_DISABLED_MESSAGE);
   const v = PostInput.parse(input);
   const [conn] = await tenantRead(ctx, (tx) => tx.select().from(t.ledgerConnections).where(and(eq(t.ledgerConnections.orgId, ctx.orgId), eq(t.ledgerConnections.id, v.connectionId))));
   if (!conn) throw new AccessDenied(404, "Not found.");

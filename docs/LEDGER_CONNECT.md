@@ -46,6 +46,10 @@ CLEARLINE_LEDGER_TOKEN_KEY=<openssl rand -base64 32>
 
 Stand-in URLs must be loopback `http` addresses; any other host is refused.
 
+**Posting to Xero is off by default.** Add `CLEARLINE_XERO_POSTING=1` to turn on "Post to Xero" for this server. Without
+it the Ledger page shows a preview of each proposed journal ("Nothing posts automatically. Posting to Xero is turned off
+on this server.") with no post button, and the post API refuses with 403 `POSTING_DISABLED` before reading anything.
+
 ## Switching to the real sandbox (founder)
 
 Do this only after the developer apps are registered. No production setting exists: `CLEARLINE_LEDGER_ENV` accepts
