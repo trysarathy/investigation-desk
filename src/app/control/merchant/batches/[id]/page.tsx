@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Batch bridge" };
 
 const CHECKS: Record<string, string> = {
   linesEqualGross: "The batch's lines add up to its gross", bridgeEqualsGross: "The bridge from the merchant's day equals the gross",
-  grossLessFeesRefundsEqualsNet: "Gross − fees − refunds = net", netEqualsBankLine: "Net = the bank line", noUnexplained: "No unexplained amount",
+  grossLessFeesRefundsEqualsNet: "Gross − fees − refunds = net", netEqualsBankLine: "Net = the bank line", noUnexplained: "No unexplained amount (payments already raised as exceptions are carved out)",
   perPaymentLines: "Per-payment settlement lines add up to the batch and to the bank credit",
   currencyAgrees: "Payments and the bank line are in the batch's currency (never converted)",
   bankLineSingleUse: "The bank line settles this batch only (evidence is used once)",
@@ -27,7 +27,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
   const { ctx } = await merchantMember();
   const id = decodeURIComponent((await params).id);
   const b = await orNotFound(batchBridge(ctx, id));
-  const held = b.lines.filter((l) => l.kind === "held_by_provider" || l.kind === "unexplained").flatMap((l) => l.orderIds);
+  const held = b.lines.filter((l) => l.kind === "held_by_provider" || l.kind === "unexplained" || l.kind === "exception_carved_out").flatMap((l) => l.orderIds);
   const exceptions = await openExceptionsOf(ctx, held);
   const href = (orders: string[]) => (orders.length === 1 ? `/control/merchant/payments/${encodeURIComponent(orders[0])}` : `/control/merchant/payments?orders=${encodeURIComponent(orders.join(","))}`);
 
@@ -53,6 +53,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       <p className={s.small}><a href="/control/merchant/batches">← All batches</a></p>
       <h1 className={s.title}>Batch {b.batchId}</h1>
       <p className={s.lede}>From the merchant&rsquo;s day ({b.merchantDay}, {b.merchantTimeZone.name}) to the bank credit. Provider day {b.providerDay} ({b.cutOffNote}). {b.tied ? <StatusBadge kind="matched" label="Tied to the cent" data-testid="batch-tied" /> : <StatusBadge kind="exception" label="Not tied" data-testid="batch-tied" />}</p>
+      {b.carveOutNote ? <p className={s.small} role="note" data-testid="batch-carve-out">{b.carveOutNote}</p> : null}
 
       <section className={s.section} aria-labelledby="waterfall-h">
         <h2 className={s.h2} id="waterfall-h">Bridge</h2>
