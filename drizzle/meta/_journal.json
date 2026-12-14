@@ -640,17 +640,17 @@
       "breakpoints": true
     },
     {
-      "idx": 108,
-      "version": "7",
-      "when": 1797090000000,
-      "tag": "0108_sample_company_server_build",
-      "breakpoints": true
-    },
-    {
       "idx": 109,
       "version": "7",
       "when": 1797100000000,
-      "tag": "0109_sample_invitation_unfinished",
+      "tag": "0109_sample_company_server_build",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1797110000000,
+      "tag": "0110_sample_invitation_unfinished",
       "breakpoints": true
     }
   ]
