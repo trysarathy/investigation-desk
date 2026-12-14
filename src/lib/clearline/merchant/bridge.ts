@@ -37,6 +37,12 @@ export interface BatchBridge {
   bankLineId: string | null;
   bankLineSource: BankLine["source"] | null;
   bankLineLabel: typeof IMPORTED_BANK_LINE_LABEL | null;
+  /**
+   * B-04, only when the bank line was matched to the batch's account through the configured account it was uploaded
+   * under rather than by the same text: how, e.g. 'Settlement report account "FHB-SG-0000111" ends in 0111, the
+   * configured account this statement was uploaded under; the statement printed it as "…0111".'
+   */
+  bankAccountNote?: string;
   checks: {
     linesEqualGross: boolean; bridgeEqualsGross: boolean; grossLessFeesRefundsEqualsNet: boolean; netEqualsBankLine: boolean; noUnexplained: boolean;
     /**
@@ -216,7 +222,7 @@ export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string)
     lines.push({ kind: "net", label: "Net = bank credit", amountMinor: b.netMinor, paymentIds: allIds, orderIds: [], reason: "Settlement report net." });
     // reference-first: a line whose structured end-to-end id or remittance reference IS the batch id is preferred over
     // one that only mentions it in its free text (ledger-grade); either way the amount must still equal the net
-    const sorted = [...input.bankLines].sort((x, y) => (x.bankLineId < y.bankLineId ? -1 : 1)).filter((l) => l.account === b.targetBankAccount);
+    const sorted = [...input.bankLines].sort((x, y) => (x.bankLineId < y.bankLineId ? -1 : 1)).filter((l) => bankAccountMatch(l, b.targetBankAccount) !== null);
     const structured = sorted.filter((l) => structuredRefs(l).includes(b.batchId));
     const named = structured.length ? structured : sorted.filter((l) => l.description.includes(b.batchId));
     const bank = named.find((l) => l.currency === b.currency);
@@ -239,10 +245,12 @@ export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string)
     const imported = bank?.source === "csv_import";
     const importedBlocks = imported && !input.policy.allowImportedBankLinesAsVerified && active("M5.bank.imported_not_verified");
     const bankEvidence: BankEvidenceLevel = bank ? bankLineEvidence(bank) : "none";
+    const accountMatch = bank ? bankAccountMatch(bank, b.targetBankAccount) : null;
     return {
       label: TEST_MODE_LABEL, batchId: b.batchId, currency: b.currency, merchantDay: D, merchantTimeZone: input.entity.timeZone, providerDay: b.providerDay,
       providerTimeZone: b.providerTimeZone, lines, paymentIds: allIds, bankLineId: bank?.bankLineId ?? null, bankLineSource: bank?.source ?? null,
-      bankLineLabel: imported ? IMPORTED_BANK_LINE_LABEL : null, checks, tied, settlementVerified: tied && !importedBlocks,
+      bankLineLabel: imported ? IMPORTED_BANK_LINE_LABEL : null,
+      ...(accountMatch?.by === "configured_account" ? { bankAccountNote: accountMatch.note } : {}), checks, tied, settlementVerified: tied && !importedBlocks,
       bankEvidence, settled: tied && BANK_EVIDENCE_RANK[bankEvidence] >= BANK_EVIDENCE_RANK.imported_two_person_confirmed,
       ...(b.currency !== cur ? { entityValue: valueIn(b.netMinor, b.currency, cur, input.fiatRates ?? [],
         bank ? endOfLocalDay(bank.valueDate, input.entity.timeZone.utcOffsetMinutes) : endOfLocalDay(b.providerDay, b.providerTimeZone.utcOffsetMinutes)) } : {}),
@@ -264,4 +272,25 @@ export function buildBridges(input: ReconcileInput, orderOf: (paymentId: string)
     };
   });
   return { bridges, groupings };
+}
+
+/** Upper-case letters and digits only: "FHB-SG-0000111" → "FHBSG0000111". */
+const accountChars = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * B-04: whether a bank line is on the bank account a settlement batch names. The same text still matches. Otherwise the
+ * line must come from a statement uploaded under a configured account (the upload's bank_account_id, chosen by a person
+ * when they uploaded it) and the batch's account must end in that account's configured last four characters: a
+ * statement printing "…0111" and a settlement report naming "FHB-SG-0000111" are the same account. The free text a
+ * statement prints is never compared with the report's: formats differ between banks and providers. This only decides
+ * which lines are candidates; a batch still ties only on its reference and the exact net amount.
+ */
+export function bankAccountMatch(line: BankLine, targetBankAccount: string): { by: "same_text" | "configured_account"; note: string } | null {
+  if (line.account === targetBankAccount) return { by: "same_text", note: `Same account text "${targetBankAccount}".` };
+  const c = line.configuredAccount;
+  if (!c) return null;
+  const last4 = accountChars(c.last4);
+  const target = accountChars(targetBankAccount);
+  if (last4.length !== 4 || target.length < 4 || !target.endsWith(last4)) return null;
+  return { by: "configured_account", note: `Settlement report account "${targetBankAccount}" ends in ${last4}, the configured bank account this statement was uploaded under; the statement printed it as "${line.account}".` };
 }
