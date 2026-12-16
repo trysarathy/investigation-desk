@@ -279,7 +279,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
 
       <section className={s.section} aria-labelledby="share-proof">
         <h2 className={s.h2} id="share-proof">Share a proof of this payment</h2>
-        <p className={s.small}>A file that shows this one payment and its match, and proves Clearline recorded exactly it in a signed daily record. It reveals no other customer or payment. Anyone can check it on the <a href="/verify">Verify a pack</a> page, without an account. Each proof is recorded in the audit history.</p>
+        <p className={s.small}>A file that shows this one payment and its match, and proves Clearline recorded exactly it in a signed daily record. It reveals no other customer or payment. Anyone can check it on the <a href="/control/verify">Verify a pack</a> page, without an account. Each proof is recorded in the audit history.</p>
         {can(ctx.role, "merchant_export") ? (
           <p><a href={`/api/control/merchant/proof?order=${encodeURIComponent(orderId)}`} download data-testid="payment-proof">Download a shareable proof (JSON)</a></p>
         ) : <p className={s.small}>Proofs are created by Finance, an Approver or an Admin.</p>}

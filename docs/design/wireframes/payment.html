@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payment evidence · Clearline wireframe</title>
+<meta name="description" content="Screen B: payment evidence view">
+<link rel="stylesheet" href="wireframes.css">
+<script>try { const t = new URLSearchParams(location.search).get("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2" fill="currentColor"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 1.8l6.5 11.7H1.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v3.6M8 11.4v.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 16 16"><path d="M3 4h4v4H5c0 1.5.7 2.5 2 3M9 4h4v4h-2c0 1.5.7 2.5 2 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 014 4l-1 1M9 11.5l-1 1a2.8 2.8 0 01-4-4l1-1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-half" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 010 13z" fill="currentColor"/></symbol>
+  <symbol id="i-ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-q" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.5 2"/><path d="M6.2 6.3a1.9 1.9 0 113 1.5c-.8.5-1.2.9-1.2 1.7M8 11.3v.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-checkfill" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="var(--az-approved-bg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<section class="banner" aria-label="Data notice"><svg width="14" height="14" aria-hidden="true"><use href="#i-quote"/></svg>Sample company · fictional data · wireframe, not the live app</section>
+<div class="shell">
+<nav class="nav" aria-label="Main">
+  <div class="brand"><svg width="28" height="12" viewBox="0 0 28 12" aria-hidden="true"><line x1="2" y1="6" x2="26" y2="6" stroke="currentColor" stroke-width="2"/><circle cx="2.5" cy="6" r="2.5" fill="currentColor"/><circle cx="14" cy="6" r="2.5" fill="currentColor"/><circle cx="25.5" cy="6" r="2.5" fill="currentColor"/></svg>Clearline</div>
+  <h2 id="g-close">Close</h2><ul aria-labelledby="g-close"><li><a href="cockpit.html">Month-end cockpit</a></li><li><a href="#">Approvals</a></li></ul><h2 id="g-payments">Payments</h2><ul aria-labelledby="g-payments"><li><a href="payment.html" aria-current="page">All payments</a></li><li><a href="#">Unidentified</a></li></ul><h2 id="g-exceptions">Exceptions</h2><ul aria-labelledby="g-exceptions"><li><a href="exceptions.html">Queue</a></li><li><a href="#">Assigned to me</a></li></ul><h2 id="g-batches">Batches</h2><ul aria-labelledby="g-batches"><li><a href="#">Settlement batches</a></li></ul><h2 id="g-evidence">Evidence</h2><ul aria-labelledby="g-evidence"><li><a href="#">Evidence packs</a></li><li><a href="#">Verify a pack</a></li></ul><h2 id="g-connect">Connect</h2><ul aria-labelledby="g-connect"><li><a href="#">Uploads</a></li><li><a href="#">Chain readers</a></li><li><a href="#">Accounting</a></li></ul><h2 id="g-admin">Admin</h2><ul aria-labelledby="g-admin"><li><a href="#">Access review</a></li><li><a href="#">Retention</a></li><li><a href="#">Settings</a></li></ul>
+  <button class="collapse" type="button" aria-label="Collapse navigation to icons">Collapse</button>
+</nav>
+<div class="main">
+<header class="top">
+  <button class="menu" type="button" aria-label="Open navigation">☰</button>
+  <label class="sr" for="org">Company</label>
+  <select id="org"><option>Northwind Travel (sample)</option></select>
+  <label class="sr" for="period">Period</label>
+  <select id="period"><option>November 2026</option><option>October 2026</option></select>
+  <span class="fresh"><svg width="14" height="14" aria-hidden="true"><use href="#i-clock"/></svg>Data as of 13 Dec 2026, 09:41 SGT · chain read 4 min ago</span>
+  <span class="grow"></span>
+  <button type="button" class="wide" aria-keyshortcuts="Meta+K">Search <kbd>⌘K</kbd></button>
+  <button type="button" onclick="const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark'" >Theme<span class="sr">: switch light or dark</span></button>
+  <button type="button">MT<span class="sr">, account menu: Mei Tan (fictional), Finance</span></button>
+</header>
+<main id="main" class="page">
+
+<div class="head">
+  <div><p class="label">Payment PAY-2611-00412 · Invoice INV-10482</p><h1>1,250.00 <span class="ccy">USDC</span> from Halcyon Tours (fictional)</h1>
+  <p class="sub"><span class="chip st-review" role="img" aria-label="Status: possible match, a person must decide"><svg aria-hidden="true"><use href="#i-half"/></svg>Needs review</span> Batch membership is only claimed by the provider. Confirm it or ask for the settlement lines.</p></div>
+  <div class="row">
+    <button class="btn primary" type="button">Request settlement lines</button>
+    <button class="btn" type="button">Approve match</button>
+    <button class="btn" type="button">Reject</button>
+    <button class="btn" type="button">Add note</button>
+  </div>
+</div>
+<section class="card" aria-labelledby="rail-h">
+  <h2 class="h" id="rail-h">Evidence chain</h2>
+  <ol class="rail">
+    <li class="n-matched"><span class="dot" aria-hidden="true"><svg width="12" height="12"><use href="#i-check"/></svg></span><h3>Invoice</h3><p class="amt num">1,250.00 <span class="ccy">USD</span></p><p><span class="chip st-matched" role="img" aria-label="Status: matched, all required evidence on screen"><svg aria-hidden="true"><use href="#i-check"/></svg>Issued</span></p><p class="muted">12 Nov 2026 · ERP export</p></li>
+    <li class="n-claimed"><span class="sr">Link invoice to provider: proven, quote ID Q-88213 matches.</span><span class="dot" aria-hidden="true">?</span><h3>Provider</h3><p class="amt num">1,250.00 <span class="ccy">USDC</span></p><p><span class="chip st-claimed" role="img" aria-label="Status: claimed by provider, not yet proven"><svg aria-hidden="true"><use href="#i-q"/></svg>Says completed</span></p><p class="muted">18 Nov, 10:02 SGT · provider export</p></li>
+    <li class="n-matched"><span class="sr">Link provider to chain: proven, the named transaction is on chain to the quote's deposit address.</span><span class="dot" aria-hidden="true"><svg width="12" height="12"><use href="#i-check"/></svg></span><h3>Chain</h3><p class="amt num">1,250.000000 <span class="ccy">USDC</span></p><p><span class="chip st-matched" role="img" aria-label="Status: matched, all required evidence on screen"><svg aria-hidden="true"><use href="#i-check"/></svg>Final</span></p><p class="muted">18 Nov, 10:01 SGT · Clearline's reader</p></li>
+    <li class="n-claimed l-claimed"><span class="sr">Link chain to batch: claimed only, the provider's report gives totals without members.</span><span class="dot" aria-hidden="true">?</span><h3>Batch B-1118-SGD</h3><p class="amt num">1,662.22 <span class="ccy">SGD</span> expected</p><p><span class="chip st-claimed" role="img" aria-label="Status: claimed by provider, not yet proven"><svg aria-hidden="true"><use href="#i-q"/></svg>Claimed only</span></p><p class="muted">18 Nov, 23:59 SGT · settlement report</p></li>
+    <li class="n-pending l-pending"><span class="sr">Link batch to bank: pending, no bank statement for 19 Nov yet.</span><span class="dot" aria-hidden="true"></span><h3>Bank</h3><p class="amt num">—</p><p><span class="chip st-pending" role="img" aria-label="Status: waiting for data"><svg aria-hidden="true"><use href="#i-ring"/></svg>No statement yet</span></p><p class="muted">Expected 19–20 Nov</p></li>
+  </ol>
+  <p class="muted">Solid azure line: proven. Dashed slate with “?”: claimed by the provider. Hollow ring and dotted line: waiting for data. A crimson break marks missing or contradicting evidence.</p>
+</section>
+<div class="grid g2" style="margin-top:var(--az-space-2)">
+  <section class="card" aria-labelledby="wf-h">
+    <h2 class="h" id="wf-h">From invoice to bank credit (SGD)</h2>
+    <ul class="wf">
+      <li><span>Invoice at benchmark 1.3420</span><span class="track" aria-hidden="true"><span class="b total" style="left:0;width:100%"></span></span><span class="amt num">1,677.50 <span class="ccy">SGD</span></span></li>
+      <li><span>Provider fee 10.00 USD (0.80%)</span><span class="track" aria-hidden="true"><span class="b" style="left:99.2%;width:0.8%"></span></span><span class="amt num">−13.41 <span class="ccy">SGD</span></span></li>
+      <li><span>Network fee (paid by sender)</span><span class="track" aria-hidden="true"></span><span class="amt num">0.00 <span class="ccy">SGD</span></span></li>
+      <li><span>FX at 1.3405 vs 1.3420 (11.18 bps)<br><span class="muted">rate source: provider quote, 18 Nov 10:01 SGT</span></span><span class="track" aria-hidden="true"><span class="b" style="left:98.1%;width:0.11%"></span></span><span class="amt num">−1.87 <span class="ccy">SGD</span></span></li>
+      <li><span>Expected bank credit</span><span class="track" aria-hidden="true"><span class="b total" style="left:0;width:99.09%"></span></span><span class="amt num">1,662.22 <span class="ccy">SGD</span></span></li>
+      <li><span>Residual · tolerance ±2.50</span><span class="track" aria-hidden="true"><span class="band" style="left:46%;width:8%"></span></span><span class="amt">Not yet known</span></li>
+    </ul>
+    <p class="muted">The residual appears once the bank statement for 19 Nov is uploaded. <a href="#">Upload it</a>.</p>
+  </section>
+  <section class="card stack" aria-labelledby="conf-h">
+    <div><h2 class="h" id="conf-h">Confidence: Medium</h2>
+      <div class="level" role="img" aria-label="Confidence level Medium: second of three levels (Low, Medium, High)"><i class="on"></i><i class="on"></i><i></i></div>
+      <ul class="reasons">
+        <li><span class="for">For</span><span>Quote ID Q-88213 matches the invoice</span></li>
+        <li><span class="for">For</span><span>Amount exact in token units</span></li>
+        <li><span class="for">For</span><span>Paid inside the quote window</span></li>
+        <li><span class="against">Against</span><span>Batch membership is only claimed by the provider</span></li>
+      </ul>
+      <p><strong>What would change this:</strong> settlement lines that list this payment would make it High. Lines that leave it out would make it an exception.</p>
+      <h3 class="h">Other candidates</h3>
+      <ol class="reasons"><li><span class="muted">2nd</span><span>INV-10491 · same customer, 1,250.00 USD, but no quote ID · Low</span></li></ol>
+      <p class="muted">High / Medium / Low come from fixed rules. No percentage is shown until it is calibrated on labelled data (decision D4; docs/THEORY.md §3, §5).</p></div>
+    <div><h3 class="h">Transfer</h3>
+      <span class="pill"><span class="mono" aria-label="Transaction hash 0x3f9a…c21e">0x3f9a…c21e</span><span class="tag">ETH</span><span class="tag">USDC</span><button type="button" aria-label="Copy transaction hash">Copy</button><a href="#" aria-disabled="true" aria-label="Open in Etherscan (not available for a fictional hash)"><svg width="14" height="14" aria-hidden="true"><use href="#i-ext"/></svg></a></span></div>
+  </section>
+</div>
+<div class="grid g2" style="margin-top:var(--az-space-2)">
+  <section class="card" aria-labelledby="fin-h">
+    <h2 class="h" id="fin-h">Finality per record</h2>
+    <div class="scroll" tabindex="0" role="region" aria-label="Finality table, scrolls sideways"><table>
+      <thead><tr><th>Record</th><th>Technological</th><th>Economic</th><th>Legal</th></tr></thead>
+      <tbody>
+        <tr><td>Chain</td><td>Finalised checkpoint, 10:16 SGT</td><td>96 confirmations</td><td>Not determinable from the chain</td></tr>
+        <tr><td>Batch</td><td>—</td><td>—</td><td>Per provider terms (not reviewed)</td></tr>
+        <tr><td>Bank</td><td>—</td><td>—</td><td>Waiting for statement</td></tr>
+      </tbody></table></div>
+  </section>
+  <section class="card" aria-labelledby="audit-h">
+    <h2 class="h" id="audit-h"><svg width="14" height="14" aria-hidden="true"><use href="#i-lock"/></svg> Audit trail</h2>
+    <ol class="trail">
+      <li><strong>13 Dec, 09:12 SGT · Mei Tan (Finance)</strong><br>Note added: "Asked the provider for B-1118 lines."</li>
+      <li><strong>19 Nov, 09:05 SGT · Clearline</strong><br>Batch membership claimed by provider report. Rule M5.grouping.proposed_needs_confirmation.</li>
+      <li><strong>18 Nov, 10:20 SGT · Clearline</strong><br>Linked transfer to INV-10482 by quote ID. Rule M2.reference.</li>
+    </ol>
+  </section>
+</div>
+<p class="muted" style="margin-top:var(--az-space-2)">Fictional company, amounts, rates and hash. Rates and fees are illustrative.</p>
+
+</main>
+</div>
+</div>
+</body>
+</html>

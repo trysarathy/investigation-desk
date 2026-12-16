@@ -92,9 +92,10 @@ describe("Dockerfile.prod and the Terraform", () => {
 
 describe("vercel.json crons (fix/sample-company-server-build)", () => {
   const v = JSON.parse(read("vercel.json")) as { crons: { path: string; schedule: string }[] };
-  it("runs the chain checks and the sample company build every minute; each cron path is a GET route that checks CRON_SECRET", () => {
+  it("runs the chain checks and the sample company build every minute, retention daily; each cron path is a GET route that checks CRON_SECRET", () => {
     expect(v.crons).toEqual([
       { path: "/api/control/cron/chain-checks", schedule: "* * * * *" },
+      { path: "/api/control/cron/retention", schedule: "10 19 * * *" },
       { path: "/api/control/cron/sample-company", schedule: "* * * * *" },
     ]);
     for (const c of v.crons) {
@@ -105,5 +106,15 @@ describe("vercel.json crons (fix/sample-company-server-build)", () => {
   });
   it("the job worker drives the sample company build too (with the provisioning login)", () => {
     expect(read("scripts/jobs/worker.ts")).toMatch(/provisioningConfigured\(\)[\s\S]*driveSampleCompanies\(/);
+  });
+});
+
+describe("vercel.json: production crons", () => {
+  it("schedules the retention pass daily at 19:10 UTC (03:10 Singapore, as staging) next to the chain checks", () => {
+    const crons = (JSON.parse(read("vercel.json")) as { crons: { path: string; schedule: string }[] }).crons;
+    expect(crons).toContainEqual({ path: "/api/control/cron/retention", schedule: "10 19 * * *" });
+    expect(crons).toContainEqual({ path: "/api/control/cron/chain-checks", schedule: "* * * * *" });
+    expect(read("ops/do/app.staging.yaml")).toContain('schedule: { cron: "10 3 * * *", time_zone: Asia/Singapore }');
+    for (const c of crons) expect(readdirSync(path.resolve(__dirname, "../../src/app", `.${c.path}`)), c.path).toContain("route.ts");
   });
 });

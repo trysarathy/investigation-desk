@@ -6,10 +6,12 @@ import { can, ROLE_LABELS } from "@/server/authz";
 import { merchantSettings } from "@/server/provider";
 import { merchantMember } from "@/server/merchant-page";
 import { uploadsOverview } from "@/server/upload-ui";
+import { retentionProof } from "@/server/retention-proof";
 import { RetentionForm } from "@/components/merchant/upload-review-forms";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import x from "@/components/control/screens.module.css";
+import g from "@/components/merchant/screens-g2.module.css";
 import { GrantForm, PolicyForm } from "@/components/merchant/forms";
 import { Chip, Empty, fiat, whenIn } from "@/components/merchant/ui";
 import { UsageMeters } from "@/components/self-serve/Workspace";
@@ -27,6 +29,8 @@ export default async function MerchantSettingsPage() {
   const prop = v.proposal?.policyDefaults ?? null;
   // v1/self-serve part B: a self-serve workspace's limits and usage (null for every other organisation: nothing shown)
   const ws = await selfServeWorkspace(ctx);
+  // feat/retention-cron: the deletion proof (recent retention passes, this organisation's counts), Admin only
+  const proof = can(ctx.role, "manage_retention") ? await retentionProof(ctx) : null;
   return (
     <>
       <div className={x.head}>
@@ -103,6 +107,20 @@ export default async function MerchantSettingsPage() {
           <div className={x.card}>
             <p data-testid="retention-days">Uploaded files, and the data derived only from them, are deleted after <strong>{up.retentionDays} days</strong>. Each upload shows its delete-after date on the <Link href="/control/merchant/uploads">Uploads</Link> page.</p>
             {can(ctx.role, "manage_retention") ? <RetentionForm days={up.retentionDays} /> : <p className={x.note}>Your Admin decides this.</p>}
+            {proof ? (
+              <div data-testid="retention-proof">
+                <p className={x.note}>Uploaded files older than {up.retentionDays} days are deleted daily. Last run: {proof.runs[0] ? `${whenIn(proof.runs[0].finishedAt)} (${proof.runs[0].status === "done" ? "completed" : "failed"})` : "none yet"}.</p>
+                {proof.overdue ? <p><Chip tone="warn">No successful deletion run in the last 48 hours</Chip></p> : null}
+                {proof.runs.length === 0 ? <p className={x.note}>No deletion run has been recorded yet.</p> : (
+                  <table className={g.dense}>
+                    <thead><tr><th scope="col">Ran</th><th scope="col">Status</th><th scope="col">Uploads deleted</th><th scope="col">Files removed</th><th scope="col">Rows removed</th></tr></thead>
+                    <tbody>{proof.runs.map((r) => (
+                      <tr key={r.finishedAt.toISOString()}><td>{whenIn(r.finishedAt)}</td><td>{r.status === "done" ? "Completed" : <Chip tone="warn">Failed</Chip>}</td><td>{r.uploads}</td><td>{r.files}</td><td>{r.rows}</td></tr>
+                    ))}</tbody>
+                  </table>
+                )}
+              </div>
+            ) : null}
           </div>
         </section>
 

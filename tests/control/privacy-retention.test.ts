@@ -11,7 +11,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, utimesSync } from "node:fs";
 import path from "node:path";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { closeOwner, ownerDb, resetAndSeed } from "./harness";
+import { closeOwner, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import { liveCtx, seedLiveMerchants, useTestStorage, type LiveSeed } from "./upload-harness";
 import { liveKey, pushFile } from "./live-data";
 import { closeDatabase } from "../../src/server/db/client";
@@ -21,6 +21,9 @@ import { allTables } from "../../src/server/merchant-deletion";
 import { runRetention } from "../../src/server/privacy/retention";
 import { uploadStorage } from "../../src/server/storage";
 import type { Mapping } from "../../src/lib/clearline/mapping";
+import { retentionProof } from "../../src/server/retention-proof";
+import { createUser, grantMembership } from "../../src/server/admin";
+import { resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
 
 const LEDGER: Mapping = { fileType: "ledger_invoices", columns: { invoice_number: { header: "Invoice" }, total: { header: "Total" }, currency: { header: "Ccy" } } };
 const OLD = new Date("2018-03-01T00:00:00Z");
@@ -85,6 +88,11 @@ afterAll(async () => { await closeDatabase(); await closeOwner(); });
 const EXPECTED = { uploads: 1, files: 1, orphanFiles: 1, auditEvents: 2, approvalRequests: 1, approvalsKeptReferenced: 1, retainedRecords: 1 };
 
 describe("retention job", () => {
+  it("before any pass, an Admin's deletion proof says so honestly (no run, overdue); other roles are refused", async () => {
+    expect(await retentionProof(await liveCtx(s, "admin@live-a.example", "a"))).toEqual({ runs: [], overdue: true });
+    await expect(retentionProof(await liveCtx(s, "finance@live-a.example", "a"))).rejects.toThrow(/Not allowed/);
+  });
+
   it("a dry run counts what would go and changes nothing; it is recorded as a dry run", async () => {
     const before = await snapshot();
     const r = await runRetention(ownerDb(), { now: now(), dryRun: true });
@@ -128,5 +136,27 @@ describe("retention job", () => {
     expect(runs.map((x) => x.dryRun)).toEqual([false, false, true]);
     await expect(ownerDb().execute(sql`delete from retention_runs`)).rejects.toThrow();
     await expect(runRetention(ownerDb(), { now: now(), auditYears: 0 })).rejects.toThrow(/one whole year/);
+  });
+
+  it("the Admin's deletion proof lists the real passes (never dry runs) with this organisation's own counts only", async () => {
+    const adminA = await liveCtx(s, "admin@live-a.example", "a");
+    const p = await retentionProof(adminA, 5, new Date());
+    // two real passes, newest first: the second removed nothing; the first deleted A's one upload, its file and row
+    expect(p.runs.map(({ status, uploads, files, rows }) => ({ status, uploads, files, rows }))).toEqual([
+      { status: "done", uploads: 0, files: 0, rows: 0 }, { status: "done", uploads: 1, files: 1, rows: 1 },
+    ]);
+    expect(p.runs[0].finishedAt.getTime()).toBeGreaterThan(p.runs[1].finishedAt.getTime());
+    expect(p.overdue).toBe(false);
+    expect((await retentionProof(adminA, 5, new Date(Date.now() + 49 * 3_600_000))).overdue).toBe(true);
+    // merchant B's Admin sees the same passes, but none of A's deletions
+    const email = "admin-ret@live-b.example";
+    const uid = await createUser(ownerDb(), { email, name: "admin B (fictional)", password: PASSWORD });
+    await grantMembership(ownerDb(), { orgSlug: s.slugs.b, email, role: "admin" });
+    const adminB = await resolveTenant({ userId: uid, name: email, email }, s.slugs.b);
+    expect((await retentionProof(adminB)).runs.map((r) => [r.uploads, r.files, r.rows])).toEqual([[0, 0, 0], [0, 0, 0]]);
+    // the database itself answers nothing to a non-Admin calling the function directly
+    const fin: TenantContext = await liveCtx(s, "finance@live-a.example", "a");
+    const direct = await withTenant({ userId: fin.userId, orgId: fin.orgId }, (tx) => tx.execute(sql`select * from retention_runs_recent(5)`), { read: true });
+    expect(direct.rows).toEqual([]);
   });
 });
