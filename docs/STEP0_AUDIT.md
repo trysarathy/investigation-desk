@@ -477,7 +477,7 @@ Both token files name "Inter" first (`src/app/globals.css:196`, `src/app/clearli
 | 3 | 90-day deletion not scheduled on Vercel | Daily Vercel cron at 19:10 UTC runs the existing retention pass; refuses with 503 and an error event without `DATABASE_RETENTION_URL`; Admins see recent runs on Settings | Committed on `feat/retention-cron`; PR to open. Needs the founder to set `DATABASE_RETENTION_URL` on Vercel. |
 | 4 | Sample company stuck at "0 of 98 steps" | Server-side build, idempotent and leased, with a visible failure state; unfinished sample companies cannot be invited to | In progress on `fix/sample-company-server-build` |
 
-Draft journals written to Xero ("Write as a DRAFT journal") are not gated by fix 1. They are unposted drafts in Xero, but still a write. Whether to gate them too is a founder decision.
+Draft journals written to Xero ("Write as a DRAFT journal") are not gated by fix 1. They are unposted drafts in Xero, but still a write. Whether to gate them too is a founder decision. Decided 16 Dec 2026: gate them (PLAN_30_DAY.md D6, #290).
 
 ### 7.5 What is still true from §6
 

@@ -26,7 +26,16 @@ How the plan works:
 | D4 | Confidence is High, Medium or Low with reasons; no number until calibrated | No percentages or weights on any screen |
 | D5 | Remove unbacked claims: Triple-A adapter, hosted KMS, bank-account encryption, USDC on TRON, probabilistic confidence | Copy pass in week 1 |
 
-Still open for the founder **[FOUNDER]**: whether "Write a DRAFT journal in Xero" is gated like posting (default: gate it); whether staging's daily job switches from `purge-uploads` to the full retention pass so staging also writes deletion proof (default: switch); the 48-hour "no deletion run" warning threshold (default: keep 48 hours).
+## Decisions taken by the founder on 16 Dec 2026
+
+| # | Decision | What it means for the build |
+|---|---|---|
+| D6 | "Write a DRAFT journal in Xero" is blocked while posting is off | `CLEARLINE_XERO_POSTING` gates drafts as well as posting: 403 `POSTING_DISABLED`, no button (#290) |
+| D7 | Staging's deletion job stays as it is (`purge-uploads`, daily 03:10 SGT) | No change to `ops/do/app.staging.yaml`. Staging therefore writes no `retention_runs` row: deletion proof comes from production's Vercel cron only (#285) |
+| D8 | The sample company is built by a named service account, not by a person | A service account that cannot sign in, is not a platform operator, and is Admin of a sample company only while it is built (drizzle/0111, PR stacked on #288) |
+| D9 | Job hosting stays open | Where reconcile and other background jobs run in production (Vercel has no worker process) is not decided. ARCHITECTURE.md keeps it marked unsettled; nothing in this plan assumes an answer |
+
+Still open for the founder **[FOUNDER]**: where background jobs run in production (D9, left open); the 48-hour "no deletion run" warning threshold (default: keep 48 hours).
 
 ## Week 1 (14–22 Dec): stop the embarrassments, land Azure
 

@@ -49,4 +49,17 @@ describe("PLAN_30_DAY.md", () => {
     expect(plan).toMatch(/The founder merges/);
     expect(plan).toMatch(/Nothing in this plan lets more payments match automatically/);
   });
+
+  it("records the founder's 16 Dec decisions and keeps job hosting open, not answered", () => {
+    const section = plan.slice(plan.indexOf("## Decisions taken by the founder on 16 Dec 2026"), plan.indexOf("## Week 1"));
+    for (const d of ["| D6 |", "| D7 |", "| D8 |", "| D9 |"]) expect(section).toContain(d);
+    expect(section).toMatch(/D6 \| "Write a DRAFT journal in Xero" is blocked while posting is off/);
+    expect(section).toMatch(/D7 \| Staging's deletion job stays as it is/);
+    expect(section).toMatch(/D8 \| The sample company is built by a named service account, not by a person/);
+    expect(section).toMatch(/D9 \| Job hosting stays open/);
+    // the earlier "still open" questions that are now decided are no longer listed as open
+    const open = section.slice(section.indexOf("Still open for the founder"));
+    expect(open).not.toMatch(/DRAFT journal|purge-uploads/);
+    expect(open).toMatch(/where background jobs run in production/);
+  });
 });
