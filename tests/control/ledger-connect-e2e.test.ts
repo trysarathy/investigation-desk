@@ -61,7 +61,7 @@ async function connectThroughBrowser() {
 
 beforeAll(async () => {
   useTestStorage();
-  for (const v of ["CLEARLINE_LEDGER_ENV", "XERO_CLIENT_ID", "XERO_CLIENT_SECRET", "CLEARLINE_XERO_STANDIN_URL", "CLEARLINE_LEDGER_TOKEN_KEY"]) saved[v] = process.env[v];
+  for (const v of ["CLEARLINE_LEDGER_ENV", "XERO_CLIENT_ID", "XERO_CLIENT_SECRET", "CLEARLINE_XERO_STANDIN_URL", "CLEARLINE_LEDGER_TOKEN_KEY", "CLEARLINE_XERO_POSTING"]) saved[v] = process.env[v];
   xero = await startXeroStandin({ port: 4163, clientId: "standin-xero-e2e", clientSecret: "standin-xero-e2e-secret-fictional" });
   Object.assign(process.env, { CLEARLINE_LEDGER_ENV: "standin", XERO_CLIENT_ID: "standin-xero-e2e", XERO_CLIENT_SECRET: "standin-xero-e2e-secret-fictional", CLEARLINE_XERO_STANDIN_URL: xero.url, CLEARLINE_LEDGER_TOKEN_KEY: randomBytes(32).toString("base64") });
   await resetAndSeed();
@@ -106,7 +106,16 @@ describe("ledger connection, end to end with the Xero stand-in", () => {
     expect(await body(r)).toMatchObject({ invoices: 5, issuedInvoices: 4, payments: 1, upload: { status: "validated", fileType: "orders_invoices" } });
   });
 
+  it("draft journal route: 403 POSTING_DISABLED while Xero writes are off (the default); nothing reaches Xero", async () => {
+    delete process.env.CLEARLINE_XERO_POSTING;
+    const off = await draftPOST(post("journal-draft", "finance", { connectionId, proposalId: "JP-E2E-0001" }));
+    expect(off.status).toBe(403);
+    expect((await body(off)).error?.code).toBe("POSTING_DISABLED");
+    expect(xero.journals).toHaveLength(0);
+  });
+
   it("draft journal refused while unsigned → allowed after a test signature → written once", async () => {
+    process.env.CLEARLINE_XERO_POSTING = "1";
     const unsigned = await draftPOST(post("journal-draft", "finance", { connectionId, proposalId: "JP-E2E-0001" }));
     expect(unsigned.status).toBe(409);
     expect((await body(unsigned)).error?.code).toBe("POSTING_RULES_UNSIGNED");

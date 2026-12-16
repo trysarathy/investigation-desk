@@ -79,7 +79,9 @@ const tokenOf = async (orgId: string, id: string) => { const r = await connRow(i
 
 beforeAll(async () => {
   useTestStorage();
-  for (const k of ["CLEARLINE_LEDGER_ENV", "XERO_CLIENT_ID", "XERO_CLIENT_SECRET", "QBO_CLIENT_ID", "QBO_CLIENT_SECRET", "CLEARLINE_XERO_STANDIN_URL", "CLEARLINE_QBO_STANDIN_URL", "CLEARLINE_LEDGER_TOKEN_KEY", "CLEARLINE_ORIGIN"]) saved[k] = process.env[k];
+  for (const k of ["CLEARLINE_LEDGER_ENV", "XERO_CLIENT_ID", "XERO_CLIENT_SECRET", "QBO_CLIENT_ID", "QBO_CLIENT_SECRET", "CLEARLINE_XERO_STANDIN_URL", "CLEARLINE_QBO_STANDIN_URL", "CLEARLINE_LEDGER_TOKEN_KEY", "CLEARLINE_ORIGIN", "CLEARLINE_XERO_POSTING"]) saved[k] = process.env[k];
+  // these tests exercise the draft journal write, which is off unless the server turns Xero writes on
+  process.env.CLEARLINE_XERO_POSTING = "1";
   xero = await startXeroStandin({ port: 4161, clientId: "standin-xero-client" });
   qbo = await startQboStandin({ port: 4162, clientId: "standin-qbo-client", clientSecret: "standin-qbo-secret-fictional" });
   Object.assign(process.env, {
@@ -284,6 +286,28 @@ describe("draft journals, only when the posting rules are signed", () => {
       { orgId: s.orgs.a, id: "JP-LC-EXP", entityId: "ENT-LIVE-SG", pattern: "provider_confirmation", currency: "SGD", status: "exported", lines: [line("debit", "provider_clearing", "100"), line("credit", "accounts_receivable", "100")], evidenceRefs: { entryDate: "2026-11-05", memo: "fictional" } },
       { orgId: s.orgs.a, id: "JP-LC-ODD", entityId: "ENT-LIVE-SG", pattern: "provider_confirmation", currency: "SGD", lines: [line("debit", "provider_clearing", "101"), line("credit", "accounts_receivable", "100")], evidenceRefs: { entryDate: "2026-11-05", memo: "fictional" } },
     ]);
+  });
+
+  it("with Xero writes off (the default) a draft journal is refused with POSTING_DISABLED before anything is read, sent or recorded", async () => {
+    const drafts = Number((await rows(sql`select count(*)::int as n from ledger_journal_drafts`))[0].n);
+    const audits = Number((await rows(sql`select count(*)::int as n from audit_events where action like 'ledger_journal_draft%'`))[0].n);
+    const calls = xero.journals.length;
+    process.env.CLEARLINE_XERO_POSTING = "0";
+    try {
+      const e = await refused(draftJournalToLedger(fin, { connectionId: xeroConn, proposalId: P1 }), "POSTING_DISABLED");
+      expect(e).toMatchObject({ status: 403, message: expect.stringMatching(/^Writing to Xero is turned off on this server, drafts included\. Nothing was sent\./) });
+      delete process.env.CLEARLINE_XERO_POSTING;
+      await refused(draftJournalToLedger(fin, { connectionId: xeroConn, proposalId: P1 }), "POSTING_DISABLED");
+      // an explicit false wins over the server setting
+      process.env.CLEARLINE_XERO_POSTING = "1";
+      await refused(draftJournalToLedger(fin, { connectionId: xeroConn, proposalId: P1 }, { xeroPosting: false }), "POSTING_DISABLED");
+      // an unknown connection is not even looked up while off; a role that may not prepare is still told so first
+      await refused(draftJournalToLedger(fin, { connectionId: "00000000-0000-4000-8000-000000000000", proposalId: P1 }, { xeroPosting: false }), "POSTING_DISABLED");
+      await refused(draftJournalToLedger(viewer, { connectionId: xeroConn, proposalId: P1 }, { xeroPosting: false }), "ACCESS_403");
+    } finally { process.env.CLEARLINE_XERO_POSTING = "1"; }
+    expect(xero.journals).toHaveLength(calls);
+    expect(Number((await rows(sql`select count(*)::int as n from ledger_journal_drafts`))[0].n)).toBe(drafts);
+    expect(Number((await rows(sql`select count(*)::int as n from audit_events where action like 'ledger_journal_draft%'`))[0].n)).toBe(audits);
   });
 
   it("postingRulesSigned is false while nothing is signed", async () => {
