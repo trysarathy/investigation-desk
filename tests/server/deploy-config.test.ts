@@ -89,3 +89,13 @@ describe("Dockerfile.prod and the Terraform", () => {
     expect(t).toMatch(/acl += "private"/);
   });
 });
+
+describe("vercel.json: production crons", () => {
+  it("schedules the retention pass daily at 19:10 UTC (03:10 Singapore, as staging) next to the chain checks", () => {
+    const crons = (JSON.parse(read("vercel.json")) as { crons: { path: string; schedule: string }[] }).crons;
+    expect(crons).toContainEqual({ path: "/api/control/cron/retention", schedule: "10 19 * * *" });
+    expect(crons).toContainEqual({ path: "/api/control/cron/chain-checks", schedule: "* * * * *" });
+    expect(read("ops/do/app.staging.yaml")).toContain('schedule: { cron: "10 3 * * *", time_zone: Asia/Singapore }');
+    for (const c of crons) expect(readdirSync(path.resolve(__dirname, "../../src/app", `.${c.path}`)), c.path).toContain("route.ts");
+  });
+});
