@@ -138,6 +138,7 @@
  "function provider_webhook_target(uuid) definer",
  "function refuse_change()",
  "function refuse_invoice_price_change()",
+ "function retention_runs_recent(integer) definer",
  "function self_serve_my_workspace() definer",
  "function self_serve_touch() definer",
  "member-of clearline_app",

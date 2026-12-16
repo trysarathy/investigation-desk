@@ -638,6 +638,13 @@
       "when": 1797080000000,
       "tag": "0107_ledger_postings",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1797090000000,
+      "tag": "0108_retention_runs_recent",
+      "breakpoints": true
     }
   ]
 }
