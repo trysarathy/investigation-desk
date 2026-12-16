@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Month-end cockpit · Clearline wireframe</title>
+<meta name="description" content="Screen A: month-end close cockpit">
+<link rel="stylesheet" href="wireframes.css">
+<script>try { const t = new URLSearchParams(location.search).get("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2" fill="currentColor"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 1.8l6.5 11.7H1.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v3.6M8 11.4v.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 16 16"><path d="M3 4h4v4H5c0 1.5.7 2.5 2 3M9 4h4v4h-2c0 1.5.7 2.5 2 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 014 4l-1 1M9 11.5l-1 1a2.8 2.8 0 01-4-4l1-1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-half" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 010 13z" fill="currentColor"/></symbol>
+  <symbol id="i-ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-q" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.5 2"/><path d="M6.2 6.3a1.9 1.9 0 113 1.5c-.8.5-1.2.9-1.2 1.7M8 11.3v.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-checkfill" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="var(--az-approved-bg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<section class="banner" aria-label="Data notice"><svg width="14" height="14" aria-hidden="true"><use href="#i-quote"/></svg>Sample company · fictional data · wireframe, not the live app</section>
+<div class="shell">
+<nav class="nav" aria-label="Main">
+  <div class="brand"><svg width="28" height="12" viewBox="0 0 28 12" aria-hidden="true"><line x1="2" y1="6" x2="26" y2="6" stroke="currentColor" stroke-width="2"/><circle cx="2.5" cy="6" r="2.5" fill="currentColor"/><circle cx="14" cy="6" r="2.5" fill="currentColor"/><circle cx="25.5" cy="6" r="2.5" fill="currentColor"/></svg>Clearline</div>
+  <h2 id="g-close">Close</h2><ul aria-labelledby="g-close"><li><a href="cockpit.html" aria-current="page">Month-end cockpit</a></li><li><a href="#">Approvals</a></li></ul><h2 id="g-payments">Payments</h2><ul aria-labelledby="g-payments"><li><a href="payment.html">All payments</a></li><li><a href="#">Unidentified</a></li></ul><h2 id="g-exceptions">Exceptions</h2><ul aria-labelledby="g-exceptions"><li><a href="exceptions.html">Queue</a></li><li><a href="#">Assigned to me</a></li></ul><h2 id="g-batches">Batches</h2><ul aria-labelledby="g-batches"><li><a href="#">Settlement batches</a></li></ul><h2 id="g-evidence">Evidence</h2><ul aria-labelledby="g-evidence"><li><a href="#">Evidence packs</a></li><li><a href="#">Verify a pack</a></li></ul><h2 id="g-connect">Connect</h2><ul aria-labelledby="g-connect"><li><a href="#">Uploads</a></li><li><a href="#">Chain readers</a></li><li><a href="#">Accounting</a></li></ul><h2 id="g-admin">Admin</h2><ul aria-labelledby="g-admin"><li><a href="#">Access review</a></li><li><a href="#">Retention</a></li><li><a href="#">Settings</a></li></ul>
+  <button class="collapse" type="button" aria-label="Collapse navigation to icons">Collapse</button>
+</nav>
+<div class="main">
+<header class="top">
+  <button class="menu" type="button" aria-label="Open navigation">☰</button>
+  <label class="sr" for="org">Company</label>
+  <select id="org"><option>Northwind Travel (sample)</option></select>
+  <label class="sr" for="period">Period</label>
+  <select id="period"><option>November 2026</option><option>October 2026</option></select>
+  <span class="fresh"><svg width="14" height="14" aria-hidden="true"><use href="#i-clock"/></svg>Data as of 13 Dec 2026, 09:41 SGT · chain read 4 min ago</span>
+  <span class="grow"></span>
+  <button type="button" class="wide" aria-keyshortcuts="Meta+K">Search <kbd>⌘K</kbd></button>
+  <button type="button" onclick="const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark'" >Theme<span class="sr">: switch light or dark</span></button>
+  <button type="button">MT<span class="sr">, account menu: Mei Tan (fictional), Finance</span></button>
+</header>
+<main id="main" class="page">
+
+<div class="head">
+  <div><h1>Close November 2026</h1><p class="sub">Day 9 after period end · target: day 10</p></div>
+  <div class="row">
+    <a class="btn" href="exceptions.html">Open exceptions</a>
+    <button class="btn primary" type="button" aria-disabled="true" aria-describedby="lock-why"><svg width="14" height="14" aria-hidden="true"><use href="#i-lock"/></svg>Lock period</button>
+  </div>
+</div>
+<p id="lock-why" class="muted">Locking needs an Approver and has 4 open blockers.</p>
+<section class="card" aria-labelledby="comp-h">
+  <h2 class="h" id="comp-h">Completeness · 1,240 payments</h2>
+  <div class="meter" role="group" aria-label="Completeness by status"><a href="#" class="seg-matched" style="width:83.1%" aria-label="Matched: 1,031 payments (83.1%)"></a><a href="#" class="seg-review" style="width:9.0%" aria-label="Needs review: 112 payments (9.0%)"></a><a href="#" class="seg-exception" style="width:5.2%" aria-label="Exception: 64 payments (5.2%)"></a><a href="#" class="seg-missing" style="width:2.7%" aria-label="Missing data: 33 payments (2.7%)"></a></div>
+  <ul class="legend"><li><span class="sw seg-matched" aria-hidden="true"></span>Matched <strong class="num">1,031</strong></li><li><span class="sw seg-review" aria-hidden="true"></span>Needs review <strong class="num">112</strong></li><li><span class="sw seg-exception" aria-hidden="true"></span>Exception <strong class="num">64</strong></li><li><span class="sw seg-missing" aria-hidden="true"></span>Missing data <strong class="num">33</strong></li></ul>
+</section>
+<div class="grid g4" style="margin-top:var(--az-space-2)">
+  <a class="card kpi" href="#"><p class="label">Auto-matched</p><strong class="num">83.1%</strong><span>1,031 of 1,240 · rule-based, not a probability</span></a>
+  <a class="card kpi" href="exceptions.html"><p class="label">Open exceptions</p><strong class="num">64</strong><span class="num">18,420.55 <span class="ccy">USD</span></span></a>
+  <a class="card kpi" href="#"><p class="label">Missing data sources</p><strong class="num">2</strong><span>bank statement 28–30 Nov; B-1130 lines</span></a>
+  <a class="card kpi" href="#"><p class="label">Last data load</p><strong class="num">09:41</strong><span>13 Dec SGT · provider export</span></a>
+</div>
+<div class="grid g2" style="margin-top:var(--az-space-2)">
+  <section class="card" aria-labelledby="types-h">
+    <h2 class="h" id="types-h">Exceptions by type</h2>
+    <ul class="bars"><li><a href="exceptions.html">Underpaid</a><span class="bar" style="width:100%" aria-hidden="true"></span><span class="num">21</span></li><li><a href="exceptions.html">Unidentified</a><span class="bar" style="width:71%" aria-hidden="true"></span><span class="num">15</span></li><li><a href="exceptions.html">Late</a><span class="bar" style="width:43%" aria-hidden="true"></span><span class="num">9</span></li><li><a href="exceptions.html">Partial batch</a><span class="bar" style="width:38%" aria-hidden="true"></span><span class="num">8</span></li><li><a href="exceptions.html">Overpaid</a><span class="bar" style="width:29%" aria-hidden="true"></span><span class="num">6</span></li><li><a href="exceptions.html">Wrong network</a><span class="bar" style="width:14%" aria-hidden="true"></span><span class="num">3</span></li><li><a href="exceptions.html">Duplicate</a><span class="bar" style="width:10%" aria-hidden="true"></span><span class="num">2</span></li></ul>
+    <details><summary>Show as a table</summary><table><thead><tr><th>Type</th><th class="amt">Count</th><th class="amt">Value</th></tr></thead><tbody><tr><td>Underpaid</td><td class="amt">21</td><td class="amt">6,204.10 <span class="ccy">USD</span></td></tr><tr><td>Unidentified</td><td class="amt">15</td><td class="amt">5,880.00 <span class="ccy">USD</span></td></tr><tr><td>Late</td><td class="amt">9</td><td class="amt">2,410.75 <span class="ccy">USD</span></td></tr><tr><td>Partial batch</td><td class="amt">8</td><td class="amt">2,160.40 <span class="ccy">USD</span></td></tr><tr><td>Overpaid</td><td class="amt">6</td><td class="amt">1,045.30 <span class="ccy">USD</span></td></tr><tr><td>Wrong network</td><td class="amt">3</td><td class="amt">600.00 <span class="ccy">USD</span></td></tr><tr><td>Duplicate</td><td class="amt">2</td><td class="amt">120.00 <span class="ccy">USD</span></td></tr></tbody></table></details>
+  </section>
+  <section class="card" aria-labelledby="block-h">
+    <h2 class="h" id="block-h">Blockers to close</h2>
+    <ol class="checklist">
+      <li><span class="chip st-pending" role="img" aria-label="Status: waiting for data"><svg aria-hidden="true"><use href="#i-ring"/></svg>Missing</span><span><strong>Upload the bank statement for 28–30 Nov</strong><br><span class="muted">Needed to prove 41 payments reached the bank</span></span><span class="muted">Finance · Mei Tan</span></li>
+      <li><span class="chip st-claimed" role="img" aria-label="Status: claimed by provider, not yet proven"><svg aria-hidden="true"><use href="#i-q"/></svg>Claimed</span><span><strong>Get settlement lines for batch B-1130-USD</strong><br><span class="muted">The provider sent totals only; membership is a claim</span></span><span class="muted">Payment Ops · Ravi K.</span></li>
+      <li><span class="chip st-exception" role="img" aria-label="Status: exception, a rule is broken"><svg aria-hidden="true"><use href="#i-alert"/></svg>Exception</span><span><strong>Decide 21 underpayments</strong><br><span class="muted">6,204.10 USD short across 21 orders</span></span><span class="muted">Finance · Mei Tan</span></li>
+      <li><span class="chip st-exception" role="img" aria-label="Status: exception, a rule is broken"><svg aria-hidden="true"><use href="#i-alert"/></svg>Exception</span><span><strong>3 payments on the wrong network</strong><br><span class="muted">Sent on Polygon to Ethereum deposit addresses</span></span><span class="muted">Treasury · unassigned</span></li>
+      <li><span class="chip st-matched" role="img" aria-label="Status: matched, all required evidence on screen"><svg aria-hidden="true"><use href="#i-check"/></svg>Done</span><span><strong>Provider export for November uploaded</strong><br><span class="muted">1,240 records, 0 rows rejected</span></span><span class="muted">Payment Ops</span></li>
+    </ol>
+  </section>
+</div>
+<p class="muted" style="margin-top:var(--az-space-2)">All figures on this wireframe are fictional and illustrative. Every figure is a link to the payments behind it.</p>
+
+</main>
+</div>
+</div>
+</body>
+</html>
