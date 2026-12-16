@@ -1,0 +1,191 @@
+/*
+ * Clearline "Azure" design tokens (master prompt v2, Parts C and D). Azure is the brand colour and the colour of
+ * proof. Light is the default; dark follows data-theme="dark", or the system preference when no theme is stored.
+ * Not yet imported by the app: the --cl-* tokens in src/app/globals.css stay in force until the migration PR maps
+ * them onto these. The coded wireframes in docs/design/wireframes use this file directly.
+ *
+ * Guards:
+ *  - tests/azure-tokens.test.ts recomputes every pair in src/styles/azure-pairs.ts from these hex values and fails
+ *    below 4.5:1 for text and 3:1 for UI, in both themes; docs/design/AZURE.md holds the generated table.
+ *  - tests/palette-lint.test.ts fails on any green, teal or brown (src/lib/design/palette-lint.ts), here and
+ *    across src/, public/ and docs/design.
+ * Keep the three colour blocks in step: light, dark, and dark repeated for prefers-color-scheme.
+ */
+
+/* az-scale */
+:root {
+  /* 8-pt grid */
+  --az-space-0-5: 4px;
+  --az-space-1: 8px;
+  --az-space-1-5: 12px;
+  --az-space-2: 16px;
+  --az-space-3: 24px;
+  --az-space-4: 32px;
+  --az-space-6: 48px;
+  --az-radius-control: 4px;
+  --az-radius-panel: 8px;
+  --az-radius-pill: 999px;
+  /* the one elevation: drawers and dialogs only */
+  --az-shadow-overlay: 0 12px 32px rgba(11, 16, 32, 0.18);
+  /* type: weight size/line-height family */
+  --az-font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --az-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --az-num: "tnum" 1;
+  --az-display: 600 40px/48px var(--az-font-ui);
+  --az-h1: 600 28px/36px var(--az-font-ui);
+  --az-h2: 600 20px/28px var(--az-font-ui);
+  --az-h3: 600 16px/24px var(--az-font-ui);
+  --az-body: 400 14px/22px var(--az-font-ui);
+  --az-table: 400 13px/20px var(--az-font-ui);
+  --az-label: 500 12px/16px var(--az-font-ui);
+  /* layout */
+  --az-nav-width: 240px;
+  --az-nav-width-collapsed: 64px;
+  --az-topbar-height: 56px;
+  --az-banner-height: 32px;
+  --az-drawer-width: 480px;
+  --az-row-comfortable: 44px;
+  --az-row-compact: 32px;
+  --az-target-min: 24px;
+  --az-focus-width: 2px;
+  --az-focus-gap: 2px;
+  /* motion: 120–180 ms, state changes only */
+  --az-motion: 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --az-motion: 0ms linear; }
+}
+
+/* az-tokens:light */
+:root {
+  color-scheme: light;
+  --az-bg: #f7f8fb;
+  --az-surface: #ffffff;
+  --az-surface-subtle: #eef1f6;
+  --az-surface-raised: #ffffff;
+  --az-border: #dde2eb;
+  --az-border-control: #7a869c;
+  --az-text: #0e1525;
+  --az-text-2: #5b6578;
+  --az-nav: #0b1020;
+  --az-nav-text: #c7d0e6;
+  --az-nav-active: #5aa2ff;
+  --az-azure: #0a6cd6;
+  --az-azure-hover: #0858b0;
+  --az-azure-text: #0858b0;
+  --az-azure-soft: #e8f2fd;
+  --az-on-azure: #ffffff;
+  --az-focus: #0a6cd6;
+  --az-focus-offset: #ffffff;
+  /* states: every one also has an icon and a text label */
+  --az-matched: #0a6cd6;
+  --az-approved-bg: #0858b0;
+  --az-on-approved: #ffffff;
+  --az-review: #f26b0f;
+  --az-review-tint: #fff1e6;
+  --az-exception: #d6264f;
+  --az-exception-tint: #fde8ee;
+  --az-claimed: #64748b;
+  --az-pending: #5b6ba3;
+  --az-sample: #7c3aed;
+  --az-on-sample: #ffffff;
+  --az-sample-tint: #f3eefe;
+  /* data visualisation, in this order; sky is #0284c7 in light (the brief's #38bdf8 is 2.14:1 on white) */
+  --az-viz-1: #0a6cd6;
+  --az-viz-2: #4338ca;
+  --az-viz-3: #0284c7;
+  --az-viz-4: #8b5cf6;
+  --az-viz-5: #d63384;
+  --az-viz-6: #f26b0f;
+  --az-viz-7: #d6264f;
+  --az-viz-8: #64748b;
+}
+
+/* az-tokens:dark */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --az-bg: #0b1020;
+  --az-surface: #121935;
+  --az-surface-subtle: #1a2347;
+  --az-surface-raised: #1a2347;
+  --az-border: #2a3563;
+  --az-border-control: #6a7ab6;
+  --az-text: #e8ecf8;
+  --az-text-2: #9aa6c4;
+  --az-nav: #070b16;
+  --az-nav-text: #c7d0e6;
+  --az-nav-active: #5aa2ff;
+  --az-azure: #5aa2ff;
+  --az-azure-hover: #8cc0ff;
+  --az-azure-text: #5aa2ff;
+  --az-azure-soft: #1b2e5a;
+  --az-on-azure: #0b1020;
+  --az-focus: #5aa2ff;
+  --az-focus-offset: #0b1020;
+  --az-matched: #5aa2ff;
+  --az-approved-bg: #5aa2ff;
+  --az-on-approved: #0b1020;
+  --az-review: #ff8a3d;
+  --az-review-tint: #1a2347;
+  --az-exception: #ff6b8a;
+  --az-exception-tint: #3a1b2e;
+  --az-claimed: #94a3b8;
+  --az-pending: #8b9bd0;
+  --az-sample: #a78bfa;
+  --az-on-sample: #0b1020;
+  --az-sample-tint: #231d45;
+  --az-viz-1: #5aa2ff;
+  --az-viz-2: #818cf8;
+  --az-viz-3: #38bdf8;
+  --az-viz-4: #a78bfa;
+  --az-viz-5: #f06bb0;
+  --az-viz-6: #ff8a3d;
+  --az-viz-7: #ff6b8a;
+  --az-viz-8: #94a3b8;
+}
+
+/* az-tokens:dark-media */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --az-bg: #0b1020;
+    --az-surface: #121935;
+    --az-surface-subtle: #1a2347;
+    --az-surface-raised: #1a2347;
+    --az-border: #2a3563;
+    --az-border-control: #6a7ab6;
+    --az-text: #e8ecf8;
+    --az-text-2: #9aa6c4;
+    --az-nav: #070b16;
+    --az-nav-text: #c7d0e6;
+    --az-nav-active: #5aa2ff;
+    --az-azure: #5aa2ff;
+    --az-azure-hover: #8cc0ff;
+    --az-azure-text: #5aa2ff;
+    --az-azure-soft: #1b2e5a;
+    --az-on-azure: #0b1020;
+    --az-focus: #5aa2ff;
+    --az-focus-offset: #0b1020;
+    --az-matched: #5aa2ff;
+    --az-approved-bg: #5aa2ff;
+    --az-on-approved: #0b1020;
+    --az-review: #ff8a3d;
+    --az-review-tint: #1a2347;
+    --az-exception: #ff6b8a;
+    --az-exception-tint: #3a1b2e;
+    --az-claimed: #94a3b8;
+    --az-pending: #8b9bd0;
+    --az-sample: #a78bfa;
+    --az-on-sample: #0b1020;
+    --az-sample-tint: #231d45;
+    --az-viz-1: #5aa2ff;
+    --az-viz-2: #818cf8;
+    --az-viz-3: #38bdf8;
+    --az-viz-4: #a78bfa;
+    --az-viz-5: #f06bb0;
+    --az-viz-6: #ff8a3d;
+    --az-viz-7: #ff6b8a;
+    --az-viz-8: #94a3b8;
+  }
+}
+/* az-tokens:end */
