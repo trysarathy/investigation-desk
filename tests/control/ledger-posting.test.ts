@@ -18,7 +18,7 @@ import * as t from "../../src/server/db/schema";
 import type { TenantContext } from "../../src/server/tenant";
 import { chooseLedgerTenant, completeLedgerConnect, draftJournalToLedger, sendOnce, setLedgerAccountMap, startLedgerConnect } from "../../src/server/ledger-connect";
 import { RequestRefused } from "../../src/server/errors";
-import { listLedgerPostings, postJournalToXero, xeroChartOfAccounts } from "../../src/server/ledger-posting";
+import { listLedgerPostings, postJournalToXero, xeroChartOfAccounts, xeroPostingEnabled } from "../../src/server/ledger-posting";
 import { journalDraftFile } from "../../src/server/exports";
 import { runReconciliation, updateMerchantPolicy } from "../../src/server/merchant";
 import { decideAllocation, saveAllocationDraft, submitAllocations } from "../../src/server/allocations";
@@ -87,7 +87,8 @@ let clock = Date.now();
 let slept: number[] = [];
 const saved: Record<string, string | undefined> = {};
 const KEYS = ["CLEARLINE_LEDGER_ENV", "XERO_CLIENT_ID", "XERO_CLIENT_SECRET", "CLEARLINE_XERO_STANDIN_URL", "CLEARLINE_LEDGER_TOKEN_KEY", "CLEARLINE_ORIGIN"];
-const deps = () => ({ fetchFn: xero.fetch, limiter: new LedgerRateLimiter(LEDGER_LIMITS, () => clock), sleep: async (ms: number) => { slept.push(ms); clock += ms; } });
+// posting is on in these tests (fix/xero-preview-only: off by default; CLEARLINE_XERO_POSTING=1 on a server)
+const deps = () => ({ xeroPosting: true, fetchFn: xero.fetch, limiter: new LedgerRateLimiter(LEDGER_LIMITS, () => clock), sleep: async (ms: number) => { slept.push(ms); clock += ms; } });
 const proposal = async (id: string) => (await ownerDb().select().from(t.merchantJournalProposals).where(eq(t.merchantJournalProposals.id, id)))[0];
 let approved: string[] = [];
 
@@ -176,6 +177,36 @@ async function nextConfirmation(): Promise<string> {
   }
   throw new Error("no approved confirmation journal in the fixture");
 }
+
+describe("Post to Xero is off unless the operator turns it on (CLEARLINE_XERO_POSTING=1)", () => {
+  it("only the exact value 1 turns it on", () => {
+    expect(xeroPostingEnabled({})).toBe(false);
+    for (const v of ["0", "true", "yes", "", " 1"]) expect(xeroPostingEnabled({ CLEARLINE_XERO_POSTING: v })).toBe(false);
+    expect(xeroPostingEnabled({ CLEARLINE_XERO_POSTING: "1" })).toBe(true);
+  });
+
+  it("by default it refuses with POSTING_DISABLED (403) before reading anything; nothing is sent or logged", async () => {
+    const before = process.env.CLEARLINE_XERO_POSTING;
+    delete process.env.CLEARLINE_XERO_POSTING;
+    try {
+      const id = await nextConfirmation();
+      const logged = (await listLedgerPostings(live.fin)).length;
+      const off = { ...deps(), xeroPosting: undefined }; // no override: the server setting (unset) decides
+      const e = await postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, off).then(() => null, (x: unknown) => x);
+      expect(e).toBeInstanceOf(RequestRefused);
+      expect(e).toMatchObject({ status: 403, code: "POSTING_DISABLED", message: expect.stringMatching(/^Posting to Xero is turned off on this server\. Nothing was sent\./) });
+      // an explicit false wins over the server setting
+      process.env.CLEARLINE_XERO_POSTING = "1";
+      await expect(postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, { ...deps(), xeroPosting: false })).rejects.toMatchObject({ code: "POSTING_DISABLED" });
+      expect(xero.calls).toHaveLength(0);
+      expect(await listLedgerPostings(live.fin)).toHaveLength(logged);
+      // a role that may not post is still told so first
+      await expect(postJournalToXero(live.viewer, { connectionId: connId, proposalId: id }, off)).rejects.toThrow(/does not allow posting/);
+    } finally {
+      if (before === undefined) delete process.env.CLEARLINE_XERO_POSTING; else process.env.CLEARLINE_XERO_POSTING = before;
+    }
+  });
+});
 
 describe("Post to Xero (mocked Xero)", () => {
   it("success: a payment against the matched invoice from Stablecoin Clearing; the log shows Xero's id", async () => {
