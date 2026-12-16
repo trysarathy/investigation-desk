@@ -27,6 +27,7 @@ export const GLOBAL_TABLES: Record<string, string> = {
   token_config: "token contracts per chain (reference data)",
   roles: "the role codes (reference data)",
   platform_operators: "Clearline's own staff, never a merchant's member (a platform operator is never deleted with a merchant)",
+  service_accounts: "Clearline's own non-human identities (the sample company builder, drizzle/0111): no organisation, member or data",
   // wave 2 integration
   ops_worker_heartbeats: "one row per job worker process (worker id, start, last seen, passes): no organisation, member or data (e4)",
   // v1/email-access part C (0097)
