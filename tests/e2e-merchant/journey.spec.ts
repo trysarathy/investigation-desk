@@ -83,7 +83,7 @@ test("Case 1 (SGD, B-1124-001): reconcile, report, the underpayment exception re
 
   await nav(page, "Exceptions");
   await expect(page.getByRole("region", { name: "Open exceptions table" })).toContainText("SGD 324.00");
-  await page.getByRole("link", { name: "EX-BK-24823" }).click();
+  await page.locator(`a[data-exception-id="EX-BK-24823"]`).click(); // the link shows the readable display id; the stored id is its target
   await expect(page.getByTestId("exception-reason")).toContainText("1,760.00 USDT of 2,000.00 USDT");
   await page.getByLabel("Owner", { exact: true }).selectOption({ label: "Ravi Pillai (fictional) (Payment Operations)" });
   await submitAndConfirm(page, () => page.getByRole("button", { name: "Save owner" }).click(), /Ravi Pillai \(fictional\) owns this exception/);

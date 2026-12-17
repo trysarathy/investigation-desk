@@ -4,14 +4,16 @@ import { can } from "@/server/authz";
 import { dailyReports } from "@/server/merchant";
 import { DEMO_LAST_DAY, DEMO_TODAY } from "@/lib/clearline/demo/clock";
 import { merchantMember } from "@/server/merchant-page";
-import { dataAsOf, sourceFreshness } from "@/server/merchant-ui";
+import { dataAsOf, exceptionsView, sourceFreshness } from "@/server/merchant-ui";
+import { groupByCause } from "@/lib/clearline/exception-inbox";
+import { pageNow } from "@/server/demo-build";
 import { FreshnessStrip } from "@/components/merchant/freshness";
 import { LiveRefresh } from "@/components/ui";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { RunReconciliation } from "@/components/merchant/forms";
 import { DateTable, EntityDayTable } from "@/components/merchant/report-tables";
-import { Empty, one, q } from "@/components/merchant/ui";
+import { Empty, age, one, q } from "@/components/merchant/ui";
 import { SampleLandingNote } from "@/components/control/HeaderOrgSwitcher";
 
 export const metadata: Metadata = { title: "Daily report" };
@@ -37,10 +39,13 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
   const fallback = shell.dataMode === "demo" && days.includes(DEMO_LAST_DAY) ? DEMO_LAST_DAY : days.at(-1) ?? null;
   const date = days.includes(one(sp.date) ?? "") ? one(sp.date)! : fallback;
   const mayReconcile = can(ctx.role, "merchant_reconcile");
-  const [reports, fresh] = await Promise.all([
+  const [reports, fresh, inbox] = await Promise.all([
     Promise.all(scope.map(async (e) => [e.id, await dailyReports(ctx, e.id, e.days)] as const)).then((xs) => new Map(xs)),
     sourceFreshness(ctx),
+    ents.length && can(ctx.role, "read") ? exceptionsView(ctx) : null,
   ]);
+  const causes = inbox ? groupByCause(inbox.exceptions) : [];
+  const now = pageNow(shell.dataMode);
   const perEntity = date ? scope.filter((e) => e.days.includes(date)).map((e) => ({ e, r: reports.get(e.id)!.get(date)! })) : [];
   const perDate = days.map((d) => ({ d, t: total(scope.filter((e) => e.days.includes(d)).map((e) => reports.get(e.id)!.get(d)!)) }));
   const t = total(perEntity.map((x) => x.r));
@@ -54,6 +59,23 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
       <SampleLandingNote who={ctx} currentSlug={ctx.orgSlug} />
       <div className={m.titleRow}><h1 className={s.title}>Daily report</h1><LiveRefresh /></div>
       <p className={s.lede}>What happened to {sel ? sel.name : "every entity"} on one day, and what still needs a person.</p>
+      {inbox ? (
+        <section className={`${s.panel} ${m.attention}`} aria-labelledby="attention-h" data-testid="needs-attention">
+          <h2 className={s.h2} id="attention-h">Needs your attention</h2>
+          {causes.length === 0 ? <p>Nothing needs you right now. Every payment is matched or waiting on its own.</p> : (
+            <>
+              <p className={s.small}>{plural(inbox.exceptions.length, "open exception")} across all your entities, grouped by cause.</p>
+              <ul className={m.attentionList}>
+                {causes.slice(0, 3).map((g) => (
+                  <li key={g.cause.key}><a href={`/control/merchant/exceptions#cause-${g.cause.key}`}>{g.cause.label}</a><span>{plural(g.rows.length, g.noun)} · {g.teams.join(" and ")} · oldest {age(g.oldest, now)}</span></li>
+                ))}
+              </ul>
+              {causes.length > 3 ? <p className={s.small}>And {plural(causes.length - 3, "more cause")}.</p> : null}
+              <a className={m.primaryLink} href="/control/merchant/exceptions" data-testid="open-inbox">Open the exceptions inbox</a>
+            </>
+          )}
+        </section>
+      ) : null}
       {ents.length ? <FreshnessStrip provider={fresh.provider} bank={fresh.bank} chain={dataAsOf(scope)} /> : null}
 
       {ents.length === 0 ? <Empty>No entities are set up for {ctx.orgName} yet. Your provider&rsquo;s onboarding adds them; nothing to report.</Empty> : (
@@ -72,7 +94,7 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
                 {days.length === 0 ? <option value="">No data yet</option> : days.map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}
               </select>
             </div>
-            <div><button type="submit" className={s.button}>Show report</button></div>
+            <div><button type="submit" className={`${s.button} ${s.buttonSecondary}`}>Show report</button></div>
           </form>
 
           {!date ? (
