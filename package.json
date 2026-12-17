@@ -22,6 +22,7 @@
     "bench:e2e": "tsx --conditions=react-server scripts/bench/e2e.ts",
     "bench:volume": "tsx --conditions=react-server scripts/perf/volume-bench.ts",
     "bench:engine-digest": "tsx scripts/perf/engine-digest.ts",
+    "eval:timed-run": "tsx scripts/eval/timed-run.ts",
     "demo": "tsx --conditions=react-server scripts/demo/run.ts",
     "demo:reset": "tsx --conditions=react-server scripts/demo/reset.ts",
     "demo:totp": "tsx scripts/demo/totp.ts",
