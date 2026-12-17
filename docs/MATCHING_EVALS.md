@@ -121,6 +121,7 @@ Every record gets one deterministic plain-English sentence (no LLM) and a High /
 | Records with a sentence naming their order | 1,960 / 1,960 | 1,960 |
 | Bands | High 1,475 · Medium 290 · Low 195 | 1,960 |
 | High or Medium on an order the truth keeps open ("confident wrong") | **0** | 195 orders the truth keeps open |
+| Low-band records that say what evidence would decide them | 195 / 195 (every one of the 59 engine rules has an entry, tested) | 195 |
 
 What this does not show: that the sentences are clear to a finance user (needs the timed user test, Step 12), or
 anything about real data (§3).

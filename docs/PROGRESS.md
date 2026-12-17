@@ -5,7 +5,7 @@
 |---|---|---|
 | 1 Stabilise | done | **Done** (merged, CI green). #296 closed as stale: its text is superseded by this file |
 | 2 Foundations | done | **Done** (#297, #299, #300 merged 17 Dec) |
-| 3 Matching engine v2, benchmark, MATCHING_EVALS | Fri 18 Dec 10:00 | **In progress**: #292 timed run (merged); explanations + bands (this PR, tested: 8 unit tests, timed run 1,960 records, 0 confident wrong). Next: ranked candidates for review with "what evidence would decide this", split (1 → N) |
+| 3 Matching engine v2, benchmark, MATCHING_EVALS | Fri 18 Dec 10:00 | **In progress**: #292 timed run (merged); explanations, bands and "what evidence would decide this" (#301, tested: 10 unit tests, timed run 1,960 records, 0 confident wrong). Next: ranked candidates for review cases, split (1 → N) |
 | 4 Accounting layer, POSTING_RULES.md | Fri 18 Dec 18:00 | Not started |
 | 5 Design system, Azure tokens, components page | Sat 19 Dec 02:00 | Not started |
 | 6 WOW 1 onboarding | Sat 19 Dec 10:00 | Not started |

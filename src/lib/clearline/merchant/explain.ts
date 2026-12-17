@@ -51,7 +51,48 @@ const ruleText = (id: string): string => {
   return r ? plain(r.text) : `Rule ${id}.`;
 };
 
-export interface MatchExplanation { sentence: string; band: MatchBand; rulesFired: string[] }
+/**
+ * WOW 2: for a payment that is not closed, the evidence that would decide it. Ordered: the first matching prefix
+ * wins, so specific rules come before their area. Every rule in RULES has an entry (tested).
+ */
+const DECIDING_EVIDENCE: readonly (readonly [string, string])[] = [
+  ["M1.chain.", "A fresh read of the transaction from the chain (retried on the next run), or a person checking it on a block explorer."],
+  ["M1.identity.network_disabled", "Whether this network should be enabled for your company (Connect → Wallets)."],
+  ["M1.identity.unknown_token", "The token contract: only the issuer's own USDT or USDC contract on that network counts as payment."],
+  ["M1.identity.lookalike_token", "The token contract: only the issuer's own USDT or USDC contract on that network counts as payment."],
+  ["M1.identity.wrong_network", "Which network the customer meant to pay on, and whether the funds can be recovered on the network they used."],
+  ["M1.identity.address_poisoning", "The full sending or receiving address compared character by character with the customer's known wallet."],
+  ["M1.identity.issuer_", "The token issuer's freeze status for the address, read again from the issuer's contract."],
+  ["M1.finality.", "More confirmations on the chain: it is decided automatically once the transfer is final."],
+  ["M2.reference.wrong_network", "Which network the customer meant to pay on, and whether the funds can be recovered on the network they used."],
+  ["M2.reference.address_poisoning", "The full receiving address compared character by character with this invoice's deposit address."],
+  ["M2.reference.no_chain_transfer", "The transaction hash from the provider or the customer, so the transfer can be found on the chain."],
+  ["M2.reference.", "A provider record naming this transaction, or the customer confirming which invoice they paid."],
+  ["M3.currency.", "The invoice or quote with the currency or token the customer was asked to pay in."],
+  ["M3.direction.", "What the outgoing transfer was for (a refund, a sweep or a payout), from your own records."],
+  ["M3.window.", "The provider's re-quote, or the customer's confirmation that this transfer pays this invoice."],
+  ["M3.quote.", "The quote terms (rate, quoted amount and validity window) from the provider's export."],
+  ["M3.provider.", "The provider's record for this exact transaction, including its log index and received amount."],
+  ["M3.batch.", "The provider's settlement report listing this payment's batch."],
+  ["M4.provider.", "The provider's record for this exact transaction, including its log index and received amount."],
+  ["M4.partial.", "The remaining payment from the customer: it closes when the total is met."],
+  ["M4.token_priced.", "The token and amount the invoice was priced in, and a recorded rate for its value."],
+  ["M4.exact.", "The quote terms or token price this invoice was issued with."],
+  ["M4.tolerance.", "Your decision on the difference: accept it under your policy, ask the customer, or write it off."],
+  ["M4.match.", "Nothing more: the amount equals the invoice."],
+  ["M5.evidence.", "Which single payment this transfer, bank line or settlement line belongs to (evidence is used once)."],
+  ["M5.grouping.", "A settlement report that links this payment to its batch."],
+  ["M5.bank.", "A bank-authenticated statement line, or a second person confirming the imported line."],
+  ["M5.", "The bank statement line and settlement report for the batch, so the batch ties to the cent."],
+];
+
+export const decidingEvidence = (ruleId: string): string | undefined => DECIDING_EVIDENCE.find(([p]) => ruleId.startsWith(p))?.[1];
+
+export interface MatchExplanation {
+  sentence: string; band: MatchBand; rulesFired: string[];
+  /** Low band only: the evidence that would decide this payment. */
+  wouldDecide?: string;
+}
 
 export function explainMatch(rec: MatchRecord): MatchExplanation {
   const ex = rec.explanation;
@@ -69,8 +110,8 @@ export function explainMatch(rec: MatchRecord): MatchExplanation {
       return { band: "Medium", rulesFired, sentence: `Matched to ${rec.orderId} with a difference within your policy: ${diffs || "see the listed differences"}.` };
     }
     case "suggested_for_review":
-      return { band: "Low", rulesFired, sentence: `Not closed: ${rec.orderId} needs a person to check it. ${ruleText(ex.ruleId)}` };
+      return { band: "Low", rulesFired, sentence: `Not closed: ${rec.orderId} needs a person to check it. ${ruleText(ex.ruleId)}`, wouldDecide: decidingEvidence(ex.ruleId) };
     case "exception":
-      return { band: "Low", rulesFired, sentence: `Exception on ${rec.orderId}: ${ruleText(ex.ruleId)}` };
+      return { band: "Low", rulesFired, sentence: `Exception on ${rec.orderId}: ${ruleText(ex.ruleId)}`, wouldDecide: decidingEvidence(ex.ruleId) };
   }
 }

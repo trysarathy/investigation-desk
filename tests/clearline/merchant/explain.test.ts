@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { explainMatch, BAND_RULE, type MatchBand } from "../../../src/lib/clearline/merchant/explain";
-import { reconcile } from "../../../src/lib/clearline/merchant";
+import { explainMatch, decidingEvidence, BAND_RULE, type MatchBand } from "../../../src/lib/clearline/merchant/explain";
+import { reconcile, RULES } from "../../../src/lib/clearline/merchant";
 import { TARGET_POLICY, computeTruth, smallWorld, toReconcileInput } from "../../../src/lib/clearline/synthetic";
 import { closes } from "../../../src/lib/clearline/synthetic/score";
 import type { MatchRecord } from "../../../src/lib/clearline/merchant/types";
@@ -61,6 +61,17 @@ describe("explainMatch: one plain-English sentence and a High/Medium/Low band", 
     expect(explainMatch(base())).toEqual(explainMatch(base()));
   });
 
+  it("says what evidence would decide a payment that is not closed, and nothing for a closed one", () => {
+    expect(explainMatch(base({ decision: "suggested_for_review", ruleId: "M3.provider.no_record" })).wouldDecide)
+      .toBe("The provider's record for this exact transaction, including its log index and received amount.");
+    expect(explainMatch(base({ decision: "exception", ruleId: "M1.identity.lookalike_token" })).wouldDecide).toMatch(/issuer's own USDT or USDC contract/);
+    expect(explainMatch(base()).wouldDecide).toBeUndefined();
+  });
+
+  it("every engine rule has deciding evidence", () => {
+    for (const id of Object.keys(RULES)) expect(decidingEvidence(id), id).toBeTruthy();
+  });
+
   it("documents the band rule", () => {
     expect(Object.keys(BAND_RULE).sort()).toEqual(["High", "Low", "Medium"]);
   });
@@ -77,6 +88,7 @@ describe("explainMatch on the synthetic small world (fictional data)", () => {
       const e = explainMatch(r);
       expect(e.sentence.length).toBeGreaterThan(20);
       expect(e.sentence).toContain(r.orderId);
+      if (e.band === "Low") expect(e.wouldDecide, r.explanation.ruleId).toBeTruthy();
     }
   });
 
