@@ -88,6 +88,12 @@ describe("a USD account under the SGD entity, through the pipeline", () => {
     expect(b.checks).toMatchObject({ netEqualsBankLine: true, grossLessFeesRefundsEqualsNet: true, currencyAgrees: true });
     expect(b.entityValue).toMatchObject({ status: "needs_rate", pair: "USD/SGD", currency: "SGD" });
     expect(b.entityValue).not.toHaveProperty("amountMinor");
+    // v3 Step 10 (Batch view): the USD credit is the one chosen, residual 0, no ambiguity; the headline says "not tied"
+    // because this fixture loads no payment rows into the batch (the payments check above is not asserted either)
+    expect(b.view.candidates.filter((c) => c.chosen).map((c) => c.bankLineId)).toEqual([b.bankLineId]);
+    expect(b.view.residual).toMatchObject({ minor: "0" });
+    expect(b.view.ambiguity).toBeNull();
+    expect(b.view.headline).toBe(`0 payments (USD 1,590.00 gross) → bank credit USD 1,574.10: ${b.tied ? "tied to the cent" : "not tied"}.`);
   });
   it("once a USD/SGD rate is recorded at or before the value date (≤ 24 h older), the SGD value is shown; the tie is unchanged", async () => {
     const before = await bridge();

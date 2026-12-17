@@ -95,6 +95,29 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           </table>
         </div>
       </section>
+      <section className={s.section} aria-labelledby="credit-h" data-testid="batch-credit">
+        <h2 className={s.h2} id="credit-h">One credit against {b.view.payments} payment{b.view.payments === 1 ? "" : "s"}</h2>
+        <p data-testid="batch-headline">{b.view.headline}</p>
+        <p className={s.small} data-testid="batch-residual">{b.view.residual.text}</p>
+        {b.view.ambiguity ? <p className={s.warnBox} role="note" data-testid="batch-ambiguity">{b.view.ambiguity}</p> : null}
+        <h3 className={s.small}>Bank credits considered (on the batch&rsquo;s account, in {b.currency})</h3>
+        {b.view.candidates.length === 0 ? <p className={s.small} data-testid="batch-no-candidates">No bank credit on this account names the batch or has its net amount.</p> : (
+          <div className={s.tableWrap} role="region" aria-label="Bank credits considered" tabIndex={0}>
+            <table className={s.table}>
+              <thead><tr><th scope="col">Bank line</th><th scope="col">Value date</th><th scope="col" className={s.num}>Amount</th><th scope="col">Names the batch</th><th scope="col">Outcome</th></tr></thead>
+              <tbody>{b.view.candidates.map((c) => (
+                <tr key={c.bankLineId} data-testid="batch-candidate">
+                  <td className={s.mono}>{c.bankLineId}</td>
+                  <td>{c.valueDate}</td>
+                  <td className={s.num}>{fiat(c.amountMinor, b.currency)}</td>
+                  <td>{c.namesBatch === "reference" ? "By reference" : c.namesBatch === "description" ? "In the description" : "No"}</td>
+                  <td className={s.small}>{c.chosen ? <StatusBadge kind={c.amountEqualsNet ? "matched" : "exception"} label="Chosen" /> : null} {c.why}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
       <section className={s.section} aria-labelledby="checks">
         <h2 className={s.h2} id="checks">Checks</h2>
         <ul className={s.plainList}>{Object.entries(b.checks).map(([k, v]) => <li key={k} className={s.row}>{v ? <StatusBadge kind="matched" label="Pass" /> : <StatusBadge kind="exception" label="Fail" />} {CHECKS[k] ?? k}</li>)}</ul>
