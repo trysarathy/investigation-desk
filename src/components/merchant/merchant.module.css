@@ -234,3 +234,7 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .graceInner { margin: 0; padding: 8px 12px; border: 1px solid var(--amber); background: var(--amber-bg); color: var(--amber); border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; }
 .graceInner a { color: inherit; font-weight: 600; }
 @media (max-width: 600px) { .grace { padding: 0 16px; } }
+/* v3 Step 8: the inbox's filter by type (a list of links; the current one is marked by colour, weight and aria-current) */
+.typeChips { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.typeChips a { display: inline-flex; gap: 6px; align-items: center; min-height: 28px; padding: 4px 10px; }
+.typeChips a[aria-current="page"] { background: var(--az-azure-soft, #E8F2FD); border-color: var(--az-azure, #0A6CD6); color: var(--az-azure-text, #0858B0); font-weight: 700; }

@@ -51,10 +51,10 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
         {cc.exceptionsByType.length === 0 ? <p className={s.row}><StatusBadge kind="matched" label="No open exceptions for this month" /></p> : (
           <div className={g.wrap} role="region" aria-label="Open exceptions by type" tabIndex={0}>
             <table className={g.dense} data-testid="exceptions-by-type">
-              <caption>Open exceptions by type: what blocks the close, the amount still to explain (open balance, or what was paid over) and who owns it</caption>
+              <caption>Open exceptions by type (each opens the inbox filtered to it): what blocks the close, the amount still to explain (open balance, or what was paid over) and who owns it</caption>
               <thead><tr><th scope="col">Type</th><th scope="col" className={g.num}>Open</th><th scope="col" className={g.num}>Amount to explain</th><th scope="col">Owner</th></tr></thead>
               <tbody>{cc.exceptionsByType.map((x) => {
-                const href = x.orderIds.length ? ordersHref(x.orderIds) : x.ids.length === 1 ? `/control/merchant/exceptions/${encodeURIComponent(x.ids[0])}` : "/control/merchant/exceptions";
+                const href = `/control/merchant/exceptions?entity=${encodeURIComponent(entity.id)}&type=${encodeURIComponent(x.type)}`;
                 return (
                   <tr key={x.type}>
                     <th scope="row"><a href={href}>{x.label}</a></th>

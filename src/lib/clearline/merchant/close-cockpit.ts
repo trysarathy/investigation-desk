@@ -112,3 +112,16 @@ export function closeCockpit(records: CockpitRecord[], exceptions: CockpitExcept
     orderIds: ids,
   };
 }
+
+export interface TypeFilterChip { type: string; label: string; count: number; current: boolean }
+/**
+ * The inbox's "by type" filter: one chip per type present, most first, with the current one marked; an unknown
+ * `?type=` keeps no chip current and filters to nothing, so a stale link says "none of this type" instead of everything.
+ */
+export function typeFilter<R extends { type: string }>(rows: R[], current: string | null): { chips: TypeFilterChip[]; rows: R[] } {
+  const counts = new Map<string, number>();
+  for (const r of rows) counts.set(r.type, (counts.get(r.type) ?? 0) + 1);
+  const chips = [...counts.entries()].map(([type, count]) => ({ type, label: exceptionTypeLabel(type), count, current: type === current }))
+    .sort((a, b) => b.count - a.count || a.type.localeCompare(b.type));
+  return { chips, rows: current ? rows.filter((r) => r.type === current) : rows };
+}

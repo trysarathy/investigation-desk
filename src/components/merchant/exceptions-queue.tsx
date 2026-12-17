@@ -12,7 +12,7 @@ import m from "./merchant.module.css";
  */
 export interface QueueRow {
   id: string; orderId: string | null; ownerRole: string; ownerName: string | null; age: string; openedAt: string; reason: string; nextStep: string;
-  evidenceCount: number; noteCount: number; status: string; pendingResolutionVersion: number | null;
+  evidenceCount: number; noteCount: number; status: string; pendingResolutionVersion: number | null; typeLabel?: string;
 }
 
 export const exceptionHref = (id: string, part?: "assign" | "evidence") => `/control/merchant/exceptions/${encodeURIComponent(id)}${part ? `#${part}` : ""}`;
@@ -21,6 +21,7 @@ const open = (id: string, part?: "assign" | "evidence") => window.location.assig
 const COLUMNS: Column<QueueRow>[] = [
   { id: "exception", header: "Exception", hideable: false, rowHeader: true, sortValue: (r) => r.id, filterValue: (r) => `${r.id} ${r.orderId ?? ""}`,
     cell: (r) => <><a href={exceptionHref(r.id)} data-exception-id={r.id} className={s.mono}>{r.id}</a>{r.orderId ? <><br /><span className={s.small}>Payment <a href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`} className={s.mono}>{r.orderId}</a></span></> : null}</> },
+  { id: "type", header: "Type", sortValue: (r) => r.typeLabel ?? "", filterValue: (r) => r.typeLabel ?? "", cell: (r) => r.typeLabel ?? <span className={s.muted}>—</span> },
   { id: "owner", header: "Owner", sortValue: (r) => `${r.ownerRole} ${r.ownerName ?? ""}`, cell: (r) => <>{r.ownerRole}<br /><span className={s.small}>{r.ownerName ?? "Unassigned"}</span></> },
   // oldest first when sorted descending by age: the opening instant sorts ascending
   { id: "age", header: "Age", sortValue: (r) => r.openedAt, cell: (r) => <span title={r.openedAt} className="tabular-nums">{r.age}</span> },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeCockpit, exceptionType, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
+import { closeCockpit, exceptionType, typeFilter, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
 import { completenessModel } from "../src/components/ui/completeness";
 
 const rec = (orderId: string, decision: CockpitRecord["decision"], over: Partial<CockpitRecord> = {}): CockpitRecord =>
@@ -73,5 +73,23 @@ describe("closeCockpit: exceptions by type and value", () => {
     const records = [rec("A", "matched"), rec("B", "exception", { ruleId: "M4.tolerance.overpayment_beyond_band", openBalanceMinor: "-20" })];
     const exs = [ex("EX-B", "B", "M4.tolerance.overpayment_beyond_band"), ex("EX-UR-x", null, null)];
     expect(JSON.stringify(closeCockpit([...records].reverse(), [...exs].reverse()).exceptionsByType)).toBe(JSON.stringify(closeCockpit(records, exs).exceptionsByType));
+  });
+});
+
+describe("typeFilter: the inbox's filter by type", () => {
+  const rows = [{ id: "1", type: "M4.tolerance.underpayment_beyond_band" }, { id: "2", type: "M1.identity.wrong_network" }, { id: "3", type: "M4.tolerance.underpayment_beyond_band" }];
+  it("one chip per type, most first, current marked, rows filtered", () => {
+    const f = typeFilter(rows, "M1.identity.wrong_network");
+    expect(f.chips).toEqual([
+      { type: "M4.tolerance.underpayment_beyond_band", label: "Underpaid beyond policy", count: 2, current: false },
+      { type: "M1.identity.wrong_network", label: "Wrong network", count: 1, current: true },
+    ]);
+    expect(f.rows.map((r) => r.id)).toEqual(["2"]);
+  });
+  it("no type keeps every row; an unknown type filters to nothing and marks no chip", () => {
+    expect(typeFilter(rows, null).rows).toHaveLength(3);
+    const f = typeFilter(rows, "M9.nope");
+    expect(f.rows).toEqual([]);
+    expect(f.chips.some((c) => c.current)).toBe(false);
   });
 });

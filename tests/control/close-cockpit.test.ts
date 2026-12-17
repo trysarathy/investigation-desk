@@ -9,6 +9,7 @@ import { closeOwner, enrolTestTotp, ownerDb, PASSWORD, resetAndSeed } from "./ha
 import { closeDatabase } from "../../src/server/db/client";
 import { resolveTenant, type TenantContext } from "../../src/server/tenant";
 import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../../src/server/merchant-seed";
+import { exceptionsView } from "../../src/server/merchant-ui";
 import { closeCockpitView, decideWriteoff, proposeWriteoff, runReconciliation } from "../../src/server/merchant";
 
 const SLUG = MERCHANT_SEED_ORGS.sg.slug;
@@ -69,6 +70,14 @@ describe("Close cockpit counts", () => {
     const after = await closeCockpitView(await ctx(FIN), String(entity), String(month));
     expect(after.orderIds.person).toContain(String(w.order_id));
     expect(after.completeness.approvedByPerson).toBe(before.completeness.approvedByPerson + 1);
+  });
+
+  it("the inbox names each exception with the cockpit's type, so a cockpit row opens exactly its exceptions", async () => {
+    const entity = "ENT-SG-01";
+    const v = await closeCockpitView(await ctx(FIN), entity, MONTH);
+    const inbox = (await exceptionsView(await ctx(FIN))).exceptions.filter((e) => e.entityId === entity);
+    expect(v.exceptionsByType.length).toBeGreaterThan(0);
+    for (const g of v.exceptionsByType) expect(inbox.filter((e) => e.type === g.type && g.ids.includes(e.id)).map((e) => e.id).sort()).toEqual(g.ids);
   });
 
   it("refuses a bad month and an entity of another tenant", async () => {
