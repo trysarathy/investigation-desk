@@ -237,4 +237,4 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 /* v3 Step 8: the inbox's filter by type (a list of links; the current one is marked by colour, weight and aria-current) */
 .typeChips { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .typeChips a { display: inline-flex; gap: 6px; align-items: center; min-height: 28px; padding: 4px 10px; }
-.typeChips a[aria-current="page"] { background: var(--az-azure-soft, #E8F2FD); border-color: var(--az-azure, #0A6CD6); color: var(--az-azure-text, #0858B0); font-weight: 700; }
+.typeChips a[aria-current="page"] { background: var(--az-azure-soft); border-color: var(--az-azure); color: var(--az-azure-text); font-weight: 700; }
