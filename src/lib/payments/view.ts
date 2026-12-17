@@ -1,6 +1,8 @@
 // View models for the payments screens. Pure; the server renders them.
 
 import { displayAmount } from "../format";
+import type { RailInput } from "@/components/ui/rail";
+import { railFromLegs } from "./rail";
 import { CHAIN_NAMES } from "../types";
 import type { EvidenceStatus } from "../types";
 import { describe } from "./match";
@@ -50,6 +52,8 @@ export interface PaymentRow {
   chain?: string;
   providerStatus?: { raw: string; meaning: ProviderRecord["statusMeaning"]; provider: string };
   legs: { leg: LegName; status: EvidenceStatus; label: string }[];
+  /** The clear line for this payment (MiniRail in the table, EvidenceRail on the payment page). */
+  rail: RailInput;
   reviews: number;
   duplicates: number;
 }
@@ -69,6 +73,7 @@ export function paymentRow(p: CanonicalPayment, recs: Map<string, PaymentRecord>
     chain: chainRec?.kind === "chain_transfer" ? CHAIN_NAMES[chainRec.chain] : anchor?.kind === "instruction" && anchor.chain ? CHAIN_NAMES[anchor.chain] : undefined,
     providerStatus: current ? { raw: current.statusRaw, meaning: current.statusMeaning, provider: current.provider } : undefined,
     legs: LEG_ORDER.map((leg) => ({ leg, ...legStatus(p.legs[leg]) })),
+    rail: railFromLegs(p.legs),
     reviews, duplicates: p.duplicateRecords.length,
   };
 }

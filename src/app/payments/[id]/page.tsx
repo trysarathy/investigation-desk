@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Status } from "@/components/Status";
+import { EvidenceRail } from "@/components/ui/EvidenceRail";
+import { railFromLegs } from "@/lib/payments/rail";
 import { formatTime } from "@/lib/format";
 import { paymentsStore } from "@/lib/payments/live";
 import { describeRedirect, resolvePaymentRef } from "@/lib/payments/match";
@@ -66,6 +68,11 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
       {from && !arrivedVia.length && /^REV-/.test(from) && (
         <div className="bar bar-info" role="status">Review {from} is on this payment.</div>
       )}
+
+      <section className="panel" aria-label="Clear line" style={{ padding: "12px 16px" }}>
+        <h2 style={{ marginBottom: 8 }}>Clear line</h2>
+        <EvidenceRail nodes={railFromLegs(p.legs)} />
+      </section>
 
       <section className="panel" aria-label="Legs">
         <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}><h2>Legs</h2></div>
