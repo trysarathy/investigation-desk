@@ -6,6 +6,7 @@ import { can, isAppRole, ROLE_LABELS } from "./authz";
 import { IdempotencyKey, idempotent, serverAudit } from "./control";
 import { RequestRefused } from "./errors";
 import { AccessDenied, type TenantContext, withTenant } from "./tenant";
+import { auditorAccessRows, type AuditorAccessRow } from "@/lib/clearline/merchant/auditor-access";
 
 /**
  * rc7 phase 3b: the organisation Admin's page. An Admin (manage_members; no financial authority) sees the members and
@@ -48,6 +49,21 @@ export async function revokeUserSessions(ctx: TenantContext, userId: string, ide
     await serverAudit(tx, ctx, "member_sessions_revoked", "user", userId, `An Admin signed a member out everywhere (${gone.length} session(s))`, { userId, sessions: gone.length });
     return { status: 200, body: { userId, sessionsRevoked: gone.length } };
   }));
+}
+
+/**
+ * Step 9: the organisation's Auditor access for the Evidence page (read only). Only an Admin with access to every
+ * entity sees it: the database lets exactly that role read other people's grants (drizzle/0078 grant_read). Granting
+ * and revoking stay on the provisioning path.
+ */
+export async function auditorAccess(ctx: TenantContext, now = new Date()): Promise<AuditorAccessRow[] | null> {
+  if (!can(ctx.role, "manage_members") || ctx.entityScope !== null) return null;
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const rows = await tx.select({ g: t.auditorGrants, name: t.users.name, email: t.users.email }).from(t.auditorGrants)
+      .innerJoin(t.users, eq(t.users.id, t.auditorGrants.userId)).where(eq(t.auditorGrants.orgId, ctx.orgId));
+    return auditorAccessRows(rows.map(({ g, name, email }) => ({ grantId: g.id, name, email, periodStart: g.periodStart, periodEnd: g.periodEnd,
+      expiresAt: g.expiresAt.toISOString(), revokedAt: g.revokedAt?.toISOString() ?? null, createdAt: g.createdAt.toISOString() })), now);
+  }, { read: true });
 }
 
 export const AuditPage = z.object({ before: z.number().int().positive().optional(), pageSize: z.number().int().min(1).max(200).default(50) }).strict();
