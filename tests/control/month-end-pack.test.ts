@@ -15,7 +15,9 @@ import { AccessDenied, resolveTenant, withTenant, type TenantContext } from "../
 import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { decideWriteoff, proposeWriteoff, runReconciliation } from "../../src/server/merchant";
 import { monthEndPackFile, monthEndPackModel } from "../../src/server/month-end-pack";
-import { EVIDENCE_LEVELS, monthEndChecks } from "../../src/lib/clearline/exports/month-end-pack";
+import { EVIDENCE_LEVELS, monthEndChecks, monthEndPdf } from "../../src/lib/clearline/exports/month-end-pack";
+import { certificateVerdict } from "../../src/lib/clearline/exports/certificate";
+import { createHash } from "node:crypto";
 import { postingRulesCatalogue } from "../../src/lib/clearline/merchant/posting-rules";
 import { GET as monthEndGET } from "../../src/app/api/control/merchant/exports/month-end/route";
 
@@ -143,5 +145,26 @@ describe("the files", () => {
     expect(audits.length).toBe(before + 2);
     for (const a of audits.slice(before)) expect(Object.keys(a.details as object).sort()).toEqual(["counts", "format", "month", "sha256"]);
     try { await monthEndPackFile(await ctx(OPS), "ENT-SG-01", "2026-11", "pdf"); throw new Error("expected 403"); } catch (e) { expect(e).toBeInstanceOf(AccessDenied); expect((e as AccessDenied).status).toBe(403); }
+  });
+});
+
+describe("v3 Step 9 (WOW 5): the Month closed certificate on the seed", () => {
+  const fixedModel = async (entity: string) => { const c = await ctx(FIN); return withTenant({ userId: c.userId, orgId: c.orgId }, (tx) => monthEndPackModel(tx, c, entity, "2026-11", "2026-12-01T00:00:00.000Z"), { read: true }); };
+  it("ENT-SG-01 is not closed while exceptions are open, and lists each one", async () => {
+    const m = await fixedModel("ENT-SG-01");
+    const v = certificateVerdict(m, monthEndChecks(m));
+    expect(m.exceptions.length).toBeGreaterThan(0);
+    expect(v.closed).toBe(false);
+    expect(v.unexplained.filter((u) => u.kind === "exception").map((u) => u.id).sort()).toEqual(m.exceptions.map((e) => e.id).sort());
+    expect(v.counts.payments).toBe(m.evidence.length);
+    expect(v.counts.matchedBySystem + v.counts.decidedByPerson + v.counts.undecided).toBe(m.evidence.length);
+  });
+  it("re-running reconciliation on the same inputs gives the same verdict and byte-identical PDF (generation time fixed)", async () => {
+    const a = { ...(await fixedModel("ENT-SG-01")), generatedAt: "2026-12-01T00:00:00.000Z" };
+    await runReconciliation(await ctx(OPS), "ENT-SG-01", key());
+    const b = { ...(await fixedModel("ENT-SG-01")), generatedAt: "2026-12-01T00:00:00.000Z" };
+    expect(certificateVerdict(b, monthEndChecks(b))).toEqual(certificateVerdict(a, monthEndChecks(a)));
+    const sha = async (x: typeof a) => createHash("sha256").update(await monthEndPdf(x, monthEndChecks(x))).digest("hex");
+    expect(await sha(b)).toBe(await sha(a));
   });
 });
