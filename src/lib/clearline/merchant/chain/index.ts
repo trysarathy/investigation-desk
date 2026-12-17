@@ -16,3 +16,4 @@ export * from "./fallback";
 export * from "./finality";
 export * from "./budget";
 export * from "./check";
+export * from "./freeze";
