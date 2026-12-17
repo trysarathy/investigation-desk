@@ -136,3 +136,9 @@ it changes no engine decision.
 | Worst case at the bounds (20 invoices, no fit) | under 1 s (test limit) | 1 |
 
 Not measured: how often real customers pay several invoices in one transfer, or how often the fit is ambiguous. That needs labelled real data (§3).
+
+## 11. Ranked review candidates (v3 Step 3, 17 Dec 2026)
+Code `src/lib/clearline/merchant/rank.ts`, test `tests/clearline/merchant/rank.test.ts` (DECISIONS B10). Fellegi–Sunter
+log2 evidence per field; rank and explain only. **The m/u values are hand-set and have never been fitted or measured.**
+No precision, recall or calibration figure exists for this ranking yet (needs labelled data, §3). Tests check behaviour
+only: field order, close calls, determinism.
