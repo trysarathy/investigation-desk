@@ -51,7 +51,8 @@ jobs:
   control-db:
     name: control-db
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 901 tests took 10–11 min on 16 Dec and 15 min on 17 Dec (cancelled at teardown with every test passed).
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
