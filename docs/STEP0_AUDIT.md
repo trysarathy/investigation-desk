@@ -482,3 +482,56 @@ Draft journals written to Xero ("Write as a DRAFT journal") are not gated by fix
 ### 7.5 What is still true from §6
 
 Items 1 (unsupported claims: Triple-A adapter, hosted KMS, bank-account encryption, USDC on TRON, probabilistic confidence), 6 (five chip systems), 7 (no root error page) and 8 (test count wording) are unchanged. Decision D5 in the plan removes the claims.
+
+## 8. Update for master prompt v3 ("WOW"), 17 Dec 2026
+
+Checked against `origin/v1/integrated` at 08d456b. Sections 0 to 7 stay as written. This section supersedes them where they disagree.
+
+### 8.1 Open PRs and CI
+
+| What | State | Source |
+|---|---|---|
+| Open PRs on the repository | 182, all draft or older work. None of them is part of the v3 series. | **VERIFIED**: `gh api .../pulls?state=open`, 17 Dec |
+| v2 series: #279–#291 | All merged by the founder, 14–17 Dec. Each was 14/14 green before merge. | **VERIFIED**: `gh api .../pulls/<n>` |
+| Older drafts still open: #272–#277 (UX 1/6–6/6), #278, #227, #220 (playbooks), the w1 stack #190–#215 and about 20 others | Not touched by v3. Several are superseded by merged work. Closing them is the founder's call, since we never close or delete. | **VERIFIED** list; "superseded" is an **ASSUMPTION** from titles |
+| v3 PRs so far | #292: first timed run on the synthetic month | this session |
+
+The base branch has no CI run of its own on 08d456b: CI runs on pull requests, and the only check on the merge commit is the Vercel preview comment. **VERIFIED**.
+
+### 8.2 The six test-month issues
+
+| Issue | Fix | State |
+|---|---|---|
+| B-02 FX rates exported to fewer decimals | #265 | Merged 14 Dec |
+| B-04 bank lines tied by free text | #266 | Merged 14 Dec |
+| B-01 status words missing from mapping | #267 | Merged 14 Dec |
+| B-03 partial batch tie-out | #268 | Merged 14 Dec |
+| B-05 unclaimed deposits | #269 | Merged 14 Dec |
+| B-14 large upload limit message | #270 | Merged 14 Dec |
+
+The 9 Dec test-month report itself is not in `docs/`. It is referenced from the matching-engine eval notes in `team/`. **VERIFIED** by grep.
+
+### 8.3 The four embarrassments
+
+| # | Problem | Fix | State |
+|---|---|---|---|
+| 1 | Posting to Xero shown beside "nothing posts automatically" | #284: posting off unless `CLEARLINE_XERO_POSTING=1`. #290: draft journals are blocked too. | Merged |
+| 2 | `/verify` 404 | #283 plus an internal-link test | Merged |
+| 3 | 90-day deletion not scheduled | #285: daily cron with an Admin-visible deletion record | Merged. Needs `DATABASE_RETENTION_URL` set on Vercel by the founder. Whether it is set is not checked here (no Vercel access). |
+| 4 | Sample company stuck at "0 of 98 steps" | #288: server build. #291: built by a named service account. | Merged |
+
+### 8.4 Inventory for v3 (what exists and what it maps to)
+
+| v3 asks for | What exists | Label |
+|---|---|---|
+| Connector interface `SourceAdapter { discover(), fetch(period), normalise() }` | A shared adapter contract (`src/lib/clearline/merchant/adapters/common.ts`): sources that fail are reported, bad rows are rejected with a row number, duplicates are handled, and order does not matter. It has a conformance test (`tests/clearline/merchant/adapter-conformance.test.ts`). It has `fetch` and `normalise` steps but no `discover` step and no period argument. Mapping in `docs/ARCHITECTURE.md` §4. | **VERIFIED** |
+| Chain adapters | Ethereum, Tron and Solana readers in `src/lib/clearline/merchant/chain/`, with finality, provider fallback and recorded responses for tests | **VERIFIED** |
+| Token allowlist | `src/lib/clearline/merchant/chain/check.ts`: USDT and USDC on Ethereum, USDT on Tron. Decimals come from the allowlist and amounts use bigint. Counterfeit tokens, the wrong network and unfinalised transfers are classified. | **VERIFIED** |
+| Address-poisoning check | `src/lib/clearline/merchant/poisoning.ts`. It compares the first and last 4 characters. | Code **VERIFIED**. The 4-character window is an **ASSUMPTION**. |
+| Issuer freeze/blacklist check | Only in the older investigation engine (`src/lib/engine/context.ts`). **Missing from the merchant engine.** | **VERIFIED** gap. Next code PR. |
+| Bank statements | camt.053, camt.054, MT940, MT942 and BAI2 parsers in `src/lib/clearline/ingest/bank/` | **VERIFIED** |
+| Provider API pull and webhooks | `src/lib/clearline/provider-api/` | **VERIFIED** |
+| USDC on Tron | Not supported, on purpose. Circle ended it. See `docs/DECISIONS.md`. | **VERIFIED** in code. The reason is from Circle's public notice. |
+| Replay set of real public transfers | Not built. It needs founder decision F4 and network access to a chain data provider. | Blocked |
+| Synthetic benchmark | `npm run eval:timed-run` (#292): 1,960 fictional orders, 0 false matches, 0 false auto-closes | **VERIFIED**. Synthetic only. |
+| Legal and tax status of posting rules | Still waiting for an accountant to sign off. [LAWYER] [ACCOUNTANT] | Open |

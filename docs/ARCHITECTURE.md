@@ -238,3 +238,71 @@ finality policy beyond what exists, price feeds.
 Honesty rules for the demo: every screen showing scenario data says whether it is a **replayed
 public transfer** (Clearline did not receive that money; the invoice's address was set to match it),
 **testnet**, or **synthetic demo data**. No invented customers, metrics or results.
+
+---
+
+## 4. v3: the connector interface (17 Dec 2026)
+
+Status: **design**. The interface below is not yet in code. The adapters it wraps are in code and tested. The next foundations PR adds the interface as a thin layer over them (`docs/DECISIONS.md` B5).
+
+### 4.1 Diagram
+
+```mermaid
+flowchart LR
+  subgraph Sources["Sources (read-only)"]
+    P[Provider export / API pull]
+    B[Bank statement: camt.053/054, MT940/942, BAI2]
+    C[Chain: Ethereum, Tron, Solana readers]
+    L[Ledger: Xero, read]
+    F[FX rates]
+  end
+  subgraph Adapters["SourceAdapter: discover → fetch(period) → normalise"]
+    A1[Shared contract: failed sources reported, bad rows rejected with row number, duplicates handled, order-independent]
+  end
+  P --> A1
+  B --> A1
+  C --> A1
+  L --> A1
+  F --> A1
+  A1 --> N[Canonical records: orders, payments, transfers, bank lines, rates]
+  N --> E[Matching engine: deterministic rules, High / Medium / Low with reasons]
+  E --> X[Exceptions inbox and approvals]
+  E --> J[Proposed journals: preview only unless CLEARLINE_XERO_POSTING=1 and a person approves]
+  E --> V[Evidence pack, certificate, auditor link]
+```
+
+Nothing on this diagram holds, moves or sends money or tokens. No box holds a private key.
+
+### 4.2 The interface
+
+```ts
+interface SourceAdapter<Raw, Canonical> {
+  /** What this source can deliver for the tenant: accounts, addresses, files present. No records. */
+  discover(): Promise<{ id: string; kind: string; label: string }[]>;
+  /** Raw items for one period [from, to). Read-only. A failure is reported, never thrown past the adapter. */
+  fetch(period: { from: string; to: string }): Promise<AdapterSource<Raw>[]>;
+  /** Raw → canonical, through the shared contract (collect): row errors, duplicates, canonical order. */
+  normalise(sources: AdapterSource<Raw>[]): Promise<AdapterResult<Canonical>>;
+}
+```
+
+### 4.3 How the existing code maps onto it
+
+| Source | Today (`src/lib/clearline/...`) | discover | fetch(period) | normalise |
+|---|---|---|---|---|
+| Chain | `merchant/adapters/chain.ts` `readChainTransfers`, readers in `merchant/chain/` | the tenant's issued deposit addresses | `ChainClient.transfersTo(network, address, since)`. Takes only `since`, so `to` is applied after the read. | `parseRecordedTransfer` checks decimals against the token allowlist, then `collect` |
+| Provider export | `merchant/adapters/provider-export.ts` `readProviderExport` | uploaded files and saved mappings | the uploaded file(s) | `parseProviderRow` with the saved mapping |
+| Provider API | `provider-api/pull.ts` `pullRecords` | the configured pull | the paged pull with backoff | as for the export |
+| Settlement reports | `merchant/adapters/settlement.ts` `readSettlementReports` | uploaded reports | the files | batch and line parsing |
+| Bank | `ingest/bank/*` (`parseCamt053`, `parseMt940`, `parseBai2`, ...) | uploaded statements | the files | `BankParseResult`. This does **not** yet go through `collect`, so it is the first to align. |
+| FX | `merchant/adapters/fx.ts` `readFxRates` | the configured rate files | the files | `parseFxRow` |
+| Ledger (Xero) | `src/server/ledger-connect.ts` | connected organisation | invoices and accounts, read | mapping in `accounting/` |
+
+### 4.4 Chain safety checks, in order
+
+1. Token allowlist (`merchant/chain/check.ts`): the contract must be USDT or USDC on Ethereum, or USDT on Tron. Anything else is counterfeit or on the wrong network.
+2. Finality (`merchant/chain/finality.ts`): not final means not matched. A reorg sets the transfer back to not final.
+3. Address poisoning (`merchant/poisoning.ts`): a look-alike sender or recipient is flagged and never matched.
+4. Issuer freeze: **to build** (`docs/DECISIONS.md` B6). It exists today only in the older investigation engine.
+
+A provider's "paid" status is a claim. The chain read is the evidence. When the chain cannot be read, the order stays open.
