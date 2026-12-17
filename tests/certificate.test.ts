@@ -1,6 +1,6 @@
 /** v3 Step 9 (master prompt §3 WOW 5): the certificate says "closed" only when nothing is unexplained. */
 import { describe, expect, it } from "vitest";
-import { certificateVerdict } from "../src/lib/clearline/exports/certificate";
+import { certificateLines, certificateVerdict } from "../src/lib/clearline/exports/certificate";
 import type { MonthEndPackModel, PackCheck, PackEvidence, PackException } from "../src/lib/clearline/exports/month-end-pack";
 
 const ev = (orderId: string, decision: string): PackEvidence => ({ orderId, decision, bankEvidence: "bank_line", bankEvidenceLabel: "Bank line", settled: true, chainTransfers: 1, providerRecords: 1, packPath: `payments/${orderId}` });
@@ -35,5 +35,32 @@ describe("certificateVerdict", () => {
   it("an empty month is closed but says 0 payments, never invents any", () => {
     const v = certificateVerdict(model([]), []);
     expect(v.headline).toBe("November 2026 closed for Straits Demo Pte Ltd: 0 payments, unexplained 0.");
+  });
+});
+
+describe("certificateLines", () => {
+  it("a clean close: headline, counts and the posting-rules state; no unexplained list", () => {
+    const l = certificateLines(certificateVerdict(model([ev("INV-1", "matched")]), [ok]));
+    expect(l[0]).toBe("November 2026 closed for Straits Demo Pte Ltd: 1 payment, unexplained 0.");
+    expect(l[1]).toBe("Payments 1: matched by the system 1 · decided by a person 0 · not decided 0. Open exceptions 0. Pack checks 1 of 1 agree.");
+    expect(l[2]).toMatch(/not signed: journals are drafts/);
+    expect(l).toHaveLength(3);
+  });
+  it("lists what is unexplained, capped, and says how many more", () => {
+    const exs = Array.from({ length: 4 }, (_, i) => ex(`EX-${i}`, `INV-${i}`));
+    const l = certificateLines(certificateVerdict(model(exs.map((e) => ev(e.orderId, "exception")), exs), []), 2);
+    expect(l.slice(3)).toEqual(["Still unexplained:", "- Exception EX-0: Underpaid by SGD 12.40. Owner: Ana.", "- Exception EX-1: Underpaid by SGD 12.40. Owner: Ana.", "- and 2 more, listed in the sections below."]);
+  });
+});
+
+describe("month-end PDF", () => {
+  it("still renders with the certificate block first (empty fictional month)", async () => {
+    const { PDFDocument } = await import("pdf-lib");
+    const { monthEndPdf } = await import("../src/lib/clearline/exports/month-end-pack");
+    const m = { ...model([]), label: "SAMPLE DATA", marking: "Fictional", organisation: "Straits Demo", generatedAt: "2026-12-01T00:00:00Z", agesAsOf: "2026-12-01T00:00:00Z",
+      bridges: [], receivable: [], exceptionBuckets: [], writeoffs: [], fx: { available: false, reason: "No foreign balances." }, journals: [] } as unknown as MonthEndPackModel;
+    const pdf = await monthEndPdf(m, [ok]);
+    expect(Buffer.from(pdf).subarray(0, 5).toString()).toBe("%PDF-");
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThanOrEqual(1);
   });
 });

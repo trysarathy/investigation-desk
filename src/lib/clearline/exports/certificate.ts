@@ -21,7 +21,7 @@ const monthName = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Numb
 export function certificateVerdict(m: MonthEndPackModel, checks: readonly PackCheck[]): CertificateVerdict {
   const unexplained: CertificateVerdict["unexplained"] = [];
   for (const e of m.exceptions) unexplained.push({ kind: "exception", id: e.id, why: `${e.reason} Owner: ${e.owner || e.ownerRole}.` });
-  for (const c of checks) if (!c.agrees) unexplained.push({ kind: "check", id: c.id, why: `${c.description}: ${c.left} ≠ ${c.right}.` });
+  for (const c of checks) if (!c.agrees) unexplained.push({ kind: "check", id: c.id, why: `${c.description}: ${c.left} vs ${c.right}.` });
   let bySystem = 0, byPerson = 0, undecided = 0;
   for (const p of m.evidence) {
     if (BY_SYSTEM.has(p.decision)) bySystem++;
@@ -37,4 +37,20 @@ export function certificateVerdict(m: MonthEndPackModel, checks: readonly PackCh
     ? `${when} closed for ${m.entity.name}: ${counts.payments} payment${counts.payments === 1 ? "" : "s"}, unexplained 0.`
     : `${when} is not closed for ${m.entity.name}: ${unexplained.length} item${unexplained.length === 1 ? "" : "s"} still unexplained.`;
   return { closed, headline, counts, unexplained, ruleSet: { postingRulesVersion: m.postingRules.version, postingRulesSigned: m.postingRules.signed } };
+}
+
+/** The certificate block at the top of the month-end pack, as plain lines (the PDF draws them; tests read them). */
+export function certificateLines(v: CertificateVerdict, max = 20): string[] {
+  const c = v.counts;
+  const out = [
+    v.headline,
+    `Payments ${c.payments}: matched by the system ${c.matchedBySystem} · decided by a person ${c.decidedByPerson} · not decided ${c.undecided}. Open exceptions ${c.openExceptions}. Pack checks ${c.checks - c.checksFailed} of ${c.checks} agree.`,
+    `Posting rules ${v.ruleSet.postingRulesVersion}${v.ruleSet.postingRulesSigned ? " (signed)" : " (not signed: journals are drafts)"}. Nothing is posted to a ledger by this certificate.`,
+  ];
+  if (v.unexplained.length) {
+    out.push("Still unexplained:");
+    for (const u of v.unexplained.slice(0, max)) out.push(`- ${u.kind === "check" ? "Check" : u.kind === "exception" ? "Exception" : "Payment"} ${u.id}: ${u.why}`);
+    if (v.unexplained.length > max) out.push(`- and ${v.unexplained.length - max} more, listed in the sections below.`);
+  }
+  return out;
 }
