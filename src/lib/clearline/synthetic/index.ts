@@ -18,3 +18,4 @@ export { renderFiles, fileName, type SyntheticFile, type SyntheticFileKind } fro
 export { monthPreset, smallPreset, monthWorld, smallWorld, MONTH_PRESET_PARAMS, SMALL_PRESET_PARAMS, type Preset, type PresetOptions } from "./month";
 export { statementFor, type Statement } from "./writers/bank";
 export { zipEntries } from "./writers/zip";
+export { scoreRun, closes, type RunScore, type ScoredRecord } from "./score";

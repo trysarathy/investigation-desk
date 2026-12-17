@@ -11,6 +11,7 @@ n beside every number. Rules: `team/knowledge/matching-engine-engineer/metrics.m
 | Is invoice-to-payment matching measured on labelled real data? | **No.** There is no labelled invoice-matching set. False-match rate, recall on exact cases and abstain rate by case type are **not measured**. |
 | What is measured on real data? | **Deposit diagnosis** (which D-code a transaction gets), on real transfers with a **fictional sample company's** deposit addresses and ledger. That is a different task from invoice matching. |
 | Can I say "matching accuracy"? | No. |
+| Is there a synthetic benchmark with ground truth? | **Yes, synthetic only** (§8): 1,960 fictional orders, 0 false matches, 0 false auto-closes. It proves the engine follows its documented rules; it says nothing about real-world accuracy. |
 
 ## 2. What is measured: deposit diagnosis on real transfers (sample company records)
 | Set | n | Result | 95% Wilson | When / how | Re-runnable offline? |
@@ -81,3 +82,29 @@ Aashmiin, 1 Nov 2026: the held-out deposit-diagnosis figure is **not** quoted in
 never as a matching or accuracy claim. Outward wording, no figure: "The checking engine is tested on recorded
 real public transfers; invoice matching accuracy will be measured on 20 replayed real transfers (not yet
 measured). Anything ambiguous goes to a person."
+
+## 8. Synthetic benchmark: v3 timed run (17 Dec 2026, base `v1/integrated` 08d456b)
+**Synthetic · fictional data.** Command: `npm run eval:timed-run` (script `scripts/eval/timed-run.ts`, scorer
+`src/lib/clearline/synthetic/score.ts`, test `tests/clearline/synthetic/score.test.ts`).
+
+Scope: the matching engine **in process** on the generated month (`monthWorld()`, 2 fictional entities), scored
+against the generator's ground truth under `TARGET_POLICY`. It **excludes** file upload and parsing, the database
+and live chain reads. It is **not** the replay set of real public transfers, which waits on founder decision F4 and
+on network access to a chain data provider.
+
+| Measure | Result | n |
+|---|---|---|
+| Time to first result (first entity reconciled) | 198.7 ms | 1 run, this container [ASSUMPTION: single run, not a median] |
+| Engine total, both entities | 261.4 ms | 1,960 orders |
+| False matches (a transfer on an order it was not sent for) | **0** | every attached transfer |
+| False auto-closes (closed where the truth says it must stay open) | **0** | 195 orders the truth keeps open |
+| Auto-match rate on closable orders | 1,765 / 1,765 = 100% | 1,765 |
+| Auto-closed share of all orders | 1,765 / 1,960 = 90.1% | 1,960 |
+| Decision agrees with truth | 1,960 / 1,960 | 1,960 |
+| Decisions | matched 1,475 · matched with difference 290 · suggested for review 76 · exception 119 | 1,960 |
+
+How to read this: the ground truth is derived from how each order was built and from the documented rules
+(`docs/MATCHING_RULES.md`), never by running the engine. So 100% agreement shows the engine does what the rules
+say on the situations the generator plants. It is **not** an accuracy figure for real customer data and must not
+be quoted as one (§7). Real-world false-match rate stays **not measured** (§3).
+
