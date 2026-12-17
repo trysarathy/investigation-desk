@@ -3,11 +3,12 @@ import { notFound, redirect } from "next/navigation";
 import { Status } from "@/components/Status";
 import { EvidenceRail } from "@/components/ui/EvidenceRail";
 import { HashPill } from "@/components/ui/HashPill";
-import { chainPill, railFromLegs } from "@/lib/payments/rail";
+import { CostWaterfall } from "@/components/ui/CostWaterfall";
+import { chainPill, railFromLegs, waterfallFromPayment } from "@/lib/payments/rail";
 import { formatTime } from "@/lib/format";
 import { paymentsStore } from "@/lib/payments/live";
 import { describeRedirect, resolvePaymentRef } from "@/lib/payments/match";
-import type { Candidate, ChainTransferRecord, InstructionRecord, Leg } from "@/lib/payments/types";
+import type { Candidate, ChainTransferRecord, InstructionRecord, Leg, ProviderRecord } from "@/lib/payments/types";
 import { describe, LEG_LABELS, LEG_ORDER, legStatus, recordIndex, REVIEW_REASONS, sourceLabel } from "@/lib/payments/view";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,8 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
   const linkedRecs = p.timeline.map((t) => recs.get(t.recordId));
   const chainRecs = linkedRecs.filter((r): r is ChainTransferRecord => r?.kind === "chain_transfer");
   const instruction = linkedRecs.find((r): r is InstructionRecord => r?.kind === "instruction");
+  const feeRecs = p.fees.map((f) => recs.get(f.recordId)).filter((r): r is ProviderRecord => r?.kind === "provider");
+  const waterfall = waterfallFromPayment(instruction, chainRecs, feeRecs);
   const label = (rid: string) => (recs.get(rid) ? describe(recs.get(rid)!) : rid);
   const candidateList = (cs: Candidate[]) => (
     <ol style={{ margin: "4px 0 0", paddingLeft: 20 }}>
@@ -81,6 +84,12 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
             {chainRecs.map((t) => <li key={t.recordId}><HashPill {...chainPill(t, instruction)} /></li>)}
           </ul>
         )}
+      </section>
+
+      <section className="panel" aria-label="Cost waterfall" style={{ padding: "12px 16px" }}>
+        <h2 style={{ marginBottom: 8 }}>Cost waterfall</h2>
+        {waterfall.input ? <CostWaterfall {...waterfall.input} /> : <p className="muted" style={{ margin: 0 }}>{waterfall.reason}</p>}
+        {waterfall.notes.length > 0 && <ul className="faint" style={{ margin: "8px 0 0", paddingLeft: 20 }}>{waterfall.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       </section>
 
       <section className="panel" aria-label="Legs">
