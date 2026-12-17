@@ -11,6 +11,7 @@ import type { z } from "zod";
 import { NETWORKS, normAddress } from "../config";
 import type { ChainTransfer, NetworkConfig, NetworkId, TokenConfig } from "../types";
 import { RecordedTransfer } from "../adapters/chain";
+import { type FreezeResult, freezeFunctionFor } from "./freeze";
 import { CHAIN_TOKENS, type ChainTransferFact, type Evidence, type IncomingOutcome, type NonMatchingTokenFact, type TransferOutcome } from "./model";
 
 /** What the verify step needs from a chain client (RealChainClient and RecordingChainClient both provide it). */
@@ -18,7 +19,11 @@ export interface VerifyChainClient {
   readonly mode: "live" | "recorded" | "none";
   incoming(network: NetworkId, address: string, fromMs: number, toMs: number): Promise<IncomingOutcome>;
   transfer(network: NetworkId, txHash: string): Promise<TransferOutcome>;
+  /** v3: the token issuer's freeze flag for an address. Optional; undefined = this client does not check freezes. */
+  issuerFreeze?(network: NetworkId, tokenContract: string, address: string): Promise<FreezeResult | undefined>;
 }
+
+export interface RecordedFreeze { network: NetworkId; tokenContract: string; address: string; status: "frozen" | "not_frozen" | "unknown" }
 
 export interface UnavailableRead { network: NetworkId; address?: string; txHash?: string; reason: string }
 export interface RecordingOptions {
@@ -35,6 +40,8 @@ export interface RecordingOptions {
   checkpoints?: Partial<Record<NetworkId, number>>;
   /** Ledger-grade: the evidence host this recording reports (default "recorded-fixture"); lets a test stand two recorded sources side by side. */
   host?: string;
+  /** v3: recorded issuer freeze answers. Absent = the recording does not check freezes; present = unlisted addresses read as not frozen. */
+  freezes?: readonly RecordedFreeze[];
 }
 
 export const RECORDING_HOST = "recorded-fixture";
@@ -110,6 +117,15 @@ export class RecordingChainClient implements VerifyChainClient {
     const want = normAddress(network, address);
     const list = (this.byTo.get(`${network}|${want}`) ?? []).filter((t) => Date.parse(t.timestamp) >= fromMs && Date.parse(t.timestamp) <= toMs);
     return { status: "ok", ...this.split(list, "recording/incoming"), unresolved: [], evidence: [this.evidence("recording/incoming")] };
+  }
+
+  async issuerFreeze(network: NetworkId, tokenContract: string, address: string): Promise<FreezeResult | undefined> {
+    const f = freezeFunctionFor(network, tokenContract);
+    if (!this.o.freezes || !f) return undefined;
+    const hit = this.o.freezes.find((x) => x.network === network && normAddress(network, x.tokenContract) === normAddress(network, tokenContract) && normAddress(network, x.address) === normAddress(network, address));
+    const status = hit?.status ?? "not_frozen";
+    return { network: f.network, contract: tokenContract, symbol: f.symbol, address, status,
+      reason: status === "unknown" ? "recorded: the freeze read failed" : `recorded: ${status.replace("_", " ")}`, evidence: [this.evidence(`${f.fn}(address)`)] };
   }
 
   async transfer(network: NetworkId, txHash: string): Promise<TransferOutcome> {

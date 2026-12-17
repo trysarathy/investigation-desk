@@ -52,7 +52,17 @@ hold a payment back. It never lets one close.**
 | Not frozen, or no read at all | none | Unchanged. Without reads the engine behaves exactly as before. |
 
 The pass runs after step 5 and before evidence is consumed, so a held payment consumes no chain transfer or bank line.
-Covered: USDT on Ethereum and Tron, USDC on Ethereum. Feeding the reads in from the chain jobs is a separate step.
+A freeze that is no stricter than the payment's decision (for example, a frozen deposit address on a payment that is
+already an exception for another reason) leaves the decision and its rule as they are, but is still added to the
+payment's history, so it is never hidden. Covered: USDT on Ethereum and Tron, USDC on Ethereum.
+
+Where the reads come from: each chain check (`src/server/chain-verify.ts`) checks the recipient and the sender of every
+transfer on a covered token, once per (network, token, address), within the run's time budget. Each answer is stored
+as a chain read with purpose `issuer_freeze` (migration 0112: same row-level security, sealed address, partitions,
+retention and erasure as other chain reads). A check that fails or runs out of time is stored as `unavailable` and
+reaches the engine as "unknown". The engine gets the latest check per (network, token, address)
+(`src/server/merchant-store.ts`), so a later "not frozen" answer releases a hold. Freeze checks are never counted as
+"chain data unavailable" for the payment itself.
 
 ## Difference types
 

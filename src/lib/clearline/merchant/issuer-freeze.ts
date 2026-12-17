@@ -3,11 +3,12 @@
  *  - the order's deposit address is frozen on the transfer's token  → exception (Treasury), M1.identity.issuer_frozen_deposit
  *  - the transfer's sender is frozen on that token                  → at least review, M1.identity.issuer_frozen_sender
  *  - a freeze read for either was attempted and failed ("unknown")  → at least review, M1.identity.issuer_freeze_unknown
+ * A hit that is no stricter than the record's decision leaves the decision as it is, but is still added to its history.
  * No facts (absent or empty) changes nothing, so runs without the check behave exactly as before.
  */
 import { normAddress } from "./config";
 import type { RuleId } from "./rules";
-import type { Attention, Decision, ExceptionItem, IssuerFreezeFact, MatchRecord } from "./types";
+import type { Attention, Decision, ExceptionItem, HistoryEntry, IssuerFreezeFact, MatchRecord } from "./types";
 
 const RANK: Record<Decision, number> = { matched: 0, matched_with_difference: 1, suggested_for_review: 2, exception: 3 };
 
@@ -41,10 +42,13 @@ export function applyIssuerFreezes(records: MatchRecord[], facts: readonly Issue
         owner: "Treasury", reason: "The issuer freeze check could not be read for this transfer's addresses. That is not the same as 'not frozen'.",
         nextStep: "Re-run the chain check, or check the address with the issuer before closing." } });
     }
-    if (!worst || RANK[worst.decision] <= RANK[rec.explanation.decision]) continue;
+    if (!worst) continue;
     const h: Hit = worst;
-    rec.explanation = { ...rec.explanation, decision: h.decision, decidingStep: 1, ruleId: h.ruleId,
-      history: [...rec.explanation.history, { step: 1, ruleId: h.ruleId, outcome: "fail", detail: `${h.attention.reason} Decision: ${h.decision}.` }] };
+    const entry: HistoryEntry = { step: 1, ruleId: h.ruleId, outcome: "fail", detail: `${h.attention.reason} Decision: ${h.decision}.` };
+    // already as strict or stricter for another reason: the decision stays, but the freeze is still on the record
+    // (a frozen deposit address must never be invisible behind an unrelated exception)
+    if (RANK[h.decision] <= RANK[rec.explanation.decision]) { rec.explanation = { ...rec.explanation, history: [...rec.explanation.history, entry] }; continue; }
+    rec.explanation = { ...rec.explanation, decision: h.decision, decidingStep: 1, ruleId: h.ruleId, history: [...rec.explanation.history, entry] };
     rec.attention = h.attention;
     if (h.decision === "exception") exceptions.push({ id: `EX-${rec.orderId}`, step: 1, ruleId: h.ruleId, orderId: rec.orderId, ...h.attention });
   }

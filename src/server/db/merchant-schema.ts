@@ -462,6 +462,8 @@ export const chainReads = pgTable("chain_reads", {
   host: text("host"), endpoint: text("endpoint"), transfers: integer("transfers").notNull().default(0), at: ts("at").notNull(),
   // ledger-grade (0090): sources that answered this read (1 or 2) and the second one's host (never a key)
   sourceCount: integer("source_count"), secondHost: text("second_host"),
+  // v3 (0112): issuer freeze reads are chain reads too (purpose issuer_freeze, the token asked and the answer)
+  purpose: text("purpose").notNull().default("transfers"), tokenContract: text("token_contract"), freezeStatus: text("freeze_status"),
 }, (t) => [
   check("chain_reads_source_count_chk", sql`${t.sourceCount} is null or ${t.sourceCount} between 1 and 2`),
   // v1: partitioned by month on `at` (drizzle/0036, hand-written: drizzle-kit does not model partitions), so the key

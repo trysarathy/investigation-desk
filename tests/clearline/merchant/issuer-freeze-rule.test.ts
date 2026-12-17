@@ -45,11 +45,16 @@ describe("issuer freeze rule", () => {
     expect(others(r)).toEqual(others(baseline));
   });
 
-  it("never raises a decision: facts on an order already in exception keep its rule", () => {
+  it("never raises a decision: an order already in exception keeps its rule, but the freeze is added to its history", () => {
     const ex = baseline.records.find((x) => x.explanation.decision === "exception" && x.chain.transfers.length > 0);
-    if (!ex) return;
-    const tt = ex.chain.transfers[0];
-    const r = merchant.reconcile({ ...base, issuerFreezes: [{ network: tt.network, tokenContract: tt.tokenContract, address: tt.from, status: "frozen", checkedAt: "x", source: "t" }] } as ReconcileInput);
-    expect(r.records.find((x) => x.orderId === ex.orderId)!.explanation.ruleId).toBe(ex.explanation.ruleId);
+    expect(ex).toBeDefined();
+    const tt = ex!.chain.transfers[0];
+    const r = merchant.reconcile({ ...base, issuerFreezes: [{ network: tt.network, tokenContract: tt.tokenContract, address: tt.to, status: "frozen", checkedAt: "x", source: "t" }] } as ReconcileInput);
+    const rec = r.records.find((x) => x.orderId === ex!.orderId)!;
+    expect(rec.explanation.ruleId).toBe(ex!.explanation.ruleId);
+    expect(rec.explanation.decision).toBe("exception");
+    expect(rec.explanation.history.at(-1)).toMatchObject({ step: 1, ruleId: "M1.identity.issuer_frozen_deposit", outcome: "fail" });
+    // no second exception item for the same order
+    expect(r.exceptions.filter((e) => e.orderId === ex!.orderId)).toHaveLength(baseline.exceptions.filter((e) => e.orderId === ex!.orderId).length);
   });
 });

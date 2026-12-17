@@ -5,7 +5,7 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 | Step | What | State | PRs |
 |---|---|---|---|
 | 1/12 | Stabilise | **Done** | #283, #284, #285, #288, #290, #291 (four embarrassments), #265–#271 (six issues), #295 (critical Vite advisory, CI timeout) |
-| 2/12 | Foundations: connector interface in code, canonical records, chain safety | **In progress** | #293 (design), #294 (freeze reader), #297 (freeze rule in the engine) |
+| 2/12 | Foundations: connector interface in code, canonical records, chain safety | **In progress** | #293 (design), #294 (freeze reader), #297 (freeze rule in the engine), #299 (SourceAdapter in code), FREEZE_PR (freeze checks stored and fed to the engine) |
 | 3/12 | Matching engine v2, benchmark, `MATCHING_EVALS.md` | Started | #292 (synthetic timed run) |
 | 4/12 | Accounting layer, `POSTING_RULES.md` flagged for sign-off | Not started | |
 | 5/12 | Design system and Storybook | Not started | |
