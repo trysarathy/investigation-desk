@@ -6,7 +6,7 @@
 | 1 Stabilise | done | **Done** (merged, CI green). #296 closed as stale: its text is superseded by this file |
 | 2 Foundations | done | **Done** (#297, #299, #300 merged 17 Dec) |
 | 3 Matching engine v2, benchmark, MATCHING_EVALS | Fri 18 Dec 10:00 | **In progress**: #292 timed run (merged); explanations, bands and "what evidence would decide this" (#301, tested: 10 unit tests, timed run 1,960 records, 0 confident wrong); split 1 → N proposals (#302, stacked on #301, brute-force check on 300 cases). ranked review candidates (Fellegi–Sunter, no %, stacked on #302). Next: wire explanations into the payment and exception screens (Steps 7–8); accounting layer (Step 4) |
-| 4 Accounting layer, POSTING_RULES.md | Fri 18 Dec 18:00 | Not started |
+| 4 Accounting layer, POSTING_RULES.md | Fri 18 Dec 18:00 | **In progress**: journal-balance test on the synthetic month (every proposed journal balances, AR never over-credited; stacked on #303). Next: §7 coverage test, network fee and suspense patterns |
 | 5 Design system, Azure tokens, components page | Sat 19 Dec 02:00 | Not started |
 | 6 WOW 1 onboarding | Sat 19 Dec 10:00 | Not started |
 | 7 WOW 3 evidence view, Payments, Close cockpit | Sat 19 Dec 10:00 | Not started |
@@ -35,7 +35,7 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 
 ## Step 4 plan (written 17 Dec, for the next run)
 Much of the accounting layer already exists (`src/lib/clearline/merchant/journal.ts`, `posting-rules.ts`, `src/lib/clearline/accounting/periods.ts`; POSTING_RULES.md §0 approved 8 Dec). Against master prompt §7, still to do:
-1. A coverage test: every §7 case (receipt, partial, overpayment → credit, underpayment within/outside policy, provider fee, network fee, FX difference, settlement to bank, refund record-only) has a balanced proposal or an explicit "no entry" reason.
+1. Done in part: every proposed journal on the synthetic month balances (`tests/clearline/accounting/month-journals-balance.test.ts`). Still to do: a coverage test that every §7 case (receipt, partial, overpayment → credit, underpayment within/outside policy, provider fee, network fee, FX difference, settlement to bank, refund record-only) has a balanced proposal or an explicit "no entry" reason.
 2. Build the missing patterns as proposals: network fee and unidentified receipt → suspense.
 3. FX1/FX2 and the token-priced pattern stay `drafted_not_built` and flagged for accountant sign-off. Real posting stays off (F2).
 
