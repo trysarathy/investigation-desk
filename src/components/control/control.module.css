@@ -123,6 +123,9 @@
 .timelineMissing::before { border-color: var(--oxblood) !important; }
 
 .form { display: grid; gap: 10px; margin: 12px 0 0; }
+/* UX 6: a form's buttons size to their label (a full-width button outweighed the page's one primary action); full width again on a phone, where it is the easier target */
+.form > button { justify-self: start; }
+@media (max-width: 600px) { .form > button { justify-self: stretch; } }
 .field { display: grid; gap: 4px; }
 .label { font-size: 13px; font-weight: 600; }
 .hint { font-size: 13px; color: var(--muted); }

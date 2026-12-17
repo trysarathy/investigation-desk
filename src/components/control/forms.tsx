@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "@/components/ui/Toaster";
 import s from "./control.module.css";
 
 /**
@@ -56,6 +57,34 @@ function takeFlash(key: string): string | null {
     return f.message;
   } catch { return null; }
 }
+/** Any confirmation still unread once every control on the page has had its turn (its control is gone after the reload). */
+function takeAnyFlash(): string | null {
+  try {
+    const raw = sessionStorage.getItem(FLASH);
+    if (!raw) return null;
+    sessionStorage.removeItem(FLASH);
+    const f = JSON.parse(raw) as { message?: string; at?: number };
+    return typeof f.at === "number" && Date.now() - f.at <= FLASH_MAX_AGE_MS && typeof f.message === "string" ? f.message : null;
+  } catch { return null; }
+}
+
+/**
+ * UX 6: shows the server's confirmation as a toast when the control that asked for it is no longer on the page after
+ * the reload (e.g. "Mark all as read" disappears once nothing is unread), so the person still sees what happened.
+ * It waits one tick, so a control that is still on the page takes its own confirmation first.
+ */
+export function OrphanFlash() {
+  // Only a confirmation nobody claimed: the page's own content can stream in after this layout, so wait for the
+  // window's load event and a short settle before taking what is left (a flash lives 30 s).
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const pick = () => { t = setTimeout(() => { const m = takeAnyFlash(); if (m) toast(m, { announce: true }); }, 1500); };
+    if (document.readyState === "complete") pick(); else window.addEventListener("load", pick, { once: true });
+    return () => { window.removeEventListener("load", pick); if (t) clearTimeout(t); };
+  }, []);
+  return null;
+}
+
 function putFlash(key: string, message: string) {
   try { sessionStorage.setItem(FLASH, JSON.stringify({ key, message, at: Date.now() })); } catch { /* the new state still shows */ }
 }
@@ -63,7 +92,7 @@ function putFlash(key: string, message: string) {
 function useFlash(key: string, onFlash: (message: string) => void) {
   useEffect(() => {
     const m = takeFlash(key);
-    if (m) onFlash(m);
+    if (m) { onFlash(m); toast(m); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 }

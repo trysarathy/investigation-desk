@@ -32,7 +32,9 @@
 .bell { color: var(--on-brand) !important; font-weight: 600; text-decoration: underline; white-space: nowrap; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .bellCount { display: inline-block; min-width: 1.5em; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--on-brand); color: var(--brand); text-align: center; font-size: 12px; }
-.demo { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; }
+.demo { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--cl-space-1, 8px) var(--cl-space-2, 16px); }
+/* UX 6: the demo controls sit in one wrapping row with even gaps (their own left margins were for inline flow) */
+.demo > .demoReset, .demo > .demoSwitch, .demo > .feedbackWrap, .demo > .guideWrap { margin-left: 0; }
 .sampleNote { display: inline-block; margin-left: 8px; font-size: 12px; color: var(--cl-muted); }
 .demoChip { display: inline-block; font-size: 12px; font-weight: 600; color: var(--cl-notice-fg); background: var(--cl-notice-bg); border: 1px solid var(--cl-notice-fg); border-radius: 999px; padding: 2px 10px; }
 .mnav { max-width: 1240px; margin: 0 auto; padding: 4px 24px 0; border-bottom: 1px solid var(--hairline); }
@@ -234,3 +236,10 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .graceInner { margin: 0; padding: 8px 12px; border: 1px solid var(--amber); background: var(--amber-bg); color: var(--amber); border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; }
 .graceInner a { color: inherit; font-weight: 600; }
 @media (max-width: 600px) { .grace { padding: 0 16px; } }
+
+/* UX 6: on a phone the demo role switcher takes its own row, label, select and button on one line; the demo label stays first */
+@media (max-width: 640px) {
+  .demoSwitch { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; max-width: 100%; }
+  .demoSwitch select { flex: 1 1 0; width: 0; min-width: 0; }
+  .demoSwitch label, .demoSwitch button { flex: none; white-space: nowrap; }
+}
