@@ -30,10 +30,10 @@ describe("docs/LATER.md", () => {
 });
 
 describe("ARCHITECTURE.md §4 and STEP0_AUDIT.md §8", () => {
-  it("documents SourceAdapter with discover, fetch(period) and normalise, and says it is design", () => {
+  it("documents SourceAdapter with discover, fetch(period) and normalise, and where it is in code", () => {
     expect(archV3).toMatch(/interface SourceAdapter/);
     for (const m of ["discover()", "fetch(period", "normalise("]) expect(archV3).toContain(m);
-    expect(archV3).toMatch(/Status: \*\*design\*\*/);
+    expect(archV3).toMatch(/Status: \*\*in code\*\* in `src\/lib\/clearline\/merchant\/adapters\/source-adapter.ts`/);
     expect(archV3).toContain("```mermaid");
   });
   it("every cited source path exists", () => {

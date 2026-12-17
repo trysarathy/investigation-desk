@@ -5,3 +5,4 @@ export * from "./settlement";
 export * from "./chain";
 export * from "./fx";
 export * from "./fixture-sources";
+export * from "./source-adapter";
