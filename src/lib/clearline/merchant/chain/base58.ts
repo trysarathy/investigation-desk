@@ -1,11 +1,12 @@
 /**
  * Base58Check for TRON addresses (version byte 0x41). Checksum = first 4 bytes of sha256(sha256(payload)), using
- * node:crypto. Pure functions; no network.
+ * @noble/hashes (same digest as node:crypto, and it also runs in the browser for the First close wallet check). Pure
+ * functions; no network.
  */
-import { createHash } from "node:crypto";
+import { sha256 as nobleSha256 } from "@noble/hashes/sha2";
 
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-const sha256 = (b: Uint8Array) => new Uint8Array(createHash("sha256").update(b).digest());
+const sha256 = (b: Uint8Array) => nobleSha256(b);
 
 export function hexToBytes(hex: string): Uint8Array {
   const h = hex.startsWith("0x") || hex.startsWith("0X") ? hex.slice(2) : hex;
