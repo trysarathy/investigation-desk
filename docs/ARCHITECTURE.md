@@ -303,6 +303,8 @@ interface SourceAdapter<Raw, Canonical> {
 1. Token allowlist (`merchant/chain/check.ts`): the contract must be USDT or USDC on Ethereum, or USDT on Tron. Anything else is counterfeit or on the wrong network.
 2. Finality (`merchant/chain/finality.ts`): not final means not matched. A reorg sets the transfer back to not final.
 3. Address poisoning (`merchant/poisoning.ts`): a look-alike sender or recipient is flagged and never matched.
-4. Issuer freeze: **to build** (`docs/DECISIONS.md` B6). It exists today only in the older investigation engine.
+4. Issuer freeze (`docs/DECISIONS.md` B6): read-only check of the issuer's freeze list (`merchant/chain/freeze.ts`), run by
+   each chain check and stored as a chain read (`src/server/chain-verify.ts`), applied by `merchant/issuer-freeze.ts`.
+   Frozen deposit address: exception. Frozen sender, or a check that failed: review. It only ever holds a payment back.
 
 A provider's "paid" status is a claim. The chain read is the evidence. When the chain cannot be read, the order stays open.

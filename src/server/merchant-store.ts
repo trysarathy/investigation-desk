@@ -6,7 +6,7 @@ import {
   type BankLine, type ChainTransfer, type ChainUnavailable, type FiatCurrency, type Invoice, type MerchantEntity, type MerchantPolicy, type NetworkId, type PaymentLink,
   type ProviderPaymentRecord, type Quote, type ReconcileInput, type SettlementBatch, type SettlementBatchLine, type SettlementPaymentLine,
 } from "@/lib/clearline/merchant";
-import { TEST_MODE_LABEL } from "@/lib/clearline/merchant/types";
+import { TEST_MODE_LABEL, type IssuerFreezeFact } from "@/lib/clearline/merchant/types";
 import { normAddress } from "@/lib/clearline/merchant/config";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
@@ -118,6 +118,7 @@ export async function loadReconcileInput(tx: Tx, orgId: string, entityId: string
   // the provider record. A claim no chain read has covered yet is "chain data unavailable", never "nothing arrived".
   const ct = all.filter((c) => c.source !== "provider_export");
   const chainUnavailable = await unavailableReads(tx, orgId, entityId, all, cipher);
+  const issuerFreezes = await issuerFreezeFacts(tx, orgId, entityId, cipher);
   const transfers: ChainTransfer[] = ct.map((c) => ({
     network: dbNetwork(c.network), txHash: c.txHash, logIndex: c.logIndex, tokenContract: c.tokenContract, ...(c.claimedSymbol ? { claimedSymbol: c.claimedSymbol } : {}),
     from: c.fromAddress, to: c.toAddress, amountBaseUnits: BigInt(c.amountBaseUnits), decimals: c.decimals, block: c.block, timestamp: iso(c.blockTime),
@@ -175,6 +176,7 @@ export async function loadReconcileInput(tx: Tx, orgId: string, entityId: string
     ...(fiatRates.length ? { fiatRates } : {}),
     addressFacts: af.map((a) => ({ network: dbNetwork(a.network), address: a.address, fact: a.fact as ReconcileInput["addressFacts"][number]["fact"] })),
     ...(chainUnavailable.length ? { chainUnavailable } : {}),
+    ...(issuerFreezes.length ? { issuerFreezes } : {}),
   };
 }
 
@@ -206,7 +208,9 @@ async function unavailableReads(tx: Tx, orgId: string, entityId: string, transfe
   // `unavailable` (the usual case), only the transaction reads can matter below (the provider-claim check); the
   // address reads cannot produce an output. Both filters are leakproof, so PostgreSQL applies them before the
   // per-row RLS check instead of checking every read. Same result as reading every row.
-  const where = and(eq(t.chainReads.orgId, orgId), eq(t.chainReads.entityId, entityId));
+  // v3 Step 2: issuer freeze checks are chain reads too (purpose 'issuer_freeze'), but say nothing about whether a
+  // transfer arrived; they are loaded by issuerFreezeFacts below, never as an outage
+  const where = and(eq(t.chainReads.orgId, orgId), eq(t.chainReads.entityId, entityId), eq(t.chainReads.purpose, "transfers"));
   // v1: a `conflicting` read (two providers disagree) is loaded exactly like an unavailable one, typed as conflicting
   const anyUnavailable = (await tx.select({ id: t.chainReads.id }).from(t.chainReads).where(and(where, or(eq(t.chainReads.status, "unavailable"), eq(t.chainReads.status, "conflicting")))).limit(1)).length > 0;
   const reads = await openRows(tx, orgId, "chain_reads", await tx.select().from(t.chainReads).where(anyUnavailable ? where : and(where, isNotNull(t.chainReads.txHash)))
@@ -235,6 +239,28 @@ async function unavailableReads(tx: Tx, orgId: string, entityId: string, transfe
     out.push({ network: n, txHash: c.txHash, source: "not read", reason: "This transaction, claimed by a provider file, has not been read from the chain yet", at: iso(c.observedAt) });
   }
   return out.sort((a, b) => (`${a.network}|${a.address ?? a.txHash}` < `${b.network}|${b.address ?? b.txHash}` ? -1 : 1));
+}
+
+/**
+ * v3 Step 2: the latest issuer freeze check per (network, token, address) for the engine (issuer-freeze.ts). A failed
+ * check is "unknown" (held for review), never "not frozen". Within one instant a frozen answer wins, then unknown.
+ */
+async function issuerFreezeFacts(tx: Tx, orgId: string, entityId: string, cipher: Awaited<ReturnType<typeof cipherFor>>): Promise<IssuerFreezeFact[]> {
+  const rows = await openRows(tx, orgId, "chain_reads", await tx.select().from(t.chainReads)
+    .where(and(eq(t.chainReads.orgId, orgId), eq(t.chainReads.entityId, entityId), eq(t.chainReads.purpose, "issuer_freeze")))
+    .orderBy(asc(t.chainReads.at), asc(t.chainReads.id)), cipher);
+  const statusOf = (r: typeof rows[number]): IssuerFreezeFact["status"] => (r.status === "ok" && (r.freezeStatus === "frozen" || r.freezeStatus === "not_frozen") ? r.freezeStatus : "unknown");
+  const rank = { not_frozen: 0, unknown: 1, frozen: 2 } as const;
+  const latest = new Map<string, IssuerFreezeFact>();
+  for (const r of rows) {
+    if (r.address === null || r.tokenContract === null) continue;
+    const n = dbNetwork(r.network);
+    const k = `${n}|${normAddress(n, r.tokenContract)}|${normAddress(n, r.address)}`;
+    const fact: IssuerFreezeFact = { network: n, tokenContract: r.tokenContract, address: r.address, status: statusOf(r), checkedAt: iso(r.at), source: r.host ? `${r.source} (${r.host})` : r.source };
+    const prev = latest.get(k);
+    if (!prev || prev.checkedAt < fact.checkedAt || (prev.checkedAt === fact.checkedAt && rank[fact.status] > rank[prev.status])) latest.set(k, fact);
+  }
+  return [...latest.values()].sort((a, b) => (`${a.network}|${a.tokenContract}|${a.address}` < `${b.network}|${b.tokenContract}|${b.address}` ? -1 : 1));
 }
 
 /** What one ingestion stores: adapter outputs (and bank lines / address facts, which are not adapter data). */

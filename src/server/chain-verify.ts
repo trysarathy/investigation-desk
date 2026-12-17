@@ -10,6 +10,7 @@ import {
   type ChainTransferFact, type CheckedTransfer, type Evidence, type NonMatchingTokenFact, type VerifyChainClient, finalityPolicyFor,
 } from "@/lib/clearline/merchant/chain";
 import type { Env } from "@/lib/clearline/merchant/chain/guard";
+import type { FreezeResult } from "@/lib/clearline/merchant/chain/freeze";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
 import { anyOf, bulkInsert, setExcluded } from "./db/bulk";
@@ -97,6 +98,8 @@ interface AddressTarget { network: NetworkId; address: string; fromMs: number }
 interface ChainRead { network: NetworkId; address?: string; txHash?: string; status: "ok" | "unavailable" | "not_found" | "failed_transaction" | "reorged" | "conflicting"; reason?: string; evidence: Evidence[]; transfers: number }
 /** A stored chain fact the chain now contradicts (ledger-grade reorg handling). */
 interface ReorgEvent { network: NetworkId; txHash: string; logIndex: number; toAddress: string; wasFinal: boolean; what: string; signature: string }
+/** v3 Step 2: one issuer freeze check of an address that sent or received a covered token. */
+interface FreezeRead { network: NetworkId; tokenContract: string; address: string; result: FreezeResult }
 type Fact = { kind: "transfer"; f: ChainTransferFact } | { kind: "lookalike"; f: NonMatchingTokenFact };
 
 export interface VerifyResult {
@@ -290,6 +293,24 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
       ev(`the transaction no longer has log ${st.logIndex}`, `missing-log:${st.block}`);
     }
   }
+  // v3 Step 2: issuer freeze checks (USDT/USDC freeze lists) on the recipient and sender of every transfer fact on a
+  // covered token, once per (network, token, address). Stored as chain_reads with purpose "issuer_freeze"; the
+  // engine holds a payment whose address is frozen or could not be checked (issuer-freeze.ts). Read-only (eth_call).
+  const freezeReads: FreezeRead[] = [];
+  if (chain.issuerFreeze) {
+    const seen = new Set<string>();
+    for (const f of facts.values()) {
+      if (f.kind !== "transfer") continue;
+      for (const address of [f.f.to, f.f.from]) {
+        if (!address) continue;
+        const k = `${f.f.network}|${normAddress(f.f.network, f.f.tokenContract)}|${normAddress(f.f.network, address)}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const r = await client.issuerFreeze(f.f.network, f.f.tokenContract, address);
+        if (r) freezeReads.push({ network: f.f.network, tokenContract: f.f.tokenContract, address, result: r });
+      }
+    }
+  }
   let reverted = 0;
   const checked: CheckedTransfer[] = [];
   await withTenant(tenant, async (tx) => {
@@ -337,7 +358,7 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
     // v1 phase 3: bulk statements (db/bulk.ts), the same rows and conflict handling
     // v1 Phase 5.3: addresses sealed on insert; a transfer seen again keeps the sealed values it was first written with
     // (the conflict update sets none of the sealed columns)
-    const cipher = rows.length || reads.some((r) => r.address !== undefined) ? await cipherFor(tx, ctx.orgId, "write") : null;
+    const cipher = rows.length || freezeReads.length || reads.some((r) => r.address !== undefined) ? await cipherFor(tx, ctx.orgId, "write") : null;
     const sealed = await sealRows(tx, ctx.orgId, "chain_transfers", rows, cipher);
     await bulkInsert(tx, t.chainTransfers, sealed, { chunk: 2_000, onConflict: { target: ["org_id", "network", "tx_hash", "log_index", "source"],
       set: setExcluded(["confirmations", "finalised", "block", "block_hash", "evidence_source", "evidence_host", "evidence_endpoint", "fetched_at",
@@ -349,6 +370,18 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
       ...readSources(r.evidence),
     })), cipher);
     await bulkInsert(tx, t.chainReads, readRows);
+    if (freezeReads.length) {
+      const freezeRows = await sealRows(tx, ctx.orgId, "chain_reads", freezeReads.map(({ network, tokenContract, address, result: r }) => {
+        const known = r.status !== "unknown";
+        return {
+          orgId: ctx.orgId, id: randomUUID(), entityId, network, address, txHash: null, purpose: "issuer_freeze", tokenContract: tokenContract.slice(0, 120),
+          status: known ? "ok" : "unavailable", freezeStatus: known ? r.status : null, reason: known ? null : r.reason.slice(0, 500),
+          source: r.evidence[0]?.source ?? client.mode, host: r.evidence[0]?.host ?? null, endpoint: r.evidence[0]?.method ?? null, transfers: 0, at: now,
+          ...readSources(r.evidence),
+        };
+      }), cipher);
+      await bulkInsert(tx, t.chainReads, freezeRows);
+    }
     // v1: a stored final fact this run did not re-store, but a read contradicts, goes back to not final too
     const written = new Set([...facts.values()].map(factKey));
     for (const st of stored) {

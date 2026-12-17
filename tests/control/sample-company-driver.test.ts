@@ -4,6 +4,7 @@
  * audit event) without advancing and is retried on a later tick; two drivers at once never apply a unit twice (the
  * lease); a unit re-run after a crash leaves the same content; the driver alone finishes the company from 0 (no
  * browser); nobody can be invited into it before it is finished; the cron route is authenticated like chain-checks.
+ * feat/sample-builder-service-account: the build runs as a named service account (drizzle/0111), not as the operator.
  * Fictional organisations and people only.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -14,12 +15,12 @@ import { contentFingerprint } from "./sample-fingerprint";
 import { closeDatabase } from "../../src/server/db/client";
 import { closeProvisioningDatabase } from "../../src/server/db/provisioning";
 import { createUser } from "../../src/server/admin";
-import { grantPlatformOperator } from "../../src/server/onboarding/operator";
+import { grantPlatformOperator, revokePlatformOperator } from "../../src/server/onboarding/operator";
 import { RequestRefused } from "../../src/server/errors";
 import type { Principal } from "../../src/server/tenant";
 import { runUnit } from "../../src/server/sample-company/build";
 import { sampleStatus } from "../../src/server/sample-company/shell";
-import { createSampleCompany, driveSampleCompanies, sampleFailures, stepSampleCompany } from "../../src/server/sample-company/platform";
+import { createSampleCompany, driveSampleCompanies, SAMPLE_BUILDER, sampleCompanies, sampleFailures, stepSampleCompany } from "../../src/server/sample-company/platform";
 import { invitePerson, inviteTargets } from "../../src/server/onboarding/batch";
 import { SAMPLE_UNITS_TOTAL } from "../../src/lib/clearline/sample/units";
 import { GET as cronGET } from "../../src/app/api/control/cron/sample-company/route";
@@ -40,6 +41,8 @@ const fingerprint = async (org: string, code: string) => { const f = await conte
 
 let operator: Principal;
 let org = "";
+/** What the operator did in the company by creating it: after that, every build step is the service account's. */
+let creationActions: string[] = [];
 const SECRET = "fictional-cron-secret-sample-0001";
 
 beforeAll(async () => {
@@ -51,6 +54,7 @@ beforeAll(async () => {
   await grantPlatformOperator(db, "operator@platform-drv.example");
   operator = { userId: op, name: "Operator (fictional)", email: "operator@platform-drv.example" };
   org = (await createSampleCompany(operator)).orgId;
+  creationActions = (await rows(sql`select distinct action from audit_events where org_id = ${org} and actor_user_id = ${op}`)).map((r) => String(r.action));
 }, 120_000);
 afterAll(async () => {
   delete process.env.CLEARLINE_PLATFORM_CONSOLE;
@@ -123,6 +127,45 @@ describe("the server-side sample company driver", () => {
     expect(await fingerprint(org, code)).toEqual(after);
   });
 
+  it("builds as the named service account, not a person: it cannot sign in, is no operator, and the build goes on without its creator", async () => {
+    // the account: a user with an .invalid address and no accounts row (no password, no social login), not an operator
+    expect(await rows(sql`select id, name, email from users where id = ${SAMPLE_BUILDER.userId}`)).toEqual([{ id: SAMPLE_BUILDER.userId, name: SAMPLE_BUILDER.name, email: SAMPLE_BUILDER.email }]);
+    expect(SAMPLE_BUILDER.email.endsWith(".invalid")).toBe(true);
+    expect(await num(sql`select count(*) n from accounts where user_id = ${SAMPLE_BUILDER.userId}`)).toBe(0);
+    expect(await num(sql`select count(*) n from platform_operators where user_id = ${SAMPLE_BUILDER.userId}`)).toBe(0);
+    expect(await rows(sql`select purpose, revoked_at from service_accounts`)).toEqual([{ purpose: "sample_company_build", revoked_at: null }]);
+    // Admin of the company while it is built; never counted as a real member
+    expect(await rows(sql`select role from organization_memberships where org_id = ${org} and user_id = ${SAMPLE_BUILDER.userId} and revoked_at is null`)).toEqual([{ role: "admin" }]);
+    expect((await sampleCompanies(operator)).find((c) => c.orgId === org)?.realMembers).toBe(1);
+    expect(await num(sql`select count(*) n from audit_events where org_id = ${org} and action = 'sample_builder_added'`)).toBe(1);
+    // the steps so far were recorded as the service account; the operator did nothing beyond creating the company
+    expect(await num(sql`select count(*) n from audit_events where org_id = ${org} and actor_user_id = ${SAMPLE_BUILDER.userId}`)).toBeGreaterThan(0);
+    const byOperator = (await rows(sql`select distinct action from audit_events where org_id = ${org} and actor_user_id = ${operator.userId}`)).map((r) => String(r.action));
+    expect(byOperator.filter((a) => !creationActions.includes(a))).toEqual([]);
+    // the creator stops being a platform operator: the build goes on (before 0111 this was ACCESS_DENIED)
+    await revokePlatformOperator(ownerDb(), operator.email);
+    try {
+      const before = Number((await row(org)).units_done);
+      const r = await driveSampleCompanies({ run: limited(1, []) });
+      expect(r).toMatchObject({ due: 1, stepped: 1, failed: [] });
+      expect(Number((await row(org)).units_done)).toBe(before + 1);
+      // ...but a person who is not an operator still cannot nudge it from the console
+      await expect(stepSampleCompany(operator, { orgId: org })).rejects.toThrow();
+    } finally { await grantPlatformOperator(ownerDb(), operator.email); }
+    // a revoked service account builds nothing (the build fails and is recorded; nothing advances)
+    await ownerDb().execute(sql`update service_accounts set revoked_at = now()`);
+    try {
+      const before = Number((await row(org)).units_done);
+      const r = await driveSampleCompanies({ run: limited(1, []) });
+      expect(r.stepped).toBe(0);
+      expect(r.failed).toHaveLength(1);
+      expect(Number((await row(org)).units_done)).toBe(before);
+    } finally {
+      await ownerDb().execute(sql`update service_accounts set revoked_at = null`);
+      await ownerDb().execute(sql`update sample_companies set next_attempt_at = null where org_id = ${org}`);
+    }
+  });
+
   it("finishes the company from where it is to done with no browser, then it can be invited into", async () => {
     for (let i = 0; i < 400 && !(await row(org)).finished_at; i++) {
       const r = await driveSampleCompanies({ budgetMs: 20_000 });
@@ -135,6 +178,10 @@ describe("the server-side sample company driver", () => {
     expect(await num(sql`select count(*) n from reconciliation_runs where org_id = ${org}`)).toBe(90);
     expect(await driveSampleCompanies()).toMatchObject({ due: 0 });
     expect((await inviteTargets(operator)).map((t) => t.id)).toContain(org);
+    // built: the service account is no longer its Admin; the operator still is
+    expect(await num(sql`select count(*) n from organization_memberships where org_id = ${org} and user_id = ${SAMPLE_BUILDER.userId} and revoked_at is null`)).toBe(0);
+    expect(await num(sql`select count(*) n from organization_memberships where org_id = ${org} and user_id = ${operator.userId} and role = 'admin' and revoked_at is null`)).toBe(1);
+    expect(await num(sql`select count(*) n from audit_events where org_id = ${org} and action = 'sample_builder_removed'`)).toBe(1);
   }, 900_000);
 });
 

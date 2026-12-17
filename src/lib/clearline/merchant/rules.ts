@@ -9,6 +9,10 @@ export const RULES = {
   "M1.identity.lookalike_token": { step: 1, text: "Same symbol as a configured token but a different contract." },
   "M1.identity.wrong_network": { step: 1, text: "A3: the transfer reached this order's deposit address on another EVM network than the one it was issued for. Never credited: the provider does not hold funds on that network." },
   "M1.identity.address_poisoning": { step: 1, text: "A3: address poisoning suspected: a zero-value or dust transfer to a deposit address from an address that looks like a real sender at both ends, or a transfer to an address that matches a deposit address only at both ends. Never credited." },
+  // v3 (docs/DECISIONS.md B6): issuer freeze reads only ever hold a payment back; they never let one close
+  "M1.identity.issuer_frozen_deposit": { step: 1, text: "v3: the token issuer has frozen this order's deposit address on that token's contract: the funds there cannot be moved. Exception (Treasury), never matched." },
+  "M1.identity.issuer_frozen_sender": { step: 1, text: "v3: the token issuer has frozen the address that sent this transfer. A fact, not a judgement of the sender: the payment is held for review and never closes automatically." },
+  "M1.identity.issuer_freeze_unknown": { step: 1, text: "v3: the issuer freeze check was attempted for this transfer's sender or deposit address and could not be read. 'Could not check' is never 'not frozen': held for review." },
   "M1.finality.pending": { step: 1, text: "Fewer confirmations than the network's finality rule: ignored and recorded as pending." },
   "M2.reference.unattributed": { step: 2, text: "The transfer reaches no deposit address issued for an order." },
   "M2.reference.unidentified_receipt": { step: 2, text: "B-05: a final inbound transfer of a configured token reached a deposit address issued for an order, but no provider record claims it (by its transaction, or by its quote or link): an unidentified receipt (possible misdirected funds or a missing provider record), one Treasury exception per transfer. Never matched, credited or closed." },

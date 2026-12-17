@@ -15,6 +15,7 @@ import type { NetworkId } from "../types";
 import type { HttpTransport } from "./transport";
 import { TransportError } from "./transport";
 import type { VerifyChainClient } from "./recording";
+import { type FreezeResult, freezeFunctionFor, FREEZE_WORDS } from "./freeze";
 
 export const CHAIN_RETRIED_NEXT_RUN = "chain unavailable — retried next run";
 
@@ -64,6 +65,19 @@ export class BudgetedChainClient implements VerifyChainClient {
   }
   incoming(network: NetworkId, address: string, fromMs: number, toMs: number) { return this.guard(() => this.inner.incoming(network, address, fromMs, toMs)); }
   transfer(network: NetworkId, txHash: string) { return this.guard(() => this.inner.transfer(network, txHash)); }
+  /**
+   * v3 Step 2: an issuer freeze check shares the run's budget. A late, failed or not-attempted check is "unknown"
+   * (never "not frozen"), which holds the payment for review.
+   */
+  async issuerFreeze(network: NetworkId, tokenContract: string, address: string): Promise<FreezeResult | undefined> {
+    const inner = this.inner.issuerFreeze?.bind(this.inner);
+    const f = freezeFunctionFor(network, tokenContract);
+    if (!inner || !f) return undefined;
+    let got: FreezeResult | undefined;
+    const out = await this.guard(async () => { got = await inner(network, tokenContract, address); return { status: "ok", evidence: [] as unknown[] } as { status: string; reason?: string; evidence: unknown[] }; });
+    if (out.status === "ok") return got;
+    return { network: f.network, contract: f.contract, symbol: f.symbol, address, status: "unknown", reason: `${FREEZE_WORDS.unknown}: ${out.reason ?? CHAIN_RETRIED_NEXT_RUN}`, evidence: [] };
+  }
 
   private async guard<T extends Outcome>(read: () => Promise<T>): Promise<T> {
     const left = this.budget.totalMs - (this.clock.now() - this.started);

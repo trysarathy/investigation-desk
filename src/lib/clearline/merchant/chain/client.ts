@@ -8,6 +8,7 @@
  * `ChainDataUnavailableError`, which `readChainTransfers` → `collect()` already records as a per-source failure
  * (other addresses keep reconciling).
  */
+import { FreezeReader, type FreezeResult } from "./freeze";
 import type { NetworkId } from "../types";
 import type { ChainClient, ChainHead } from "../adapters/chain";
 import { EthereumReader, type EvmNetwork } from "./ethereum";
@@ -44,12 +45,20 @@ export interface ChainReaders {
   /** Ledger-grade: why a network reads from one source only although a second was configured (e.g. the same host twice). */
   singleSource?: Partial<Record<ChainNetwork, string>>;
   runtime?: Runtime;
+  /** v3: issuer freeze reads (read-only view calls on USDT/USDC), from the primary Ethereum RPC and TronGrid source. */
+  freeze?: FreezeReader;
 }
 
 export class RealChainClient implements ChainClient {
   readonly mode = "live" as const;
   private readonly rt: Runtime;
   constructor(private readonly readers: ChainReaders) { this.rt = readers.runtime ?? systemRuntime; }
+
+  /** v3: undefined when freeze reads are not configured for that network (never "not frozen"). */
+  async issuerFreeze(network: NetworkId, tokenContract: string, address: string): Promise<FreezeResult | undefined> {
+    if (!this.readers.freeze || (network !== "ethereum" && network !== "tron") || this.readers.missing?.[network]) return undefined;
+    return this.readers.freeze.check(network, tokenContract, address);
+  }
 
   private reader(network: NetworkId): Pick<ChainReader, "getTransfer" | "listIncoming"> | string {
     const r = this.readers.byNetwork?.[network as ChainNetwork] ?? (network === "tron" ? this.readers.tron : network === "ethereum" ? this.readers.ethereum : undefined);
@@ -186,6 +195,10 @@ export function liveReadersFromEnv(env: Env = processEnv(), o: LiveOptions = {})
   };
   const eth = evm("ethereum", env.CLEARLINE_CHAIN_ETHEREUM_RPC_URL_1 || env.ETHEREUM_RPC_URL, env.CLEARLINE_CHAIN_ETHEREUM_RPC_URL_2 || env.ETHEREUM_FALLBACK_RPC_URL);
   if (eth) { readers.byNetwork!.ethereum = eth; readers.ethereum = eth; } else readers.missing!.ethereum = "ETHEREUM_RPC_URL is not set";
+
+  // v3: freeze reads go to the primary sources only; a failed read is "unknown" (freeze.ts), never "not frozen"
+  const ethUrl1 = env.CLEARLINE_CHAIN_ETHEREUM_RPC_URL_1 || env.ETHEREUM_RPC_URL;
+  if (eth || readers.tron) readers.freeze = new FreezeReader({ transport, runtime, cache: cache(), rpcUrl: ethUrl1, tronBaseUrl: tronUrl1, tronApiKey: env.TRONGRID_API_KEY });
 
   for (const network of FLAGGED_NETWORKS) {
     const spec = NETWORK_READ_SPECS[network];

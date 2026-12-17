@@ -38,6 +38,32 @@ Test mode · illustrative data.
   a fact, so the engine can say so. Clearline does not list other EVM networks for every deposit address (that would
   multiply chain calls); it sees a wrong-network payment when the provider names the transaction.
 
+## Issuer freezes (v3, `docs/DECISIONS.md` B6)
+
+Tether and Circle can freeze an address on their token contracts. Clearline reads this read-only
+(`src/lib/clearline/merchant/chain/freeze.ts`) and the engine applies it in `merchant/issuer-freeze.ts`. **It can only
+hold a payment back. It never lets one close.**
+
+| Fact on the transfer's token | Rule | Outcome |
+|---|---|---|
+| The order's deposit address is frozen | `M1.identity.issuer_frozen_deposit` | Exception, owner Treasury: the funds there cannot be moved |
+| The sender is frozen | `M1.identity.issuer_frozen_sender` | At least review, owner Treasury. This is a fact, not a judgement of the sender. |
+| The read was attempted and failed for either address | `M1.identity.issuer_freeze_unknown` | At least review: "could not check" is never "not frozen" |
+| Not frozen, or no read at all | none | Unchanged. Without reads the engine behaves exactly as before. |
+
+The pass runs after step 5 and before evidence is consumed, so a held payment consumes no chain transfer or bank line.
+A freeze that is no stricter than the payment's decision (for example, a frozen deposit address on a payment that is
+already an exception for another reason) leaves the decision and its rule as they are, but is still added to the
+payment's history, so it is never hidden. Covered: USDT on Ethereum and Tron, USDC on Ethereum.
+
+Where the reads come from: each chain check (`src/server/chain-verify.ts`) checks the recipient and the sender of every
+transfer on a covered token, once per (network, token, address), within the run's time budget. Each answer is stored
+as a chain read with purpose `issuer_freeze` (migration 0112: same row-level security, sealed address, partitions,
+retention and erasure as other chain reads). A check that fails or runs out of time is stored as `unavailable` and
+reaches the engine as "unknown". The engine gets the latest check per (network, token, address)
+(`src/server/merchant-store.ts`), so a later "not frozen" answer releases a hold. Freeze checks are never counted as
+"chain data unavailable" for the payment itself.
+
 ## Difference types
 
 | Type | Meaning |

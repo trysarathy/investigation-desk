@@ -274,6 +274,14 @@ export interface ChainUnavailable {
   kind?: "conflicting";
 }
 
+/**
+ * v3: an issuer freeze read (merchant/chain/freeze.ts) for one address on one token contract. "unknown" = the read was
+ * attempted and failed: it is NEVER "not frozen". Addresses with no fact were not checked.
+ */
+export interface IssuerFreezeFact {
+  network: NetworkId; tokenContract: string; address: string; status: "frozen" | "not_frozen" | "unknown"; checkedAt: string; source: string;
+}
+
 export interface ReconcileInput {
   label: TestModeLabel;
   entity: MerchantEntity;
@@ -296,6 +304,8 @@ export interface ReconcileInput {
   addressFacts: readonly AddressFact[];
   /** rc7: chain reads that failed for this run (optional; absent = every read succeeded or recorded data is used). */
   chainUnavailable?: readonly ChainUnavailable[];
+  /** v3: issuer freeze reads (optional; absent = not checked, the engine behaves exactly as before). */
+  issuerFreezes?: readonly IssuerFreezeFact[];
 }
 
 // ---------- outputs ----------
