@@ -145,3 +145,17 @@ export function fixAmountMinor(type: string, ledger: { openBalanceMinor?: string
   const v = BigInt(raw);
   return v < 0n ? -v : v;
 }
+
+const dec = (m: bigint, d: number): string => {
+  if (d === 0) return m.toString();
+  const s = m.toString().padStart(d + 1, "0");
+  return `${s.slice(0, -d)}.${s.slice(-d)}`;
+};
+
+/** The resolution note a chosen fix pre-fills (the person edits it before sending it for approval). */
+export function resolutionNote(o: FixOption, currency: string, decimals: number, accountName: (a: FixOption["lines"][number]["account"]) => string): string {
+  const head = `${o.label}: ${o.sentence}`;
+  if (!o.available || o.lines.length === 0) return head;
+  const parts = o.lines.map((l) => `${l.side === "debit" ? "Dr" : "Cr"} ${accountName(l.account)} ${dec(l.amountMinor, decimals)} ${currency}`);
+  return `${head} Journal (proposal, posts only after approval): ${parts.join(" / ")}.`;
+}

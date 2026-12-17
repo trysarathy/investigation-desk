@@ -97,3 +97,18 @@ describe("SuggestedFixPanel", () => {
     expect(safety).not.toContain("<table");
   });
 });
+
+describe("resolutionNote", () => {
+  it("states the fix and its exact journal; a fix without lines states only the fix", async () => {
+    const { resolutionNote } = await import("../src/lib/clearline/merchant/suggest-fix");
+    const { MERCHANT_ACCOUNTS } = await import("../src/lib/clearline/merchant/journal");
+    const name = (a: keyof typeof MERCHANT_ACCOUNTS) => MERCHANT_ACCOUNTS[a];
+    const [shortfall] = suggestFix({ type: "M4.tolerance.underpayment", amountMinor: 1_240n, currency: "SGD" }).options;
+    expect(resolutionNote(shortfall, "SGD", 2, name)).toBe(
+      "Record as a payment shortfall: The short amount is inside your write-off policy: book it to Payment shortfall expense and close the invoice. Journal (proposal, posts only after approval): Dr Payment shortfall expense 12.40 SGD / Cr Accounts receivable 12.40 SGD.");
+    expect(resolutionNote(suggestFix({ type: "M4.tolerance.underpayment", amountMinor: 5n, currency: "SGD" }).options[0], "SGD", 2, name)).toContain("0.05 SGD");
+    const hold = suggestFix({ type: "M4.tolerance.overpayment", amountMinor: 100n, currency: "USD" }).options[0];
+    expect(resolutionNote(hold, "USD", 2, name)).not.toContain("Journal");
+    expect(resolutionNote(hold, "USD", 2, name).length).toBeGreaterThanOrEqual(10);
+  });
+});
