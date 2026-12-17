@@ -102,6 +102,10 @@ export async function monthEndPackModel(tx: Tx, ctx: TenantContext, entityId: st
   const srcRows = (await tx.execute(sql`select file_type, count(*)::int as files, to_char(max(coalesce(normalised_at, created_at)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as last_at
     from uploads where org_id = ${ctx.orgId}::uuid and entity_id = ${entityId} and status = 'normalised' group by file_type order by file_type`)).rows;
   const sources = srcRows.map((r) => ({ fileType: String(r.file_type), files: Number(r.files), lastLoadedAt: String(r.last_at) }));
+  // v3 Step 9: chain checks run in the month (UTC calendar month of the read), by purpose and outcome
+  const ccRows = (await tx.execute(sql`select purpose, status, count(*)::int as n from chain_reads
+    where org_id = ${ctx.orgId}::uuid and entity_id = ${entityId} and to_char(at at time zone 'UTC', 'YYYY-MM') = ${month} group by purpose, status order by purpose, status`)).rows;
+  const chainChecks = ccRows.map((r) => ({ purpose: String(r.purpose), status: String(r.status), count: Number(r.n) }));
 
   return {
     label: await orgLabel(tx, ctx.orgId), marking: DRAFT_MARKING, organisation: ctx.orgName, month, generatedAt: new Date().toISOString(), agesAsOf: new Date(ref).toISOString(),
@@ -121,7 +125,7 @@ export async function monthEndPackModel(tx: Tx, ctx: TenantContext, entityId: st
         closingMinor: i.status === "needs_rate" ? null : i.closing.amountMinor.toString(), carryingMinor: i.balance.carryingMinor === null ? null : i.balance.carryingMinor.toString(),
         differenceMinor: i.status === "proposed" ? i.differenceMinor.toString() : i.status === "no_difference" ? "0" : null, note: i.status === "needs_rate" ? i.reason : i.status === "proposed" ? i.proposalId : "no difference" })),
     },
-    journals, evidence, sources,
+    journals, evidence, sources, chainChecks,
   };
 }
 
