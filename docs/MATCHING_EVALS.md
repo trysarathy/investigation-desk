@@ -125,3 +125,14 @@ Every record gets one deterministic plain-English sentence (no LLM) and a High /
 
 What this does not show: that the sentences are clear to a finance user (needs the timed user test, Step 12), or
 anything about real data (§3).
+
+## 10. Split proposals (v3 Step 3, 17 Dec 2026)
+Code `src/lib/clearline/merchant/split.ts`, test `tests/clearline/merchant/split.test.ts` (DECISIONS B9). Proposal only;
+it changes no engine decision.
+
+| Check | Result | n |
+|---|---|---|
+| Same fitting combinations as brute force over every subset (when fewer than the 5-fit cap) | agree | 300 seeded random cases, 2–10 invoices |
+| Worst case at the bounds (20 invoices, no fit) | under 1 s (test limit) | 1 |
+
+Not measured: how often real customers pay several invoices in one transfer, or how often the fit is ambiguous. That needs labelled real data (§3).
