@@ -89,3 +89,15 @@ describe("certificateFiles (machine-readable pack)", () => {
     expect(a.paymentsCsv.split("\r\n")[1].startsWith(`"'=HYPERLINK(""x"")"`)).toBe(true);
   });
 });
+
+describe("certificateLinks (Close cockpit)", () => {
+  it("links the PDF and the signed pack for the entity and month, escaped, and never hides them", async () => {
+    const { certificateLinks } = await import("../src/lib/clearline/exports/certificate");
+    const l = certificateLinks("ENT SG/01", "2026-11", 3);
+    expect(l.pdf).toBe("/api/control/merchant/exports/month-end?entity=ENT%20SG%2F01&month=2026-11&format=pdf");
+    expect(l.signed).toBe("/api/control/merchant/exports/month-end?entity=ENT%20SG%2F01&month=2026-11&format=signed");
+    expect(l.hint).toBe('3 invoices are still open or missing data, so the certificate will say "not closed" and list them.');
+    expect(certificateLinks("E", "2026-11", 1).hint).toContain("1 invoice is still open");
+    expect(certificateLinks("E", "2026-11", 0).hint).toMatch(/^Nothing is open/);
+  });
+});

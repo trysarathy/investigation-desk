@@ -89,3 +89,19 @@ export function certificateFiles(m: MonthEndPackModel, checks: readonly PackChec
     ...m.evidence.map((p) => [p.orderId, p.decision, paymentStatus(m, p), p.bankEvidence, p.settled, p.chainTransfers, p.providerRecords, p.packPath])];
   return { certificateJson: JSON.stringify(certificate, null, 2) + "\n", paymentsCsv: rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n" };
 }
+
+/**
+ * v3 Step 9 (B24): the Close cockpit's "Generate certificate" links. Always offered (to roles that may export): the
+ * certificate itself says "not closed" and lists what is open, so it is never hidden or disabled. `open` is the
+ * cockpit's count of invoices still open or missing data; it only changes the hint, never the verdict.
+ */
+export function certificateLinks(entityId: string, month: string, open: number): { pdf: string; signed: string; hint: string } {
+  const q = `entity=${encodeURIComponent(entityId)}&month=${encodeURIComponent(month)}`;
+  return {
+    pdf: `/api/control/merchant/exports/month-end?${q}&format=pdf`,
+    signed: `/api/control/merchant/exports/month-end?${q}&format=signed`,
+    hint: open === 0
+      ? "Nothing is open in the cockpit. The certificate still checks every exception, pack check and payment before it says closed."
+      : `${open.toLocaleString("en-US")} invoice${open === 1 ? " is" : "s are"} still open or missing data, so the certificate will say "not closed" and list ${open === 1 ? "it" : "them"}.`,
+  };
+}
