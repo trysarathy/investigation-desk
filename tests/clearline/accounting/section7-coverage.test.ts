@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { SECTION7_COVERAGE, proposeJournals, reconcile, type JournalProposal } from "../../../src/lib/clearline/merchant";
+import { localDate } from "../../../src/lib/clearline/merchant/amounts";
 import { TARGET_POLICY, computeTruth, monthWorld, toReconcileInput } from "../../../src/lib/clearline/synthetic";
 
 const balanced = (j: JournalProposal) =>
@@ -61,5 +62,28 @@ describe("master prompt §7: every posting case is covered", () => {
       expect(ar.reduce((a, l) => a + l.amountMinor, 0n) <= inv.invoice.amountMinor, id).toBe(true);
     }
     expect(checked).toBeGreaterThan(0);
+  });
+
+  // §7: "uses the org's base currency and timezone for the posting date ... and links back to its evidence".
+  it("every journal links back to its evidence and is dated in the entity's own timezone", () => {
+    let dated = 0;
+    for (const e of world.entitySpecs) {
+      const input = toReconcileInput(world, e.id);
+      const result = reconcile(input);
+      for (const j of proposeJournals(input, result)) {
+        expect(j.currency, j.id).toBe(input.entity.functionalCurrency);
+        expect(j.evidence.orderIds.length > 0 || !!j.evidence.batchId, `${j.id} has no evidence link`).toBe(true);
+        if (j.kind === "provider_confirmation") {
+          expect(j.evidence.txHashes.length, j.id).toBe(1);
+          const t = result.records.flatMap((r) => r.chain.transfers).find((x) => x.txHash === j.evidence.txHashes[0])!;
+          expect(j.entryDate, j.id).toBe(localDate(t.timestamp, input.entity.timeZone.utcOffsetMinutes));
+          dated++;
+        } else if (j.kind === "settlement" || j.kind === "refund") {
+          expect(j.entryDate, j.id).toBe(input.bankLines.find((l) => l.bankLineId === j.evidence.bankLineId)!.valueDate);
+          dated++;
+        }
+      }
+    }
+    expect(dated).toBeGreaterThan(100);
   });
 });
