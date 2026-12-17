@@ -69,6 +69,8 @@ const TYPE_LABELS: Record<string, string> = {
   "M5.batch.currency_mismatch": "Batch currency mismatch",
 };
 export const REORG_TYPE = "chain.reorg";
+/** Every exception type a finance user can see. */
+export const EXCEPTION_TYPES: readonly string[] = [...Object.keys(TYPE_LABELS), REORG_TYPE];
 export const exceptionTypeLabel = (type: string) => (type === REORG_TYPE ? "Chain reorganisation" : TYPE_LABELS[type] ?? type);
 
 /** An exception's type: the rule of the decision it belongs to, else what its id says (unidentified receipt, reorg). */
