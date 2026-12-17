@@ -108,3 +108,19 @@ How to read this: the ground truth is derived from how each order was built and 
 say on the situations the generator plants. It is **not** an accuracy figure for real customer data and must not
 be quoted as one (§7). Real-world false-match rate stays **not measured** (§3).
 
+
+## 9. Explanations and bands (v3 Step 3, 17 Dec 2026, base `v1/integrated` 9976e28)
+**Synthetic · fictional data.** Same command (`npm run eval:timed-run`, now reports `explanations`). Code:
+`src/lib/clearline/merchant/explain.ts`, test `tests/clearline/merchant/explain.test.ts`.
+
+Every record gets one deterministic plain-English sentence (no LLM) and a High / Medium / Low band by a stated rule
+(docs/DECISIONS.md B8). The band is **not a probability** and no % is shown.
+
+| Measure | Result | n |
+|---|---|---|
+| Records with a sentence naming their order | 1,960 / 1,960 | 1,960 |
+| Bands | High 1,475 · Medium 290 · Low 195 | 1,960 |
+| High or Medium on an order the truth keeps open ("confident wrong") | **0** | 195 orders the truth keeps open |
+
+What this does not show: that the sentences are clear to a finance user (needs the timed user test, Step 12), or
+anything about real data (§3).

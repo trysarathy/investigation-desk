@@ -6,4 +6,5 @@ export { RULES, JOURNAL_RULES, type RuleId, type JournalRuleId } from "./rules";
 export { matchPayments, type MatchOutput } from "./match";
 export { buildBridges, bankLineEvidence, type BatchBridge, type BridgeLine, type BridgeLineKind, type ProposedGrouping } from "./bridge";
 export { reconcile, type ReconcileResult } from "./reconcile";
+export { explainMatch, BAND_RULE, type MatchBand, type MatchExplanation } from "./explain";
 export { proposeJournals, accountBalance, MERCHANT_ACCOUNTS, type JournalProposal, type JournalLine, type MerchantAccount } from "./journal";

@@ -33,6 +33,17 @@ for (const e of world.entitySpecs) {
 }
 const engineMs = performance.now() - tEngine;
 const score = scoreRun(truth, records);
+// v3 Step 3: one sentence + band per record; a "confident wrong" is High/Medium on an order the truth keeps open.
+const truthOf = new Map(truth.orders.map((o) => [o.orderId, o.decision]));
+const bands = { High: 0, Medium: 0, Low: 0 };
+let missingSentence = 0, confidentWrong = 0;
+for (const r of records) {
+  const e = merchant.explainMatch(r as unknown as merchant.MatchRecord);
+  bands[e.band]++;
+  if (!e.sentence.includes(r.orderId)) missingSentence++;
+  const t = truthOf.get(r.orderId);
+  if (e.band !== "Low" && t && t !== "not_evaluated" && t !== "matched" && t !== "matched_with_difference") confidentWrong++;
+}
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 process.stdout.write(JSON.stringify({
@@ -42,5 +53,6 @@ process.stdout.write(JSON.stringify({
   policy: "TARGET_POLICY",
   entities: world.entitySpecs.length,
   timing: { buildWorldMs: r1(tBuilt - t0), timeToFirstResultMs: r1(firstResultMs), engineTotalMs: r1(engineMs), perEntityMs: perEntityMs.map(r1) },
+  explanations: { bands, missingSentence, confidentWrong },
   score: { ...score, autoMatchRate: Number.isNaN(score.autoMatchRate) ? null : Math.round(score.autoMatchRate * 10000) / 10000, disagreements: score.disagreements.slice(0, 20), disagreementCount: score.disagreements.length },
 }, null, 2) + "\n");

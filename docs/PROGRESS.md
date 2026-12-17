@@ -1,12 +1,28 @@
 # Progress: master prompt v3 build order
 
+## Sunday deadline (all 12 steps by Sun 20 Dec 2026, 23:59 SGT)
+| Step | Deadline (SGT) | State |
+|---|---|---|
+| 1 Stabilise | done | **Done** (merged, CI green). #296 closed as stale: its text is superseded by this file |
+| 2 Foundations | done | **Done** (#297, #299, #300 merged 17 Dec) |
+| 3 Matching engine v2, benchmark, MATCHING_EVALS | Fri 18 Dec 10:00 | **In progress**: #292 timed run (merged); explanations + bands (this PR, tested: 8 unit tests, timed run 1,960 records, 0 confident wrong). Next: ranked candidates for review with "what evidence would decide this", split (1 → N) |
+| 4 Accounting layer, POSTING_RULES.md | Fri 18 Dec 18:00 | Not started |
+| 5 Design system, Azure tokens, components page | Sat 19 Dec 02:00 | Not started |
+| 6 WOW 1 onboarding | Sat 19 Dec 10:00 | Not started |
+| 7 WOW 3 evidence view, Payments, Close cockpit | Sat 19 Dec 10:00 | Not started |
+| 8 WOW 4 exceptions inbox, approvals | Sat 19 Dec 20:00 | Not started |
+| 9 WOW 5 certificate, evidence pack, auditor links | Sat 19 Dec 20:00 | Not started |
+| 10 Batch view, Connect, Admin | Sun 20 Dec 08:00 | Not started |
+| 11 Replay demo + marketing pages | Sun 20 Dec 08:00 | Not started; public address (F4) will be a config value, founder's one input |
+| 12 Full benchmark, Playwright e2e, perf, security, READY_BY_SUNDAY.md | Sun 20 Dec 20:00 | Not started |
+
 Updated after every PR. "Done" means merged with CI green. Founder decisions (F1–F5) are in `docs/DECISIONS.md`; the founder answers them; this file only tracks what they block.
 
 | Step | What | State | PRs |
 |---|---|---|---|
 | 1/12 | Stabilise | **Done** | #283, #284, #285, #288, #290, #291 (four embarrassments), #265–#271 (six issues), #295 (critical Vite advisory, CI timeout) |
-| 2/12 | Foundations: connector interface in code, canonical records, chain safety | **Built**, done once #297, #299, #300 merge | #293 (design), #294 (freeze reader), #297 (freeze rule in the engine), #299 (SourceAdapter in code), #300 (freeze checks stored and fed to the engine) |
-| 3/12 | Matching engine v2, benchmark, `MATCHING_EVALS.md` | Started | #292 (synthetic timed run) |
+| 2/12 | Foundations: connector interface in code, canonical records, chain safety | **Done** | #293 (design), #294 (freeze reader), #297 (freeze rule in the engine), #299 (SourceAdapter in code), #300 (freeze checks stored and fed to the engine) |
+| 3/12 | Matching engine v2, benchmark, `MATCHING_EVALS.md` | In progress | #292 (synthetic timed run), explanations + High/Medium/Low bands (MATCHING_EVALS §9) |
 | 4/12 | Accounting layer, `POSTING_RULES.md` flagged for sign-off | Not started | |
 | 5/12 | Design system and Storybook | Not started | |
 | 6/12 | WOW 1: onboarding | Not started | |
