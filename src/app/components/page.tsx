@@ -3,7 +3,7 @@
  * design-system component, rendered from the same code the screens use. Illustrative states only: no customer data.
  */
 import type { Metadata } from "next";
-import { CompletenessMeter, CostWaterfall, EvidenceRail, HashPill, MiniRail, RAIL_STAGES, SafetyAlert, type RailInput } from "@/components/ui";
+import { CompletenessMeter, CostWaterfall, FixPreview, EvidenceRail, HashPill, MiniRail, RAIL_STAGES, SafetyAlert, type RailInput } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Components" };
 
@@ -76,6 +76,13 @@ export default function ComponentsPage() {
         <CompletenessMeter matchedBySystem={1300} approvedByPerson={112} open={64} missingData={24} hrefs={{ open: "#", missing: "#" }} />
         <CompletenessMeter matchedBySystem={1388} approvedByPerson={112} open={0} missingData={0} />
         <CompletenessMeter matchedBySystem={0} approvedByPerson={0} open={0} missingData={0} />
+      </div>
+      <h2>Fix preview</h2>
+      <p>The exact journal lines a suggested fix would produce. Illustrative amounts and accounts; nothing is posted.</p>
+      <div style={{ display: "grid", gap: 24 }}>
+        <FixPreview title="Record 12.40 as bank fee" currency="USD" decimals={2} entryDate="2026-11-30" postingEnabled={false} pendingSignOff
+          lines={[{ side: "debit", account: "Bank fees (6050)", amountMinor: 1_240n }, { side: "credit", account: "Accounts receivable", amountMinor: 1_240n }]} />
+        <FixPreview title="Leave open" currency="USD" decimals={2} entryDate={null} postingEnabled={false} lines={[]} />
       </div>
     </main>
   );
