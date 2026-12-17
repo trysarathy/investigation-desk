@@ -21,6 +21,28 @@ Q1-Q6 (§0.8); §0.9 says how an approved journal is posted to Xero (feat/xero-p
   (`info.version: 19.1.0`), saved 2026-11-01 and re-read from that saved copy on 2026-11-01 for this version.
   Accounting-standard points are [ASSUMPTION: secondary] (`team/knowledge/accounting-integrations-engineer/stablecoin-accounting.md`).
 
+## v3 §7 coverage — **NEEDS ACCOUNTANT SIGN-OFF** (added 17 Dec 2026, Step 4)
+Master prompt v3 §7 lists ten posting cases. Each maps to a proposal the engine already makes, or to a stated reason
+why nothing posts. Code: `src/lib/clearline/merchant/section7-coverage.ts`; tested on the synthetic month
+(fictional data) by `tests/clearline/accounting/section7-coverage.test.ts`: every proposal balances, is in the entity's
+currency, is dated in the entity's timezone and links back to its evidence. **This table is not a settled accounting
+treatment.** How stablecoins are classified under IFRS and Singapore practice, and every line below, needs an
+accountant's sign-off before any real posting. Real posting stays off (F2).
+
+| §7 case | Proposed lines (all pending sign-off) | Reference |
+|---|---|---|
+| Receipt against an invoice | Dr Provider clearing / Cr AR | C1 |
+| Partial | One entry per payment; AR credited up to the invoice in total | C2 |
+| Overpayment → credit | … / Cr Customer overpayments (liability) | C5 (record type open, Q-C5) |
+| Underpayment within policy | Dr Payment shortfall expense, posts only after approval | C3, decision 2 |
+| Underpayment outside policy | Cash received booked; **no write-off**; invoice stays open as an exception | C2 |
+| Provider fee | Dr Payment processing fees in the settlement entry | §0.4 |
+| Network fee | **No entry**: the sender pays gas on a receipt; Clearline never sends tokens | C4 |
+| FX / re-quote difference | Dr/Cr Re-quote / rate difference (kept apart from FX gain/loss) | §0.2, Q3 |
+| Settlement to bank | Dr Bank / Dr fees / Cr Provider clearing | §0.4 |
+| Refund (record only) | Dr Sales refunds / Cr Provider clearing; Clearline moves no money | C13 |
+| *Unidentified receipt → suspense* | **Not built.** What the entry credits is open (SUS is DRAFT, §2). Question for the accountant; offered later as an exception fix (Step 8) | §2 SUS |
+
 ## 0. Five-account posting rules for Xero — **v0.4, APPROVED by Aashmiin 2026-12-08**
 
 **Status.** Approved 2026-12-08, with the answers recorded in §0.8. Built from it: the Xero Manual Journal CSV (PR 1,
