@@ -15,6 +15,8 @@ import { paymentChainCheck } from "@/server/chain-checks";
 import { FlashMessage } from "@/components/control/forms";
 import { EvidenceBadge, HashLink, Mono, StatusBadge } from "@/components/ui";
 import { Chip, DecisionChip, STEP_NAMES, bankStatusLabel, differenceLabel, fiat, networkLabel, token, whenIn } from "@/components/merchant/ui";
+import { PaymentTimeline } from "@/components/merchant/payment-timeline";
+import { paymentTimeline } from "@/lib/clearline/merchant/payment-timeline";
 import { NEEDS_A_RATE, differenceNeedsRate, fiatOrNeedsRate, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 
 export const metadata: Metadata = { title: "Payment" };
@@ -66,12 +68,28 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   // v1 (#173): without a recorded rate the fiat amounts are unknown: "needs a rate", never 0
   const unk = unknownFiat(ledger);
   const diffAmount = (x: { type: string; amountMinor: string; currency: string }) => fiatOrNeedsRate(differenceNeedsRate(x.type, ledger), () => fiat(x.amountMinor, x.currency));
+  // ux/payment-timeline: the five steps, derived (display only) from the record this page already loads
+  const tl = paymentTimeline({ decision: d.decision, decidingStep: d.decidingStep, ruleId: d.ruleId, invoice: ledger.invoice, transfers: chain.transfers, pending: chain.pending, providerRecords: provider.records, bank, bankLines: c.bankLines, attention: ex.attention, differences: current, balanceLabel: ledger.balanceLabel });
   const invoiceText = price ? `${price.baseUnits} base units of ${price.token.contract} on ${networkLabel(price.token.network)} (priced in a token)` : fiat(ledger.invoice.amountMinor, cur);
   return (
     <>
       <p className={s.small}><a href="/control/merchant/payments">← All payments</a></p>
       <h1 className={s.title}>{orderId}</h1>
       <p className={s.lede}>Invoice {invoiceText} · entity {c.entityId} · issued {when(c.issuedAt)} · {checking ? <Chip tone="info">Checking chain…</Chip> : <DecisionChip decision={d.decision} />}</p>
+
+      <section className={s.section} aria-labelledby="journey" data-testid="payment-journey">
+        <h2 className={s.h2} id="journey">Where this payment is</h2>
+        <PaymentTimeline steps={tl.steps} />
+        <p className={m.tlSummary} data-testid="timeline-summary">{tl.summary}</p>
+        {tl.nextStep ? <p className={m.tlNext}><strong>Next step:</strong> {tl.nextStep}</p> : null}
+        <details className={m.tech} data-testid="technical-detail">
+          <summary>Technical detail</summary>
+          <p data-testid="deciding-step">Decided at step {d.decidingStep} ({STEP_NAMES[d.decidingStep] ?? "?"}) by rule <span className={s.mono}>{d.ruleId}</span>.</p>
+          <ol>{ex.history.map((h, i) => <li key={i}>Step {h.step} · {h.outcome}: {h.detail} <span className={s.mono}>({h.ruleId})</span></li>)}</ol>
+          {current.length ? <p>Difference rules: {current.map((x, i) => <span key={x.id}>{i ? ", " : ""}{differenceLabel(x.type)} <span className={s.mono}>{x.ruleId}</span></span>)}.</p> : null}
+          <p>Engine {d.engineVersion}; input sha256 <HashLink value={d.inputSha256} head={8} tail={8} /></p>
+        </details>
+      </section>
 
       <section className={s.section} aria-labelledby="five">
         <h2 className={s.h2} id="five">Five records, side by side</h2>
@@ -172,9 +190,8 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
             <h3 className={m.partName} id="p-expl">Explanation</h3>
             <div className={m.partBody}>
               <p><DecisionChip decision={d.decision} /></p>
-              <p data-testid="deciding-step">Decided at step {d.decidingStep} ({STEP_NAMES[d.decidingStep] ?? "?"}) by rule <span className={s.mono}>{d.ruleId}</span>.</p>
-              <ol className={s.small}>{ex.history.map((h, i) => <li key={i}>Step {h.step} · {h.outcome}: {h.detail}</li>)}</ol>
-              <p className={s.muted}>Engine {d.engineVersion}; input sha256 <HashLink value={d.inputSha256} head={8} tail={8} /></p>
+              <p>Decided at step {d.decidingStep} ({STEP_NAMES[d.decidingStep] ?? "?"}).</p>
+              <p className={s.muted}>{ex.attention ? `Owner: ${ex.attention.owner}.` : null} The rule and the step-by-step history are under Technical detail at the top.</p>
             </div>
           </article>
         </div>
@@ -217,10 +234,10 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
         {current.length === 0 ? <p>No differences: the records agree.</p> : (
           <div className={s.tableWrap} role="region" aria-label="Differences table" tabIndex={0}>
             <table className={s.table}>
-              <caption className={s.small}>The typed differences behind the current result, each with the rule that found it.</caption>
-              <thead><tr><th scope="col">Type</th><th scope="col" className={s.num}>Amount</th><th scope="col">Reason</th><th scope="col">Rule</th></tr></thead>
+              <caption className={s.small}>The typed differences behind the current result (the rule that found each one is under Technical detail).</caption>
+              <thead><tr><th scope="col">Type</th><th scope="col" className={s.num}>Amount</th><th scope="col">Reason</th></tr></thead>
               <tbody>{current.map((x) => (
-                <tr key={x.id} data-testid="difference-row"><td><Chip tone="info">{differenceLabel(x.type)}</Chip></td><td className={s.num} data-testid="difference-amount">{diffAmount(x)}</td><td>{x.reason}</td><td className={s.mono}>{x.ruleId}</td></tr>
+                <tr key={x.id} data-testid="difference-row"><td><Chip tone="info">{differenceLabel(x.type)}</Chip></td><td className={s.num} data-testid="difference-amount">{diffAmount(x)}</td><td>{x.reason}</td></tr>
               ))}</tbody>
             </table>
           </div>
