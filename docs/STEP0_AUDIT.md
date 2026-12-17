@@ -419,3 +419,66 @@ Whether any MAS notice applies to Clearline itself, which holds no funds, is for
 6. **Five chip systems** with conflicting words ("Suggested for review" vs "Needs review") and rule IDs on six screens. A controller will ask which word is true.
 7. **No root error page.** An unexpected error outside the merchant shell shows Next.js's default page.
 8. **Test count.** "2,000+ tests" is true as declarations (about 3,570). Say "declared", or quote a CI run's executed count.
+
+## 7. Update for master prompt v2 (Azure), 14 Dec 2026
+
+Checked against `origin/v1/integrated` at 8e99dd0. Sections 0 to 6 above are kept as written on 13 Dec. This section supersedes them where they disagree.
+
+### 7.1 PR status
+
+| PR | State | CI on head |
+|---|---|---|
+| #265–#271 | Merged by the founder, 14 Dec 05:55–06:20 UTC | 14/14 green before merge |
+| #282 (this audit and the first plan) | Merged by the founder, 14 Dec 06:20 UTC | 14/14 green |
+| #272–#277 (UX 1/6 to 6/6) | Open, draft | 14/14 green each |
+| #279 (tokens), #280 (THEORY.md), #281 (wireframes) | Open, draft | 14/14 green each. #279 and #281 still carry the teal Ledger palette until the Azure commits are pushed. |
+| #278 (playbook fixes, not part of this series) | Open | 1 failing check. Not investigated here. |
+
+**VERIFIED** with `gh api` on 14 Dec. The v2 merge order (#271 → #265–#270 → #279 → #281 → #280 → #282) was overtaken: #282 merged before #279–#281. Nothing breaks because of that; #279 and #281 only add files.
+
+### 7.2 Every green, teal, olive or brown colour on the base branch
+
+The rule is the v2 palette lint: hue 60–190° with saturation above 15% is green or teal; hue 15–50° with lightness below 45% is brown or olive. The brief says 170°; the lint uses 190° so that the old teal #0E7C7B (hue 180°) is caught. This is recorded as a deviation in the Azure design notes. **VERIFIED** by running the lint rule over `src/`, `public/` and `docs/design/` at 8e99dd0: 26 uses in 4 files.
+
+| Where | Value | Kind | What it is |
+|---|---|---|---|
+| `src/app/globals.css:27` | #6b4400 | brown | `--cl-notice-fg`, light |
+| `src/app/globals.css:30` | #0d6a47 | green | `--cl-st-matched-fg`, light: green for "matched", which v2 forbids |
+| `src/app/globals.css:31` | #def3ea | green | `--cl-st-matched-bg`, light |
+| `src/app/globals.css:34` | #774b00 | brown | `--cl-st-review-fg`, light |
+| `src/app/globals.css:46` | #13615a | teal | `--cl-ev-two-person-fg`, light |
+| `src/app/globals.css:47` | #e1f2ef | teal | `--cl-ev-two-person-bg`, light |
+| `src/app/globals.css:74`, `:121` | #2e2410 | brown | `--cl-notice-bg`, dark (two theme blocks) |
+| `src/app/globals.css:76`, `:123` | #5fd3a6 | green | `--cl-st-matched-fg`, dark |
+| `src/app/globals.css:77`, `:124` | #0b2a22 | green | `--cl-st-matched-bg`, dark |
+| `src/app/globals.css:81`, `:128` | #2b2210 | brown | `--cl-st-review-bg`, dark |
+| `src/app/globals.css:92`, `:139` | #70d6c7 | teal | `--cl-ev-two-person-fg`, dark |
+| `src/app/globals.css:93`, `:140` | #0c2926 | teal | `--cl-ev-two-person-bg`, dark |
+| `src/app/clearline/tokens.css:56` | #146C43, #E4F4EA | green | `--cl-success`, `--cl-success-bg`: green for success, which v2 forbids |
+| `src/app/clearline/tokens.css:57` | #8A5300 | brown | `--cl-warning` |
+| `src/lib/clearline/merchant/reconstruct/render.ts:39` | #8a6d00, #3d3000 | olive | inline CSS for the reconstruction report's label |
+| `src/lib/clearline/merchant/reconstruct/render.ts:46` | #11612b | green | `.ok` text in the same report |
+| `src/lib/clearline/demo/world.ts:40`, `:44` | #2F5D62 | teal | the fictional provider's white-label brand colour and logo |
+
+Not on the base branch, but in open PRs: #279 and #281 add the teal Ledger palette (`--ld-accent` #0E7C7B and its tints, matched #15803d, dark teals #2dd4bf, #5eead4, #7dd3c8, and amber #b45309), 26 uses in their token file. The Azure commits replace that file outright. #272–#277 add no green, teal or brown (**VERIFIED**: the lint run over each PR's changed files).
+
+How they go: the Azure token PR lands the lint with these 26 as a frozen baseline, so CI fails on any new one and on any stale baseline entry. A follow-up PR maps the `--cl-*` status tokens onto Azure (matched → azure, review → orange marks on ink text, notice → violet), changes the report CSS and the demo provider's brand, and empties the baseline. Until then the old pages keep the old colours. **ASSUMPTION**: the demo provider's white-label colour falls under the rule, since it is shown in the product.
+
+### 7.3 Fonts
+
+Both token files name "Inter" first (`src/app/globals.css:196`, `src/app/clearline/tokens.css:82`), but no font file is loaded: there is no `@font-face`, `next/font` or font link anywhere in `src/` or `public/`. **VERIFIED** by grep. Every user therefore sees the system font: San Francisco on Apple, Segoe UI on Windows. The mono stack names "JetBrains Mono" (`src/app/globals.css:197`), also not loaded. v2 asks for Inter with tabular figures and IBM Plex Mono for hashes only. Self-hosting both (licence: SIL Open Font License, **ASSUMPTION**, to be checked on the font files themselves) is in the plan, week 2.
+
+### 7.4 The four embarrassments: where each fix is
+
+| # | Problem | Fix | State |
+|---|---|---|---|
+| 1 | "Post to Xero" sits beside "nothing posts automatically" | Posting is off unless the server sets `CLEARLINE_XERO_POSTING=1`, enforced in the server action (403 `POSTING_DISABLED`). The Ledger page shows a preview of the journal lines only. | Committed on `fix/xero-preview-only`, 17 posting tests pass; PR to open |
+| 2 | `/verify` returns 404 | Both links point to `/control/verify`; a new test fails on any internal `href` with no page behind it | Committed on `fix/verify-link`; PR to open |
+| 3 | 90-day deletion not scheduled on Vercel | Daily Vercel cron at 19:10 UTC runs the existing retention pass; refuses with 503 and an error event without `DATABASE_RETENTION_URL`; Admins see recent runs on Settings | Committed on `feat/retention-cron`; PR to open. Needs the founder to set `DATABASE_RETENTION_URL` on Vercel. |
+| 4 | Sample company stuck at "0 of 98 steps" | Server-side build, idempotent and leased, with a visible failure state; unfinished sample companies cannot be invited to | In progress on `fix/sample-company-server-build` |
+
+Draft journals written to Xero ("Write as a DRAFT journal") are not gated by fix 1. They are unposted drafts in Xero, but still a write. Whether to gate them too is a founder decision. Decided 16 Dec 2026: gate them (PLAN_30_DAY.md D6, #290).
+
+### 7.5 What is still true from §6
+
+Items 1 (unsupported claims: Triple-A adapter, hosted KMS, bank-account encryption, USDC on TRON, probabilistic confidence), 6 (five chip systems), 7 (no root error page) and 8 (test count wording) are unchanged. Decision D5 in the plan removes the claims.
