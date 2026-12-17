@@ -28,10 +28,10 @@ export function ApprovalCard({ requestId, labelledBy, decide, children }: {
   const id = useId();
   const [phase, setPhase] = useState<"approve" | "reject" | null>(null);
   return (
-    <article className={`${s.panel} ${g.card} ${phase ? g.cardPending : ""}`} aria-labelledby={labelledBy} data-testid="approval-request" data-optimistic={phase ?? undefined} aria-busy={phase ? true : undefined}>
+    <article className={`${s.panel} ${g.card} ${phase ? g.cardPending : ""}`} aria-labelledby={labelledBy} data-testid="approval-request" data-approval-card tabIndex={-1} data-optimistic={phase ?? undefined} aria-busy={phase ? true : undefined}>
       {children}
       {decide ? (
-        <form className={s.form} autoComplete="off" onSubmit={async (ev) => {
+        <form className={s.form} autoComplete="off" data-approval-form data-version={decide.version} onSubmit={async (ev) => {
           ev.preventDefault();
           const submitter = (ev.nativeEvent as SubmitEvent).submitter;
           const f = new FormData(ev.currentTarget, submitter instanceof HTMLButtonElement ? submitter : null);
