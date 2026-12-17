@@ -1,0 +1,17 @@
+/* CompletenessMeter (master prompt v3 §8 states). Azure tokens with --cl-* fallback (DECISIONS B12). No raw colours. */
+.meter { margin: 0; max-width: 640px; color: var(--az-text, var(--cl-text)); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.pct { font-size: 28px; line-height: 36px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.of { font-size: 13px; color: var(--az-text-2, var(--cl-muted)); }
+.bar { display: flex; height: 10px; margin: 8px 0; border-radius: var(--az-radius-pill, 999px); overflow: hidden; background: var(--az-surface-subtle, var(--cl-border)); }
+.s-system { background: var(--az-azure, var(--cl-accent)); }
+/* Fallbacks until the Azure tokens load app-wide: approved = #0858B0 (--cl-st-matched-fg); the legacy approved colour is violet, which is reserved for sample data. */
+.s-person { background: var(--az-approved-bg, var(--cl-st-matched-fg)); }
+.s-open { background: var(--az-review, var(--cl-st-review-bg)); box-shadow: inset 0 0 0 1px var(--az-review, var(--cl-st-review-fg)); }
+.s-missing { background: var(--az-exception, var(--cl-st-exception-fg)); }
+.legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; line-height: 20px; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; }
+.num { font-variant-numeric: tabular-nums; font-weight: 600; }
+.link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.link:focus-visible { outline: var(--az-focus-width, 2px) solid var(--az-focus, var(--cl-accent)); outline-offset: var(--az-focus-offset, 2px); }
+.sentence { margin: 8px 0 0; font-size: 14px; line-height: 22px; font-weight: 600; }
