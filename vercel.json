@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     { "path": "/api/control/cron/chain-checks", "schedule": "* * * * *" },
-    { "path": "/api/control/cron/retention", "schedule": "10 19 * * *" }
+    { "path": "/api/control/cron/retention", "schedule": "10 19 * * *" },
+    { "path": "/api/control/cron/sample-company", "schedule": "* * * * *" }
   ]
 }

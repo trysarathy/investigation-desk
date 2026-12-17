@@ -108,8 +108,13 @@ async function day(a: SampleActors, n: number, entityId: string): Promise<boolea
   const d = await packDay(n);
   const parts = d.parts[entityId] ?? {};
   if (Object.keys(parts).length) await ingestAdapterOutput(a.finance, entityId, parts, k("ingest", String(n), entityId), { bankSource: "seed_fictional" });
-  // the run the next morning (01:00 UTC), on the demo calendar: chain reads see what had happened by then
-  await runReconciliation(a.finance, entityId, k("run", String(n), entityId), { now: new Date(d.runAt), trigger: "schedule" });
+  // the run the next morning (01:00 UTC), on the demo calendar: chain reads see what had happened by then. A run
+  // already recorded under its key (a step that crashed before its progress was written) is not started again: its
+  // chain verification would append a second set of chain reads (fix/sample-company-server-build)
+  const key = k("run", String(n), entityId);
+  const [had] = await withTenant({ userId: a.finance.userId, orgId: a.orgId }, (tx) => tx.select({ n: count() }).from(t.idempotencyRecords)
+    .where(and(eq(t.idempotencyRecords.orgId, a.orgId), eq(t.idempotencyRecords.key, key))), { read: true });
+  if (!had.n) await runReconciliation(a.finance, entityId, key, { now: new Date(d.runAt), trigger: "schedule" });
   return true;
 }
 

@@ -36,3 +36,12 @@ export function sampleProgressLabel(unitsDone: number): string {
     case "trade": return "Trade cases";
   }
 }
+
+/** fix/sample-company-server-build: a recorded failure's reason code in plain words (the code only: never a message). */
+export function sampleFailureReason(code: string): string {
+  if (code === "PROVISIONING_NOT_CONFIGURED") return "the provisioning login is not configured on this deployment";
+  if (code === "ACCESS_DENIED") return "the operator who created it is no longer a platform operator";
+  return `a step failed (${code})`;
+}
+/** "Preparation stopped at step 1 of 98: …" for the merchant shell and the platform console. */
+export const sampleFailureText = (unitsDone: number, code: string) => `Preparation stopped at step ${unitsDone + 1} of ${SAMPLE_UNITS_TOTAL}: ${sampleFailureReason(code)}.`;

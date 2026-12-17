@@ -14,12 +14,13 @@
  * Fictional organisations and people only.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createHash, generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { closeJobs, closeOwner, jobsDb, ownerDb, PASSWORD, resetBlank, signInWithMfa } from "./harness";
+import { contentFingerprint } from "./sample-fingerprint";
 import { seedLiveMerchants, useTestStorage, type LiveSeed } from "./upload-harness";
 import { seedSgLive } from "./live-data";
 import { closeDatabase } from "../../src/server/db/client";
@@ -58,26 +59,6 @@ const num = async (q: ReturnType<typeof sql>) => Number((await rows(q))[0].n);
 async function refused(p: Promise<unknown>, re: RegExp, what?: string) {
   try { await p; } catch (e) { const err = e as Error & { cause?: Error; status?: number; code?: string }; expect(`${err.status ?? ""} ${err.code ?? ""} ${err.message} ${err.cause?.message ?? ""}`, what).toMatch(new RegExp(re.source, "i")); return e; }
   throw new Error(`expected a refusal ${re}${what ? ` (${what})` : ""}`);
-}
-
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-const TS = /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}(:\d{2})?)?/g;
-const SEALED_COLUMNS = /"[a-z_]+_(?:enc|bidx)":(?:"[^"]*"|null),?/g;
-// random by design: a stored file's storage key, and a cross-check's input digest (over its documents' ids)
-const RANDOM_COLUMNS = /"(?:storage_key|input_sha256)":"[^"]*",?/g;
-/** Content of every org-scoped table for one organisation, without ids, times or its code (as tests/control/demo.test.ts). */
-async function contentFingerprint(org: string, code: string): Promise<Record<string, string>> {
-  const tables = (await rows(sql`select table_name from information_schema.columns where table_schema = 'public' and column_name = 'org_id' order by 1`)).map((r) => String(r.table_name));
-  const out: Record<string, string> = {};
-  for (const tb of tables) {
-    // the actor and the key, digests over ids and times, per-organisation keys: not content (as the demo's own test)
-    if (["audit_events", "idempotency_records", "approval_statements", "daily_merkle_roots", "record_disclosures", "audit_chain_legacy", "audit_chain_erasures", "org_data_keys"].includes(tb)) continue;
-    const rs = (await rows(sql.raw(`select row_to_json(x)::text as j from "${tb}" x where org_id = '${org}'`))).map((r) => String(r.j)
-      .replace(SEALED_COLUMNS, "").replace(RANDOM_COLUMNS, "").replace(UUID, "U").replace(TS, "T").split(code).join("CODE"));
-    rs.sort();
-    out[tb] = `${rs.length}:${createHash("sha256").update(rs.join("\n")).digest("hex").slice(0, 16)}`;
-  }
-  return out;
 }
 
 let s: LiveSeed;

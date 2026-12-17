@@ -15,7 +15,8 @@ import { packBase, runUnit, sampleActors } from "./build";
  * Platform operators only (CLEARLINE_PLATFORM_CONSOLE=1 and platform_operators: anyone else gets the console's 404);
  * every write is a prov_sample_* function (drizzle/0098), which re-checks the operator. The build itself runs through
  * the app's normal services (./build.ts). A step stops starting new units after STEP_BUDGET_MS, so one request stays
- * well under the hosting's function time; the console calls the step again until the company is finished.
+ * well under the hosting's function time. fix/sample-company-server-build: the server drives the build itself
+ * (driveSampleCompanies, below); the console's step is a nudge that shares the same lease.
  */
 const STEP_BUDGET_MS = Number(process.env.CLEARLINE_SAMPLE_STEP_BUDGET_MS) > 0 ? Number(process.env.CLEARLINE_SAMPLE_STEP_BUDGET_MS) : 3_000;
 const LEASE_SECONDS = 60;
@@ -78,29 +79,76 @@ const unitName = (i: number) => {
 export async function stepSampleCompany(p: Principal, input: z.input<typeof SampleOrgInput>, opts: { budgetMs?: number } = {}): Promise<SampleStep> {
   const v = SampleOrgInput.parse(input);
   await requirePlatformOperator(p);
-  const [lease] = await withProvisioning({ userId: p.userId }, (tx) => tx.call("prov_sample_lease", [v.orgId, LEASE_SECONDS]));
+  return step(p, v.orgId, opts.budgetMs ?? STEP_BUDGET_MS, runUnit);
+}
+
+/** A failure's reason code for the progress row: an error's own code, never its message (no secret can land there). */
+export const failureCode = (e: unknown) => {
+  const c = (e as { code?: unknown }).code;
+  return typeof c === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(c) ? c : e instanceof AccessDenied ? "ACCESS_DENIED" : "STEP_FAILED";
+};
+
+type UnitRunner = typeof runUnit;
+/** The build's step, as `operator` (the company's Admin). Under the lease (drizzle/0098), so two callers never apply a unit twice. */
+async function step(operator: Principal, orgId: string, budgetMs: number, run: UnitRunner): Promise<SampleStep> {
+  const [lease] = await withProvisioning({ userId: operator.userId }, (tx) => tx.call("prov_sample_lease", [orgId, LEASE_SECONDS]));
   if (!lease) throw new AccessDenied(404, "Not found.");
   const total = Number(lease.units_total);
   let done = Number(lease.units_done);
-  const base = { orgId: v.orgId, unitsTotal: total, moved: 0, timings: [] as SampleStep["timings"] };
+  const base = { orgId, unitsTotal: total, moved: 0, timings: [] as SampleStep["timings"] };
   if (lease.finished === true || lease.leased !== true) {
     return { ...base, unitsDone: done, progress: sampleProgressLabel(done), finished: lease.finished === true, busy: lease.leased !== true && lease.finished !== true };
   }
-  const started = Date.now();
-  const deadline = started + (opts.budgetMs ?? STEP_BUDGET_MS);
+  const deadline = Date.now() + budgetMs;
   try {
-    const actors = await sampleActors(p, v.orgId);
+    const actors = await sampleActors(operator, orgId);
     while (done < total && Date.now() < deadline) {
       const t0 = Date.now();
-      const complete = await runUnit(actors, SAMPLE_UNITS[done], deadline);
+      const complete = await run(actors, SAMPLE_UNITS[done], deadline);
       base.timings.push({ unit: unitName(done), ms: Date.now() - t0, complete });
       if (!complete) break;
       done++;
     }
-  } finally {
-    // record what is done and release the lease, also when a unit failed (the next step retries it)
-    const [r] = await withProvisioning({ userId: p.userId }, (tx) => tx.call("prov_sample_progress", [v.orgId, done]));
-    base.moved = Number(r?.moved ?? 0);
+  } catch (e) {
+    // record what is done and the failure (its code and time; the lease is released and the next try backs off), then
+    // rethrow: the operator's tab shows it, the driver logs it. Recording must never hide the unit's own error.
+    await withProvisioning({ userId: operator.userId }, (tx) => tx.call("prov_sample_progress", [orgId, done])).catch(() => undefined);
+    await withProvisioning({ userId: operator.userId }, (tx) => tx.call("prov_sample_failed", [orgId, failureCode(e)])).catch(() => undefined);
+    throw e;
   }
+  // record what is done and release the lease
+  const [r] = await withProvisioning({ userId: operator.userId }, (tx) => tx.call("prov_sample_progress", [orgId, done]));
+  base.moved = Number(r?.moved ?? 0);
   return { ...base, unitsDone: done, progress: sampleProgressLabel(done), finished: done >= total, busy: false };
+}
+
+/**
+ * fix/sample-company-server-build: the SERVER-SIDE driver (the cron route /api/control/cron/sample-company and the job
+ * worker). Steps every unfinished, current sample company whose lease is free and whose backoff has passed
+ * (prov_sample_due), as the operator who created it, until `budgetMs` is spent. No browser needed; the console's
+ * "Continue building" is only a nudge now. A failing company is recorded (prov_sample_failed) and the next one goes on.
+ */
+export async function driveSampleCompanies(opts: { budgetMs?: number; run?: UnitRunner } = {}) {
+  const deadline = Date.now() + (opts.budgetMs ?? 25_000);
+  const due = await withProvisioning({}, (tx) => tx.call("prov_sample_due", [5]));
+  const out = { due: due.length, stepped: 0, busy: 0, finished: 0, failed: [] as { orgId: string; code: string }[], units: 0 };
+  for (const d of due) {
+    const left = deadline - Date.now();
+    if (left <= 0) break;
+    try {
+      const r = await step({ userId: String(d.created_by), name: "", email: "" }, String(d.org_id), left, opts.run ?? runUnit);
+      if (r.busy) out.busy++; else out.stepped++;
+      out.units += r.timings.filter((x) => x.complete).length;
+      if (r.finished && !r.busy) out.finished++;
+    } catch (e) { out.failed.push({ orgId: String(d.org_id), code: failureCode(e) }); }
+  }
+  return out;
+}
+
+export interface SampleFailure { orgId: string; code: string; at: string; failures: number; nextAttemptAt: string | null }
+/** Each sample company's last recorded failure, for the console (platform operators only). */
+export async function sampleFailures(p: Principal): Promise<SampleFailure[]> {
+  await requirePlatformOperator(p);
+  const rows = await withProvisioning({ userId: p.userId }, (tx) => tx.call("prov_sample_failures", []));
+  return rows.map((r) => ({ orgId: String(r.org_id), code: String(r.last_error_code), at: iso(r.last_error_at)!, failures: Number(r.failures), nextAttemptAt: iso(r.next_attempt_at) }));
 }

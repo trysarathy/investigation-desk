@@ -90,6 +90,25 @@ describe("Dockerfile.prod and the Terraform", () => {
   });
 });
 
+describe("vercel.json crons (fix/sample-company-server-build)", () => {
+  const v = JSON.parse(read("vercel.json")) as { crons: { path: string; schedule: string }[] };
+  it("runs the chain checks and the sample company build every minute, retention daily; each cron path is a GET route that checks CRON_SECRET", () => {
+    expect(v.crons).toEqual([
+      { path: "/api/control/cron/chain-checks", schedule: "* * * * *" },
+      { path: "/api/control/cron/retention", schedule: "10 19 * * *" },
+      { path: "/api/control/cron/sample-company", schedule: "* * * * *" },
+    ]);
+    for (const c of v.crons) {
+      const route = read(`src/app${c.path}/route.ts`);
+      expect(route).toMatch(/export async function GET\(/);
+      expect(route).toContain("cronAuthorised(req.headers.get(\"authorization\"), process.env.CRON_SECRET)");
+    }
+  });
+  it("the job worker drives the sample company build too (with the provisioning login)", () => {
+    expect(read("scripts/jobs/worker.ts")).toMatch(/provisioningConfigured\(\)[\s\S]*driveSampleCompanies\(/);
+  });
+});
+
 describe("vercel.json: production crons", () => {
   it("schedules the retention pass daily at 19:10 UTC (03:10 Singapore, as staging) next to the chain checks", () => {
     const crons = (JSON.parse(read("vercel.json")) as { crons: { path: string; schedule: string }[] }).crons;
