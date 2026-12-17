@@ -11,6 +11,7 @@ const MERCHANT_NAV: NavItem[] = [
   { href: "/control/merchant/payments", label: "Payments" },
   { href: "/control/merchant/exceptions", label: "Exceptions" },
   { href: "/control/merchant/batches", label: "Batches" },
+  { href: "/control/merchant/connect", label: "Connect" },
   { href: "/control/merchant/uploads", label: "Uploads" },
   { href: "/control/merchant/runs", label: "Runs" },
   { href: "/control/merchant/approvals", label: "Approvals" },
