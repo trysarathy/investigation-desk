@@ -42,8 +42,8 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
         {f.rows.length === 0 ? <Empty>{type ? `No open exceptions of type “${exceptionTypeLabel(type)}”.` : `No open exceptions${shell.entities.length ? "" : " (no entities yet)"}.`}</Empty> : (
           <ExceptionsQueue rows={f.rows.map((e) => ({
             id: e.id, orderId: e.orderId, ownerRole: e.ownerRole, ownerName: e.ownerName, age: age(e.openedAt, now), openedAt: e.openedAt, reason: e.reason, nextStep: e.nextStep,
-            evidenceCount: e.evidenceCount, noteCount: e.noteCount, status: e.status, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type),
-          }))} />
+            evidenceCount: e.evidenceCount, noteCount: e.noteCount, status: e.status, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type), ownerUserId: e.ownerUserId,
+          }))} owners={can(ctx.role, "merchant_investigate") ? v.owners : undefined} />
         )}
       </section>
       <section className={s.section} aria-labelledby="review">
