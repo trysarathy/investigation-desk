@@ -1,0 +1,39 @@
+/** v3 Step 9 (master prompt §3 WOW 5): the certificate says "closed" only when nothing is unexplained. */
+import { describe, expect, it } from "vitest";
+import { certificateVerdict } from "../src/lib/clearline/exports/certificate";
+import type { MonthEndPackModel, PackCheck, PackEvidence, PackException } from "../src/lib/clearline/exports/month-end-pack";
+
+const ev = (orderId: string, decision: string): PackEvidence => ({ orderId, decision, bankEvidence: "bank_line", bankEvidenceLabel: "Bank line", settled: true, chainTransfers: 1, providerRecords: 1, packPath: `payments/${orderId}` });
+const ex = (id: string, orderId: string): PackException => ({ id, orderId, ownerRole: "finance", owner: "Ana", reason: "Underpaid by SGD 12.40.", nextStep: "Ask the customer.", openedAt: "2026-11-30T00:00:00Z", ageDays: 3, bucket: "0–7 days" });
+const ok: PackCheck = { id: "journals.balanced", description: "Journals balance", left: "SGD 10.00", right: "SGD 10.00", agrees: true };
+const model = (evidence: PackEvidence[], exceptions: PackException[] = []) => ({
+  month: "2026-11", entity: { id: "ENT-SG-01", name: "Straits Demo Pte Ltd", currency: "SGD", timezone: "Asia/Singapore" },
+  postingRules: { signed: false, version: "v3", signedBy: null, signedAt: null }, evidence, exceptions,
+}) as unknown as MonthEndPackModel;
+
+describe("certificateVerdict", () => {
+  it("closed with unexplained 0 when every payment is decided, no exception is open and every check agrees", () => {
+    const v = certificateVerdict(model([ev("INV-1", "matched"), ev("INV-2", "matched_with_difference"), ev("INV-3", "exception")]), [ok]);
+    expect(v.closed).toBe(true);
+    expect(v.headline).toBe("November 2026 closed for Straits Demo Pte Ltd: 3 payments, unexplained 0.");
+    expect(v.counts).toMatchObject({ payments: 3, matchedBySystem: 2, decidedByPerson: 1, undecided: 0, openExceptions: 0, checksFailed: 0 });
+    expect(v.ruleSet).toEqual({ postingRulesVersion: "v3", postingRulesSigned: false });
+  });
+  it("an open exception, a failed check or a payment still for review each block it and are listed", () => {
+    const bad: PackCheck = { ...ok, id: "bridges.net.SGD", agrees: false, right: "SGD 9.99" };
+    const v = certificateVerdict(model([ev("INV-1", "matched"), ev("INV-2", "exception"), ev("INV-4", "suggested_for_review")], [ex("EX-2", "INV-2")]), [ok, bad]);
+    expect(v.closed).toBe(false);
+    expect(v.unexplained.map((u) => [u.kind, u.id])).toEqual([["exception", "EX-2"], ["check", "bridges.net.SGD"], ["payment", "INV-4"]]);
+    expect(v.headline).toBe("November 2026 is not closed for Straits Demo Pte Ltd: 3 items still unexplained.");
+    expect(v.counts).toMatchObject({ undecided: 2, decidedByPerson: 0, checksFailed: 1 });
+  });
+  it("an open exception's payment is listed once, as the exception", () => {
+    const v = certificateVerdict(model([ev("INV-2", "exception")], [ex("EX-2", "INV-2")]), []);
+    expect(v.unexplained).toHaveLength(1);
+    expect(v.unexplained[0]).toMatchObject({ kind: "exception", id: "EX-2" });
+  });
+  it("an empty month is closed but says 0 payments, never invents any", () => {
+    const v = certificateVerdict(model([]), []);
+    expect(v.headline).toBe("November 2026 closed for Straits Demo Pte Ltd: 0 payments, unexplained 0.");
+  });
+});
