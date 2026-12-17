@@ -33,6 +33,12 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 | 11/12 | Public replay demo and marketing site | **Blocked on F4** for the public address | |
 | 12/12 | Full benchmark, timed user tests, performance, security | Not started | |
 
+## Step 4 plan (written 17 Dec, for the next run)
+Much of the accounting layer already exists (`src/lib/clearline/merchant/journal.ts`, `posting-rules.ts`, `src/lib/clearline/accounting/periods.ts`; POSTING_RULES.md §0 approved 8 Dec). Against master prompt §7, still to do:
+1. A coverage test: every §7 case (receipt, partial, overpayment → credit, underpayment within/outside policy, provider fee, network fee, FX difference, settlement to bank, refund record-only) has a balanced proposal or an explicit "no entry" reason.
+2. Build the missing patterns as proposals: network fee and unidentified receipt → suspense.
+3. FX1/FX2 and the token-priced pattern stay `drafted_not_built` and flagged for accountant sign-off. Real posting stays off (F2).
+
 ## Step 1: Stabilise (done 17 Dec 2026)
 - CI: 14/14 green on every v3 PR after #295. Main causes fixed: a critical Vite advisory (GHSA-p4f5-76q4-ffq7) and the control-db job hitting its 15-minute limit with all 901 tests passed.
 - Four embarrassments: all fixed and merged. Xero posting gated (#284, #290), `/verify` link (#283), 90-day deletion cron (#285), sample company built on the server by a service account (#288, #291).
