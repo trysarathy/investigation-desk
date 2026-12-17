@@ -38,6 +38,22 @@ Test mode · illustrative data.
   a fact, so the engine can say so. Clearline does not list other EVM networks for every deposit address (that would
   multiply chain calls); it sees a wrong-network payment when the provider names the transaction.
 
+## Issuer freezes (v3, `docs/DECISIONS.md` B6)
+
+Tether and Circle can freeze an address on their token contracts. Clearline reads this read-only
+(`src/lib/clearline/merchant/chain/freeze.ts`) and the engine applies it in `merchant/issuer-freeze.ts`. **It can only
+hold a payment back. It never lets one close.**
+
+| Fact on the transfer's token | Rule | Outcome |
+|---|---|---|
+| The order's deposit address is frozen | `M1.identity.issuer_frozen_deposit` | Exception, owner Treasury: the funds there cannot be moved |
+| The sender is frozen | `M1.identity.issuer_frozen_sender` | At least review, owner Treasury. This is a fact, not a judgement of the sender. |
+| The read was attempted and failed for either address | `M1.identity.issuer_freeze_unknown` | At least review: "could not check" is never "not frozen" |
+| Not frozen, or no read at all | none | Unchanged. Without reads the engine behaves exactly as before. |
+
+The pass runs after step 5 and before evidence is consumed, so a held payment consumes no chain transfer or bank line.
+Covered: USDT on Ethereum and Tron, USDC on Ethereum. Feeding the reads in from the chain jobs is a separate step.
+
 ## Difference types
 
 | Type | Meaning |

@@ -1,5 +1,6 @@
 /** rc6 merchant reconciliation entry point. Pure: same input, same output; no I/O, no clock, no randomness. */
 import { indexesOf } from "./indexes";
+import { applyIssuerFreezes } from "./issuer-freeze";
 import { resolveClaimedTransfers } from "./claims";
 import { buildBridges, carveOutNote, type BatchBridge, type ProposedGrouping } from "./bridge";
 import { matchPayments, type MatchOutput } from "./match";
@@ -144,6 +145,8 @@ export function reconcile(raw: ReconcileInput, opts: ReconcileOptions = {}): Rec
     if (v.attention) rec.attention = v.attention;
     if (v.decision === "exception") exceptions.push({ id: `EX-${rec.orderId}`, step: 5, ruleId: v.ruleId, orderId: rec.orderId, ...v.attention! });
   }
+  // v3: issuer freezes only lower a decision; applied before evidence is consumed so a held payment consumes nothing
+  applyIssuerFreezes(matched.records, input.issuerFreezes, exceptions);
   // v1/ledger-grade part 3, phase 2: a closing payment consumes its chain transfers and settlement lines once; a
   // payment refused any of them is an exception (never matched), with the reuse said in plain words
   const p2 = active(SINGLE_USE_RULE) ? planConsumers(paymentClaims(input, matched.records), heldOfKinds(held, EVIDENCE_KINDS.filter((k) => k !== "bank_line"))) : planConsumers([]);
