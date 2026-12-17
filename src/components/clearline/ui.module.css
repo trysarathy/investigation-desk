@@ -129,7 +129,7 @@
 .formGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 
 /* ---------- Notices / states ---------- */
-.notice { border: 1px solid var(--cl-line); border-left: 3px solid var(--cl-warning); background: var(--cl-surface); padding: 10px 12px; border-radius: var(--cl-radius-sm); margin: 0 0 16px; font-size: 13px; }
+.notice { border: 1px solid var(--cl-line); border-left: 3px solid var(--cl-warning-mark); background: var(--cl-surface); padding: 10px 12px; border-radius: var(--cl-radius-sm); margin: 0 0 16px; font-size: 13px; }
 .noticeInfo { border-left-color: var(--cl-action); }
 .empty { padding: 20px 14px; color: var(--cl-text-secondary); text-align: center; font-size: 13px; margin: 0; }
 .status { font-size: 13px; padding: 8px 12px; border-radius: var(--cl-radius-sm); background: var(--cl-info-bg); color: var(--cl-info); margin: 8px 0; border-left: 3px solid currentColor; }

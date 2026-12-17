@@ -36,14 +36,14 @@ export const esc = (v: string | number | boolean | null | undefined): string => 
 const STYLE = `
 :root{color-scheme:light;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1f24;background:#fff}
 body{margin:0 auto;max-width:72rem;padding:1rem 1.25rem 3rem;line-height:1.45}
-.label{background:#fff4ce;border:2px solid #8a6d00;color:#3d3000;font-weight:700;padding:.5rem .75rem;margin:0 0 1rem}
+.label{background:#f3eefe;border:2px solid #7c3aed;color:#3b0764;font-weight:700;padding:.5rem .75rem;margin:0 0 1rem}
 h1{font-size:1.5rem;margin:.25rem 0}h2{font-size:1.2rem;margin:2rem 0 .5rem;border-bottom:1px solid #c9ced6;padding-bottom:.25rem}h3{font-size:1rem;margin:1.25rem 0 .25rem}
 table{border-collapse:collapse;width:100%;margin:.5rem 0;font-size:.9rem}th,td{border:1px solid #c9ced6;padding:.3rem .45rem;text-align:left;vertical-align:top}
 th{background:#eef1f5}td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85em}
 dl.figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.5rem;margin:.5rem 0}
 dl.figs div{border:1px solid #c9ced6;padding:.5rem}dl.figs dt{font-size:.85rem;color:#4a515b}dl.figs dd{margin:0;font-weight:700}
-.muted{color:#4a515b;font-size:.9rem}.ok{color:#11612b;font-weight:700}.bad{color:#9b1c1c;font-weight:700}
+.muted{color:#4a515b;font-size:.9rem}.ok{color:#0858b0;font-weight:700}.bad{color:#9b1c1c;font-weight:700}
 `;
 
 const table = (caption: string, head: readonly string[], rows: readonly string[][], numeric: readonly number[] = []): string =>

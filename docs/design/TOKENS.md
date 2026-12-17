@@ -29,7 +29,7 @@ server) or, when nothing is stored, through `prefers-color-scheme`.
   header for that provider's merchants: its colours are validated and the header text is white or navy ink, whichever
   reaches 4.5:1, or the theme falls back to Clearline's navy. With no provider theme (and on every Clearline page) the
   header uses the tokens (`themeVars`), so it follows the theme. The fictional test-world themes (Northwind #1F4E79,
-  Provider P #2F5D62, Kestrel #234E52) are checked at 4.5:1 or more by `tests/no-raw-colours.test.ts`.
+  Provider P #4338CA, Kestrel #3730A3) are checked at 4.5:1 or more by `tests/no-raw-colours.test.ts`.
 - The Control (`control.module.css`) and merchant (`merchant.module.css`) stylesheets keep their own local names
   (`--paper`, `--ink`, `--muted`, `--green`, `--oxblood`...), and the older pages keep `--canvas`, `--panel`, `--text`,
   `--accent`... (in `globals.css`); each of them only points at a `--cl-*` token.
@@ -56,15 +56,15 @@ server) or, when nothing is stored, through `prefers-color-scheme`.
 | `--cl-on-brand` | #ffffff | #ffffff | text on the navy |
 | `--cl-on-brand-muted` | #b8c6db | #b8c6db | secondary text on the navy |
 | `--cl-brand-accent` | #60a5fa | #60a5fa | blue on the navy: active tab, header stripe |
-| `--cl-notice-fg` | #6b4400 | #f3c76b | pilot banner and test-mode chip text |
-| `--cl-notice-bg` | #fdefcf | #2e2410 | pilot banner and test-mode chip fill |
+| `--cl-notice-fg` | #5b21b6 | #c4b5fd | pilot banner and test-mode chip text |
+| `--cl-notice-bg` | #f3eefe | #231d45 | pilot banner and test-mode chip fill |
 | `--cl-qr-bg` | #ffffff | #ffffff | QR code quiet zone (white in both themes, for scanners) |
-| `--cl-st-matched-fg` | #0d6a47 | #5fd3a6 | status badge |
-| `--cl-st-matched-bg` | #def3ea | #0b2a22 | status badge |
+| `--cl-st-matched-fg` | #0858b0 | #8cc0ff | status badge |
+| `--cl-st-matched-bg` | #e8f2fd | #1b2e5a | status badge |
 | `--cl-st-diff-fg` | #0c5c70 | #6cc8de | status badge |
 | `--cl-st-diff-bg` | #e1f1f6 | #0c2630 | status badge |
-| `--cl-st-review-fg` | #774b00 | #f0c066 | status badge |
-| `--cl-st-review-bg` | #fbefd5 | #2b2210 | status badge |
+| `--cl-st-review-fg` | #0e1525 | #ffb27a | status badge |
+| `--cl-st-review-bg` | #fff1e6 | #1a2347 | status badge |
 | `--cl-st-exception-fg` | #9a1b1b | #ff958c | status badge |
 | `--cl-st-exception-bg` | #fae8e8 | #33161a | status badge |
 | `--cl-st-approved-fg` | #5b21b6 | #c4b5fd | status badge |
@@ -75,8 +75,8 @@ server) or, when nothing is stored, through `prefers-color-scheme`.
 | `--cl-ev-none-bg` | #eceff3 | #1e2636 | evidence badge |
 | `--cl-ev-imported-fg` | #155e75 | #67cfe6 | evidence badge |
 | `--cl-ev-imported-bg` | #e0f2f7 | #0b2833 | evidence badge |
-| `--cl-ev-two-person-fg` | #13615a | #70d6c7 | evidence badge |
-| `--cl-ev-two-person-bg` | #e1f2ef | #0c2926 | evidence badge |
+| `--cl-ev-two-person-fg` | #3730a3 | #a5b4fc | evidence badge |
+| `--cl-ev-two-person-bg` | #eef0fd | #1e1f4a | evidence badge |
 | `--cl-ev-bank-fg` | #5b21b6 | #c4b5fd | evidence badge |
 | `--cl-ev-bank-bg` | #f0e9fc | #241a40 | evidence badge |
 | `--cl-shadow` | 0 8px 28px rgba(11, 31, 58, 0.14) | 0 8px 28px rgba(2, 6, 14, 0.6) | dialogs, menus, auth card |
@@ -148,24 +148,24 @@ the focus ring is `--cl-on-brand` (white); inside a provider's header it is the 
 | light | `--cl-on-brand` #ffffff | `--cl-brand` #0b1f3a | 16.52:1 | 4.5:1 | header text, links and focus ring on the navy |
 | light | `--cl-on-brand-muted` #b8c6db | `--cl-brand` #0b1f3a | 9.55:1 | 4.5:1 | secondary header text and menu tabs on the navy |
 | light | `--cl-brand-accent` #60a5fa | `--cl-brand` #0b1f3a | 6.50:1 | 3:1 | active menu tab marker and stripe on the navy (UI) |
-| light | `--cl-notice-fg` #6b4400 | `--cl-notice-bg` #fdefcf | 7.51:1 | 4.5:1 | pilot banner and test-mode chip |
-| light | `--cl-notice-fg` #6b4400 | `--cl-surface` #ffffff | 8.56:1 | 3:1 | test-mode chip border against a panel (UI) |
-| light | `--cl-accent` #1d4ed8 | `--cl-notice-bg` #fdefcf | 5.88:1 | 4.5:1 | a link inside a notice |
-| light | `--cl-st-matched-fg` #0d6a47 | `--cl-st-matched-bg` #def3ea | 5.71:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-st-matched-fg` #0d6a47 | `--cl-surface` #ffffff | 6.63:1 | 4.5:1 | status text in a panel |
-| light | `--cl-st-matched-fg` #0d6a47 | `--cl-bg` #f3f6fa | 6.11:1 | 4.5:1 | status text on the page |
-| light | `--cl-st-matched-fg` #0d6a47 | `--cl-tint` #e2ebfc | 5.53:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #1d4ed8 | `--cl-st-matched-bg` #def3ea | 5.78:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-notice-fg` #5b21b6 | `--cl-notice-bg` #f3eefe | 7.90:1 | 4.5:1 | pilot banner and test-mode chip |
+| light | `--cl-notice-fg` #5b21b6 | `--cl-surface` #ffffff | 8.98:1 | 3:1 | test-mode chip border against a panel (UI) |
+| light | `--cl-accent` #1d4ed8 | `--cl-notice-bg` #f3eefe | 5.89:1 | 4.5:1 | a link inside a notice |
+| light | `--cl-st-matched-fg` #0858b0 | `--cl-st-matched-bg` #e8f2fd | 6.12:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-st-matched-fg` #0858b0 | `--cl-surface` #ffffff | 6.92:1 | 4.5:1 | status text in a panel |
+| light | `--cl-st-matched-fg` #0858b0 | `--cl-bg` #f3f6fa | 6.39:1 | 4.5:1 | status text on the page |
+| light | `--cl-st-matched-fg` #0858b0 | `--cl-tint` #e2ebfc | 5.78:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #1d4ed8 | `--cl-st-matched-bg` #e8f2fd | 5.92:1 | 4.5:1 | a link inside a status callout |
 | light | `--cl-st-diff-fg` #0c5c70 | `--cl-st-diff-bg` #e1f1f6 | 6.51:1 | 4.5:1 | badge word and icon on its tint |
 | light | `--cl-st-diff-fg` #0c5c70 | `--cl-surface` #ffffff | 7.55:1 | 4.5:1 | status text in a panel |
 | light | `--cl-st-diff-fg` #0c5c70 | `--cl-bg` #f3f6fa | 6.97:1 | 4.5:1 | status text on the page |
 | light | `--cl-st-diff-fg` #0c5c70 | `--cl-tint` #e2ebfc | 6.30:1 | 4.5:1 | status text in a selected row |
 | light | `--cl-accent` #1d4ed8 | `--cl-st-diff-bg` #e1f1f6 | 5.78:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-st-review-fg` #774b00 | `--cl-st-review-bg` #fbefd5 | 6.60:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-st-review-fg` #774b00 | `--cl-surface` #ffffff | 7.52:1 | 4.5:1 | status text in a panel |
-| light | `--cl-st-review-fg` #774b00 | `--cl-bg` #f3f6fa | 6.94:1 | 4.5:1 | status text on the page |
-| light | `--cl-st-review-fg` #774b00 | `--cl-tint` #e2ebfc | 6.28:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #1d4ed8 | `--cl-st-review-bg` #fbefd5 | 5.87:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-st-review-fg` #0e1525 | `--cl-st-review-bg` #fff1e6 | 16.46:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-st-review-fg` #0e1525 | `--cl-surface` #ffffff | 18.22:1 | 4.5:1 | status text in a panel |
+| light | `--cl-st-review-fg` #0e1525 | `--cl-bg` #f3f6fa | 16.81:1 | 4.5:1 | status text on the page |
+| light | `--cl-st-review-fg` #0e1525 | `--cl-tint` #e2ebfc | 15.20:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #1d4ed8 | `--cl-st-review-bg` #fff1e6 | 6.06:1 | 4.5:1 | a link inside a status callout |
 | light | `--cl-st-exception-fg` #9a1b1b | `--cl-st-exception-bg` #fae8e8 | 6.98:1 | 4.5:1 | badge word and icon on its tint |
 | light | `--cl-st-exception-fg` #9a1b1b | `--cl-surface` #ffffff | 8.25:1 | 4.5:1 | status text in a panel |
 | light | `--cl-st-exception-fg` #9a1b1b | `--cl-bg` #f3f6fa | 7.61:1 | 4.5:1 | status text on the page |
@@ -191,11 +191,11 @@ the focus ring is `--cl-on-brand` (white); inside a provider's header it is the 
 | light | `--cl-ev-imported-fg` #155e75 | `--cl-bg` #f3f6fa | 6.70:1 | 4.5:1 | status text on the page |
 | light | `--cl-ev-imported-fg` #155e75 | `--cl-tint` #e2ebfc | 6.06:1 | 4.5:1 | status text in a selected row |
 | light | `--cl-accent` #1d4ed8 | `--cl-ev-imported-bg` #e0f2f7 | 5.81:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-ev-two-person-fg` #13615a | `--cl-ev-two-person-bg` #e1f2ef | 6.29:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-ev-two-person-fg` #13615a | `--cl-surface` #ffffff | 7.28:1 | 4.5:1 | status text in a panel |
-| light | `--cl-ev-two-person-fg` #13615a | `--cl-bg` #f3f6fa | 6.71:1 | 4.5:1 | status text on the page |
-| light | `--cl-ev-two-person-fg` #13615a | `--cl-tint` #e2ebfc | 6.07:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #1d4ed8 | `--cl-ev-two-person-bg` #e1f2ef | 5.79:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-ev-two-person-fg` #3730a3 | `--cl-ev-two-person-bg` #eef0fd | 8.76:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-ev-two-person-fg` #3730a3 | `--cl-surface` #ffffff | 9.93:1 | 4.5:1 | status text in a panel |
+| light | `--cl-ev-two-person-fg` #3730a3 | `--cl-bg` #f3f6fa | 9.16:1 | 4.5:1 | status text on the page |
+| light | `--cl-ev-two-person-fg` #3730a3 | `--cl-tint` #e2ebfc | 8.29:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #1d4ed8 | `--cl-ev-two-person-bg` #eef0fd | 5.91:1 | 4.5:1 | a link inside a status callout |
 | light | `--cl-ev-bank-fg` #5b21b6 | `--cl-ev-bank-bg` #f0e9fc | 7.60:1 | 4.5:1 | badge word and icon on its tint |
 | light | `--cl-ev-bank-fg` #5b21b6 | `--cl-surface` #ffffff | 8.98:1 | 4.5:1 | status text in a panel |
 | light | `--cl-ev-bank-fg` #5b21b6 | `--cl-bg` #f3f6fa | 8.29:1 | 4.5:1 | status text on the page |
@@ -230,24 +230,24 @@ the focus ring is `--cl-on-brand` (white); inside a provider's header it is the 
 | dark | `--cl-on-brand` #ffffff | `--cl-brand` #0e2747 | 15.00:1 | 4.5:1 | header text, links and focus ring on the navy |
 | dark | `--cl-on-brand-muted` #b8c6db | `--cl-brand` #0e2747 | 8.67:1 | 4.5:1 | secondary header text and menu tabs on the navy |
 | dark | `--cl-brand-accent` #60a5fa | `--cl-brand` #0e2747 | 5.90:1 | 3:1 | active menu tab marker and stripe on the navy (UI) |
-| dark | `--cl-notice-fg` #f3c76b | `--cl-notice-bg` #2e2410 | 9.59:1 | 4.5:1 | pilot banner and test-mode chip |
-| dark | `--cl-notice-fg` #f3c76b | `--cl-surface` #111c2d | 10.74:1 | 3:1 | test-mode chip border against a panel (UI) |
-| dark | `--cl-accent` #60a5fa | `--cl-notice-bg` #2e2410 | 6.00:1 | 4.5:1 | a link inside a notice |
-| dark | `--cl-st-matched-fg` #5fd3a6 | `--cl-st-matched-bg` #0b2a22 | 8.30:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-st-matched-fg` #5fd3a6 | `--cl-surface` #111c2d | 9.25:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-st-matched-fg` #5fd3a6 | `--cl-bg` #0b1422 | 9.98:1 | 4.5:1 | status text on the page |
-| dark | `--cl-st-matched-fg` #5fd3a6 | `--cl-tint` #142b50 | 7.61:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #60a5fa | `--cl-st-matched-bg` #0b2a22 | 6.04:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-notice-fg` #c4b5fd | `--cl-notice-bg` #231d45 | 8.53:1 | 4.5:1 | pilot banner and test-mode chip |
+| dark | `--cl-notice-fg` #c4b5fd | `--cl-surface` #111c2d | 9.26:1 | 3:1 | test-mode chip border against a panel (UI) |
+| dark | `--cl-accent` #60a5fa | `--cl-notice-bg` #231d45 | 6.20:1 | 4.5:1 | a link inside a notice |
+| dark | `--cl-st-matched-fg` #8cc0ff | `--cl-st-matched-bg` #1b2e5a | 7.00:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-st-matched-fg` #8cc0ff | `--cl-surface` #111c2d | 9.04:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-st-matched-fg` #8cc0ff | `--cl-bg` #0b1422 | 9.76:1 | 4.5:1 | status text on the page |
+| dark | `--cl-st-matched-fg` #8cc0ff | `--cl-tint` #142b50 | 7.44:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #60a5fa | `--cl-st-matched-bg` #1b2e5a | 5.21:1 | 4.5:1 | a link inside a status callout |
 | dark | `--cl-st-diff-fg` #6cc8de | `--cl-st-diff-bg` #0c2630 | 8.20:1 | 4.5:1 | badge word and icon on its tint |
 | dark | `--cl-st-diff-fg` #6cc8de | `--cl-surface` #111c2d | 8.92:1 | 4.5:1 | status text in a panel |
 | dark | `--cl-st-diff-fg` #6cc8de | `--cl-bg` #0b1422 | 9.63:1 | 4.5:1 | status text on the page |
 | dark | `--cl-st-diff-fg` #6cc8de | `--cl-tint` #142b50 | 7.35:1 | 4.5:1 | status text in a selected row |
 | dark | `--cl-accent` #60a5fa | `--cl-st-diff-bg` #0c2630 | 6.18:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-st-review-fg` #f0c066 | `--cl-st-review-bg` #2b2210 | 9.29:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-st-review-fg` #f0c066 | `--cl-surface` #111c2d | 10.13:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-st-review-fg` #f0c066 | `--cl-bg` #0b1422 | 10.93:1 | 4.5:1 | status text on the page |
-| dark | `--cl-st-review-fg` #f0c066 | `--cl-tint` #142b50 | 8.34:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #60a5fa | `--cl-st-review-bg` #2b2210 | 6.17:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-st-review-fg` #ffb27a | `--cl-st-review-bg` #1a2347 | 8.65:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-st-review-fg` #ffb27a | `--cl-surface` #111c2d | 9.69:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-st-review-fg` #ffb27a | `--cl-bg` #0b1422 | 10.46:1 | 4.5:1 | status text on the page |
+| dark | `--cl-st-review-fg` #ffb27a | `--cl-tint` #142b50 | 7.98:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #60a5fa | `--cl-st-review-bg` #1a2347 | 6.01:1 | 4.5:1 | a link inside a status callout |
 | dark | `--cl-st-exception-fg` #ff958c | `--cl-st-exception-bg` #33161a | 7.82:1 | 4.5:1 | badge word and icon on its tint |
 | dark | `--cl-st-exception-fg` #ff958c | `--cl-surface` #111c2d | 8.09:1 | 4.5:1 | status text in a panel |
 | dark | `--cl-st-exception-fg` #ff958c | `--cl-bg` #0b1422 | 8.73:1 | 4.5:1 | status text on the page |
@@ -273,11 +273,11 @@ the focus ring is `--cl-on-brand` (white); inside a provider's header it is the 
 | dark | `--cl-ev-imported-fg` #67cfe6 | `--cl-bg` #0b1422 | 10.24:1 | 4.5:1 | status text on the page |
 | dark | `--cl-ev-imported-fg` #67cfe6 | `--cl-tint` #142b50 | 7.81:1 | 4.5:1 | status text in a selected row |
 | dark | `--cl-accent` #60a5fa | `--cl-ev-imported-bg` #0b2833 | 6.05:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-ev-two-person-fg` #70d6c7 | `--cl-ev-two-person-bg` #0c2926 | 8.92:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-ev-two-person-fg` #70d6c7 | `--cl-surface` #111c2d | 9.88:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-ev-two-person-fg` #70d6c7 | `--cl-bg` #0b1422 | 10.67:1 | 4.5:1 | status text on the page |
-| dark | `--cl-ev-two-person-fg` #70d6c7 | `--cl-tint` #142b50 | 8.14:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #60a5fa | `--cl-ev-two-person-bg` #0c2926 | 6.07:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-ev-two-person-fg` #a5b4fc | `--cl-ev-two-person-bg` #1e1f4a | 7.80:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-ev-two-person-fg` #a5b4fc | `--cl-surface` #111c2d | 8.58:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-ev-two-person-fg` #a5b4fc | `--cl-bg` #0b1422 | 9.26:1 | 4.5:1 | status text on the page |
+| dark | `--cl-ev-two-person-fg` #a5b4fc | `--cl-tint` #142b50 | 7.06:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #60a5fa | `--cl-ev-two-person-bg` #1e1f4a | 6.12:1 | 4.5:1 | a link inside a status callout |
 | dark | `--cl-ev-bank-fg` #c4b5fd | `--cl-ev-bank-bg` #241a40 | 8.77:1 | 4.5:1 | badge word and icon on its tint |
 | dark | `--cl-ev-bank-fg` #c4b5fd | `--cl-surface` #111c2d | 9.26:1 | 4.5:1 | status text in a panel |
 | dark | `--cl-ev-bank-fg` #c4b5fd | `--cl-bg` #0b1422 | 10.00:1 | 4.5:1 | status text on the page |

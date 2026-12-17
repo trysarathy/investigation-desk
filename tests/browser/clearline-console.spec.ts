@@ -706,7 +706,7 @@ test("every console page has unique landmarks; axe finds no violations (axe-core
 test("defence in depth: settlement `verified` is never green when execution is returned, failed, cancelled, expired, on hold or awaiting information", async ({ page, request }) => {
   // The engine never produces this state; a hand-edited workspace does, so the console's own guard is what is tested.
   const base = await sample(request) as unknown as { intents: { scenario?: string; status: Record<string, string> }[] };
-  const green = "rgb(20, 108, 67)"; // --cl-success
+  const green = "rgb(8, 88, 176)"; // --cl-success: azure since v2 (never green); the guard is "never the success colour"
   // rc3: the engine repairs a stored terminal payout carrying verified settlement into a contradiction (asserted
   // below); on_hold / awaiting_information are valid engine states (review rc3 M1) and keep exercising the
   // console's own colour guard.

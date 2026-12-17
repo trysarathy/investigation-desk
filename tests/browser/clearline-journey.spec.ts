@@ -1285,7 +1285,7 @@ test("console code links only to in-app or approved destinations (no stale Fundi
  * Code review rc3: M1 (never green while held or awaiting information), m5 (gates use typed text),
  * m1 (no silent full load when it would lose work).
  * ============================================================================================== */
-const GREEN = "rgb(20, 108, 67)"; // --cl-success
+const GREEN = "rgb(8, 88, 176)"; // --cl-success: azure since v2 (never green); the guard is "never the success colour"
 test("M1: a held payout whose bank debit is matched never shows green, and says the supplier is not paid", async ({ page, request }) => {
   let ws = (await (await request.get(`${API}/workspace`, { headers: AUTH })).json()).data;
   const intent = ws.intents.find((i: { scenario?: string }) => i.scenario === "s3_hold");
@@ -1711,7 +1711,9 @@ test("m-B: an over-amount accepted above 1% shows 'Accepted — awaiting second 
   await expect(row).toHaveCount(1);
   const chip = row.locator('[data-awaiting-approval="true"] [title^="API value:"]');
   await expect(chip).toHaveText(/Accepted — awaiting second approval/);
-  expect(await chip.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(138, 83, 0)"); // --cl-warning
+  // --cl-warning since v2: ink text on the orange review tint (orange is never text; the tint carries the state).
+  expect(await chip.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(14, 21, 37)");
+  expect(await chip.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(255, 241, 230)");
   await expect(row).not.toContainText(/^Resolved$/);
   // The Resolved view does not list it as done.
   await open(page, "/clearline/exceptions?view=resolved");
