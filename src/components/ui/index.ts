@@ -9,3 +9,5 @@ export { ShortcutSheet } from "./ShortcutSheet";
 export { ThemeToggle } from "./ThemeToggle";
 export { NavPendingFrame, startNavigation } from "./NavPending";
 export * from "./logic";
+export { EvidenceRail, MiniRail } from "./EvidenceRail";
+export { RAIL_STAGES, railModel, type RailInput, type RailModel, type RailNode, type RailSegment, type RailStage, type RailState } from "./rail";
