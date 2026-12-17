@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { closeCockpit, exceptionType, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
+import { completenessModel } from "../src/components/ui/completeness";
+
+const rec = (orderId: string, decision: CockpitRecord["decision"], over: Partial<CockpitRecord> = {}): CockpitRecord =>
+  ({ orderId, decision, ruleId: "M4.match.no_difference", openBalanceMinor: "0", closedByPerson: false, ...over });
+const ex = (id: string, orderId: string | null, ruleId: string | null, ownerRole = "Finance"): CockpitException => ({ id, orderId, ruleId, ownerRole });
+
+describe("closeCockpit: one bucket per invoice", () => {
+  it("puts each invoice in exactly one bucket, first rule wins", () => {
+    const records = [
+      rec("A", "matched"),
+      rec("B", "matched_with_difference", { ruleId: "M4.tolerance.within_band" }),
+      rec("C", "exception", { ruleId: "M4.tolerance.underpayment_beyond_band", openBalanceMinor: "1240" }),
+      rec("D", "suggested_for_review", { ruleId: "M3.provider.transfer_ambiguous", openBalanceMinor: "5000" }),
+      rec("E", "exception", { ruleId: "M1.chain.unavailable", openBalanceMinor: "9900" }),
+      rec("F", "exception", { ruleId: "M4.tolerance.underpayment_beyond_band", openBalanceMinor: "300", closedByPerson: true }),
+      rec("G", "matched", { openBalanceMinor: null }),
+      rec("H", "matched_with_difference", { ruleId: "M4.tolerance.underpayment", openBalanceMinor: "70" }),
+    ];
+    const c = closeCockpit(records, [ex("EX-C", "C", "M4.tolerance.underpayment_beyond_band"), ex("EX-H", "H", "M4.tolerance.underpayment")]);
+    expect(c.orderIds).toEqual({ system: ["A", "B"], person: ["F"], open: ["C", "D", "H"], missing: ["E", "G"] });
+    expect(c.completeness).toEqual({ matchedBySystem: 2, approvedByPerson: 1, open: 3, missingData: 2 });
+    const total = Object.values(c.completeness).reduce((a, b) => a + b, 0);
+    expect(total).toBe(records.length);
+  });
+
+  it("auto-match rate is matched-by-system over invoices, floored, with its n", () => {
+    const records = [rec("A", "matched"), rec("B", "matched"), rec("C", "suggested_for_review")];
+    expect(closeCockpit(records, []).autoMatch).toEqual({ matched: 2, n: 3, percent: "66.6%" });
+    expect(closeCockpit([], []).autoMatch).toEqual({ matched: 0, n: 0, percent: "–" });
+  });
+
+  it("an unidentified receipt with no invoice blocks the close and is not counted in the auto-match n", () => {
+    const c = closeCockpit([rec("A", "matched")], [ex("EX-UR-tron-0xabc-0", null, null, "Treasury")]);
+    expect(c.completeness.open).toBe(1);
+    expect(c.autoMatch.n).toBe(1);
+    expect(completenessModel(c.completeness).canClose).toBe(false);
+    expect(c.exceptionsByType).toEqual([{ type: "M2.reference.unidentified_receipt", label: "Unidentified receipt", count: 1, valueMinor: "0", valueUnknown: 1, owners: ["Treasury"], ids: ["EX-UR-tron-0xabc-0"], orderIds: [] }]);
+  });
+
+  it("all matched reads ready to close", () => {
+    const c = closeCockpit([rec("A", "matched"), rec("B", "matched")], []);
+    expect(completenessModel(c.completeness).sentence).toBe("Ready to close: all 2 payments are matched.");
+  });
+});
+
+describe("closeCockpit: exceptions by type and value", () => {
+  it("groups by type, sums exact open balances, counts unknown values apart, sorts by count", () => {
+    const records = [
+      rec("C1", "exception", { ruleId: "M4.tolerance.underpayment_beyond_band", openBalanceMinor: "123456789012345678" }),
+      rec("C2", "exception", { ruleId: "M4.tolerance.underpayment_beyond_band", openBalanceMinor: "1" }),
+      rec("T", "exception", { ruleId: "M4.tolerance.underpayment_beyond_band", openBalanceMinor: null }),
+      rec("W", "exception", { ruleId: "M1.identity.wrong_network", openBalanceMinor: "500" }),
+    ];
+    const c = closeCockpit(records, [
+      ex("EX-C1", "C1", "M4.tolerance.underpayment_beyond_band"), ex("EX-C2", "C2", "M4.tolerance.underpayment_beyond_band", "Sales"),
+      ex("EX-T", "T", "M4.tolerance.underpayment_beyond_band"), ex("EX-W", "W", "M1.identity.wrong_network", "Payment Operations"),
+    ]);
+    expect(c.exceptionsByType.map((g) => [g.label, g.count, g.valueMinor, g.valueUnknown, g.owners.join("+")])).toEqual([
+      ["Underpaid beyond policy", 3, "123456789012345679", 1, "Finance+Sales"],
+      ["Wrong network", 1, "500", 0, "Payment Operations"],
+    ]);
+  });
+
+  it("names the type from the id when the exception carries no rule", () => {
+    expect(exceptionType(ex("CHAIN-REORG-0123456789abcdef", "A", "M4.match.no_difference"))).toBe("chain.reorg");
+    expect(exceptionType(ex("EX-UR-ethereum-0x1-2", null, null))).toBe("M2.reference.unidentified_receipt");
+    expect(exceptionType(ex("EX-A", "A", null))).toBe("unknown");
+  });
+
+  it("is deterministic: same input, same output, whatever the input order", () => {
+    const records = [rec("A", "matched"), rec("B", "exception", { ruleId: "M4.tolerance.overpayment_beyond_band", openBalanceMinor: "-20" })];
+    const exs = [ex("EX-B", "B", "M4.tolerance.overpayment_beyond_band"), ex("EX-UR-x", null, null)];
+    expect(JSON.stringify(closeCockpit([...records].reverse(), [...exs].reverse()).exceptionsByType)).toBe(JSON.stringify(closeCockpit(records, exs).exceptionsByType));
+  });
+});

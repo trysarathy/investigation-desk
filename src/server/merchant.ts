@@ -10,6 +10,7 @@ import { stableJson } from "@/lib/clearline/merchant/adapters";
 import { differenceIdsFor, splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { exceptionRate, exceptionRateCounts } from "@/lib/clearline/merchant/exception-rate";
 import { NEEDS_RATE_STATUS, minorOrNull, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
+import { closeCockpit } from "@/lib/clearline/merchant/close-cockpit";
 import type { StatementLineInput } from "@/lib/clearline";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
@@ -770,6 +771,38 @@ export async function monthEnd(ctx: TenantContext, entityId: string, month: stri
       openReceivablesNeedingRate: { count: unrated.length, orderIds: unrated.map((r) => r.rec.orderId), note: "token-priced invoices whose open balance needs a recorded rate; not included in openReceivablesMinor" },
       writeoffs: { pending: wos.filter((w) => w.status !== "approved" && w.status !== "rejected").length, approved: wos.filter((w) => w.status === "approved").length },
     };
+  });
+}
+
+/**
+ * v3 Step 7: the Close cockpit ("Can I close {month}?"). The month's invoices are those issued in it, by the entity's
+ * own calendar (docs/DECISIONS.md B20); open exceptions are those naming one of them, plus open exceptions of the
+ * entity that name no invoice (unidentified receipts, chain reorganisations). Counting is in close-cockpit.ts.
+ */
+/** What is still to explain on an invoice: its open balance, or what the customer paid over it. */
+const amountToExplain = (l: { openBalanceMinor?: string | number | null; customerOverpaymentMinor?: string | number | null }) => {
+  const open = BigInt(l.openBalanceMinor ?? 0);
+  return (open !== 0n ? open : BigInt(l.customerOverpaymentMinor ?? 0)).toString();
+};
+
+export async function closeCockpitView(ctx: TenantContext, entityId: string, month: string) {
+  require(ctx, "read");
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new RequestRefused(422, "BAD_MONTH", "Use YYYY-MM.");
+  return tenantRead(ctx, async (tx) => {
+    const ent = await entityOnly(tx, ctx, entityId);
+    const recs = (await storedRecords(tx, ctx.orgId, entityId)).filter((r) => localDate(r.inv.issuedAt.toISOString(), ent.utcOffsetMinutes).startsWith(month));
+    const orders = new Set(recs.map((r) => r.row.orderId));
+    const byPerson = await closedOrders(tx, ctx.orgId, [...orders]);
+    const ex = (await tx.select().from(t.reconExceptions).where(and(eq(t.reconExceptions.orgId, ctx.orgId), sql`${t.reconExceptions.status} <> 'resolved'`)).orderBy(asc(t.reconExceptions.id)))
+      .filter((e) => (e.orderId ? orders.has(e.orderId) : e.entityId === entityId));
+    const ruleOf = new Map(recs.map((r) => [r.row.orderId, r.row.ruleId]));
+    const model = closeCockpit(
+      recs.map((r) => ({ orderId: r.row.orderId, decision: r.rec.decision, ruleId: r.row.ruleId, closedByPerson: byPerson.has(r.row.orderId),
+        openBalanceMinor: unknownFiat(r.rec.ledger).open ? null : amountToExplain(r.rec.ledger) })),
+      ex.map((e) => ({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole })),
+    );
+    const lastRunAt = recs.map((r) => r.row.computedAt.toISOString()).sort().at(-1) ?? null;
+    return { label: await orgLabel(tx, ctx.orgId), entityId, month, currency: ent.functionalCurrency, lastRunAt, ...model };
   });
 }
 
