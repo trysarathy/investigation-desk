@@ -33,6 +33,13 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 | 11/12 | Public replay demo and marketing site | **Blocked on F4** for the public address | |
 | 12/12 | Full benchmark, timed user tests, performance, security | Not started | |
 
+## Step 8 plan (written 18 Dec 02:20 SGT, for the next run)
+Build on `/control/merchant/exceptions` (`exceptionsView` in `src/server/merchant-ui.ts`, `ExceptionsQueue` in `src/components/merchant/exceptions-queue.tsx`, which already has J/K-style row keys for assign/evidence) rather than a new page:
+1. Group by type: reuse `exceptionType` / `exceptionTypeLabel` from `close-cockpit.ts` (one source of type names for cockpit and inbox); `?type=` filter so the cockpit's type rows link straight into the inbox (#319 links to the payments today).
+2. Suggested fix per type, pure and tested: `suggestFix(exception, record, policy)` → underpaid within policy "Record as bank fee", outside → Ask customer (email draft text only) / Write off (existing two-person write-off flow) / Leave open; overpaid → Hold as customer credit / Refund outside Clearline; unidentified receipt → ranked candidates (#303) + Assign / Suspense (suspense credit side needs the accountant: show "pending sign-off", F2); safety types (counterfeit, look-alike, wrong network, frozen) → `SafetyAlert`, never a one-click fix.
+3. `FixPreview` (#311) in the exception page with the journal from `proposeJournals` for the chosen fix; every preview balanced (test per type).
+4. Keyboard: J/K, Enter, A approve, R reject, N note, E evidence, ? help; approve = the existing `merchant_resolution` approval request (four-eyes), nothing posted (F2).
+
 ## Step 4 plan (written 17 Dec, for the next run)
 Much of the accounting layer already exists (`src/lib/clearline/merchant/journal.ts`, `posting-rules.ts`, `src/lib/clearline/accounting/periods.ts`; POSTING_RULES.md §0 approved 8 Dec). Against master prompt §7, still to do:
 1. Done: every proposed journal on the synthetic month balances (#304); every §7 case has a balanced proposal or an explicit "no entry" reason (`src/lib/clearline/merchant/section7-coverage.ts`, tested). Network fee is "no entry" per POSTING_RULES C4 (the sender pays gas; Clearline never sends).
