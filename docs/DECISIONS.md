@@ -1,0 +1,27 @@
+# Decisions
+
+One line per decision, with one line of reasoning. Newest at the bottom. "Founder" means Aashmiin decided it. "Build" means it was decided during the build under the v3 rules ("decide, record, continue"), and the founder can reverse it.
+
+Earlier founder decisions D1–D9 are in `docs/PLAN_30_DAY.md`. They are not repeated here.
+
+## Open founder decisions (raised, NOT decided)
+
+| # | Question | Suggestion, for the founder only | Blocks |
+|---|---|---|---|
+| F1 | Write-off tolerance | ±2.50 USD or 0.1%, whichever is lower | Changing the band in the engine. The engine keeps today's policy until F1 is answered. |
+| F2 | Real Xero posting for any pilot tenant | Keep preview-only (`CLEARLINE_XERO_POSTING` unset) until the posting rules are signed off | Any real ledger write |
+| F3 | Site pricing | Hypothesis: US$300 pilot, then US$200/month. Unvalidated. | Pricing copy on the marketing site |
+| F4 | Public address for the replay demo | none | The public replay demo and the real-transfer replay benchmark |
+| F5 | Worker hosting | Same as D9: still open | Moving chain jobs off Vercel cron |
+
+## Build decisions, 17 Dec 2026 (v3)
+
+| # | Decision | Reason |
+|---|---|---|
+| B1 | The first timed run uses the synthetic month, not the replay set | The replay set needs F4 and provider network access. The synthetic month has ground truth, so false matches can be counted exactly. |
+| B2 | Auto-match rate is reported over orders the truth says are closable, and also over all orders | A world built with planted problems would otherwise look worse by design. Both numbers are shown. |
+| B3 | Synthetic results are never called "accuracy" | The truth comes from the documented rules, so agreement shows rule-following, not real-world accuracy (D5). |
+| B4 | USDC on Tron stays unsupported | Circle stopped supporting USDC on Tron. Adding it would claim a route issuers no longer back. |
+| B5 | The v3 connector interface wraps the existing adapter contract instead of replacing it | The existing contract already has a conformance test. A rewrite would only add risk. `discover()` and the period argument are added as a thin layer. |
+| B6 | (To build, next PR) The issuer freeze check will read the issuers' public read-only functions (`isBlackListed` on USDT, `isBlacklisted` on USDC) and will hold the order for review when it cannot read | A frozen address is a fact worth showing. "Could not check" must not read as "not frozen". |
+| B7 | Ideas outside the wedge go in `docs/LATER.md`, not in code | Keeps v3 on the wedge. |

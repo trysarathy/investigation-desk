@@ -1,0 +1,13 @@
+# Later
+
+Ideas outside the wedge (stablecoin receipts → reconciled → evidence for the close). None of these is being built. Each is listed so that it is not lost and does not creep into the product.
+
+| Idea | Why not now |
+|---|---|
+| Cost basis and tax lots | Out of the wedge (v3 "do not build"). It is also a tax conclusion we must not make. |
+| DeFi and NFT activity | Out of the wedge |
+| Payouts, sending money, custody | Clearline never holds, moves or sends money or tokens |
+| ERP connectors (NetSuite, SAP) | Out of the wedge. Xero first, then QuickBooks Online. |
+| More chains (Base, Arbitrum, Polygon, BSC) for merchant receipts | Only after the replay benchmark covers the current three. Each chain needs its own finality and fixtures. |
+| Probability-style confidence (%) | Not until it is calibrated on labelled real data (`docs/MATCHING_EVALS.md`). High / Medium / Low with reasons until then. |
+| Automatic tolerance tuning | Matching stays deterministic and rule-based (D4) |
