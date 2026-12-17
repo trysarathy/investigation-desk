@@ -35,12 +35,37 @@
 .demo { max-width: 1240px; margin: 0 auto; padding: 8px 24px 0; }
 .sampleNote { display: inline-block; margin-left: 8px; font-size: 12px; color: var(--cl-muted); }
 .demoChip { display: inline-block; font-size: 12px; font-weight: 600; color: var(--cl-notice-fg); background: var(--cl-notice-bg); border: 1px solid var(--cl-notice-fg); border-radius: 999px; padding: 2px 10px; }
-.mnav { max-width: 1240px; margin: 0 auto; padding: 4px 24px 0; border-bottom: 1px solid var(--hairline); }
-.mnavList { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 18px; }
-.mnavList a { display: inline-block; padding: 10px 0; text-decoration: none !important; color: var(--muted) !important; border-bottom: 2px solid transparent; font-size: 14px; transition: color var(--cl-dur) var(--cl-ease), border-color var(--cl-dur) var(--cl-ease); }
-.mnavList a[aria-current="page"] { color: var(--cl-accent) !important; border-bottom-color: var(--cl-accent); font-weight: 600; }
-.mnavList a:hover { color: var(--ink) !important; }
-.mmain { max-width: 1240px; margin: 0 auto; padding: 20px 24px 56px; }
+.mnav { max-width: 1240px; margin: 0 auto; padding: var(--cl-space-1) var(--cl-space-3) 0; border-bottom: 1px solid var(--hairline); }
+.mnavList { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--cl-space-3); }
+/* UX 1: six sections; the section you are in is underlined in the accent, its pages are the row below */
+.mnavTop { display: inline-flex; align-items: center; gap: var(--cl-space-half); padding: var(--cl-space-1) 0 10px; font-size: var(--cl-fs-md); font-weight: 500; color: var(--muted) !important; text-decoration: none !important; border-bottom: 2px solid transparent; cursor: pointer; list-style: none; transition: color var(--cl-dur) var(--cl-ease), border-color var(--cl-dur) var(--cl-ease); }
+.mnavTop::-webkit-details-marker { display: none; }
+.mnavTop:hover { color: var(--ink) !important; }
+.mnavTop[aria-current="page"], .mnavTop[data-current="true"] { color: var(--cl-accent) !important; border-bottom-color: var(--cl-accent); font-weight: 600; }
+.mnavTop:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; border-radius: 2px; }
+.mnavGroup { position: relative; }
+.mnavCaret { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; transition: transform var(--cl-dur) var(--cl-ease); }
+details[open] > .mnavTop .mnavCaret { transform: rotate(180deg); }
+.mnavMenu { position: absolute; z-index: 20; top: calc(100% + var(--cl-space-half)); left: calc(-1 * var(--cl-space-1)); min-width: 200px; max-width: calc(100vw - var(--cl-space-4)); list-style: none; margin: 0; padding: var(--cl-space-half); background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: var(--cl-radius-lg); box-shadow: var(--cl-shadow); }
+.mnavMenu a { display: block; padding: var(--cl-space-1) var(--cl-space-2); border-radius: var(--cl-radius); font-size: var(--cl-fs-base); color: var(--ink) !important; text-decoration: none !important; white-space: nowrap; }
+.mnavMenu a:hover, .mnavMenu a:focus-visible { background: var(--cl-tint); }
+.mnavMenu a:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: -2px; }
+.mnavMenu a[aria-current="page"] { color: var(--cl-accent) !important; font-weight: 600; }
+.subnav { max-width: 1240px; margin: 0 auto; padding: 0 var(--cl-space-3); border-bottom: 1px solid var(--hairline); }
+.subnavList { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--cl-space-2); }
+.subnavList a { display: inline-block; padding: var(--cl-space-1) 0; font-size: var(--cl-fs-base); color: var(--muted) !important; text-decoration: none !important; border-bottom: 2px solid transparent; }
+.subnavList a:hover { color: var(--ink) !important; }
+.subnavList a[aria-current="page"] { color: var(--ink) !important; border-bottom-color: var(--ink); font-weight: 600; }
+.subnavList a:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .mnav, .subnav { padding-left: var(--cl-space-2); padding-right: var(--cl-space-2); }
+  .mnavList { gap: 0 var(--cl-space-2); }
+  .mnavTop { font-size: var(--cl-fs-base); }
+  /* on a phone the sections wrap, so a menu spans the nav under the section rows instead of hanging off its section */
+  .mnav { position: relative; }
+  .mnavGroup { position: static; }
+  .mnavMenu { left: var(--cl-space-2); right: var(--cl-space-2); top: 100%; min-width: 0; max-width: none; }
+}
 .mfooter { max-width: 1240px; margin: 0 auto; padding: 0 24px 28px; color: var(--muted); font-size: 12px; }
 .powered { font-size: 11px; color: var(--muted); }
 
