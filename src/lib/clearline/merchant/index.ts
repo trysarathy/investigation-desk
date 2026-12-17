@@ -10,3 +10,4 @@ export { rankCandidates, FS_PARAMS, RANK_BANDS, CLOSE_CALL_BITS, type RankPaymen
 export { proposeSplit, SPLIT_LIMITS, type SplitProposal, type SplitCombo, type SplitInvoice, type SplitStatus } from "./split";
 export { explainMatch, decidingEvidence, BAND_RULE, type MatchBand, type MatchExplanation } from "./explain";
 export { proposeJournals, accountBalance, MERCHANT_ACCOUNTS, type JournalProposal, type JournalLine, type MerchantAccount } from "./journal";
+export { SECTION7_COVERAGE, type Section7Case, type EntryCase, type NoEntryCase } from "./section7-coverage";
