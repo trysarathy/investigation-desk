@@ -35,6 +35,7 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 
 ## Close cockpit plan (written 18 Dec 01:20 SGT, for the next run)
 Build on `/control/merchant/month-end` (it already has the guarded period lock, exceptions by age and journals) rather than a new page:
+0. Where the counts live (checked 18 Dec): engine decisions are `match_records.decision` (`matched` / `matched_with_difference` / `suggested_for_review` / `exception`, `src/server/db/merchant-schema.ts`); a person's approval is an `approval_requests` row with subject kind `merchant_allocation`, `merchant_resolution` or `merchant_writeoff`; open exceptions are `recon_exceptions` with status ≠ resolved (type column has the §6 kinds). `monthEnd` in `src/server/merchant.ts` already loads records and exceptions for the entity.
 1. Server: a `closeCockpit(ctx, entityId, month)` view returning counts for `CompletenessInput` (matched by the system, approved by a person, open, missing data) plus open exceptions grouped by type with value, from the same records `monthEnd` reads; a control-db test per count.
 2. Page: `CompletenessMeter` at the top ("Can I close {month}?"), exceptions by type and value with links to the inbox filtered by type, last data load, auto-match rate with its n; lock stays Approver/Admin only.
 3. Browser check at 1280 and 390 px; cockpit first render < 1.5 s on the sample company.
