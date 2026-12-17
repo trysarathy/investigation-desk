@@ -39,7 +39,8 @@ const STATUS: Record<string, { label: string; tone: "ok" | "amber" | "warn" | "p
  * choose the Xero organisation, read invoices into an upload for confirmation, map accounts (to the Xero chart), post
  * approved reconciliations to Xero with a posting log and Retry (feat/xero-part2), or write a journal proposal as a
  * DRAFT. Nothing is sent until the posting rules are signed. Never shows a token. Posting is off unless the operator
- * sets CLEARLINE_XERO_POSTING=1 (fix/xero-preview-only): off, the posting section is a preview with no button.
+ * sets CLEARLINE_XERO_POSTING=1 (fix/xero-preview-only): off, the posting section is a preview with no button, and
+ * the draft journal section has no button either (fix/xero-draft-journal-gated).
  */
 export default async function LedgerPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, shell } = await merchantMember();
@@ -136,13 +137,13 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
       <section className={s.section} aria-labelledby="drafts">
         <h2 className={s.h2} id="drafts">Draft journals in the ledger</h2>
         <p className={s.row}>{signed ? <Chip tone="ok" testId="rules-signed">Posting rules signed</Chip> : <Chip tone="warn" testId="rules-unsigned">Posting rules not signed</Chip>}
-          <span className={s.small}>{signed ? "Journal proposals may be written to Xero as drafts; a person posts them in Xero." : "Nothing is written to a ledger until the posting rules are signed. Use the accounting export file meanwhile."}</span></p>
+          <span className={s.small}>{!postingOn ? "Writing to Xero is turned off on this server, drafts included. Nothing is written; use the accounting export file." : signed ? "Journal proposals may be written to Xero as drafts; a person posts them in Xero." : "Nothing is written to a ledger until the posting rules are signed. Use the accounting export file meanwhile."}</span></p>
         {pick && xero && mayPrepare ? <EntityMonthForm action="/control/merchant/ledger" entities={shell.entities} entity={pick.entity} month={pick.month} label="Choose entity and month" /> : null}
         {xero && mayPrepare ? (proposals.length === 0 ? <Empty>No proposed journals for this entity and month.</Empty> : (
           <ul className={g.downloadList}>{proposals.map((j) => {
             const d = drafts.find((x) => x.proposalId === j.id && x.connectionId === xero.id);
             return <li key={j.id}><Mono>{j.id}</Mono> {d ? <Chip tone={d.status === "drafted" ? "ok" : d.status === "failed" ? "warn" : "amber"}>{d.status === "drafted" ? `Draft ${d.externalId}` : d.status}</Chip> : null}
-              {signed && d?.status !== "drafted" && !postingOf(j.id) ? <DraftJournalButton connectionId={xero.id} proposalId={j.id} /> : null}</li>;
+              {postingOn && signed && d?.status !== "drafted" && !postingOf(j.id) ? <DraftJournalButton connectionId={xero.id} proposalId={j.id} /> : null}</li>;
           })}</ul>)) : <p className={s.small}>{mayPrepare ? "Connect Xero to write drafts." : "Finance writes drafts."}</p>}
       </section>
     </>

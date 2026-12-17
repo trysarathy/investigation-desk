@@ -18,7 +18,7 @@ import { can } from "./authz";
 import { serverAudit } from "./control";
 import { RequestRefused } from "./errors";
 import { reconciliationApprovals } from "./exports";
-import { ledgerSession, markReconnect, sendOnce, signedPostingRulesVersion, type LedgerDeps } from "./ledger-connect";
+import { ledgerSession, markReconnect, sendOnce, signedPostingRulesVersion, xeroPostingEnabled, type LedgerDeps } from "./ledger-connect";
 import { AccessDenied, requireEntity, withTenant, type TenantContext } from "./tenant";
 
 /**
@@ -46,12 +46,8 @@ const STALE_SEND_MS = 120_000;
 const MAX_TRIES = 3;
 const MAX_WAIT_S = 60;
 
-/**
- * fix/xero-preview-only: posting to Xero is OFF unless the deployment sets CLEARLINE_XERO_POSTING=1 (anything else,
- * unset included, is off). Off, the Ledger page shows a preview only and postJournalToXero refuses before reading
- * anything. Tests turn it on through `deps.xeroPosting`.
- */
-export const xeroPostingEnabled = (env: Readonly<Record<string, string | undefined>> = process.env): boolean => env.CLEARLINE_XERO_POSTING === "1";
+// fix/xero-draft-journal-gated: the switch moved to ledger-connect (it also gates the draft journal write); re-exported here.
+export { xeroPostingEnabled };
 export const POSTING_DISABLED_MESSAGE = "Posting to Xero is turned off on this server. Nothing was sent. The journal stays a proposal: use the accounting export file, or ask the operator to turn posting on.";
 
 export interface PostingDeps extends LedgerDeps { sleep?: (ms: number) => Promise<void>; /** overrides CLEARLINE_XERO_POSTING (tests) */ xeroPosting?: boolean }

@@ -56,7 +56,16 @@ const STATE_TTL_MS = 10 * 60_000;
 const REFRESH_MARGIN_MS = 120_000;
 const STALE_SEND_MS = 120_000;
 
-export interface LedgerDeps { fetchFn?: LedgerFetch; now?: () => number; limiter?: LedgerRateLimiter; storage?: UploadStorage; env?: Record<string, string | undefined> }
+export interface LedgerDeps { fetchFn?: LedgerFetch; now?: () => number; limiter?: LedgerRateLimiter; storage?: UploadStorage; env?: Record<string, string | undefined>; /** overrides CLEARLINE_XERO_POSTING (tests) */ xeroPosting?: boolean }
+
+/**
+ * fix/xero-preview-only + fix/xero-draft-journal-gated: every write into Xero is OFF unless the deployment sets
+ * CLEARLINE_XERO_POSTING=1 (anything else, unset included, is off). Off, the Ledger page is a preview only, and both
+ * postJournalToXero and draftJournalToLedger refuse before reading or sending anything. Reading invoices and payments
+ * is not a write and is not gated. Tests turn it on through `deps.xeroPosting`.
+ */
+export const xeroPostingEnabled = (env: Readonly<Record<string, string | undefined>> = process.env): boolean => env.CLEARLINE_XERO_POSTING === "1";
+export const DRAFT_DISABLED_MESSAGE = "Writing to Xero is turned off on this server, drafts included. Nothing was sent. The journal stays a proposal: use the accounting export file, or ask the operator to turn posting on.";
 // wave 2: through the one outbound client: the ledger hosts (LEDGER_CONNECT_POLICY), or the loopback-only client for a
 // stand-in (providerConfig allows loopback http URLs only in "standin" mode)
 const ledgerFetch = (env: Record<string, string | undefined> | undefined): LedgerFetch => (url, init) => {
@@ -480,12 +489,14 @@ export const DraftInput = z.object({ connectionId: Uuid, proposalId: z.string().
 const DRAFTABLE = ["proposed", "approved"];
 
 /**
- * Write one journal proposal to the ledger as a DRAFT manual journal. Refused unless the posting rules are signed, the
+ * Write one journal proposal to the ledger as a DRAFT manual journal. Refused unless posting is on (CLEARLINE_XERO_POSTING=1), the posting rules are signed, the
  * journal is proposed or approved (never exported by file, rejected or superseded), balanced, in the ledger's base
  * currency and every account is mapped. Idempotent: the same journal to the same ledger organisation is written once.
  */
 export async function draftJournalToLedger(ctx: TenantContext, input: z.input<typeof DraftInput>, deps: LedgerDeps = {}) {
   require(ctx, "accounting_prepare");
+  // founder decision 16 Dec 2026: a draft is still a write into the customer's Xero, so it is gated like posting
+  if (!(deps.xeroPosting ?? xeroPostingEnabled())) throw new RequestRefused(403, "POSTING_DISABLED", DRAFT_DISABLED_MESSAGE);
   const v = DraftInput.parse(input);
   const conn = await connectionRow(ctx, v.connectionId);
   if (!draftsSupported(conn.provider as LedgerProvider)) throw new RequestRefused(409, "LEDGER_NO_DRAFTS", "QuickBooks Online has no draft journals; Clearline never writes a journal there. Use the draft journal file instead.");
