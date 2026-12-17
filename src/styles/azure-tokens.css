@@ -1,8 +1,10 @@
 /*
  * Clearline "Azure" design tokens (master prompt v2, Parts C and D). Azure is the brand colour and the colour of
  * proof. Light is the default; dark follows data-theme="dark", or the system preference when no theme is stored.
- * Not yet imported by the app: the --cl-* tokens in src/app/globals.css stay in force until the migration PR maps
- * them onto these. The coded wireframes in docs/design/wireframes use this file directly.
+ * Imported app-wide by src/app/layout.tsx (before globals.css), so every --az-* token is defined on every page. The
+ * older --cl-* tokens in src/app/globals.css now carry these Azure values for the core surface, text, border, focus,
+ * accent and nav roles (tests/azure-migration.test.ts keeps the two in step). The coded wireframes in
+ * docs/design/wireframes use this file directly.
  *
  * Guards:
  *  - tests/azure-tokens.test.ts recomputes every pair in src/styles/azure-pairs.ts from these hex values and fails
