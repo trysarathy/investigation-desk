@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, gt, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
 import * as t from "./db/schema";
-import { can, isAppRole, ROLE_LABELS } from "./authz";
+import { can, isAppRole, roleLabelWithDuty } from "./authz";
 import { IdempotencyKey, idempotent, serverAudit } from "./control";
 import { RequestRefused } from "./errors";
 import { AccessDenied, type TenantContext, withTenant } from "./tenant";
@@ -26,7 +26,7 @@ export async function listOrgUsers(ctx: TenantContext): Promise<OrgUser[]> {
       .from(t.organizationMemberships).innerJoin(t.users, eq(t.users.id, t.organizationMemberships.userId)).where(eq(t.organizationMemberships.orgId, ctx.orgId)).orderBy(t.users.name);
     const ids = ms.map((m) => m.userId);
     const sessions = ids.length ? await tx.select({ userId: t.sessions.userId, n: count() }).from(t.sessions).where(and(inArray(t.sessions.userId, ids), gt(t.sessions.expiresAt, new Date()))).groupBy(t.sessions.userId) : [];
-    return ms.map((m) => ({ userId: m.userId, name: m.name, email: m.email, role: m.role, roleLabel: isAppRole(m.role) ? ROLE_LABELS[m.role] : m.role, revokedAt: m.revokedAt?.toISOString() ?? null,
+    return ms.map((m) => ({ userId: m.userId, name: m.name, email: m.email, role: m.role, roleLabel: isAppRole(m.role) ? roleLabelWithDuty(m.role) : m.role, revokedAt: m.revokedAt?.toISOString() ?? null,
       activeSessions: Number(sessions.find((x) => x.userId === m.userId)?.n ?? 0), you: m.userId === ctx.userId }));
   }, { read: true });
 }
