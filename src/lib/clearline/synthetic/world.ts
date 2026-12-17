@@ -95,6 +95,8 @@ export interface WorldParams {
    * as before (no draw is made).
    */
   otherBankLines?: number;
+  /** v3 benchmark: number of fictional customers (fewer customers = more repeat wallets). Default: paymentCount / 4, at least 12. */
+  customerCount?: number;
 }
 
 export interface Customer { customerId: string; name: string; email: string; wallets: Partial<Record<NetworkId, string[]>> }
@@ -279,7 +281,7 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
 
   // ---- customers and well-known (fictional) exchange wallets
   const customers: Customer[] = [];
-  const nCustomers = Math.max(12, Math.ceil(params.paymentCount / 4));
+  const nCustomers = params.customerCount ?? Math.max(12, Math.ceil(params.paymentCount / 4));
   for (let i = 1; i <= nCustomers; i++) {
     const id = String(i).padStart(4, "0");
     const wallets: Customer["wallets"] = {};

@@ -8,14 +8,16 @@
  *
  *   npm run eval:timed-run            -> JSON on stdout
  *   npm run eval:timed-run -- --small -> the small preset
+ *   npm run eval:timed-run -- --bench -> the 5,000-payment, 50-customer benchmark (master prompt §11), with a per-scenario table
  */
 import { performance } from "node:perf_hooks";
 import { merchant } from "../../src/lib/clearline";
-import { SYNTHETIC_LABEL, TARGET_POLICY, computeTruth, monthWorld, scoreRun, smallWorld, toReconcileInput, type ScoredRecord } from "../../src/lib/clearline/synthetic";
+import { SYNTHETIC_LABEL, TARGET_POLICY, benchWorld, computeTruth, monthWorld, scoreByScenario, scoreRun, smallWorld, toReconcileInput, wilson, type ScoredRecord } from "../../src/lib/clearline/synthetic";
 
 const small = process.argv.includes("--small");
+const bench = process.argv.includes("--bench");
 const t0 = performance.now();
-const world = small ? smallWorld() : monthWorld();
+const world = small ? smallWorld() : bench ? benchWorld() : monthWorld();
 const tBuilt = performance.now();
 const truth = computeTruth(world, TARGET_POLICY);
 
@@ -50,10 +52,13 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 process.stdout.write(JSON.stringify({
   label: SYNTHETIC_LABEL,
   scope: "in-process engine on the synthetic month; excludes upload, database and chain reads; NOT the replay set (blocked on F4)",
-  preset: small ? "small" : "month",
+  preset: small ? "small" : bench ? "bench-5000" : "month",
+  customers: world.customers.length,
   policy: "TARGET_POLICY",
   entities: world.entitySpecs.length,
   timing: { buildWorldMs: r1(tBuilt - t0), timeToFirstResultMs: r1(firstResultMs), engineTotalMs: r1(engineMs), perEntityMs: perEntityMs.map(r1) },
   explanations: { bands, missingSentence, confidentWrong, lowWithoutEvidence },
   score: { ...score, autoMatchRate: Number.isNaN(score.autoMatchRate) ? null : Math.round(score.autoMatchRate * 10000) / 10000, disagreements: score.disagreements.slice(0, 20), disagreementCount: score.disagreements.length },
+  autoMatchRate95: wilson(score.autoMatchedClosable, score.closableByTruth),
+  byScenario: Object.fromEntries(Object.entries(scoreByScenario(truth, records)).sort().map(([k, v]) => [k, { ...v, agreement95: wilson(v.decisionAgreement, v.orders) }])),
 }, null, 2) + "\n");

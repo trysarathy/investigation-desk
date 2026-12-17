@@ -68,3 +68,41 @@ export function scoreRun(truth: SyntheticTruth, records: readonly ScoredRecord[]
     falseAttachments, falseAutoCloses, decisionAgreement: agree, disagreements, byDecision,
   };
 }
+
+/** One scenario's slice of a run (same definitions as RunScore). */
+export interface ScenarioScore {
+  orders: number;
+  closableByTruth: number;
+  autoMatchedClosable: number;
+  falseAutoCloses: number;
+  decisionAgreement: number;
+}
+
+/** scoreRun split by the scenario each order was built as (truth.ts), for the per-case table in MATCHING_EVALS.md. */
+export function scoreByScenario(truth: SyntheticTruth, records: readonly ScoredRecord[]): Record<string, ScenarioScore> {
+  const truthOf = new Map(truth.orders.map((o) => [o.orderId, o]));
+  const out: Record<string, ScenarioScore> = {};
+  for (const rec of records) {
+    const t = truthOf.get(rec.orderId);
+    if (!t) continue;
+    const s = (out[t.scenario] ??= { orders: 0, closableByTruth: 0, autoMatchedClosable: 0, falseAutoCloses: 0, decisionAgreement: 0 });
+    s.orders++;
+    if (t.decision === "not_evaluated") continue;
+    const d = rec.explanation.decision;
+    const truthCloses = closes(t.decision);
+    if (truthCloses) s.closableByTruth++;
+    if (closes(d) && truthCloses) s.autoMatchedClosable++;
+    if (closes(d) && !truthCloses) s.falseAutoCloses++;
+    if (t.decision === "any_non_closing" ? !closes(d) : t.decision === d) s.decisionAgreement++;
+  }
+  return out;
+}
+
+/** Wilson score 95% interval for k successes in n (z = 1.96); null bounds when n = 0. */
+export function wilson(k: number, n: number, z = 1.959963984540054): { low: number | null; high: number | null } {
+  if (n === 0) return { low: null, high: null };
+  const p = k / n, z2 = z * z, den = 1 + z2 / n;
+  const mid = (p + z2 / (2 * n)) / den;
+  const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / den;
+  return { low: Math.max(0, mid - half), high: Math.min(1, mid + half) };
+}
