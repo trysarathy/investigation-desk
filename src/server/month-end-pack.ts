@@ -98,6 +98,11 @@ export async function monthEndPackModel(tx: Tx, ctx: TenantContext, entityId: st
     lines: (j.lines as PackJournalLine[]).map((l) => ({ side: l.side, account: l.account, accountName: (MERCHANT_ACCOUNTS as Record<string, string>)[l.account] ?? l.account, amountMinor: String(l.amountMinor), ...(l.batchId ? { batchId: l.batchId } : {}), ...(l.onApproval ? { onApproval: l.onApproval } : {}) })),
   }));
 
+  // v3 Step 9: sources loaded with freshness (normalised uploads of this entity, per file type, last load)
+  const srcRows = (await tx.execute(sql`select file_type, count(*)::int as files, to_char(max(coalesce(normalised_at, created_at)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as last_at
+    from uploads where org_id = ${ctx.orgId}::uuid and entity_id = ${entityId} and status = 'normalised' group by file_type order by file_type`)).rows;
+  const sources = srcRows.map((r) => ({ fileType: String(r.file_type), files: Number(r.files), lastLoadedAt: String(r.last_at) }));
+
   return {
     label: await orgLabel(tx, ctx.orgId), marking: DRAFT_MARKING, organisation: ctx.orgName, month, generatedAt: new Date().toISOString(), agesAsOf: new Date(ref).toISOString(),
     entity: { id: ent.id, name: ent.name, currency: cur, timezone: ent.timezone },
@@ -116,7 +121,7 @@ export async function monthEndPackModel(tx: Tx, ctx: TenantContext, entityId: st
         closingMinor: i.status === "needs_rate" ? null : i.closing.amountMinor.toString(), carryingMinor: i.balance.carryingMinor === null ? null : i.balance.carryingMinor.toString(),
         differenceMinor: i.status === "proposed" ? i.differenceMinor.toString() : i.status === "no_difference" ? "0" : null, note: i.status === "needs_rate" ? i.reason : i.status === "proposed" ? i.proposalId : "no difference" })),
     },
-    journals, evidence,
+    journals, evidence, sources,
   };
 }
 

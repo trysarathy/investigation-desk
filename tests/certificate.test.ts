@@ -44,12 +44,13 @@ describe("certificateLines", () => {
     expect(l[0]).toBe("November 2026 closed for Straits Demo Pte Ltd: 1 payment, unexplained 0.");
     expect(l[1]).toBe("Payments 1: matched by the system 1 · decided by a person 0 · not decided 0. Open exceptions 0. Pack checks 1 of 1 agree.");
     expect(l[2]).toMatch(/not signed: journals are drafts/);
-    expect(l).toHaveLength(3);
+    expect(l[3]).toBe("Sources loaded: none recorded for this entity.");
+    expect(l).toHaveLength(4);
   });
   it("lists what is unexplained, capped, and says how many more", () => {
     const exs = Array.from({ length: 4 }, (_, i) => ex(`EX-${i}`, `INV-${i}`));
     const l = certificateLines(certificateVerdict(model(exs.map((e) => ev(e.orderId, "exception")), exs), []), 2);
-    expect(l.slice(3)).toEqual(["Still unexplained:", "- Exception EX-0: Underpaid by SGD 12.40. Owner: Ana.", "- Exception EX-1: Underpaid by SGD 12.40. Owner: Ana.", "- and 2 more, listed in the sections below."]);
+    expect(l.slice(4)).toEqual(["Still unexplained:", "- Exception EX-0: Underpaid by SGD 12.40. Owner: Ana.", "- Exception EX-1: Underpaid by SGD 12.40. Owner: Ana.", "- and 2 more, listed in the sections below."]);
   });
 });
 
@@ -99,5 +100,16 @@ describe("certificateLinks (Close cockpit)", () => {
     expect(l.hint).toBe('3 invoices are still open or missing data, so the certificate will say "not closed" and list them.');
     expect(certificateLinks("E", "2026-11", 1).hint).toContain("1 invoice is still open");
     expect(certificateLinks("E", "2026-11", 0).hint).toMatch(/^Nothing is open/);
+  });
+});
+
+describe("certificate sources with freshness", () => {
+  it("lists each source with its file count and last load, in the lines and in certificate.json", async () => {
+    const { certificateFiles } = await import("../src/lib/clearline/exports/certificate");
+    const m = { ...model([ev("INV-1", "matched")]), sources: [{ fileType: "bank_statement", files: 1, lastLoadedAt: "2026-12-01T09:30:00Z" }, { fileType: "orders", files: 2, lastLoadedAt: "2026-12-02T10:00:00Z" }] } as MonthEndPackModel;
+    const lines = certificateLines(certificateVerdict(m, [ok]));
+    expect(lines).toContain("Sources loaded: bank statement 1 file, last 2026-12-01 09:30 UTC · orders 2 files, last 2026-12-02 10:00 UTC.");
+    expect(JSON.parse(certificateFiles(m, [ok]).certificateJson).sources).toEqual(m.sources);
+    expect(certificateLines(certificateVerdict(model([]), []))).toContain("Sources loaded: none recorded for this entity.");
   });
 });

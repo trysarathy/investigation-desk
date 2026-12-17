@@ -28,7 +28,11 @@ export interface MonthEndPackModel {
   postingRules: { signed: boolean; version: string; signedBy: string | null; signedAt: string | null };
   bridges: PackBridge[]; receivable: PackReceivable[]; exceptions: PackException[]; exceptionBuckets: { label: string; count: number }[];
   writeoffs: PackWriteoff[]; fx: PackFx; journals: PackJournal[]; evidence: PackEvidence[];
+  /** v3 Step 9: the sources loaded for the entity (normalised uploads per file type) and when each was last loaded. */
+  sources?: PackSource[];
 }
+
+export interface PackSource { fileType: string; files: number; lastLoadedAt: string }
 
 /** The three bank evidence levels, in rank order, with their short labels (taken from the definitions, never retyped). */
 export const EVIDENCE_LEVELS: [string, string][] = (Object.keys(BANK_EVIDENCE_RANK) as BankEvidenceLevel[]).sort((a, b) => BANK_EVIDENCE_RANK[a] - BANK_EVIDENCE_RANK[b]).map((k) => [k, BANK_EVIDENCE_SHORT[k]]);
