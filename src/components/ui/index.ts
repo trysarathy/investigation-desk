@@ -11,3 +11,5 @@ export { NavPendingFrame, startNavigation } from "./NavPending";
 export * from "./logic";
 export { EvidenceRail, MiniRail } from "./EvidenceRail";
 export { RAIL_STAGES, railModel, type RailInput, type RailModel, type RailNode, type RailSegment, type RailStage, type RailState } from "./rail";
+export { CostWaterfall } from "./CostWaterfall";
+export { waterfallModel, type WaterfallInput, type WaterfallModel, type WaterfallRow, type WaterfallStep } from "./waterfall";

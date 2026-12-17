@@ -3,7 +3,7 @@
  * design-system component, rendered from the same code the screens use. Illustrative states only: no customer data.
  */
 import type { Metadata } from "next";
-import { EvidenceRail, MiniRail, RAIL_STAGES, type RailInput } from "@/components/ui";
+import { CostWaterfall, EvidenceRail, MiniRail, RAIL_STAGES, type RailInput } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Components" };
 
@@ -39,6 +39,18 @@ export default function ComponentsPage() {
           ))}
         </tbody>
       </table>
+      <h2>Cost waterfall</h2>
+      <p>Illustrative amounts. Every number is exact; the difference is signed and compared with the tolerance.</p>
+      <section style={{ margin: "24px 0" }}>
+        <h3>Inside tolerance</h3>
+        <CostWaterfall currency="USD" decimals={2} invoiceMinor={500_000n} toleranceMinor={250n} receivedMinor={497_380n}
+          steps={[{ kind: "provider_fee", label: "Provider fee (0.5%)", amountMinor: -2_500n }, { kind: "network_fee", label: "Network fee", amountMinor: -100n }]} />
+      </section>
+      <section style={{ margin: "24px 0" }}>
+        <h3>Outside tolerance</h3>
+        <CostWaterfall currency="USD" decimals={2} invoiceMinor={500_000n} toleranceMinor={250n} receivedMinor={497_000n}
+          steps={[{ kind: "provider_fee", label: "Provider fee (0.5%)", amountMinor: -2_500n }]} />
+      </section>
     </main>
   );
 }
