@@ -243,7 +243,7 @@ public transfer** (Clearline did not receive that money; the invoice's address w
 
 ## 4. v3: the connector interface (17 Dec 2026)
 
-Status: **design**. The interface below is not yet in code. The adapters it wraps are in code and tested. The next foundations PR adds the interface as a thin layer over them (`docs/DECISIONS.md` B5).
+Status: **in code** in `src/lib/clearline/merchant/adapters/source-adapter.ts` (v3 Step 2), as a thin layer over the existing adapters (`docs/DECISIONS.md` B5). Wired: chain, bank statements, and the file sources (provider export, settlement, FX). Not yet wired: provider API pull and the Xero ledger read.
 
 ### 4.1 Diagram
 
@@ -294,7 +294,7 @@ interface SourceAdapter<Raw, Canonical> {
 | Provider export | `merchant/adapters/provider-export.ts` `readProviderExport` | uploaded files and saved mappings | the uploaded file(s) | `parseProviderRow` with the saved mapping |
 | Provider API | `provider-api/pull.ts` `pullRecords` | the configured pull | the paged pull with backoff | as for the export |
 | Settlement reports | `merchant/adapters/settlement.ts` `readSettlementReports` | uploaded reports | the files | batch and line parsing |
-| Bank | `ingest/bank/*` (`parseCamt053`, `parseMt940`, `parseBai2`, ...) | uploaded statements | the files | `BankParseResult`. This does **not** yet go through `collect`, so it is the first to align. |
+| Bank | `ingest/bank/*` (`parseCamt053`, `parseMt940`, `parseBai2`, ...) | uploaded statements | the files | `bankAdapter` puts the parsed lines through `collect` (row errors, duplicates, order). The server's upload path still calls the parsers directly. |
 | FX | `merchant/adapters/fx.ts` `readFxRates` | the configured rate files | the files | `parseFxRow` |
 | Ledger (Xero) | `src/server/ledger-connect.ts` | connected organisation | invoices and accounts, read | mapping in `accounting/` |
 
