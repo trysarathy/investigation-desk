@@ -193,6 +193,15 @@ describe("daily Merkle roots, signed packs and proofs", () => {
     const mr = verifyBytes(me.body, o);
     expect(mr.status, JSON.stringify(mr.checks.filter((x) => x.ok !== true))).toBe("verified");
     expect(JSON.parse(new TextDecoder().decode(readStoreZip(me.body).get("manifest.json")!))).toMatchObject({ type: "clearline.month-end-pack", hashAlg: "sha256-v1", integrity: { signature: { status: "signed" } } });
+    // v3 Step 9: certificate.json and payments.csv are in it, listed with their hash in the signed manifest
+    const meFiles = readStoreZip(me.body);
+    const cert = JSON.parse(new TextDecoder().decode(meFiles.get("certificate.json")!));
+    expect(cert).toMatchObject({ type: "clearline.month-certificate", month: "2026-11", entity: { id: "ENT-SG-01" } });
+    expect(cert.closed).toBe(cert.unexplained.length === 0);
+    const payLines = new TextDecoder().decode(meFiles.get("payments.csv")!).trimEnd().split("\r\n");
+    expect(payLines.length - 1).toBe(cert.counts.payments);
+    const listed = (JSON.parse(new TextDecoder().decode(meFiles.get("manifest.json")!)).files as { name: string }[]).map((f) => f.name);
+    expect(listed).toEqual(expect.arrayContaining(["certificate.json", "payments.csv"]));
     // the roots it used are stored, signed, with their algorithm ids
     const roots = await rows(sql`select key_id, sig_alg, tree_alg, leaf_alg, computed_by from daily_merkle_roots where org_id = ${sgOrg}`);
     expect(roots.length).toBeGreaterThan(0);
