@@ -1,0 +1,17 @@
+/* HashPill and SafetyAlert (master prompt v3 §8). Azure tokens with --cl-* fallback (DECISIONS B12). No raw colours. */
+.pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+.badge { font-size: 12px; line-height: 16px; padding: 2px 8px; border-radius: var(--az-radius-pill, 999px); border: 1px solid var(--az-border, var(--cl-border)); color: var(--az-text-2, var(--cl-muted)); white-space: nowrap; }
+.warn { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--az-text, var(--cl-text)); }
+.pill[data-tone="exception"] .warn { color: var(--az-exception, var(--cl-st-exception-fg)); }
+.pill[data-tone="review"] .warn { border-left: 3px solid var(--az-review, var(--cl-st-review-fg)); padding-left: 6px; }
+.alert { border: 1px solid var(--az-border, var(--cl-border)); border-left: 4px solid var(--az-exception, var(--cl-st-exception-fg)); border-radius: var(--az-radius-panel, 8px); background: var(--az-surface, var(--cl-surface)); padding: 12px 16px; color: var(--az-text, var(--cl-text)); max-width: 640px; }
+.title { margin: 0 0 4px; font-size: 16px; line-height: 24px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.icon { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 999px; border: 2px solid var(--az-exception, var(--cl-st-exception-fg)); color: var(--az-exception, var(--cl-st-exception-fg)); font-size: 12px; }
+.sentence, .next { margin: 4px 0; font-size: 14px; line-height: 22px; }
+.note { margin: 4px 0 0; font-size: 12px; line-height: 16px; color: var(--az-text-2, var(--cl-muted)); }
+.evidence { margin: 8px 0; display: grid; gap: 4px; font-size: 13px; line-height: 20px; }
+.evidence div { display: grid; grid-template-columns: minmax(0, 10em) minmax(0, 1fr); gap: 8px; }
+.evidence dt { color: var(--az-text-2, var(--cl-muted)); }
+.evidence dd { margin: 0; }
+.mono { font-family: var(--az-font-mono, ui-monospace, monospace); overflow-wrap: anywhere; }
+@media (max-width: 480px) { .evidence div { grid-template-columns: 1fr; gap: 0; } }
