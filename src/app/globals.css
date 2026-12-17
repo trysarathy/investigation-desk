@@ -231,11 +231,21 @@ h3 { font-size: 13px; }
 .shell {
   display: grid; grid-template-columns: var(--sidebar) 1fr; min-height: 100vh;
   /* Sidebar colour runs the full page height, beyond the sticky column. */
-  background: linear-gradient(to right, var(--panel-2) calc(var(--sidebar) - 1px), var(--border) 0 var(--sidebar), transparent 0);
+  background: linear-gradient(to right, var(--az-nav) var(--sidebar), transparent 0);
 }
+/* Master prompt v3 §8: deep midnight nav on a cool-white canvas, in both themes. Inside the nav the shared text,
+   panel and border roles switch to the nav tokens, so badges, the theme select and the demo note stay readable. */
 .sidebar {
-  border-right: 1px solid var(--border);
-  background: var(--panel-2);
+  --text: var(--cl-on-brand);
+  --text-2: var(--az-nav-text);
+  --text-3: var(--az-nav-text);
+  --panel: var(--az-nav);
+  --panel-2: var(--az-nav);
+  --border: var(--az-border-control);
+  --border-strong: var(--az-border-control);
+  color: var(--az-nav-text);
+  border-right: 1px solid var(--az-nav);
+  background: var(--az-nav);
   padding: 16px 8px;
   display: flex; flex-direction: column; gap: 4px;
   position: sticky; top: 0; height: 100vh;
@@ -246,8 +256,9 @@ h3 { font-size: 13px; }
   display: flex; align-items: center; justify-content: space-between;
   padding: 6px 8px; border-radius: var(--radius); color: var(--text-2);
 }
-.nav-link:hover { background: var(--panel); text-decoration: none; color: var(--text); }
-.nav-link[aria-current="page"] { background: var(--panel); color: var(--text); border: 1px solid var(--border); padding: 5px 7px; }
+.nav-link:hover { text-decoration: none; color: var(--cl-on-brand); }
+.nav-link[aria-current="page"] { color: var(--az-nav-active); font-weight: 600; box-shadow: inset 2px 0 0 var(--az-nav-active); }
+.sidebar :focus-visible { outline-color: var(--az-nav-active); }
 .sidebar-foot { margin-top: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
 .main { min-width: 0; display: flex; flex-direction: column; }
 .page { padding: 16px 24px 48px; display: flex; flex-direction: column; gap: 16px; }
@@ -384,7 +395,8 @@ textarea.input { height: auto; padding: 8px 12px; resize: vertical; line-height:
 
 @media (max-width: 760px) {
   .shell { grid-template-columns: 1fr; background: none; }
-  .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px; }
+  .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px; }
+  .nav-link[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--az-nav-active); }
   .workspace { padding: 0 8px; width: 100%; }
   .sidebar-foot { margin: 0 0 0 auto; flex-direction: row; padding: 0; }
   .page { padding: 16px; }
