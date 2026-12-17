@@ -9,6 +9,7 @@
 .dropIcon { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: var(--cl-sunk); color: var(--cl-muted); }
 .dropOver .dropIcon { color: var(--cl-accent); }
 .dropBody { display: grid; gap: 6px; min-width: 0; }
+.formOne { display: grid; gap: 12px; align-items: start; }
 .chosen { overflow-wrap: anywhere; }
 .progress { display: grid; gap: 4px; margin: 4px 0 0; font-size: 13px; color: var(--cl-text); }
 .progressHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
