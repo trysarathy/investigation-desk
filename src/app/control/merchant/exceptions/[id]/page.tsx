@@ -164,7 +164,7 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
           <h2 className={s.h2} id="act">Work this exception</h2>
           <div className={m.cols2}>
             <div className={s.panel} id="assign"><h3 className={s.h3}>Assign</h3><AssignForm exceptionId={e.id} members={d.members} current={e.ownerUserId} me={ctx.userId} /></div>
-            <div className={s.panel}><h3 className={s.h3}>Add a note</h3><ExceptionNoteForm exceptionId={e.id} kind="note" /></div>
+            <div className={s.panel} id="note"><h3 className={s.h3}>Add a note</h3><ExceptionNoteForm exceptionId={e.id} kind="note" /></div>
             <div className={s.panel} id="evidence"><h3 className={s.h3}>Attach evidence</h3><ExceptionNoteForm exceptionId={e.id} kind="evidence" /></div>
             <div className={s.panel}>
               <h3 className={s.h3}>Propose a resolution</h3>

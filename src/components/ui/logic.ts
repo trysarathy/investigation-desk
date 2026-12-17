@@ -100,6 +100,7 @@ export const SHORTCUTS: readonly { keys: string[]; does: string }[] = [
   { keys: ["Enter"], does: "Open the selected row" },
   { keys: ["a"], does: "Exceptions: assign the selected or open exception (moves to its Owner control)" },
   { keys: ["e"], does: "Exceptions: add evidence to the selected or open exception" },
+  { keys: ["n"], does: "Exceptions: add a note to the open exception" },
   { keys: ["a"], does: "Approvals: choose approve for the selected request and move to its reason" },
   { keys: ["r"], does: "Approvals: choose reject for the selected request and move to its reason" },
   { keys: ["⌘", "Enter"], does: "Approvals: send the chosen decision from the reason field (Ctrl+Enter on Windows and Linux)" },
