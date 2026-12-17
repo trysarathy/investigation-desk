@@ -202,6 +202,16 @@ describe("daily Merkle roots, signed packs and proofs", () => {
     expect(payLines.length - 1).toBe(cert.counts.payments);
     const listed = (JSON.parse(new TextDecoder().decode(meFiles.get("manifest.json")!)).files as { name: string }[]).map((f) => f.name);
     expect(listed).toEqual(expect.arrayContaining(["certificate.json", "payments.csv"]));
+    // v3 Step 9 (WOW 5): exporting again with the same inputs and decisions reproduces the same result hash, while the
+    // pack itself differs (its audit trail now includes the first export); the hash covers certificate.json and payments.csv
+    const meManifest = JSON.parse(new TextDecoder().decode(meFiles.get("manifest.json")!));
+    expect(meManifest.resultDigest).toMatchObject({ alg: "clearline-result-digest-v1", sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    expect(meManifest.resultDigest.files).toEqual(expect.arrayContaining(["certificate.json", "payments.csv", "journal-proposals.csv"]));
+    expect(meManifest.resultDigest.excluded.map((x: { name: string }) => x.name)).toEqual(["evidence-pack.json"]);
+    const again = await monthEndSignedPack(fin, "ENT-SG-01", "2026-11");
+    const againManifest = JSON.parse(new TextDecoder().decode(readStoreZip(again.body).get("manifest.json")!));
+    expect(againManifest.resultDigest.sha256).toBe(meManifest.resultDigest.sha256);
+    expect(again.sha256).not.toBe(me.sha256);
     // the roots it used are stored, signed, with their algorithm ids
     const roots = await rows(sql`select key_id, sig_alg, tree_alg, leaf_alg, computed_by from daily_merkle_roots where org_id = ${sgOrg}`);
     expect(roots.length).toBeGreaterThan(0);
