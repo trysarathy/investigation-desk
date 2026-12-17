@@ -79,8 +79,19 @@ const unitName = (i: number) => {
 export async function stepSampleCompany(p: Principal, input: z.input<typeof SampleOrgInput>, opts: { budgetMs?: number } = {}): Promise<SampleStep> {
   const v = SampleOrgInput.parse(input);
   await requirePlatformOperator(p);
-  return step(p, v.orgId, opts.budgetMs ?? STEP_BUDGET_MS, runUnit);
+  // the operator may nudge the build; the build itself always runs as the service account (drizzle/0111)
+  return step(SAMPLE_BUILDER, v.orgId, opts.budgetMs ?? STEP_BUDGET_MS, runUnit);
 }
+
+/**
+ * feat/sample-builder-service-account (founder decision, 16 Dec 2026): who builds a sample company. A named service
+ * account, not a person: it can never sign in (no accounts row, an .invalid address), is not a platform operator, and
+ * is Admin of a sample company only while that company is being built (drizzle/0111). The audit trail records each
+ * build step as this account.
+ */
+export const SAMPLE_BUILDER: Principal = Object.freeze({
+  userId: "svc-sample-company-builder", name: "Clearline sample company builder (service account)", email: "sample-company-builder@service.invalid",
+});
 
 /** A failure's reason code for the progress row: an error's own code, never its message (no secret can land there). */
 export const failureCode = (e: unknown) => {
@@ -89,7 +100,7 @@ export const failureCode = (e: unknown) => {
 };
 
 type UnitRunner = typeof runUnit;
-/** The build's step, as `operator` (the company's Admin). Under the lease (drizzle/0098), so two callers never apply a unit twice. */
+/** The build's step, as `operator` (SAMPLE_BUILDER, the company's Admin while it is built). Under the lease (drizzle/0098), so two callers never apply a unit twice. */
 async function step(operator: Principal, orgId: string, budgetMs: number, run: UnitRunner): Promise<SampleStep> {
   const [lease] = await withProvisioning({ userId: operator.userId }, (tx) => tx.call("prov_sample_lease", [orgId, LEASE_SECONDS]));
   if (!lease) throw new AccessDenied(404, "Not found.");
@@ -125,7 +136,7 @@ async function step(operator: Principal, orgId: string, budgetMs: number, run: U
 /**
  * fix/sample-company-server-build: the SERVER-SIDE driver (the cron route /api/control/cron/sample-company and the job
  * worker). Steps every unfinished, current sample company whose lease is free and whose backoff has passed
- * (prov_sample_due), as the operator who created it, until `budgetMs` is spent. No browser needed; the console's
+ * (prov_sample_due), as the sample company builder service account (SAMPLE_BUILDER), until `budgetMs` is spent. No browser needed; the console's
  * "Continue building" is only a nudge now. A failing company is recorded (prov_sample_failed) and the next one goes on.
  */
 export async function driveSampleCompanies(opts: { budgetMs?: number; run?: UnitRunner } = {}) {
@@ -136,7 +147,7 @@ export async function driveSampleCompanies(opts: { budgetMs?: number; run?: Unit
     const left = deadline - Date.now();
     if (left <= 0) break;
     try {
-      const r = await step({ userId: String(d.created_by), name: "", email: "" }, String(d.org_id), left, opts.run ?? runUnit);
+      const r = await step(SAMPLE_BUILDER, String(d.org_id), left, opts.run ?? runUnit);
       if (r.busy) out.busy++; else out.stepped++;
       out.units += r.timings.filter((x) => x.complete).length;
       if (r.finished && !r.busy) out.finished++;

@@ -19,7 +19,7 @@ import { type Principal, resolveTenant, type TenantContext, withTenant } from ".
  * v1/email-access part B: building a SAMPLE COMPANY from the sample pack, one unit at a time (src/lib/clearline/
  * sample/units.ts), through the SAME services the app uses:
  *   setup      the setup wizard's own provisioning functions (prov_add_entity: the APPROVED default policy;
- *              prov_add_bank_account: masked numbers), acting as the operator, the company's Admin; then the address
+ *              prov_add_bank_account: masked numbers), acting as the builder service account, the company's Admin; then the address
  *              facts, ingested by the fictional Finance person;
  *   day N      that day's rows per entity through ingestAdapterOutput (runtime login, row-level security, the
  *              fictional Finance person's tenant context), then runReconciliation, whose chain verification uses the
@@ -60,13 +60,13 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 /** Idempotency keys are per organisation; a long or odd id is hashed into the key's alphabet. */
 const k = (...parts: string[]) => `sample:${parts.join(":")}`.replace(/[^A-Za-z0-9._:-]/g, "_").slice(0, 100) + (parts.join(":").length > 80 ? `:${sha(parts.join(":")).slice(0, 16)}` : "");
 
-/** Who acts in a sample company: its fictional people (by role) and the operator (its Admin). */
+/** Who acts in a sample company: its fictional people (by role) and the builder (its Admin while it is built: SAMPLE_BUILDER, drizzle/0111). */
 export interface SampleActors { orgId: string; slug: string; operator: Principal; finance: TenantContext; approver: TenantContext }
 
 export async function sampleActors(operator: Principal, orgId: string): Promise<SampleActors> {
   const people = await withProvisioning({ userId: operator.userId }, (tx) => tx.call("prov_sample_people", [orgId]));
   const [org] = await withTenant({ userId: operator.userId, orgId }, (tx) => tx.select({ slug: t.organizations.slug }).from(t.organizations).where(eq(t.organizations.id, orgId)), { read: true });
-  if (!org) throw new RequestRefused(409, "SAMPLE_NOT_MEMBER", "Only the sample company's Admin (the operator who created it) can build it.");
+  if (!org) throw new RequestRefused(409, "SAMPLE_NOT_MEMBER", "Only the sample company's Admin (the sample company builder service account, while the company is built) can build it.");
   const as = async (role: string) => {
     const p = people.find((x) => x.role === role);
     if (!p) throw new RequestRefused(409, "SAMPLE_PEOPLE_MISSING", `The sample company has no fictional ${role}.`);
@@ -89,7 +89,7 @@ export async function runUnit(a: SampleActors, unit: SampleUnit, deadline: numbe
 }
 
 async function setup(a: SampleActors, pack: PackBase): Promise<boolean> {
-  // the setup wizard's own functions, as the company's Admin (the operator); each answers "exists" when run again
+  // the setup wizard's own functions, as the company's Admin (the builder service account); each answers "exists" when run again
   await withProvisioning({ userId: a.operator.userId, orgId: a.orgId }, async (tx) => {
     const [row] = await tx.call("prov_setup_state", []);
     const steps = (row?.prov_setup_state as { steps?: Record<string, unknown> } | undefined)?.steps ?? {};
