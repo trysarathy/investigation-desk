@@ -7,6 +7,7 @@
 import { useMemo, useState } from "react";
 import { parseWallets } from "@/lib/clearline/onboarding/wallets";
 import { firstCloseEventText, type FirstCloseEvent, type FirstCloseSummary } from "@/lib/clearline/onboarding/first-close-events";
+import { checkInvoicesCsv, type InvoicesCsvCheck } from "@/lib/clearline/onboarding/invoices-csv";
 import { CUT_OFF_MESSAGE, readBringInStream } from "@/lib/clearline/bring-in-progress";
 import { Btn, LinkBtn, Notice, Panel, ui } from "../ui";
 
@@ -20,7 +21,7 @@ type Run = { lines: string[]; summary?: FirstCloseSummary; error?: string; runni
 
 export default function FirstClose() {
   const [walletText, setWalletText] = useState("");
-  const [invoiceFile, setInvoiceFile] = useState<string | null>(null);
+  const [invoiceFile, setInvoiceFile] = useState<{ name: string; check: InvoicesCsvCheck } | null>(null);
   const [period, setPeriod] = useState(lastMonth);
   const [run, setRun] = useState<Run | null>(null);
   const parsed = useMemo(() => parseWallets(walletText), [walletText]);
@@ -65,9 +66,16 @@ export default function FirstClose() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           <LinkBtn href="/clearline/connect">Connect Xero</LinkBtn>
           <label htmlFor="fc-invoice-file">Invoices CSV</label>
-          <input id="fc-invoice-file" type="file" accept=".csv,text/csv" onChange={(e) => setInvoiceFile(e.target.files?.[0]?.name ?? null)} />
+          <input id="fc-invoice-file" type="file" accept=".csv,text/csv" onChange={async (e) => { const f = e.target.files?.[0]; setInvoiceFile(f ? { name: f.name, check: checkInvoicesCsv(new Uint8Array(await f.arrayBuffer())) } : null); }} />
         </div>
-        {invoiceFile && <p>Selected: {invoiceFile}</p>}
+        {invoiceFile && (
+          <div aria-live="polite">
+            <p role={invoiceFile.check.ok ? undefined : "alert"}><strong>{invoiceFile.name}:</strong> {invoiceFile.check.message}</p>
+            {invoiceFile.check.columns.length > 0 && (
+              <ul>{invoiceFile.check.columns.map((c) => <li key={c.field}>{c.label} ← “{c.header}”</li>)}</ul>
+            )}
+          </div>
+        )}
       </Panel>
 
       <Panel title="3. Period" id="fc-period">
