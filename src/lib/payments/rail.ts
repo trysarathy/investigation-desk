@@ -11,7 +11,9 @@
  * - The ledger leg is the accounting side, not one of the five proof stages, so it is not on the rail.
  */
 import type { RailInput, RailState } from "@/components/ui/rail";
-import type { Leg, LegName } from "./types";
+import type { ContractCheck, HashPillInput } from "@/components/ui/safety";
+import { TOKENS } from "@/lib/clearline/merchant/config";
+import type { ChainTransferRecord, InstructionRecord, Leg, LegName } from "./types";
 
 export const SETTLEMENT_NOT_TRACKED = "settlement batch records (not tracked for this payment yet)";
 
@@ -36,4 +38,29 @@ export function railFromLegs(legs: Record<LegName, Leg>): RailInput {
     { stage: "settlement", state: "pending", waitingFor: SETTLEMENT_NOT_TRACKED },
     { stage: "bank", ...legNode(legs.bank) },
   ];
+}
+
+/**
+ * The HashPill for an on-chain transfer on the payment page: hash, token · network badge, and the checks as words.
+ * Contract check against the issuer contracts Clearline reads (merchant `TOKENS`, Ethereum USDT/USDC and Tron USDT):
+ * same network + symbol and the same contract → canonical; same network + symbol, different contract → not canonical;
+ * a network or token Clearline does not hold the issuer contract for → unchecked (said in words, never assumed fine).
+ * Expected network and token come from the instruction, when it names them.
+ */
+export function chainPill(t: ChainTransferRecord, instruction?: InstructionRecord): HashPillInput {
+  return {
+    value: t.chain === "tron" ? t.txHash : `0x${t.txHash}`, // stored lower-case without 0x (the join key)
+    network: t.chain,
+    token: t.token ?? null,
+    expectedNetwork: instruction?.chain ?? null,
+    expectedToken: instruction?.token ?? null,
+    contractCheck: contractCheck(t.chain, t.token, t.tokenContract),
+  };
+}
+
+export function contractCheck(network: string, symbol?: string, contract?: string): ContractCheck {
+  if (!symbol || !contract) return "unchecked";
+  const known = TOKENS.filter((k) => k.network === network && k.symbol === symbol);
+  if (!known.length) return "unchecked";
+  return known.some((k) => k.contract.toLowerCase() === contract.toLowerCase()) ? "canonical" : "not_canonical";
 }

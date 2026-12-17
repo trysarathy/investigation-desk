@@ -7,8 +7,10 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { railModel } from "../src/components/ui/rail";
 import { EvidenceRail, MiniRail } from "../src/components/ui/EvidenceRail";
-import { railFromLegs, SETTLEMENT_NOT_TRACKED } from "../src/lib/payments/rail";
-import type { Leg, LegName } from "../src/lib/payments/types";
+import { chainPill, contractCheck, railFromLegs, SETTLEMENT_NOT_TRACKED } from "../src/lib/payments/rail";
+import { hashPillModel } from "../src/components/ui/safety";
+import { USDT_ETHEREUM, USDT_TRON } from "../src/lib/clearline/merchant/config";
+import type { ChainTransferRecord, InstructionRecord, Leg, LegName } from "../src/lib/payments/types";
 
 const linked: Leg = { state: "linked", links: [{ recordId: "r1", basis: "instruction_id", detail: "same ID" }] };
 const legs = (over: Partial<Record<LegName, Leg>> = {}): Record<LegName, Leg> => ({
@@ -60,5 +62,38 @@ describe("railFromLegs", () => {
     const esc = summary.replace(/'/g, "&#x27;");
     expect(renderToStaticMarkup(h(MiniRail, { nodes: r }))).toContain(esc);
     expect(renderToStaticMarkup(h(EvidenceRail, { nodes: r }))).toContain(esc);
+  });
+});
+
+const transfer = (over: Partial<ChainTransferRecord> = {}): ChainTransferRecord => ({
+  recordId: "c1", kind: "chain_transfer", chain: "ethereum", txHash: "ab".repeat(32), transferIndex: 3, txStatus: "success",
+  token: "USDT", tokenContract: USDT_ETHEREUM.toLowerCase(), amount: "100", blockNumber: 1, transfersInTx: 1, ...over,
+} as ChainTransferRecord);
+const instr = (over: Partial<InstructionRecord> = {}) => ({ recordId: "i1", kind: "instruction", instructionId: "INS-1", chain: "ethereum", token: "USDT", amount: "100", ...over } as InstructionRecord);
+
+describe("chainPill", () => {
+  it("the issuer's contract on the asked-for network: no warnings, 0x hash, token · network badge", () => {
+    const pill = chainPill(transfer(), instr());
+    expect(pill.value).toBe(`0x${"ab".repeat(32)}`);
+    const m = hashPillModel(pill);
+    expect(m).toMatchObject({ badge: "USDT · Ethereum", warnings: [], tone: "ok" });
+  });
+
+  it("a different contract with the same symbol is not the issuer's token (counterfeit), an exception", () => {
+    const m = hashPillModel(chainPill(transfer({ tokenContract: "0x" + "11".repeat(20) }), instr()));
+    expect(m.tone).toBe("exception");
+    expect(m.warnings).toContain("Not the issuer's USDT contract on Ethereum.");
+  });
+
+  it("wrong network against the instruction is an exception, said in words", () => {
+    const m = hashPillModel(chainPill(transfer({ chain: "tron", txHash: "cd".repeat(32), tokenContract: USDT_TRON }), instr()));
+    expect(m.warnings[0]).toBe("Wrong network: arrived on Tron, the invoice asked for Ethereum.");
+    expect(chainPill(transfer({ chain: "tron", txHash: "cd".repeat(32) })).value).toBe("cd".repeat(32)); // Tron hashes have no 0x
+  });
+
+  it("a network Clearline holds no issuer contract for is unchecked, never assumed fine", () => {
+    expect(contractCheck("bsc", "USDT", "0x55d398326f99059ff775485246999027b3197955")).toBe("unchecked");
+    expect(contractCheck("ethereum", undefined, "0x1")).toBe("unchecked");
+    expect(hashPillModel(chainPill(transfer({ chain: "bsc" }))).warnings).toContain("Token contract not checked yet.");
   });
 });
