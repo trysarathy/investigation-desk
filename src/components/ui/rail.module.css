@@ -21,3 +21,12 @@
 .d-pending { border: 1.5px solid var(--rail-pending); }
 .d-missing { border-radius: 1px; background: var(--rail-missing); transform: rotate(45deg); width: 7px; height: 7px; }
 @media (max-width: 480px) { .full { grid-template-columns: 1fr; gap: 8px; } .step { flex-direction: row; text-align: left; } .line { display: none; } }
+/* Cost waterfall (WOW 3) */
+.wf { margin: 0; }
+.wfTable { border-collapse: collapse; width: 100%; max-width: 560px; font-size: 13px; line-height: 20px; color: var(--az-text, var(--cl-text)); }
+.wfTable th, .wfTable td { padding: 6px 8px; border-bottom: 1px solid var(--az-border, var(--cl-border)); text-align: left; font-weight: 400; }
+.wfTable thead th { font-size: 12px; font-weight: 600; color: var(--az-text-2, var(--cl-muted)); }
+.wfCaption { text-align: left; font-size: 12px; color: var(--az-text-2, var(--cl-muted)); padding-bottom: 4px; }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wfInside th, .wfInside td { font-weight: 600; }
+.wfOutside th, .wfOutside td { font-weight: 600; color: var(--az-exception, var(--cl-st-exception-fg)); }
