@@ -29,6 +29,8 @@ jobs:
       - run: npx next build
       - name: Test customer journeys on desktop and mobile
         run: npx playwright test --config=playwright.clearline.config.ts
+      - name: Test the payments screens' clear line on desktop and mobile
+        run: npx playwright test --config=playwright.payments.config.ts
       - name: Upload actual preview screenshots and failures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

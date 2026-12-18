@@ -94,7 +94,7 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
 
       <section className="panel" aria-label="Legs">
         <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}><h2>Legs</h2></div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <tbody>
               {LEG_ORDER.map((leg) => {
@@ -123,7 +123,7 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
 
       <section className="panel" aria-label="Timeline">
         <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}><h2>Timeline</h2></div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead><tr><th>Event time (source)</th><th>Observed</th><th>Record</th><th>Source</th></tr></thead>
             <tbody>
@@ -153,7 +153,7 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
           <h2>Original identifiers</h2>
           <p className="faint" style={{ margin: "4px 0 0" }}>Kept exactly as each source wrote them. The payment ID is ours and replaces none of them.</p>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead><tr><th>Record</th><th>Role</th><th>Source field</th><th>Value</th></tr></thead>
             <tbody>
