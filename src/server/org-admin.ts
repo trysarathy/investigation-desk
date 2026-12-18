@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gt, inArray, lt } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import * as t from "./db/schema";
 import { can, isAppRole, ROLE_LABELS } from "./authz";
@@ -64,6 +64,83 @@ export async function auditorAccess(ctx: TenantContext, now = new Date()): Promi
     return auditorAccessRows(rows.map(({ g, name, email }) => ({ grantId: g.id, name, email, periodStart: g.periodStart, periodEnd: g.periodEnd,
       expiresAt: g.expiresAt.toISOString(), revokedAt: g.revokedAt?.toISOString() ?? null, createdAt: g.createdAt.toISOString() })), now);
   }, { read: true });
+}
+
+/**
+ * Step 9 (WOW 5): an Admin with access to every entity ends an Auditor's access now, from the Evidence page. The database
+ * does the check and the change (drizzle/0113 app_revoke_auditor_grant: unscoped Admin of this organisation only; sets
+ * revoked_at once, nothing else). A grant of another organisation, an unknown id and one already revoked are all
+ * "not found". The Auditor sees nothing from its next request on (no active grant = the empty period, drizzle/0078).
+ * Audited with the grant id only. Granting stays on the provisioning path.
+ */
+export async function revokeAuditorGrant(ctx: TenantContext, grantId: string, idempotencyKey: string) {
+  if (!can(ctx.role, "manage_members") || ctx.entityScope !== null) throw new AccessDenied(403, "Only an Admin with access to every entity ends auditor access.");
+  const key = IdempotencyKey.parse(idempotencyKey);
+  if (!z.string().uuid().safeParse(grantId).success) throw new AccessDenied(404, "Not found.");
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => idempotent(tx, ctx, key, { op: "admin_revoke_auditor_grant", grantId }, async () => {
+    const r = await tx.execute(sql`select app_revoke_auditor_grant(${grantId}::uuid) as ok`);
+    if ((r.rows[0] as { ok?: boolean } | undefined)?.ok !== true) throw new AccessDenied(404, "Not found.");
+    await serverAudit(tx, ctx, "auditor_grant_revoked", "auditor_grant", grantId, "An Admin ended an auditor's access", { grantId });
+    return { status: 200, body: { grantId, revoked: true } };
+  }));
+}
+
+/** Step 9 (WOW 5): the people who are already Auditors of the organisation (active membership), for the grant form. */
+export async function auditorMembers(ctx: TenantContext): Promise<{ userId: string; who: string }[] | null> {
+  if (!can(ctx.role, "manage_members") || ctx.entityScope !== null) return null;
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const rows = await tx.select({ userId: t.users.id, name: t.users.name, email: t.users.email }).from(t.organizationMemberships)
+      .innerJoin(t.users, eq(t.users.id, t.organizationMemberships.userId))
+      .where(and(eq(t.organizationMemberships.orgId, ctx.orgId), eq(t.organizationMemberships.role, "auditor"), isNull(t.organizationMemberships.revokedAt)));
+    return rows.map((r) => ({ userId: r.userId, who: `${r.name} (${r.email})` })).sort((a, b) => a.who.localeCompare(b.who));
+  }, { read: true });
+}
+
+export const GrantAuditorMonths = z.object({
+  userId: z.string().min(1).max(200),
+  from: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "From is a month (YYYY-MM)."),
+  to: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "To is a month (YYYY-MM)."),
+  days: z.coerce.number().int().min(1, "Access lasts 1 to 90 days.").max(90, "Access lasts 1 to 90 days."),
+}).strict();
+
+/** First and last day of the months from..to, or a plain sentence saying why not (at most twelve whole months). */
+export function auditorPeriod(from: string, to: string): { start: string; end: string } | { error: string } {
+  const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + (Number(to.slice(5, 7)) - Number(from.slice(5, 7)));
+  if (months < 0) return { error: "The last month is before the first month." };
+  if (months > 11) return { error: "An auditor gets at most twelve months at a time." };
+  const end = new Date(Date.UTC(Number(to.slice(0, 4)), Number(to.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  return { start: `${from}-01`, end };
+}
+
+/**
+ * Step 9 (WOW 5): an Admin with access to every entity gives a person who is ALREADY an Auditor of the organisation
+ * access to more months, for 1 to 90 days, from the Evidence page. The database does the check and the insert
+ * (drizzle/0115 app_grant_auditor_months: unscoped Admin only; the person must hold an active Auditor membership of
+ * this organisation; the 0078 checks on months and expiry still hold). Someone who is not an Auditor yet is "not found"
+ * (making a new Auditor stays with support). Audited with the grant id, months and expiry only.
+ */
+export async function grantAuditorMonths(ctx: TenantContext, input: z.input<typeof GrantAuditorMonths>, idempotencyKey: string, now = new Date()) {
+  if (!can(ctx.role, "manage_members") || ctx.entityScope !== null) throw new AccessDenied(403, "Only an Admin with access to every entity gives auditor access.");
+  const key = IdempotencyKey.parse(idempotencyKey);
+  const parsed = GrantAuditorMonths.safeParse(input);
+  if (!parsed.success) throw new RequestRefused(422, "invalid_grant", parsed.error.issues[0]?.message ?? "Check the months and the number of days.");
+  const { userId, from, to, days } = parsed.data;
+  const period = auditorPeriod(from, to);
+  if ("error" in period) throw new RequestRefused(422, "invalid_grant", period.error);
+  const expiresAt = new Date(now.getTime() + days * 86_400_000).toISOString();
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => idempotent(tx, ctx, key, { op: "admin_grant_auditor_months", userId, from, to, days }, async () => {
+    let grantId: string;
+    try {
+      const r = await tx.execute(sql`select app_grant_auditor_months(${userId}, ${period.start}::date, ${period.end}::date, ${expiresAt}::timestamptz) as id`);
+      grantId = String((r.rows[0] as { id: string }).id);
+    } catch (e) {
+      const err = e as Error & { cause?: Error };
+      if (/not an auditor/.test(`${err.message} ${err.cause?.message ?? ""}`)) throw new AccessDenied(404, "Not found.");
+      throw e;
+    }
+    await serverAudit(tx, ctx, "auditor_granted", "auditor_grant", grantId, `An Admin gave auditor access for ${from}..${to}`, { grantId, from, to, expiresAt });
+    return { status: 201, body: { grantId, from, to, expiresAt } };
+  }));
 }
 
 export const AuditPage = z.object({ before: z.number().int().positive().optional(), pageSize: z.number().int().min(1).max(200).default(50) }).strict();
