@@ -1,10 +1,10 @@
-# Ready by Sunday (draft, Fri 18 Dec 2026, 09:00 SGT)
+# Ready by Sunday (draft, updated Fri 18 Dec 2026, 17:30 SGT)
 
-**Status: draft.** Step 12 is still being built; the scheduled build run updates this file until Sun 20 Dec 20:00 SGT. Numbers below say how they were measured. Nothing here is live: promoting `v1/integrated` to `main` is Aashmiin's click, and the steps for it are at the end.
+**Status: draft.** Steps 1–11 are merged into `v1/integrated`; Step 12's built parts are merged too (#339–#346). What is left of Step 12 is yours (timed user tests) or cut to `docs/LATER.md` (visual snapshots). The scheduled build run keeps this file current until Sun 20 Dec 20:00 SGT. Numbers below say how they were measured. Nothing here is live: promoting `v1/integrated` to `main` is your click, and the steps for it are at the end.
 
-## What works (built, tested, waiting for your merge)
+## What works (built, tested, merged into `v1/integrated`)
 
-All 12 steps of the master prompt v3 have a draft PR into `v1/integrated` except the last parts of Step 12. They are one stack: each PR is built on the one before it. Every app PR #301–#345 shows all 13 GitHub checks green (CI, lint, migrations, control-db, control-e2e, merchant-e2e, browser suites, dependency audit, secret scan, security headers), each checked by this morning's run; #339's checks were still running. #338 (site branch) had a red `lint` that also failed on the site branch itself (old app files, not the PR's); fixed on #338 on 18 Dec 16:00 SGT by copying the fixes `v1/integrated` already has (lint now 0 errors locally; CI re-running).
+Every Step PR #301–#346 was merged into `v1/integrated` on 18 Dec between 15:46 and 16:47 SGT, each with its GitHub checks green; #338 was merged into the site branch. GitHub does not re-run CI on `v1/integrated` itself after a merge, so the merged head (`249ed8ba`) was re-checked locally on 18 Dec 17:00–17:30 SGT: `npm ci`, `tsc --noEmit` clean, `vitest run` 3,990 passed / 57 skipped / 0 failed (272 files), the pilot test build green, and the merchant browser suite on PostgreSQL 16 the same way the merchant-e2e CI job runs it: 59 passed, 7 skipped (opt-in suites such as trade finance), 0 failed in 11.6 min, desktop and phone, including the whole-close test, axe on every merchant page, overflow at 390/1280/1440 px and the §12 performance budgets.
 
 | Step | PRs | How it was tested |
 |---|---|---|
@@ -48,14 +48,14 @@ All 12 steps of the master prompt v3 have a draft PR into `v1/integrated` except
 | F5 worker hosting | Chain jobs stay on Vercel cron |
 | Confirm `DATABASE_RETENTION_URL` on Vercel | Cannot be checked from here |
 | Run the 3 timed first-time-user sessions (`docs/USER_TEST.md`) | WOW 1 acceptance needs real people |
-| Site hero line (#338) | The site tests still pin the older wording |
+| Site hero line (site branch, after #338) | The home page still carries the older payment-operations wording, and the site tests pin it |
 
 ## Putting `v1/integrated` live (your clicks, in this order)
 
-`v1/integrated` is 886 commits ahead of `main` (957 with the open stack), counted with `git rev-list --count origin/main..origin/v1/integrated` this morning.
+`v1/integrated` is 1,029 commits ahead of `main`, counted with `git rev-list --count origin/main..origin/v1/integrated` on 18 Dec 17:00 SGT (886 before the Step stack was merged).
 
-1. **Merge the rest of the stack into `v1/integrated` in number order.** #301–#313 (Steps 3–5) are merged (18 Dec, 15:46–15:52 SGT), and #314's commit came in with them, so #314 is a no-op merge (or GitHub closes it as merged). Next: #315, #316, … #337, then #339, #340, #341, #342, #343, #344, #345 and the PR stacked on #345 that updates this file. Each is stacked on the one before, so merging only the top one would bring in everything below it without its own review. Wait for checks to go green after each merge if GitHub re-runs them.
-2. **Merge #338 into the site branch** `release/clearline-site-v2-20261113` once you have written the hero line.
+1. **The Step stack is already merged into `v1/integrated`** (#301–#346, 18 Dec) and #338 into the site branch. Nothing to merge first.
+2. **Write the site hero line** on the site branch `release/clearline-site-v2-20261113` (and update the site test that pins it) when you are ready.
 3. **Open one PR `v1/integrated` → `main`** and review it by slice using the Step PRs above (the approach in `docs/release/MERGE_PLAN_V1.md`).
 4. **Before merging it, walk `docs/release/GO_LIVE_CHECKLIST.md`** in Vercel and the database: `CLEARLINE_DEPLOY_ENV`, `DATABASE_RETENTION_URL`, `CLEARLINE_XERO_POSTING` unset (F2), `CLEARLINE_REPLAY_ADDRESS` only once F4 is decided.
 5. **Merge to `main`**, watch the production deploy finish, then sign in, open the Close cockpit and `/clearline/replay` once on a laptop and once on a phone.
