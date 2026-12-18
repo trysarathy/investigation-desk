@@ -30,6 +30,8 @@ export const MERCHANT_PAGES = [
   "/control/merchant/payments/BK-24817", "/control/merchant/payments/BK-24871", "/control/merchant/exceptions", "/control/merchant/exceptions/EX-BK-24830",
   "/control/merchant/batches", "/control/merchant/batches/B-1125-SGD", "/control/merchant/approvals", "/control/merchant/month-end?entity=ENT-SG-02&month=2026-11",
   "/control/merchant/evidence", "/control/merchant/accounting?entity=ENT-SG-01&month=2026-11", "/control/merchant/pilot", "/control/merchant/settings", "/control/merchant/runs", "/control/merchant/connect",
+  // Step 12: the v3 screens not listed above: the inbox filtered by type (Close cockpit link) and Admin
+  "/control/merchant/exceptions?entity=ENT-SG-01&type=M4.tolerance.underpayment_beyond_band", "/control/merchant/admin",
 ] as const;
 
 export const PROVIDER_PAGES = ["/control/merchant/provider", "/control/merchant/provider/onboarding", "/control/merchant/provider/pilot"] as const;
