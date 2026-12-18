@@ -150,7 +150,7 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
           <ol className={s.timeline}>
             {d.notes.map((n) => (
               <li key={n.id}>
-                <p className={s.small}><strong>{when(n.createdAt)}</strong> · {n.author ?? "A former member"} · {n.kind === "evidence" ? <Chip>Evidence attached by a person — not independent</Chip> : "Note"}</p>
+                <p className={s.small}><strong>{when(n.createdAt)}</strong> · {n.author ?? "A former member"} · {n.kind === "evidence" ? <Chip wrap>Evidence attached by a person — not independent</Chip> : "Note"}</p>
                 <p>{n.body}{n.reference ? <> <span className={s.mono}>[{n.reference}]</span></> : null}</p>
               </li>
             ))}

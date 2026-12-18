@@ -29,6 +29,9 @@ All 12 steps of the master prompt v3 have a draft PR into `v1/integrated` except
 - The replay demo and every benchmark use a **synthetic** month. A real-transfer replay needs F4 (the public address) and a chain data provider (`docs/LATER.md`).
 - **No real Xero posting** (F2). Journals are previews and files until the posting rules are signed off.
 - The v3 rail screens on `/payments` live on the file-based app, not the signed-in merchant app. They now have their own browser test (`tests/browser/payments-rail.spec.ts`, `playwright.payments.config.ts`, run in the clearline-browser CI job) on synthetic instructions with chain lookups off, so it never shows an on-chain proof; a run with real chain evidence still needs F4 and network access.
+- **First close (paste wallets, live run) is on the public console, not inside the signed-in app.** A pilot deployment serves only `/control`, so a signed-up customer adds wallets in Setup and uploads files; the Connect hub no longer links to the page it cannot open (B35, LATER.md).
+- Every merchant page now reads at 400% zoom (320 px wide, no horizontal page scroll; checked on the seeded demo, #341). Forced-colours / high-contrast mode is not checked yet.
+- **Timed first-time-user tests are not run yet.** The script is `docs/USER_TEST.md` (3 testers, under 5 minutes, no help); only you can run them.
 - "Run on my data" on First close is refused on the public customer preview until it has a rate limit (B33); the demo company works there.
 - The `clearline-marketing` Vercel preview fails on every PR **and on `v1/integrated` itself**; it is not caused by the Step PRs. Which branch that project builds is a Vercel setting not visible from here.
 - Done in Step 12 so far (#339): the whole-close browser test; every merchant page at 390/1280/1440 px with axe; load time (all 23 pages under 500 ms median, local build, small seeded demo); `npm audit --omit=dev` 0 critical, 0 high, 11 moderate; the 5,000-payment benchmark re-run on the whole stack, unchanged (`docs/MATCHING_EVALS.md` §13). First close in the browser (desktop and phone); it found that the customer preview blocked the demo button's endpoint, fixed in #339 (B33). The `/payments` rails in a browser at 1280 and 390 px with axe (stacked on #339): it found and fixed a 407 px page width at 390 px (the mapping picker), the full rail hidden from screen readers (B34) and table scroll areas a keyboard could not reach. Still to do (by Sun 20:00): the final version of this file.
@@ -43,13 +46,14 @@ All 12 steps of the master prompt v3 have a draft PR into `v1/integrated` except
 | F4 public replay address | Set `CLEARLINE_REPLAY_ADDRESS`; until then the demo says synthetic |
 | F5 worker hosting | Chain jobs stay on Vercel cron |
 | Confirm `DATABASE_RETENTION_URL` on Vercel | Cannot be checked from here |
+| Run the 3 timed first-time-user sessions (`docs/USER_TEST.md`) | WOW 1 acceptance needs real people |
 | Site hero line (#338) | The site tests still pin the older wording |
 
 ## Putting `v1/integrated` live (your clicks, in this order)
 
 `v1/integrated` is 886 commits ahead of `main` (957 with the open stack), counted with `git rev-list --count origin/main..origin/v1/integrated` this morning.
 
-1. **Merge the stack into `v1/integrated` in number order**: #301, #302, … #337, then #339. Each is stacked on the one before, so merging only the top one would bring in everything below it without its own review. Wait for checks to go green after each merge if GitHub re-runs them.
+1. **Merge the stack into `v1/integrated` in number order**: #301, #302, … #337, then #339, #340 and #341. Each is stacked on the one before, so merging only the top one would bring in everything below it without its own review. Wait for checks to go green after each merge if GitHub re-runs them.
 2. **Merge #338 into the site branch** `release/clearline-site-v2-20261113` once you have written the hero line.
 3. **Open one PR `v1/integrated` → `main`** and review it by slice using the Step PRs above (the approach in `docs/release/MERGE_PLAN_V1.md`).
 4. **Before merging it, walk `docs/release/GO_LIVE_CHECKLIST.md`** in Vercel and the database: `CLEARLINE_DEPLOY_ENV`, `DATABASE_RETENTION_URL`, `CLEARLINE_XERO_POSTING` unset (F2), `CLEARLINE_REPLAY_ADDRESS` only once F4 is decided.
