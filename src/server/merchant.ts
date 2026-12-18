@@ -1,4 +1,6 @@
 import "server-only";
+import { batchView, type BatchView } from "@/lib/clearline/merchant/batch-view";
+import { bankAccountMatch } from "@/lib/clearline/merchant/bridge";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -741,9 +743,12 @@ export async function batchBridge(ctx: TenantContext, batchId: string) {
     const [b] = await tx.select().from(t.settlementBatches).where(and(eq(t.settlementBatches.orgId, ctx.orgId), eq(t.settlementBatches.batchId, batchId)));
     if (!b?.entityId) throw new AccessDenied(404, "Not found.");
     requireEntity(ctx, b.entityId);
-    const bridge = reconcile(await load(tx, ctx, b.entityId)).bridges.find((x) => x.batchId === batchId);
+    const input = await load(tx, ctx, b.entityId);
+    const bridge = reconcile(input).bridges.find((x) => x.batchId === batchId);
     if (!bridge) throw new AccessDenied(404, "Not found.");
-    return { ...(plain(bridge) as Jsonified<BatchBridge>), label: await orgLabel(tx, ctx.orgId), entityId: b.entityId, cutOffNote: PROVIDER_DAY_NOTE };
+    // v3 Step 10 (Batch view): the bank credits on the batch's account the engine could have used, which it chose, any ambiguity and the residual
+    const view = batchView(bridge, input.bankLines.filter((l) => bankAccountMatch(l, b.targetBankAccount) !== null));
+    return { ...(plain(bridge) as Jsonified<BatchBridge>), label: await orgLabel(tx, ctx.orgId), entityId: b.entityId, cutOffNote: PROVIDER_DAY_NOTE, view: plain(view) as Jsonified<BatchView> };
   });
 }
 
