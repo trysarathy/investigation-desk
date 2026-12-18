@@ -12,6 +12,12 @@ import { JsonForm } from "@/components/onboarding/forms";
 import { AuditTable, InvitationsTable, MembersTable, type MemberRow } from "@/components/merchant/admin-tables";
 import { Empty, one } from "@/components/merchant/ui";
 import { when } from "@/components/control/ui";
+import { NOT_BUILT_YET, securityStatus } from "@/lib/clearline/security-status";
+import { xeroPostingEnabled } from "@/server/ledger-connect";
+import { kmsFromEnv } from "@/server/crypto/kms";
+import { signingKey } from "@/server/integrity/signing";
+import { integrityStatus } from "@/server/integrity/status";
+import { uploadsOverview } from "@/server/upload-ui";
 
 const API = "/api/control/merchant/admin/member-actions";
 const roleLabel = (r: string) => (isAppRole(r) ? ROLE_LABELS[r] : r);
@@ -31,6 +37,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const before = Number(one((await searchParams).before) ?? "");
   const unscoped = ctx.entityScope === null;
   const [view, users, audit] = await Promise.all([unscoped ? membersView(ctx) : null, listOrgUsers(ctx), auditLogPage(ctx, Number.isInteger(before) && before > 0 ? { before } : {})]);
+  const [integ, up] = await Promise.all([can(ctx.role, "merchant_export") ? integrityStatus(ctx) : null, uploadsOverview(ctx)]);
+  const security = securityStatus({ xeroPosting: xeroPostingEnabled(), fieldEncryption: kmsFromEnv() !== null, uploadEncryption: !!process.env.CLEARLINE_UPLOAD_KEY,
+    signingKeyId: signingKey()?.keyId ?? null, auditChain: integ ? { ok: integ.chain.ok, entries: integ.chain.entries } : null, retentionDays: up.retentionDays });
   const sessions = new Map(users.map((u) => [u.userId, u.activeSessions]));
   const canWrite = view?.invitations != null;
   const members: MemberRow[] = (view?.members ?? []).map((u) => ({
@@ -88,6 +97,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </section>
         </>
       )}
+
+      <section className={x.section} aria-labelledby="security-h" data-testid="security-status">
+        <div className={x.sectionHead}>
+          <h2 id="security-h">Security status</h2>
+          <p>Read from this server&rsquo;s configuration now, not a promise.</p>
+        </div>
+        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+          {security.map((l) => <li key={l.id} data-state={l.state}><strong>{l.label}:</strong> {l.state === "attention" ? <strong>Check. </strong> : null}{l.detail}</li>)}
+        </ul>
+        <p className={x.note}>Not built yet:</p>
+        <ul data-testid="security-not-built">{NOT_BUILT_YET.map((n) => <li key={n} className={x.note}>{n}</li>)}</ul>
+      </section>
 
       <section className={x.section} aria-labelledby="audit-h">
         <div className={x.sectionHead}>
