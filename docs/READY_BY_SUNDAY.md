@@ -4,7 +4,7 @@
 
 ## What works (built, tested, waiting for your merge)
 
-All 12 steps of the master prompt v3 have a draft PR into `v1/integrated` except the last parts of Step 12. They are one stack: each PR is built on the one before it. Every app PR #301–#337 shows all 13 GitHub checks green (CI, lint, migrations, control-db, control-e2e, merchant-e2e, browser suites, dependency audit, secret scan, security headers), each checked by this morning's run; #339's checks were still running. #338 (site branch) has a red `lint` that also fails on the site branch itself (old files such as `src/components/Shell.tsx`, not the PR's).
+All 12 steps of the master prompt v3 have a draft PR into `v1/integrated` except the last parts of Step 12. They are one stack: each PR is built on the one before it. Every app PR #301–#345 shows all 13 GitHub checks green (CI, lint, migrations, control-db, control-e2e, merchant-e2e, browser suites, dependency audit, secret scan, security headers), each checked by this morning's run; #339's checks were still running. #338 (site branch) had a red `lint` that also failed on the site branch itself (old app files, not the PR's); fixed on #338 on 18 Dec 16:00 SGT by copying the fixes `v1/integrated` already has (lint now 0 errors locally; CI re-running).
 
 | Step | PRs | How it was tested |
 |---|---|---|
