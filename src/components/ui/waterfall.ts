@@ -6,7 +6,9 @@
 import { minorToDecimal } from "./logic";
 
 export interface WaterfallStep { kind: "provider_fee" | "network_fee" | "fx" | "other"; label: string; amountMinor: bigint }
-export interface WaterfallInput { currency: string; decimals: number; invoiceMinor: bigint; steps: readonly WaterfallStep[]; receivedMinor: bigint; toleranceMinor: bigint }
+export interface WaterfallInput { currency: string; decimals: number; invoiceMinor: bigint; steps: readonly WaterfallStep[]; receivedMinor: bigint; toleranceMinor: bigint;
+  /** No tolerance applies (records linked on identifiers): any difference stays open, and no ± band is claimed. */
+  noTolerance?: boolean }
 export interface WaterfallRow { label: string; kind: "invoice" | WaterfallStep["kind"] | "received"; change: string | null; running: string }
 export interface WaterfallModel { rows: WaterfallRow[]; expected: string; residualMinor: bigint; residual: string; tolerance: string; withinTolerance: boolean; sentence: string }
 
@@ -25,8 +27,10 @@ export function waterfallModel(i: WaterfallInput): WaterfallModel {
   const residualMinor = i.receivedMinor - expected;
   const abs = residualMinor < 0n ? -residualMinor : residualMinor;
   const withinTolerance = abs <= i.toleranceMinor;
-  const tolerance = `±${minorToDecimal(i.toleranceMinor, d)} ${i.currency}`;
+  const tolerance = i.noTolerance ? "no tolerance" : `±${minorToDecimal(i.toleranceMinor, d)} ${i.currency}`;
+  const diff = `Received ${minorToDecimal(abs, d)} ${i.currency} ${residualMinor < 0n ? "less" : "more"} than expected`;
   const sentence = residualMinor === 0n ? "Received exactly what was expected."
-    : `Received ${minorToDecimal(abs, d)} ${i.currency} ${residualMinor < 0n ? "less" : "more"} than expected, ${withinTolerance ? "inside" : "outside"} the ${tolerance} tolerance.`;
+    : i.noTolerance ? `${diff}. No tolerance applies on this page, so the difference stays open.`
+    : `${diff}, ${withinTolerance ? "inside" : "outside"} the ${tolerance} tolerance.`;
   return { rows, expected: minorToDecimal(expected, d), residualMinor, residual: signed(residualMinor, d), tolerance, withinTolerance, sentence };
 }

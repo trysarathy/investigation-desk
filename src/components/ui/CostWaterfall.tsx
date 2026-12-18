@@ -20,7 +20,7 @@ export function CostWaterfall(props: WaterfallInput) {
           <tr data-kind="expected"><th scope="row">Expected</th><td /><td className={styles.num}>{m.expected}</td></tr>
           <tr data-kind="received"><th scope="row">Received</th><td /><td className={styles.num}>{m.rows[m.rows.length - 1].running}</td></tr>
           <tr data-kind="residual" className={m.withinTolerance ? styles.wfInside : styles.wfOutside}>
-            <th scope="row">Difference ({m.withinTolerance ? "inside" : "outside"} {m.tolerance})</th><td /><td className={styles.num}>{m.residual}</td>
+            <th scope="row">{props.noTolerance ? "Difference (no tolerance)" : `Difference (${m.withinTolerance ? "inside" : "outside"} ${m.tolerance})`}</th><td /><td className={styles.num}>{m.residual}</td>
           </tr>
         </tbody>
       </table>
