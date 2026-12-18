@@ -160,6 +160,9 @@ describe("v3 Step 9 (WOW 5): the Month closed certificate on the seed", () => {
     expect(v.counts.matchedBySystem + v.counts.decidedByPerson + v.counts.undecided).toBe(m.evidence.length);    // sources loaded with freshness: every normalised upload of the entity counted once, per file type
     const n = (await rows(sql`select count(*)::int as n from uploads u join merchant_entities e on e.org_id = u.org_id and e.id = u.entity_id where u.entity_id = 'ENT-SG-01' and u.status = 'normalised' and e.name = ${m.entity.name}`))[0].n;
     expect(v.sources.reduce((a, x) => a + x.files, 0)).toBe(n);
+    // chain checks run in the month: the same total as the entity's chain reads of 2026-11 (UTC)
+    const cr = (await rows(sql`select count(*)::int as n from chain_reads r join merchant_entities e on e.org_id = r.org_id and e.id = r.entity_id where r.entity_id = 'ENT-SG-01' and e.name = ${m.entity.name} and to_char(r.at at time zone 'UTC', 'YYYY-MM') = '2026-11'`))[0].n;
+    expect(v.chainChecks.reduce((a, x) => a + x.count, 0)).toBe(cr);
     for (const x of v.sources) expect(x.lastLoadedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
   });
   it("re-running reconciliation on the same inputs gives the same verdict and byte-identical PDF (generation time fixed)", async () => {

@@ -30,7 +30,11 @@ export interface MonthEndPackModel {
   writeoffs: PackWriteoff[]; fx: PackFx; journals: PackJournal[]; evidence: PackEvidence[];
   /** v3 Step 9: the sources loaded for the entity (normalised uploads per file type) and when each was last loaded. */
   sources?: PackSource[];
+  /** v3 Step 9: chain checks Clearline ran for the entity in the month (UTC), by purpose (transfers, issuer_freeze) and outcome. */
+  chainChecks?: PackChainCheck[];
 }
+
+export interface PackChainCheck { purpose: string; status: string; count: number }
 
 export interface PackSource { fileType: string; files: number; lastLoadedAt: string }
 

@@ -45,12 +45,13 @@ describe("certificateLines", () => {
     expect(l[1]).toBe("Payments 1: matched by the system 1 · decided by a person 0 · not decided 0. Open exceptions 0. Pack checks 1 of 1 agree.");
     expect(l[2]).toMatch(/not signed: journals are drafts/);
     expect(l[3]).toBe("Sources loaded: none recorded for this entity.");
-    expect(l).toHaveLength(4);
+    expect(l[4]).toBe("Chain checks run this month: none recorded.");
+    expect(l).toHaveLength(5);
   });
   it("lists what is unexplained, capped, and says how many more", () => {
     const exs = Array.from({ length: 4 }, (_, i) => ex(`EX-${i}`, `INV-${i}`));
     const l = certificateLines(certificateVerdict(model(exs.map((e) => ev(e.orderId, "exception")), exs), []), 2);
-    expect(l.slice(4)).toEqual(["Still unexplained:", "- Exception EX-0: Underpaid by SGD 12.40. Owner: Ana.", "- Exception EX-1: Underpaid by SGD 12.40. Owner: Ana.", "- and 2 more, listed in the sections below."]);
+    expect(l.slice(5)).toEqual(["Still unexplained:", "- Exception EX-0: Underpaid by SGD 12.40. Owner: Ana.", "- Exception EX-1: Underpaid by SGD 12.40. Owner: Ana.", "- and 2 more, listed in the sections below."]);
   });
 });
 
@@ -111,5 +112,15 @@ describe("certificate sources with freshness", () => {
     expect(lines).toContain("Sources loaded: bank statement 1 file, last 2026-12-01 09:30 UTC · orders 2 files, last 2026-12-02 10:00 UTC.");
     expect(JSON.parse(certificateFiles(m, [ok]).certificateJson).sources).toEqual(m.sources);
     expect(certificateLines(certificateVerdict(model([]), []))).toContain("Sources loaded: none recorded for this entity.");
+  });
+});
+
+describe("certificate chain checks", () => {
+  it("sums chain checks by purpose with each outcome, and puts them in certificate.json", async () => {
+    const { certificateFiles } = await import("../src/lib/clearline/exports/certificate");
+    const chainChecks = [{ purpose: "issuer_freeze", status: "ok", count: 12 }, { purpose: "transfers", status: "ok", count: 40 }, { purpose: "transfers", status: "unavailable", count: 2 }];
+    const m = { ...model([]), chainChecks } as MonthEndPackModel;
+    expect(certificateLines(certificateVerdict(m, []))).toContain("Chain checks run this month: issuer freeze checks 12 (ok 12) · transfer reads 42 (ok 40, unavailable 2).");
+    expect(JSON.parse(certificateFiles(m, []).certificateJson).chainChecks).toEqual(chainChecks);
   });
 });

@@ -13,6 +13,8 @@ export interface CertificateVerdict {
   ruleSet: { postingRulesVersion: string; postingRulesSigned: boolean };
   /** Sources loaded for the entity with their last load (UTC); empty when the pack has none recorded. */
   sources: { fileType: string; files: number; lastLoadedAt: string }[];
+  /** Chain checks run in the month (UTC), by purpose and outcome; empty when none were run. */
+  chainChecks: { purpose: string; status: string; count: number }[];
 }
 
 /** The engine closed these itself (`matched_with_difference` only within policy; its difference is in the pack). */
@@ -38,7 +40,7 @@ export function certificateVerdict(m: MonthEndPackModel, checks: readonly PackCh
   const headline = closed
     ? `${when} closed for ${m.entity.name}: ${counts.payments} payment${counts.payments === 1 ? "" : "s"}, unexplained 0.`
     : `${when} is not closed for ${m.entity.name}: ${unexplained.length} item${unexplained.length === 1 ? "" : "s"} still unexplained.`;
-  return { closed, headline, counts, unexplained, ruleSet: { postingRulesVersion: m.postingRules.version, postingRulesSigned: m.postingRules.signed }, sources: [...(m.sources ?? [])] };
+  return { closed, headline, counts, unexplained, ruleSet: { postingRulesVersion: m.postingRules.version, postingRulesSigned: m.postingRules.signed }, sources: [...(m.sources ?? [])], chainChecks: [...(m.chainChecks ?? [])] };
 }
 
 /** The certificate block at the top of the month-end pack, as plain lines (the PDF draws them; tests read them). */
@@ -52,6 +54,12 @@ export function certificateLines(v: CertificateVerdict, max = 20): string[] {
   out.push(v.sources.length
     ? `Sources loaded: ${v.sources.map((x) => `${x.fileType.replace(/_/g, " ")} ${x.files} file${x.files === 1 ? "" : "s"}, last ${x.lastLoadedAt.slice(0, 16).replace("T", " ")} UTC`).join(" · ")}.`
     : "Sources loaded: none recorded for this entity.");
+  const purpose = (p: string) => (p === "issuer_freeze" ? "issuer freeze checks" : p === "transfers" ? "transfer reads" : `${p.replace(/_/g, " ")} checks`);
+  const byPurpose = [...new Set(v.chainChecks.map((x) => x.purpose))].map((p) => {
+    const xs = v.chainChecks.filter((x) => x.purpose === p);
+    return `${purpose(p)} ${xs.reduce((a, x) => a + x.count, 0)} (${xs.map((x) => `${x.status.replace(/_/g, " ")} ${x.count}`).join(", ")})`;
+  });
+  out.push(byPurpose.length ? `Chain checks run this month: ${byPurpose.join(" · ")}.` : "Chain checks run this month: none recorded.");
   if (v.unexplained.length) {
     out.push("Still unexplained:");
     for (const u of v.unexplained.slice(0, max)) out.push(`- ${u.kind === "check" ? "Check" : u.kind === "exception" ? "Exception" : "Payment"} ${u.id}: ${u.why}`);
@@ -87,7 +95,7 @@ export function certificateFiles(m: MonthEndPackModel, checks: readonly PackChec
     type: "clearline.month-certificate", v: 1, month: m.month,
     entity: { id: m.entity.id, name: m.entity.name, currency: m.entity.currency, timezone: m.entity.timezone },
     closed: v.closed, headline: v.headline, counts: v.counts, unexplained: v.unexplained,
-    checks: checks.map((c) => ({ id: c.id, agrees: c.agrees })), ruleSet: v.ruleSet, sources: v.sources,
+    checks: checks.map((c) => ({ id: c.id, agrees: c.agrees })), ruleSet: v.ruleSet, sources: v.sources, chainChecks: v.chainChecks,
     note: "Nothing is posted to a ledger by this certificate. Journals are drafts until the posting rules are signed.",
   };
   const rows = [["order_id", "decision", "certificate_status", "bank_evidence", "settled", "chain_transfers", "provider_records", "evidence_path"],
