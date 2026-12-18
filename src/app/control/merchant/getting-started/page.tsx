@@ -67,7 +67,7 @@ export default async function GettingStartedPage() {
         <ol className={g.steps}>
           <li><strong>Sign in</strong> {welcome ? "with the address you signed up with." : "with the link your administrator sent you, and choose a password."}</li>
           <li><strong>Set up two-factor sign-in.</strong> Admins and Approvers must add a passkey or an authenticator app (Security page) before they can work.</li>
-          <li><strong>Create your entity</strong> (Admin): <Link href="/control/merchant/setup">Setup</Link> → entity name, base currency, time zone, tolerance, provider and the wallet addresses to watch. To try the sample files, create the entity with ID <code>ENT-SG-SYN</code> in SGD.</li>
+          <li><strong>Create your entity</strong> (Admin): <Link href="/control/merchant/setup">Setup</Link> → entity name, base currency, time zone, tolerance and provider. There is no wallet list to fill in: the receiving addresses come in with your provider report (each order&rsquo;s deposit address). To try the sample files, create the entity with ID <code>ENT-SG-SYN</code> in SGD.</li>
           <li><strong>Upload your files</strong> (Finance): <Link href="/control/merchant/uploads">Uploads</Link> → choose the entity and the file type, upload, check the column mapping, validate, and confirm. A bank statement needs a second person to confirm it.</li>
           <li><strong>Run reconciliation</strong>: <Link href="/control/merchant/runs">Runs</Link> → &ldquo;Run reconciliation&rdquo; for the entity.</li>
           <li><strong>Review exceptions</strong>: <Link href="/control/merchant/exceptions">Exceptions</Link> → each one has an owner, a reason and a next step. Assign it, add a note, or prepare a write-off.</li>
