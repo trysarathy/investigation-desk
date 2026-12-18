@@ -28,6 +28,8 @@ export default async function MerchantPilotPage() {
         <li className={m.kpi}><span className={m.kpiValue}>{p.medianMinutesToResolve === null ? "—" : `${Math.round(p.medianMinutesToResolve)} min`}</span><span className={m.kpiLabel}>Median time to resolve an exception</span></li>
         <li className={m.kpi}><span className={m.kpiValue}>{p.batchesTiedToTheCent} of {p.batches}</span><span className={m.kpiLabel}>Batches tied to the cent</span></li>
         <li className={m.kpi}><span className={m.kpiValue} data-testid="metric-minutes">{p.minutesLogged}</span><span className={m.kpiLabel}>Minutes logged</span></li>
+        <li className={m.kpi}><span className={m.kpiValue} data-testid="metric-first-result">{p.estimates.timeToFirstResult.minutes === null ? "—" : p.estimates.timeToFirstResult.text.split(" from ")[0]}</span><span className={m.kpiLabel}>Time to first result: {p.estimates.timeToFirstResult.text}</span></li>
+        <li className={m.kpi}><span className={m.kpiValue} data-testid="metric-hours-saved">{p.estimates.hoursSaved.hours === null ? "—" : `≈ ${p.estimates.hoursSaved.hours} h`}</span><span className={m.kpiLabel}><Chip tone="info">{p.estimates.hoursSaved.label}</Chip> Hours saved. {p.estimates.hoursSaved.text}</span></li>
       </ul>
       <p className={s.small}>{EXCEPTION_RATE_DEFINITION}</p>
 

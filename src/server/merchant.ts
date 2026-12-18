@@ -1,4 +1,5 @@
 import "server-only";
+import { pilotEstimates } from "@/lib/clearline/merchant/pilot-estimates";
 import { batchView, type BatchView } from "@/lib/clearline/merchant/batch-view";
 import { bankAccountMatch } from "@/lib/clearline/merchant/bridge";
 import { createHash, randomUUID } from "node:crypto";
@@ -839,7 +840,16 @@ export async function pilotMetrics(ctx: TenantContext) {
     for (const e of entities) { const b = reconcile(await load(tx, ctx, e.id)).bridges; batches += b.length; tied += b.filter((x) => x.tied).length; }
     const minutes = await tx.select({ n: sql<number>`coalesce(sum(${t.pilotTimeLog.minutes}), 0)::int` }).from(t.pilotTimeLog).where(eq(t.pilotTimeLog.orgId, ctx.orgId));
     const pct = (a: number, b: number) => (b ? Math.round((a * 1000) / b) / 10 : null);
+    // v3 Step 10 (Admin pilot metrics): time to first result and an hours-saved estimate, from this organisation's own records
+    // per entity in the member's scope (an entity-scoped member never sees another entity's dates); then the earliest
+    const ups = await tx.select({ entityId: t.uploads.entityId, at: sql<Date | null>`min(${t.uploads.createdAt})` }).from(t.uploads).where(eq(t.uploads.orgId, ctx.orgId)).groupBy(t.uploads.entityId);
+    const runs = await tx.select({ entityId: t.reconciliationRuns.entityId, at: sql<Date | null>`min(${t.reconciliationRuns.finishedAt})` }).from(t.reconciliationRuns)
+      .where(and(eq(t.reconciliationRuns.orgId, ctx.orgId), sql`${t.reconciliationRuns.status} <> 'failed'`)).groupBy(t.reconciliationRuns.entityId);
+    const earliest = (xs: { entityId: string | null; at: Date | string | null }[]) => xs.filter((x) => x.at && (x.entityId === null ? ctx.entityScope === null : inEntityScope(ctx, x.entityId)))
+      .map((x) => new Date(x.at!).toISOString()).sort()[0] ?? null;
+    const estimates = pilotEstimates({ firstUploadAt: earliest(ups), firstResultAt: earliest(runs), minutesLogged: minutes[0]?.n ?? 0, handledByPerson: resolved.length, matchedAutomatically: auto });
     return {
+      estimates,
       label: await orgLabel(tx, ctx.orgId), payments: recs.length, autoMatchedPct: pct(auto, recs.length),
       reviewedSample: reviews.length, wrongInSample: reviews.filter((r) => r.verdict === "wrong").length,
       exceptionsPer100: rate.per100, exceptionRate: rate, medianMinutesToResolve: median(resolved),

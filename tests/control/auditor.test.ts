@@ -16,6 +16,7 @@ import { evidencePack, journalExport } from "../../src/server/merchant-ui";
 import { monthEndPack } from "../../src/server/exports";
 import { postingRulesStatus } from "../../src/server/posting-rules";
 import { auditorEvidencePack, auditorView } from "../../src/server/auditor";
+import { auditorAccess } from "../../src/server/org-admin";
 import { GET as auditGET } from "../../src/app/api/control/audit/evidence/route";
 import { GET as evidenceGET } from "../../src/app/api/control/merchant/evidence/route";
 
@@ -193,5 +194,20 @@ describe("route handlers with a real session (MFA required for the role)", () =>
     expect((await evidenceGET(new Request(`${ORIGIN}/api/control/merchant/evidence?order=${order}&format=json`, { headers: { cookie } }))).status).toBe(403);
     const fin = `${await signInWithMfa("finance@straits-demo.example", PASSWORD, "198.51.100.98")}; clearline_org=${SLUG}`;
     expect((await auditGET(new Request(`${ORIGIN}/api/control/audit/evidence?order=${order}&format=json`, { headers: { cookie: fin } }))).status).toBe(403);
+  });
+});
+
+describe("Step 9: Auditor access on the Evidence page (read only)", () => {
+  it("an unscoped Admin sees every grant with its months and state; other roles see nothing", async () => {
+    const rowsSeen = (await auditorAccess(await ctx("admin@straits-demo.example")))!;
+    expect(rowsSeen.map((r) => r.who.replace(/^.*<|>$/g, ""))).toEqual(expect.arrayContaining([EXPIRED, NOV, OCT, SCOPED]));
+    const owned = (await rows(sql`select count(*)::int as n from auditor_grants where org_id = ${seed.orgs.sg}`))[0].n;
+    expect(rowsSeen.length).toBe(owned); // every grant of the organisation, as the owner counts them
+    const byEmail = (e: string) => rowsSeen.find((r) => r.who.includes(e))!;
+    expect(byEmail(NOV)).toMatchObject({ months: "2026-11", state: "active" });
+    expect(byEmail(OCT)).toMatchObject({ months: "2026-10", state: "active" });
+    expect(byEmail(EXPIRED).state).not.toBe("active");
+    expect(rowsSeen.findIndex((r) => r.state !== "active")).toBeGreaterThanOrEqual(rowsSeen.filter((r) => r.state === "active").length);
+    for (const email of ["finance@straits-demo.example", "approver@straits-demo.example", "ops@straits-demo.example"]) expect(await auditorAccess(await ctx(email))).toBeNull();
   });
 });

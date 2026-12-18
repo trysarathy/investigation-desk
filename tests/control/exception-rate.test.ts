@@ -39,6 +39,12 @@ describe("exceptions per 100: one definition, the same through the merchant and 
       exs.map((e) => ({ orderId: e.order_id === null ? null : String(e.order_id), status: String(e.status) }))));
     expect(mine.exceptionRate).toEqual(want);
     expect(mine.exceptionsPer100).toBe(want.per100);
+    // v3 Step 10: time to first result comes from the organisation's own first upload and first finished run, or says why not
+    const firsts = (await rows(sql`select (select min(created_at) from uploads where org_id = ${seed.orgs.sg}) as u, (select min(finished_at) from reconciliation_runs where org_id = ${seed.orgs.sg} and status <> 'failed') as r`))[0];
+    if (firsts.u && firsts.r) expect(mine.estimates.timeToFirstResult.minutes).toBe(Math.round(Math.max(0, (new Date(firsts.r as string).getTime() - new Date(firsts.u as string).getTime()) / 60_000) * 10) / 10);
+    else expect(mine.estimates.timeToFirstResult.minutes).toBeNull();
+    expect(mine.estimates.hoursSaved.label).toBe("Estimate");
+    if (mine.minutesLogged === 0) expect(mine.estimates.hoursSaved.hours).toBeNull();
     expect(want.reconciledPayments).toBeGreaterThan(0);
     const prov = await ctx("admin@northwind-pay.example", "provider");
     const health = (await providerMerchants(prov)).merchants.find((x) => x.merchantOrgId === seed.orgs.sg)!;
