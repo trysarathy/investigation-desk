@@ -1,10 +1,11 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { suggestMapping, validateMapping, type FileType } from "@/lib/clearline/mapping";
 import { defaultPolicyFor } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { normaliseLast4 } from "@/lib/clearline/bank-accounts";
+import { parseWallets } from "@/lib/clearline/onboarding/wallets";
 import * as t from "../db/schema";
 import { SETUP_STEPS, type SetupStep } from "../db/onboarding-schema";
 import { withProvisioning } from "../db/provisioning";
@@ -59,6 +60,8 @@ export interface SetupView {
   entities: { id: string; name: string; currency: string; timezone: string; utcOffsetMinutes: number; ledger: string;
     policy: { revision: number; toleranceBps: number; toleranceAbsMinor: string; toleranceCombine: string; isDefault: boolean } | null }[];
   bankAccounts: { id: string; entityId: string; name: string; currency: string; last4: string; bankName: string; status: string }[];
+  /** v3 Step 10 (B41): the wallets each entity watches, active ones only. */
+  wallets: { id: string; entityId: string; network: string; address: string; label: string }[];
   providerName: string | null;
   templates: { id: string; name: string; version: number; fileType: string }[];
   members: { userId: string; name: string; email: string; role: string; revoked: boolean }[];
@@ -72,10 +75,12 @@ export async function setupView(ctx: TenantContext): Promise<SetupView> {
   if (shell.kind !== "merchant") throw new AccessDenied(404, "Not found.");
   const [state] = await prov(ctx, (tx) => tx.call("prov_setup_state", []));
   const s = state.prov_setup_state as { steps: Record<string, string>; invitations: SetupView["invitations"] };
-  const { entities, accounts } = await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+  const { entities, accounts, wallets } = await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
     const ents = await tx.select().from(t.merchantEntities).where(eq(t.merchantEntities.orgId, ctx.orgId)).orderBy(asc(t.merchantEntities.id));
     const pols = await tx.select().from(t.merchantPolicy).where(eq(t.merchantPolicy.orgId, ctx.orgId));
     const accts = await tx.select().from(t.bankAccounts).where(eq(t.bankAccounts.orgId, ctx.orgId)).orderBy(asc(t.bankAccounts.entityId), asc(t.bankAccounts.displayName));
+    const wals = await tx.select().from(t.entityWallets).where(and(eq(t.entityWallets.orgId, ctx.orgId), eq(t.entityWallets.status, "active")))
+      .orderBy(asc(t.entityWallets.entityId), asc(t.entityWallets.network), asc(t.entityWallets.address));
     return {
       entities: ents.map((e) => {
         const p = pols.find((x) => x.entityId === e.id);
@@ -85,11 +90,12 @@ export async function setupView(ctx: TenantContext): Promise<SetupView> {
             isDefault: p.toleranceBps === d.tolerancePct && p.toleranceAbsMinor === d.toleranceAbsMinor && p.toleranceCombine === d.toleranceCombine && !p.allowImportedBankLinesAsVerified } : null };
       }),
       accounts: accts.map((a) => ({ id: a.id, entityId: a.entityId, name: a.displayName, currency: a.currency, last4: a.accountLast4, bankName: a.bankName, status: a.status })),
+      wallets: wals.map((w) => ({ id: w.id, entityId: w.entityId, network: w.network, address: w.address, label: w.label })),
     };
   }, { read: true });
   const [templates, users] = await Promise.all([listMappingTemplates(ctx), listOrgUsers(ctx)]);
   return {
-    orgName: ctx.orgName, kind: shell.kind, steps: s.steps, finished: !!s.steps.finish, entities, bankAccounts: accounts, providerName: shell.providerName,
+    orgName: ctx.orgName, kind: shell.kind, steps: s.steps, finished: !!s.steps.finish, entities, bankAccounts: accounts, wallets, providerName: shell.providerName,
     templates: templates.map((x) => ({ id: x.id, name: x.name, version: x.version, fileType: x.fileType })),
     members: users.map((u) => ({ userId: u.userId, name: u.name, email: u.email, role: u.role, revoked: !!u.revokedAt })),
     invitations: s.invitations,
@@ -139,6 +145,39 @@ export async function addBankAccount(ctx: TenantContext, input: z.input<typeof B
   if (!last4) throw new RequestRefused(422, "LAST4_ONLY", "Enter exactly the LAST FOUR letters or digits of the account number; the full number is never stored.");
   const [r] = await prov(ctx, (tx) => tx.call("prov_add_bank_account", [v.entityId, v.name, v.currency, last4, v.bankName, v.bic || null]));
   return { bankAccountId: String(r.prov_add_bank_account), entityId: v.entityId, currency: v.currency };
+}
+
+/**
+ * v3 Step 10 (B41): paste the wallets an entity receives on. Each address goes through the same detector as First close
+ * (network, checksum, token contract pasted by mistake, zero address, duplicates, at most 50); every valid one is added
+ * through the provisioning role (idempotent), and the problems come back line by line. Nothing is added when none is valid.
+ */
+export const WalletsInput = z.object({ entityId: EntityId, addresses: z.string().max(10_000), label: z.string().trim().min(1).max(80) }).strict();
+export async function addWallets(ctx: TenantContext, input: z.input<typeof WalletsInput>) {
+  requireSetupAdmin(ctx);
+  const v = WalletsInput.parse(input);
+  const parsed = parseWallets(v.addresses);
+  if (!parsed.wallets.length) {
+    throw new RequestRefused(422, "NO_WALLET", parsed.problems.length ? parsed.problems.map((p) => `${p.input}: ${p.message}`).join(" ") : "Paste at least one Ethereum (0x…) or Tron (T…) address.");
+  }
+  const added = await prov(ctx, async (tx) => {
+    const out: { walletId: string; network: string; address: string }[] = [];
+    for (const w of parsed.wallets) {
+      const [r] = await tx.call("prov_add_entity_wallet", [v.entityId, w.network, w.address, v.label]);
+      out.push({ walletId: String(r.prov_add_entity_wallet), network: w.network, address: w.address });
+    }
+    return out;
+  });
+  return { entityId: v.entityId, added, problems: parsed.problems, duplicates: parsed.duplicates };
+}
+
+export const RemoveWalletInput = z.object({ walletId: z.string().uuid() }).strict();
+export async function removeWallet(ctx: TenantContext, input: z.input<typeof RemoveWalletInput>) {
+  requireSetupAdmin(ctx);
+  const v = RemoveWalletInput.parse(input);
+  const [r] = await prov(ctx, (tx) => tx.call("prov_remove_entity_wallet", [v.walletId]));
+  if (!r.prov_remove_entity_wallet) throw new AccessDenied(404, "Not found.");
+  return { walletId: v.walletId, removed: true };
 }
 
 export const ProviderInput = z.object({ providerSlug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/, "a provider code is 2–63 lower-case letters, digits or dashes") }).strict();
@@ -204,7 +243,7 @@ export async function markStep(ctx: TenantContext, input: z.input<typeof StepInp
 
 /** The wizard's actions by URL segment (/api/control/merchant/setup/<action>). */
 export const SETUP_ACTIONS = {
-  entity: addEntity, ledger: setLedger, "bank-account": addBankAccount, provider: linkProvider, "mapping-template": addMappingTemplate,
+  entity: addEntity, ledger: setLedger, "bank-account": addBankAccount, wallets: addWallets, "remove-wallet": removeWallet, provider: linkProvider, "mapping-template": addMappingTemplate,
   invite: inviteMember, "revoke-invitation": revokeInvitation, step: markStep,
 } as const satisfies Record<string, (ctx: TenantContext, input: never) => Promise<unknown>>;
 export type SetupAction = keyof typeof SETUP_ACTIONS;

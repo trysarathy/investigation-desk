@@ -328,6 +328,27 @@ describe("the setup wizard (merchant Admin, provisioning role)", () => {
     } finally { rc.release(); await runtime.end(); }
   });
 
+  it("v3 Step 10 (B41): Setup pastes wallets through the detector, lists them, and removes one", async () => {
+    const good = `0x${"12".repeat(20)}`;
+    const r = await wizard.addWallets(otherAdmin, { entityId: "ENT-B", label: "Customer receipts (fictional)",
+      addresses: `${good}\n${good.toUpperCase().replace("0X", "0x")}, TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t 0x123` });
+    expect(r.added.map((a) => a.address)).toEqual([good]); // upper-case hex is the same wallet: counted once
+    expect(r.duplicates).toBe(1);
+    expect(r.problems.map((p) => p.input)).toEqual(["TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", "0x123"]); // a token contract, a short address
+    expect(r.problems[0].message).toMatch(/token contract/);
+    // only problems: nothing added, every problem said
+    await refused(wizard.addWallets(otherAdmin, { entityId: "ENT-B", label: "x", addresses: "0x123" }), /0x123: Ethereum addresses are 0x followed by 40/);
+    const view = await wizard.setupView(otherAdmin);
+    expect(view.wallets.map((w) => [w.entityId, w.network, w.address, w.label])).toEqual([
+      ["ENT-B", "ethereum", good, "Customer receipts (fictional)"], ["ENT-B", "ethereum", `0x${"ab".repeat(20)}`, "Receipts (fictional)"]]);
+    await wizard.removeWallet(otherAdmin, { walletId: r.added[0].walletId });
+    expect((await wizard.setupView(otherAdmin)).wallets.map((w) => w.address)).toEqual([`0x${"ab".repeat(20)}`]);
+    await refused(wizard.removeWallet(otherAdmin, { walletId: r.added[0].walletId }), /Not found/);
+    // a non-Admin of the organisation cannot
+    const fin = await resolveTenant({ userId: ids["finance@xb1-a.example"], name: "Finance A", email: "finance@xb1-a.example" }, "xb1-merchant-a");
+    await refused(wizard.addWallets(fin, { entityId: "ENT-A", label: "x", addresses: good }), /Only an Admin/);
+  });
+
   it("an invitation is rolled back when the email sender refuses it (no invitation nobody was told about)", async () => {
     setEmailSenderForTests({ send: async () => { throw new Error("fictional sender outage"); } });
     await refused(wizard.inviteMember(otherAdmin, { email: "nobody@xb1-b.example", role: "viewer" }), /fictional sender outage/);

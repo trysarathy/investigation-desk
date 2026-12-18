@@ -56,7 +56,7 @@ export interface ProvTx {
 }
 export type ProvFunction =
   | "prov_is_platform_operator" | "prov_platform_create_org" | "prov_platform_invite_admin" | "prov_platform_orgs" | "prov_accept_invitation"
-  | "prov_add_entity" | "prov_set_entity_ledger" | "prov_add_bank_account" | "prov_link_provider" | "prov_add_mapping_template"
+  | "prov_add_entity" | "prov_set_entity_ledger" | "prov_add_bank_account" | "prov_add_entity_wallet" | "prov_remove_entity_wallet" | "prov_link_provider" | "prov_add_mapping_template"
   | "prov_invite_member" | "prov_revoke_invitation" | "prov_mark_step" | "prov_setup_state"
   | "prov_queue_invitation_email"
   | "prov_member_invite" | "prov_member_revoke_invitation" | "prov_member_deactivate"
