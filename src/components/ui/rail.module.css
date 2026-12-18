@@ -1,0 +1,23 @@
+/* The clear line (master prompt v3 §8). Azure tokens with the current --cl-* tokens as fallback until the Azure
+   token file is loaded app-wide (Step 5). No raw colours here (tests/no-raw-colours.test.ts). */
+.rail { --rail-proven: var(--az-azure, var(--cl-accent)); --rail-claimed: var(--az-claimed, var(--cl-muted)); --rail-missing: var(--az-exception, var(--cl-st-exception-fg)); --rail-pending: var(--az-text-2, var(--cl-muted)); --rail-surface: var(--az-surface, var(--cl-surface)); }
+.full { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; list-style: none; margin: 0; padding: 0; }
+.step { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; min-width: 0; }
+.line { position: absolute; top: 11px; left: 50%; width: 100%; height: 0; border-top: 2px solid var(--rail-proven); }
+.line-dashed { border-top-style: dashed; border-top-color: var(--rail-claimed); }
+.line-break { border-top: 2px dotted var(--rail-missing); width: 30%; left: 85%; }
+.node { position: relative; z-index: 1; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--rail-surface); }
+.n-proven { background: var(--rail-proven); color: var(--az-on-azure, var(--cl-on-accent)); }
+.n-claimed { border: 2px dashed var(--rail-claimed); color: var(--rail-claimed); }
+.n-pending { border: 2px solid var(--rail-pending); color: var(--rail-pending); }
+.n-missing { border: 2px solid var(--rail-missing); color: var(--rail-missing); }
+.label { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--az-text, var(--cl-text)); overflow-wrap: anywhere; }
+.words { font-size: 12px; line-height: 16px; color: var(--az-text-2, var(--cl-muted)); overflow-wrap: anywhere; }
+.summary { margin: 8px 0 0; font-size: 13px; line-height: 20px; color: var(--az-text, var(--cl-text)); }
+.mini { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
+.dot { width: 8px; height: 8px; border-radius: 999px; box-sizing: border-box; }
+.d-proven { background: var(--rail-proven); }
+.d-claimed { border: 1.5px dashed var(--rail-claimed); }
+.d-pending { border: 1.5px solid var(--rail-pending); }
+.d-missing { border-radius: 1px; background: var(--rail-missing); transform: rotate(45deg); width: 7px; height: 7px; }
+@media (max-width: 480px) { .full { grid-template-columns: 1fr; gap: 8px; } .step { flex-direction: row; text-align: left; } .line { display: none; } }
