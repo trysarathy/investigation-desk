@@ -15,6 +15,9 @@ import { MissingEntity, loadReconcileInput } from "./merchant-store";
 import { memberNames, orgLabel, packData } from "./merchant-ui";
 import { RULE_SET_VERSION, runState } from "./runs";
 import { packIntegrity, sealPack } from "./integrity/pack";
+import { monthEndPackModel } from "./month-end-pack";
+import { certificateFiles } from "@/lib/clearline/exports/certificate";
+import { monthEndChecks } from "@/lib/clearline/exports/month-end-pack";
 import { isSampleOrg, SAMPLE_NOT_SIGNED, SAMPLE_NOT_SIGNED_REASON, sampleIntegrity } from "./integrity/sample";
 import { AccessDenied, requireEntity, type TenantContext, withTenant } from "./tenant";
 
@@ -238,6 +241,10 @@ export async function monthEndSignedPack(ctx: TenantContext, entityId: string, m
     // v1/email-access: a sample company's pack is unsigned, without daily roots (fictional data is never signed)
     const sample = await isSampleOrg(tx, ctx.orgId);
     const integ = sample ? sampleIntegrity(ctx.orgId) : await packIntegrity(tx, ctx.orgId, { auditSeqs: evidence.auditTrail.map((a) => a.seq), uploadIds: ups.map((u) => u.id) });
+    // v3 Step 9 (WOW 5): the certificate and the payments list, machine-readable, hashed in manifest.json and signed with it
+    const model = await monthEndPackModel(tx, ctx, entityId, m);
+    const cert = certificateFiles(model, monthEndChecks(model));
+    files.push(["certificate.json", cert.certificateJson], ["payments.csv", cert.paymentsCsv]);
     const sealed = sealPack(files.map(([name, data]) => ({ name, data })), { type: "clearline.month-end-pack", organisationId: ctx.orgId, ...base }, integ, lastDay(m),
       sample ? { unsignedReason: SAMPLE_NOT_SIGNED_REASON } : {});
     await serverAudit(tx, ctx, "merchant_month_end_pack_exported", "merchant_entity", entityId, `Signed month-end pack for ${entityId} ${m}: ${integ.records.length} record(s) with inclusion proofs, ${integ.roots.length} daily root(s), ${sealed.signed ? `signed (${sealed.keyId})` : sample ? SAMPLE_NOT_SIGNED : "UNSIGNED (no signing key configured)"} (sha256 ${sealed.sha256.slice(0, 12)}…)`,

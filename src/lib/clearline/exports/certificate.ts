@@ -54,3 +54,54 @@ export function certificateLines(v: CertificateVerdict, max = 20): string[] {
   }
   return out;
 }
+
+/** One CSV cell: quoted when it holds a comma, quote or line break; a leading = + - @ is prefixed with ' (no formulas). */
+const cell = (v: string | number | boolean) => {
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/** How each payment counts on the certificate (the same rule as `certificateVerdict`). */
+function paymentStatus(m: MonthEndPackModel, p: MonthEndPackModel["evidence"][number]): "matched_by_system" | "decided_by_person" | "open_exception" | "not_decided" {
+  if (BY_SYSTEM.has(p.decision)) return "matched_by_system";
+  const open = m.exceptions.some((e) => e.orderId === p.orderId);
+  if (p.decision === "exception") return open ? "open_exception" : "decided_by_person";
+  return open ? "open_exception" : "not_decided";
+}
+
+/**
+ * v3 Step 9 (WOW 5, machine-readable pack): `certificate.json` (the verdict, counts, every unexplained item, the
+ * rule-set state) and `payments.csv` (one row per payment with how it counts), for the signed evidence ZIP, where
+ * `manifest.json` hashes them and the signature covers the manifest. Neither file carries the generation time, so the
+ * same inputs give byte-identical files.
+ */
+export function certificateFiles(m: MonthEndPackModel, checks: readonly PackCheck[]): { certificateJson: string; paymentsCsv: string } {
+  const v = certificateVerdict(m, checks);
+  const certificate = {
+    type: "clearline.month-certificate", v: 1, month: m.month,
+    entity: { id: m.entity.id, name: m.entity.name, currency: m.entity.currency, timezone: m.entity.timezone },
+    closed: v.closed, headline: v.headline, counts: v.counts, unexplained: v.unexplained,
+    checks: checks.map((c) => ({ id: c.id, agrees: c.agrees })), ruleSet: v.ruleSet,
+    note: "Nothing is posted to a ledger by this certificate. Journals are drafts until the posting rules are signed.",
+  };
+  const rows = [["order_id", "decision", "certificate_status", "bank_evidence", "settled", "chain_transfers", "provider_records", "evidence_path"],
+    ...m.evidence.map((p) => [p.orderId, p.decision, paymentStatus(m, p), p.bankEvidence, p.settled, p.chainTransfers, p.providerRecords, p.packPath])];
+  return { certificateJson: JSON.stringify(certificate, null, 2) + "\n", paymentsCsv: rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n" };
+}
+
+/**
+ * v3 Step 9 (B24): the Close cockpit's "Generate certificate" links. Always offered (to roles that may export): the
+ * certificate itself says "not closed" and lists what is open, so it is never hidden or disabled. `open` is the
+ * cockpit's count of invoices still open or missing data; it only changes the hint, never the verdict.
+ */
+export function certificateLinks(entityId: string, month: string, open: number): { pdf: string; signed: string; hint: string } {
+  const q = `entity=${encodeURIComponent(entityId)}&month=${encodeURIComponent(month)}`;
+  return {
+    pdf: `/api/control/merchant/exports/month-end?${q}&format=pdf`,
+    signed: `/api/control/merchant/exports/month-end?${q}&format=signed`,
+    hint: open === 0
+      ? "Nothing is open in the cockpit. The certificate still checks every exception, pack check and payment before it says closed."
+      : `${open.toLocaleString("en-US")} invoice${open === 1 ? " is" : "s are"} still open or missing data, so the certificate will say "not closed" and list ${open === 1 ? "it" : "them"}.`,
+  };
+}

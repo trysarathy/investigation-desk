@@ -17,6 +17,7 @@ import { DecidePeriodLock, RequestPeriodLock } from "@/components/merchant/perio
 import { xeroPostingEnabled } from "@/server/ledger-posting";
 import { closeCockpitView } from "@/server/merchant";
 import { CompletenessMeter } from "@/components/ui/CompletenessMeter";
+import { certificateLinks } from "@/lib/clearline/exports/certificate";
 
 const ordersHref = (ids: string[]) => ids.length ? `/control/merchant/payments?orders=${encodeURIComponent(ids.slice(0, 200).join(","))}` : undefined;
 
@@ -67,6 +68,19 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
             </table>
           </div>
         )}
+        {can(ctx.role, "merchant_export") ? (() => {
+          const cert = certificateLinks(entity.id, month, cc.completeness.open + cc.completeness.missingData);
+          return (
+            <div data-testid="generate-certificate">
+              <h3 className={s.small}><strong>Month closed certificate</strong></h3>
+              <p className={s.small}>{cert.hint}</p>
+              <ul>
+                <li><a style={{ display: "inline-block", padding: "4px 0" }} href={cert.pdf}>Generate the certificate (PDF)</a>: the verdict, counts and every unexplained item on the first page of the month-end pack.</li>
+                <li><a style={{ display: "inline-block", padding: "4px 0" }} href={cert.signed}>Signed pack with certificate.json and payments.csv</a>: anyone can check it on the <a href="/control/verify">Verify a pack</a> page.</li>
+              </ul>
+            </div>
+          );
+        })() : null}
       </section>
 
       <section className={s.section} aria-labelledby="signoff">

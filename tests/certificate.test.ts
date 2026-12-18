@@ -64,3 +64,40 @@ describe("month-end PDF", () => {
     expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe("certificateFiles (machine-readable pack)", () => {
+  it("certificate.json carries the same verdict and every unexplained item; payments.csv has one row per payment", async () => {
+    const { certificateFiles } = await import("../src/lib/clearline/exports/certificate");
+    const m = model([ev("INV-1", "matched"), ev("INV-2", "exception"), ev("INV-3", "exception"), ev("INV-4", "suggested_for_review")], [ex("EX-2", "INV-2")]);
+    const { certificateJson, paymentsCsv } = certificateFiles(m, [ok]);
+    const c = JSON.parse(certificateJson);
+    const v = certificateVerdict(m, [ok]);
+    expect(c).toMatchObject({ type: "clearline.month-certificate", month: "2026-11", closed: false, headline: v.headline, counts: v.counts, ruleSet: v.ruleSet });
+    expect(c.unexplained).toEqual(v.unexplained);
+    expect(c.checks).toEqual([{ id: "journals.balanced", agrees: true }]);
+    expect(certificateJson).not.toMatch(/generatedAt/);
+    const lines = paymentsCsv.trimEnd().split("\r\n");
+    expect(lines).toHaveLength(5);
+    expect(lines.slice(1).map((l) => l.split(",").slice(0, 3).join(","))).toEqual([
+      "INV-1,matched,matched_by_system", "INV-2,exception,open_exception", "INV-3,exception,decided_by_person", "INV-4,suggested_for_review,not_decided"]);
+  });
+  it("is deterministic and neutralises formula-looking cells", async () => {
+    const { certificateFiles } = await import("../src/lib/clearline/exports/certificate");
+    const m = model([ev("=HYPERLINK(\"x\")", "matched")]);
+    const a = certificateFiles(m, []), b = certificateFiles(m, []);
+    expect(a).toEqual(b);
+    expect(a.paymentsCsv.split("\r\n")[1].startsWith(`"'=HYPERLINK(""x"")"`)).toBe(true);
+  });
+});
+
+describe("certificateLinks (Close cockpit)", () => {
+  it("links the PDF and the signed pack for the entity and month, escaped, and never hides them", async () => {
+    const { certificateLinks } = await import("../src/lib/clearline/exports/certificate");
+    const l = certificateLinks("ENT SG/01", "2026-11", 3);
+    expect(l.pdf).toBe("/api/control/merchant/exports/month-end?entity=ENT%20SG%2F01&month=2026-11&format=pdf");
+    expect(l.signed).toBe("/api/control/merchant/exports/month-end?entity=ENT%20SG%2F01&month=2026-11&format=signed");
+    expect(l.hint).toBe('3 invoices are still open or missing data, so the certificate will say "not closed" and list them.');
+    expect(certificateLinks("E", "2026-11", 1).hint).toContain("1 invoice is still open");
+    expect(certificateLinks("E", "2026-11", 0).hint).toMatch(/^Nothing is open/);
+  });
+});
