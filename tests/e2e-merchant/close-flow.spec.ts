@@ -7,7 +7,8 @@ import { api, download, expectNoAxeViolations, expectNoOverflow, nav, signIn, si
  * forced RLS, recorded chain data, two-person approval bound to a hash). Sign-up itself is covered by
  * tests/e2e-onboarding/self-signup.spec.ts; this spec starts from a signed-in company with seeded, fictional data:
  *   reconcile → Close cockpit ("Can I close?") → exceptions by type → the inbox filtered to that type → the exception
- *   → the payment with its explanation → propose a fix → a second person approves the exact hash → certificate PDF →
+ *   → the payment with its explanation → propose a fix → a second person rejects it → version 2 → approved by its
+ *   exact hash → certificate PDF →
  *   signed month-end pack → CSV export.
  * Every screen is checked for axe violations and horizontal overflow on the project's viewport (desktop 1440, iPhone 13
  * at 390) and, on desktop, again at 1280 px. Test mode · illustrative data only.
@@ -28,7 +29,30 @@ async function screen(page: Page, info: TestInfo, where: string) {
   }
 }
 
-test("Step 12: reconcile → Close cockpit → exception by type → payment explained → approved fix → certificate → signed pack → export", async ({ page }, info) => {
+/** Propose the resolution (evidence already attached); the preparer's own approval is refused. Returns the bound hash. */
+async function propose(page: Page, note: string, version: number): Promise<string> {
+  await page.getByLabel("Proposed resolution", { exact: true }).fill(note);
+  await submitAndConfirm(page, () => page.getByRole("button", { name: "Propose resolution for approval" }).click(), new RegExp(`Sent for approval: version ${version}`));
+  const list = await (await api(page, "GET", "/api/control/merchant/approvals")).json();
+  const pending = list.requests.find((r: { status: string }) => r.status === "pending");
+  const self = await api(page, "POST", `/api/control/merchant/approvals/${pending.id}/decision`, { decision: "approve", reason: "self approval attempt", payloadSha256: pending.payloadSha256 });
+  expect(self.status()).toBe(403);
+  return pending.payloadSha256 as string;
+}
+
+/** A different approver decides the exact version they reviewed, with a reason. */
+async function decide(page: Page, info: TestInfo, hash: string, decision: "approve" | "reject", version: number) {
+  await nav(page, "Approvals");
+  const req = page.getByTestId("approval-request").first();
+  await expect(req.getByTestId("approval-hash")).toHaveValue(hash);
+  await screen(page, info, `approvals (version ${version})`);
+  await req.getByLabel("Reason for your decision").fill(decision === "approve" ? "Reviewed the payload and the cited evidence (fictional)." : "The note does not name the balance link; please cite it (fictional).");
+  await req.getByRole("button", { name: decision === "approve" ? `Approve version ${version}` : "Reject" }).click();
+  const done = decision === "approve" ? `Approved resolution version ${version}` : `Rejected resolution version ${version}`;
+  await expect(page.getByRole("status").filter({ hasText: new RegExp(done) }).first()).toBeVisible({ timeout: 30_000 });
+}
+
+test("Step 12: reconcile → Close cockpit → exception by type → payment explained → rejected, then approved fix → certificate → signed pack → export", async ({ page }, info) => {
   test.setTimeout(360_000);
   await resetMerchantDatabase();
 
@@ -73,25 +97,28 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await attach.getByLabel("Evidence description").fill("Customer paid the SGD 324.00 balance through balance link BL-24823 (fictional).");
     await attach.getByLabel("Reference (optional)").fill("BL-24823");
     await submitAndConfirm(page, () => attach.getByRole("button", { name: "Attach evidence" }).click(), /the evidence is attached/);
-    await page.getByLabel("Proposed resolution", { exact: true }).fill("Balance received through link BL-24823; the order is fully paid.");
-    await submitAndConfirm(page, () => page.getByRole("button", { name: "Propose resolution for approval" }).click(), /Sent for approval: version 1/);
-    const list = await (await api(page, "GET", "/api/control/merchant/approvals")).json();
-    const pending = list.requests.find((r: { status: string }) => r.status === "pending");
-    hash = pending.payloadSha256;
-    const self = await api(page, "POST", `/api/control/merchant/approvals/${pending.id}/decision`, { decision: "approve", reason: "self approval attempt", payloadSha256: hash });
-    expect(self.status()).toBe(403);
+    hash = await propose(page, "Balance received.", 1);
     await signOut(page);
   });
 
-  await test.step("a second person approves the exact hash; the exception is resolved", async () => {
+  await test.step("a second person rejects version 1 with a reason; nothing is resolved", async () => {
     await signIn(page, "approver@straits-demo.example", info);
-    await nav(page, "Approvals");
-    const req = page.getByTestId("approval-request").first();
-    await expect(req.getByTestId("approval-hash")).toHaveValue(hash);
-    await screen(page, info, "approvals");
-    await req.getByLabel("Reason for your decision").fill("Reviewed the payload and the cited evidence (fictional).");
-    await req.getByRole("button", { name: "Approve version 1" }).click();
-    await expect(page.getByRole("status").filter({ hasText: /Approved resolution version 1/ }).first()).toBeVisible({ timeout: 30_000 });
+    await decide(page, info, hash, "reject", 1);
+    await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
+    await expect(page.getByTestId("exception-status")).not.toHaveText("Resolved");
+    await signOut(page);
+  });
+
+  await test.step("the preparer sends a better version 2", async () => {
+    await signIn(page, "ops@straits-demo.example", info);
+    await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
+    hash = await propose(page, "Balance received through link BL-24823; the order is fully paid.", 2);
+    await signOut(page);
+  });
+
+  await test.step("the second person approves the exact hash of version 2; the exception is resolved", async () => {
+    await signIn(page, "approver@straits-demo.example", info);
+    await decide(page, info, hash, "approve", 2);
     await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
     await expect(page.getByTestId("exception-status")).toHaveText("Resolved");
   });
