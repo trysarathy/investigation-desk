@@ -4,6 +4,7 @@ import { MatchProgress } from "@/components/MatchProgress";
 import { PaymentActions } from "@/components/PaymentActions";
 import { PaymentImports } from "@/components/PaymentImports";
 import { Status } from "@/components/Status";
+import { MiniRail } from "@/components/ui/EvidenceRail";
 import { formatTime } from "@/lib/format";
 import { demoModeOn } from "@/lib/demo/reset";
 import { paymentsStore } from "@/lib/payments/live";
@@ -92,7 +93,7 @@ export default async function PaymentsPage() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Payment</th><th>Reference</th><th className="num">Amount</th><th>Chain</th><th>Provider status (raw)</th>
+                    <th>Payment</th><th>Clear line</th><th>Reference</th><th className="num">Amount</th><th>Chain</th><th>Provider status (raw)</th>
                     {LEG_ORDER.map((l) => <th key={l}>{LEG_LABELS[l]}</th>)}
                   </tr>
                 </thead>
@@ -100,6 +101,7 @@ export default async function PaymentsPage() {
                   {rows.map((r) => (
                     <tr key={r.paymentId}>
                       <td><Link href={`/payments/${r.paymentId}`} className="mono">{r.paymentId}</Link></td>
+                      <td><MiniRail nodes={r.rail} /></td>
                       <td className="mono">{r.title}{r.duplicates > 0 && <span className="badge" style={{ marginLeft: 8 }}>Duplicate record</span>}</td>
                       <td className="num mono">{r.amount ?? "—"} {r.asset ?? ""}</td>
                       <td>{r.chain ?? "—"}</td>

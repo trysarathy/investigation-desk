@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Status } from "@/components/Status";
+import { EvidenceRail } from "@/components/ui/EvidenceRail";
+import { HashPill } from "@/components/ui/HashPill";
+import { chainPill, railFromLegs } from "@/lib/payments/rail";
 import { formatTime } from "@/lib/format";
 import { paymentsStore } from "@/lib/payments/live";
 import { describeRedirect, resolvePaymentRef } from "@/lib/payments/match";
-import type { Candidate, Leg } from "@/lib/payments/types";
+import type { Candidate, ChainTransferRecord, InstructionRecord, Leg } from "@/lib/payments/types";
 import { describe, LEG_LABELS, LEG_ORDER, legStatus, recordIndex, REVIEW_REASONS, sourceLabel } from "@/lib/payments/view";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +37,9 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
   const arrivedVia = from && result ? resolvePaymentRef(result, from).via : [];
   const recs = recordIndex(data);
   const reviews = result!.reviews.filter((r) => r.paymentId === id);
+  const linkedRecs = p.timeline.map((t) => recs.get(t.recordId));
+  const chainRecs = linkedRecs.filter((r): r is ChainTransferRecord => r?.kind === "chain_transfer");
+  const instruction = linkedRecs.find((r): r is InstructionRecord => r?.kind === "instruction");
   const label = (rid: string) => (recs.get(rid) ? describe(recs.get(rid)!) : rid);
   const candidateList = (cs: Candidate[]) => (
     <ol style={{ margin: "4px 0 0", paddingLeft: 20 }}>
@@ -66,6 +72,16 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
       {from && !arrivedVia.length && /^REV-/.test(from) && (
         <div className="bar bar-info" role="status">Review {from} is on this payment.</div>
       )}
+
+      <section className="panel" aria-label="Clear line" style={{ padding: "12px 16px" }}>
+        <h2 style={{ marginBottom: 8 }}>Clear line</h2>
+        <EvidenceRail nodes={railFromLegs(p.legs)} />
+        {chainRecs.length > 0 && (
+          <ul aria-label="On-chain transfers" style={{ listStyle: "none", margin: "12px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+            {chainRecs.map((t) => <li key={t.recordId}><HashPill {...chainPill(t, instruction)} /></li>)}
+          </ul>
+        )}
+      </section>
 
       <section className="panel" aria-label="Legs">
         <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}><h2>Legs</h2></div>
