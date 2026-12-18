@@ -6,7 +6,7 @@
 | 1 Stabilise | done | **Done** (merged, CI green). #296 closed as stale: its text is superseded by this file |
 | 2 Foundations | done | **Done** (#297, #299, #300 merged 17 Dec) |
 | 3 Matching engine v2, benchmark, MATCHING_EVALS | Fri 18 Dec 10:00 | **In progress**: #292 timed run (merged); explanations, bands and "what evidence would decide this" (#301, tested: 10 unit tests, timed run 1,960 records, 0 confident wrong); split 1 → N proposals (#302, stacked on #301, brute-force check on 300 cases). ranked review candidates (Fellegi–Sunter, no %, #303, stacked on #302); 5,000-payment, 50-customer benchmark with per-scenario scores and Wilson intervals (stacked on #304; tested: 0 false auto-closes, 0 wrong attachments, 4,412/4,412 non-ambiguous closed, MATCHING_EVALS §12). Step 3 is complete once this stack merges. Next: wire explanations into the payment and exception screens (Steps 7–8); accounting layer (Step 4) |
-| 4 Accounting layer, POSTING_RULES.md | Fri 18 Dec 18:00 | **In progress**: journal-balance test on the synthetic month (every proposed journal balances, AR never over-credited; stacked on #303). Next: §7 coverage test, network fee and suspense patterns |
+| 4 Accounting layer, POSTING_RULES.md | Fri 18 Dec 18:00 | **In progress**: journal-balance test on the synthetic month (#304: every proposed journal balances, AR never over-credited); §7 coverage (`SECTION7_COVERAGE`: all ten §7 cases have a balanced proposal with the right line on the synthetic month, or an explicit no-entry reason; every journal dated in the entity's timezone and linked to its evidence; #306, stacked on #305). Period locks already tested (`tests/control/period-close.test.ts`). Next: POSTING_RULES.md §7 table flagged for sign-off; suspense moves to Step 8 as an exception fix (its credit side needs the accountant) |
 | 5 Design system, Azure tokens, components page | Sat 19 Dec 02:00 | Not started |
 | 6 WOW 1 onboarding | Sat 19 Dec 10:00 | Not started |
 | 7 WOW 3 evidence view, Payments, Close cockpit | Sat 19 Dec 10:00 | Not started |
@@ -35,8 +35,8 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 
 ## Step 4 plan (written 17 Dec, for the next run)
 Much of the accounting layer already exists (`src/lib/clearline/merchant/journal.ts`, `posting-rules.ts`, `src/lib/clearline/accounting/periods.ts`; POSTING_RULES.md §0 approved 8 Dec). Against master prompt §7, still to do:
-1. Done in part: every proposed journal on the synthetic month balances (`tests/clearline/accounting/month-journals-balance.test.ts`). Still to do: a coverage test that every §7 case (receipt, partial, overpayment → credit, underpayment within/outside policy, provider fee, network fee, FX difference, settlement to bank, refund record-only) has a balanced proposal or an explicit "no entry" reason.
-2. Build the missing patterns as proposals: network fee and unidentified receipt → suspense.
+1. Done: every proposed journal on the synthetic month balances (#304); every §7 case has a balanced proposal or an explicit "no entry" reason (`src/lib/clearline/merchant/section7-coverage.ts`, tested). Network fee is "no entry" per POSTING_RULES C4 (the sender pays gas; Clearline never sends).
+2. Unidentified receipt → suspense: moved to Step 8 (the exceptions inbox fix "Suspense account"). What the suspense entry credits is an accounting choice (SUS is DRAFT in POSTING_RULES §2), so it is a founder/accountant question, not built here.
 3. FX1/FX2 and the token-priced pattern stay `drafted_not_built` and flagged for accountant sign-off. Real posting stays off (F2).
 
 ## Step 1: Stabilise (done 17 Dec 2026)
