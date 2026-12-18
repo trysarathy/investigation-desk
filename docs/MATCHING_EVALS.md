@@ -171,3 +171,19 @@ Where this benchmark is still thin (honest list):
   `disabled_network`, `lookalike_unattributed` and `lookalike_token` cases (≥ 1% / 0.1% / 0.4% of payments).
 - Time excludes upload, parsing, the database and chain reads; time-to-first-result for WOW 1 is measured in Step 12.
 - Real-transfer replay set: still blocked on F4.
+
+## 13. Step 12 re-run of the 5,000-payment benchmark on the whole stack (18 Dec 2026, base `v3/step11-replay-demo` 571913c7)
+**Synthetic, fictional data. Not accuracy on real payments** (DECISIONS B3). Same command and seed as §12
+(`npm run eval:timed-run -- --bench`), run on top of every Step 4–11 PR, to check that nothing built since Step 3 changed
+a decision. One run on the build container.
+
+| Measure | §12 (Step 3) | §13 (whole stack) |
+|---|---|---|
+| False auto-closes | 0 of 488 | **0** of 488 |
+| Wrong attachments | 0 of 4,900 | **0** of 4,900 |
+| Auto-match on non-ambiguous orders | 4,412 / 4,412 | **4,412 / 4,412** (95% Wilson 99.91%–100%) |
+| Decision equals the truth | 4,900 / 4,900 | **4,900 / 4,900**, 0 disagreements |
+| Bands High / Medium / Low | — | 3,687 / 725 / 488; 0 without a sentence, 0 confident-wrong, 0 Low without evidence |
+| Engine time, both entities | 765 ms | 589 ms; first result 430 ms (in-process; excludes upload, database, chain reads) |
+
+Still thin, as in §12; the real-transfer replay set is still blocked on F4.

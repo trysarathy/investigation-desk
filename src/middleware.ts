@@ -74,6 +74,8 @@ export function deploymentGate(pathname: string, authorization: string | null, e
     if (pathname === "/") return { action: "redirect", location: "/clearline" };
     const allowed = pathname === "/clearline" || pathname.startsWith("/clearline/") ||
       pathname === "/mentor-demo" || pathname.startsWith("/api/clearline/test/") ||
+      // Step 12 (B33): the First close demo company (synthetic, no network, writes nothing); exact path only
+      pathname === "/api/clearline/first-close/demo" ||
       pathname === "/favicon.ico" || pathname === "/icon.svg" || pathname.startsWith("/_next/");
     // QA L1: every allowed request in the customer preview renders with the console layout, so a
     // 404 for an allowed-prefix lookalike (e.g. /_next/imagex) can never show the legacy app shell.
