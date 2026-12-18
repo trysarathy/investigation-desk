@@ -339,13 +339,21 @@ export async function exceptionsView(ctx: TenantContext) {
         id: e.id, orderId: e.orderId, entityId: inv.find((i) => i.orderId === e.orderId)?.entityId ?? e.entityId, ownerRole: e.ownerRole,
         // v3 Step 8: the same type names as the Close cockpit (close-cockpit.ts), so its rows link straight here
         type: exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole }),
-        ownerName: e.ownerUserId ? names.get(e.ownerUserId) ?? "A former member" : null, reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(),
+        ownerUserId: e.ownerUserId, ownerName: e.ownerUserId ? names.get(e.ownerUserId) ?? "A former member" : null, reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(),
         evidenceCount: notes.filter((n) => n.exceptionId === e.id && n.kind === "evidence").length, noteCount: notes.filter((n) => n.exceptionId === e.id && n.kind === "note").length,
         pendingResolutionVersion: pending.find((p) => p.subjectId === e.id)?.version ?? null,
       })),
       needsReview: recs.map((r) => ({ orderId: r.orderId, ruleId: r.ruleId, attention: (r.explanation as StoredExplanation).attention })),
+      // v3 Step 8: who a bulk re-assign may choose (the same rule the server applies per exception)
+      owners: await ownerChoices(tx, ctx.orgId),
     };
   });
+}
+
+async function ownerChoices(tx: Tx, orgId: string) {
+  const ms = await tx.select({ userId: t.users.id, name: t.users.name, role: t.organizationMemberships.role }).from(t.organizationMemberships).innerJoin(t.users, eq(t.users.id, t.organizationMemberships.userId))
+    .where(and(eq(t.organizationMemberships.orgId, orgId), isNull(t.organizationMemberships.revokedAt))).orderBy(asc(t.users.name));
+  return ms.filter((x) => x.role === "payment_ops" || x.role === "finance").map((x) => ({ userId: x.userId, name: x.name, role: x.role }));
 }
 
 export async function exceptionDetail(ctx: TenantContext, exceptionId: string) {

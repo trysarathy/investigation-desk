@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { DataTable, StatusBadge, isTypingTarget, type Column } from "@/components/ui";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
+import { BulkAssign } from "./bulk-assign";
 
 /**
  * The open-exceptions queue: a dense table over the rows the server sent, with client sort and filter. Keyboard:
  * j / k move, Enter opens, "a" opens the selected exception at its Owner control, "e" opens it at "Attach
- * evidence". There is no approve shortcut: approving always takes a click and a confirmation.
+ * evidence", "x" selects it for a bulk re-assign (owners only; previewed, then undoable). There is no approve shortcut: approving always takes a click and a confirmation.
  */
 export interface QueueRow {
   id: string; orderId: string | null; ownerRole: string; ownerName: string | null; age: string; openedAt: string; reason: string; nextStep: string;
-  evidenceCount: number; noteCount: number; status: string; pendingResolutionVersion: number | null; typeLabel?: string;
+  evidenceCount: number; noteCount: number; status: string; pendingResolutionVersion: number | null; typeLabel?: string; ownerUserId?: string | null;
 }
 
 export const exceptionHref = (id: string, part?: "assign" | "evidence") => `/control/merchant/exceptions/${encodeURIComponent(id)}${part ? `#${part}` : ""}`;
@@ -36,20 +37,29 @@ const COLUMNS: Column<QueueRow>[] = [
       : <StatusBadge kind="exception" label={r.status === "in_review" ? "In review" : "Open"} />) },
 ];
 
-export function ExceptionsQueue({ rows }: { rows: QueueRow[] }) {
+export function ExceptionsQueue({ rows, owners }: { rows: QueueRow[]; owners?: { userId: string; name: string; role: string }[] }) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const bulk = !!owners;
+  const columns = useMemo<Column<QueueRow>[]>(() => (bulk ? [{
+    id: "select", header: "Select", hideable: false, sortValue: (r) => (selected.includes(r.id) ? 0 : 1),
+    cell: (r) => <input type="checkbox" aria-label={`Select ${r.id}`} checked={selected.includes(r.id)} data-testid="exception-select"
+      onChange={(e) => setSelected((cur) => (e.target.checked ? [...cur, r.id] : cur.filter((x) => x !== r.id)))} />,
+  }, ...COLUMNS] : COLUMNS), [bulk, selected]);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target as HTMLElement)) return;
-    if (e.key !== "a" && e.key !== "e") return;
+    if (e.key !== "a" && e.key !== "e" && !(bulk && e.key === "x")) return;
     const tr = (e.target as HTMLElement).closest("tr");
     const id = tr?.querySelector<HTMLElement>("[data-exception-id]")?.dataset.exceptionId;
     if (!id) return;
     e.preventDefault();
-    open(id, e.key === "a" ? "assign" : "evidence");
+    if (e.key === "x") setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+    else open(id, e.key === "a" ? "assign" : "evidence");
   };
   return (
     <div role="region" aria-label="Open exceptions table" onKeyDown={onKeyDown} aria-describedby="queue-keys">
-      <p id="queue-keys" className={s.small}>Keys: <kbd>j</kbd> / <kbd>k</kbd> move, <kbd>Enter</kbd> opens, <kbd>a</kbd> assigns, <kbd>e</kbd> adds evidence.</p>
-      <DataTable rows={rows} columns={COLUMNS} rowKey={(r) => r.id} label="Open exceptions" onOpen={(r) => open(r.id)} filterLabel="Filter open exceptions"
+      <p id="queue-keys" className={s.small}>Keys: <kbd>j</kbd> / <kbd>k</kbd> move, <kbd>Enter</kbd> opens, <kbd>a</kbd> assigns, <kbd>e</kbd> adds evidence{bulk ? <>, <kbd>x</kbd> selects for a bulk re-assign, <kbd>⌘/Ctrl+Z</kbd> undoes the last one</> : null}.</p>
+      {bulk ? <BulkAssign rows={rows.map((r) => ({ id: r.id, ownerUserId: r.ownerUserId ?? null, ownerName: r.ownerName }))} selected={selected} owners={owners} onClear={() => setSelected([])} /> : null}
+      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} label="Open exceptions" onOpen={(r) => open(r.id)} filterLabel="Filter open exceptions"
         virtualizeAbove={300} rowHeight={64} rowTestId={() => "exception-row"} />
     </div>
   );
