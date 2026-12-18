@@ -3,7 +3,7 @@
  * design-system component, rendered from the same code the screens use. Illustrative states only: no customer data.
  */
 import type { Metadata } from "next";
-import { CostWaterfall, EvidenceRail, MiniRail, RAIL_STAGES, type RailInput } from "@/components/ui";
+import { CostWaterfall, EvidenceRail, HashPill, MiniRail, RAIL_STAGES, SafetyAlert, type RailInput } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Components" };
 
@@ -17,6 +17,10 @@ const EXAMPLES: { title: string; nodes: RailInput }[] = [
   },
   { title: "No on-chain transfer found", nodes: proven().map((n) => (n.stage === "chain" ? { ...n, state: "missing" as const } : n.stage === "settlement" || n.stage === "bank" ? { ...n, state: "pending" as const } : n)) },
 ];
+
+const EX_TX = "3f6c0e2a9b1d4c7e8f0a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70";
+const EX_KNOWN = "TExampleKnownAddr000000000000AbCd";
+const EX_LOOKALIKE = "TExampleXXXXXXXXXXXXXXXXXXXXXAbCd";
 
 export default function ComponentsPage() {
   return (
@@ -51,6 +55,21 @@ export default function ComponentsPage() {
         <CostWaterfall currency="USD" decimals={2} invoiceMinor={500_000n} toleranceMinor={250n} receivedMinor={497_000n}
           steps={[{ kind: "provider_fee", label: "Provider fee (0.5%)", amountMinor: -2_500n }]} />
       </section>
+      <h2>Hash pill</h2>
+      <p>Illustrative hashes. Copy, block-explorer link, token and network badge, and any warning in words.</p>
+      <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: 12 }}>
+        <li><HashPill value={EX_TX} network="tron" token="USDT" expectedNetwork="tron" contractCheck="canonical" /></li>
+        <li><HashPill value={EX_TX} network="ethereum" token="USDT" expectedNetwork="tron" contractCheck="canonical" /></li>
+        <li><HashPill value={EX_TX} network="tron" token="USDT" contractCheck="unchecked" /></li>
+      </ul>
+      <h2>Safety alerts</h2>
+      <p>Calm, evidenced, and never resolved automatically. Illustrative values.</p>
+      <div style={{ display: "grid", gap: 16 }}>
+        <SafetyAlert kind="counterfeit_token" network="ethereum" token="USDT" evidence={[{ label: "Transaction", value: EX_TX }]} />
+        <SafetyAlert kind="address_poisoning" network="tron" lookalike={EX_LOOKALIKE} known={EX_KNOWN} evidence={[]} />
+        <SafetyAlert kind="wrong_network" network="ethereum" expectedNetwork="tron" evidence={[{ label: "Transaction", value: EX_TX }]} />
+        <SafetyAlert kind="frozen_address" network="tron" token="USDT" address={EX_LOOKALIKE} evidence={[]} />
+      </div>
     </main>
   );
 }
