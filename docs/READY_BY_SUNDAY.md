@@ -54,7 +54,7 @@ All 12 steps of the master prompt v3 have a draft PR into `v1/integrated` except
 
 `v1/integrated` is 886 commits ahead of `main` (957 with the open stack), counted with `git rev-list --count origin/main..origin/v1/integrated` this morning.
 
-1. **Merge the stack into `v1/integrated` in number order**: #301, #302, … #337, then #339, #340, #341, #342, #343 and #344. Each is stacked on the one before, so merging only the top one would bring in everything below it without its own review. Wait for checks to go green after each merge if GitHub re-runs them.
+1. **Merge the stack into `v1/integrated` in number order**: #301, #302, … #337, then #339, #340, #341, #342, #343, #344 and #345. Each is stacked on the one before, so merging only the top one would bring in everything below it without its own review. Wait for checks to go green after each merge if GitHub re-runs them.
 2. **Merge #338 into the site branch** `release/clearline-site-v2-20261113` once you have written the hero line.
 3. **Open one PR `v1/integrated` → `main`** and review it by slice using the Step PRs above (the approach in `docs/release/MERGE_PLAN_V1.md`).
 4. **Before merging it, walk `docs/release/GO_LIVE_CHECKLIST.md`** in Vercel and the database: `CLEARLINE_DEPLOY_ENV`, `DATABASE_RETENTION_URL`, `CLEARLINE_XERO_POSTING` unset (F2), `CLEARLINE_REPLAY_ADDRESS` only once F4 is decided.
