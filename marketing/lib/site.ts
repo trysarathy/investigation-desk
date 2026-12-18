@@ -11,6 +11,8 @@ export const PRODUCT_DEMO_URL: string = (envDemo && envDemo.startsWith("https://
 
 /** Guided five-case customer trial (fictional data). */
 export const TRIAL_URL = PRODUCT_DEMO_URL + "/clearline/trial";
+/** Public replay demo: a five-step tour of one synthetic month (Step 11). */
+export const REPLAY_URL = PRODUCT_DEMO_URL + "/clearline/replay";
 /** Connect + Control console in test mode. */
 export const SOFTWARE_URL = PRODUCT_DEMO_URL + "/clearline";
 /** Test-mode API reference served by the product. */
@@ -46,4 +48,5 @@ export const ROUTES = [
   { path: "/about", label: "About" },
   { path: "/contact", label: "Contact" },
   { path: "/privacy", label: "Privacy" },
+  { path: "/security", label: "Security" },
 ] as const;

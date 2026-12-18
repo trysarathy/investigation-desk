@@ -14,6 +14,7 @@ const PAGES = {
   "/": "app/page.tsx", "/platform": "app/platform/page.tsx", "/connect": "app/connect/page.tsx", "/control": "app/control/page.tsx",
   "/use-cases": "app/use-cases/page.tsx", "/developers": "app/developers/page.tsx", "/trial": "app/trial/page.tsx",
   "/onchain": "app/onchain/page.tsx", "/about": "app/about/page.tsx", "/contact": "app/contact/page.tsx", "/privacy": "app/privacy/page.tsx",
+  "/security": "app/security/page.tsx",
 };
 
 test("every required page exists and is listed in ROUTES (nav/sitemap source)", () => {
@@ -405,3 +406,16 @@ test("internal links resolve to a built route or an in-page anchor", () => {
   assert.match(read("app/privacy/page.tsx"), /href="\/trial#historical"/); assert.match(read("app/trial/page.tsx"), /id="historical"/);
 });
 function ROUTE_PATHS() { return [...read("lib/site.ts").matchAll(/path: "([^"]+)"/g)].map(m => m[1]); }
+
+test("security page says what is built and what is not, and claims no audit", () => {
+  const sec = read("app/security/page.tsx");
+  assert.match(sec, /Not built yet/);
+  assert.match(sec, /Independent audit report: none/);
+  assert.match(sec, /never holds money or keys/);
+  assert.equal(/certified|bank-grade|military-grade|fully secure/i.test(sec), false, "security page overclaims");
+});
+
+test("the replay demo link comes from the one product-demo constant", () => {
+  assert.match(read("lib/site.ts"), /export const REPLAY_URL = PRODUCT_DEMO_URL \+ "\/clearline\/replay"/);
+  assert.match(read("app/page.tsx"), /REPLAY_URL/);
+});
