@@ -439,3 +439,18 @@ export function RevokeSessions({ userId, name }: { userId: string; name: string 
     </form>
   );
 }
+
+/** Step 9 (WOW 5): an Admin ends an Auditor's access now (Evidence page; drizzle/0113). */
+export function RevokeAuditorGrant({ grantId, who }: { grantId: string; who: string }) {
+  const x = useMutation(`revoke-auditor:${grantId}`);
+  return (
+    <form autoComplete="off" data-testid="revoke-auditor-grant" onSubmit={(ev) => {
+      ev.preventDefault();
+      if (!window.confirm(`End ${who}'s auditor access now? They will see nothing from their next click. To give access again, ask Clearline support.`)) return;
+      void x.run("POST", `${API}/admin/auditor-grants/${encodeURIComponent(grantId)}/revoke`, {}, () => `Access ended for ${who}.`);
+    }}>
+      <Submit busy={x.busy} variant="danger">End access now</Submit>
+      <Result outcome={x.outcome} />
+    </form>
+  );
+}

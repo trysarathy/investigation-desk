@@ -16,7 +16,7 @@ import { evidencePack, journalExport } from "../../src/server/merchant-ui";
 import { monthEndPack } from "../../src/server/exports";
 import { postingRulesStatus } from "../../src/server/posting-rules";
 import { auditorEvidencePack, auditorView } from "../../src/server/auditor";
-import { auditorAccess } from "../../src/server/org-admin";
+import { auditorAccess, revokeAuditorGrant } from "../../src/server/org-admin";
 import { GET as auditGET } from "../../src/app/api/control/audit/evidence/route";
 import { GET as evidenceGET } from "../../src/app/api/control/merchant/evidence/route";
 
@@ -209,5 +209,47 @@ describe("Step 9: Auditor access on the Evidence page (read only)", () => {
     expect(byEmail(EXPIRED).state).not.toBe("active");
     expect(rowsSeen.findIndex((r) => r.state !== "active")).toBeGreaterThanOrEqual(rowsSeen.filter((r) => r.state === "active").length);
     for (const email of ["finance@straits-demo.example", "approver@straits-demo.example", "ops@straits-demo.example"]) expect(await auditorAccess(await ctx(email))).toBeNull();
+  });
+});
+
+describe("Step 9: an Admin ends an Auditor's access from the Evidence page (drizzle/0113)", () => {
+  const ADMIN = "admin@straits-demo.example";
+  const grantOf = async (email: string, org = seed.orgs.sg) => String((await rows(sql`select id from auditor_grants where org_id = ${org} and user_id = ${users[email]} order by created_at desc limit 1`))[0].id);
+
+  it("only an unscoped Admin: other roles are refused by the server (403) and by the database", async () => {
+    const g = await grantOf(OCT);
+    for (const email of ["finance@straits-demo.example", "approver@straits-demo.example", "ops@straits-demo.example"]) await refused(revokeAuditorGrant(await ctx(email), g, key()), 403);
+    await refused(revokeAuditorGrant(await ctx(NOV), g, key()), 403);
+    await dbRefuses(as("finance@straits-demo.example", sql`select app_revoke_auditor_grant(${g}::uuid)`), /only an Admin/);
+    // the app role still has no direct write on the table, Admin included
+    await dbRefuses(as(ADMIN, sql`update auditor_grants set revoked_at = now() where id = ${g}`), /permission denied/);
+    expect((await rows(sql`select revoked_at from auditor_grants where id = ${g}`))[0].revoked_at).toBeNull();
+  });
+
+  it("another organisation's grant, an unknown id and a malformed id are all 'not found'; nothing changes", async () => {
+    const other = "auditor.ae@audit-firm.example";
+    users[other] = await createUser(ownerDb(), { email: other, name: "ae auditor (fictional)", password: PASSWORD });
+    await grantAuditor(ownerDb(), { orgSlug: MERCHANT_SEED_ORGS.ae.slug, email: other, from: "2026-11", to: "2026-11", expiresAt: in7days(), grantedBy: "test" });
+    const aeGrant = await grantOf(other, seed.orgs.ae);
+    const admin = await ctx(ADMIN);
+    await refused(revokeAuditorGrant(admin, aeGrant, key()), 404);
+    await refused(revokeAuditorGrant(admin, "00000000-0000-4000-8000-000000000000", key()), 404);
+    await refused(revokeAuditorGrant(admin, "not-a-uuid", key()), 404);
+    expect((await rows(sql`select revoked_at from auditor_grants where id = ${aeGrant}`))[0].revoked_at).toBeNull();
+  });
+
+  it("the Admin ends it: revoked once, audited with the grant id, the Auditor is refused from its next request, a second end is 'not found'", async () => {
+    const g = await grantOf(OCT);
+    expect((await ctx(OCT)).audit).toBeDefined();
+    const r = await revokeAuditorGrant(await ctx(ADMIN), g, key());
+    expect(r.body).toEqual({ grantId: g, revoked: true });
+    expect((await rows(sql`select revoked_at from auditor_grants where id = ${g}`))[0].revoked_at).not.toBeNull();
+    const audit = await rows(sql`select actor_user_id, entity_id from audit_events where action = 'auditor_grant_revoked' and entity_id = ${g}`);
+    expect(audit).toEqual([{ actor_user_id: users[ADMIN], entity_id: g }]);
+    await refused(ctx(OCT), 403);
+    expect((await auditorAccess(await ctx(ADMIN)))!.find((a) => a.grantId === g)!.state).toBe("revoked");
+    await refused(revokeAuditorGrant(await ctx(ADMIN), g, key()), 404);
+    // the other Auditors keep their access
+    expect((await ctx(NOV)).audit).toBeDefined();
   });
 });

@@ -54,6 +54,7 @@
  "function app_provider_full_access(uuid) definer",
  "function app_provider_full_access_merchants() definer",
  "function app_readable_org_ids() definer",
+ "function app_revoke_auditor_grant(uuid) definer",
  "function app_user_id()",
  "function audit_chain_verify(uuid) definer",
  "function auditor_grant_locked()",

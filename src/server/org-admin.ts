@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gt, inArray, lt } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import * as t from "./db/schema";
 import { can, isAppRole, ROLE_LABELS } from "./authz";
@@ -64,6 +64,25 @@ export async function auditorAccess(ctx: TenantContext, now = new Date()): Promi
     return auditorAccessRows(rows.map(({ g, name, email }) => ({ grantId: g.id, name, email, periodStart: g.periodStart, periodEnd: g.periodEnd,
       expiresAt: g.expiresAt.toISOString(), revokedAt: g.revokedAt?.toISOString() ?? null, createdAt: g.createdAt.toISOString() })), now);
   }, { read: true });
+}
+
+/**
+ * Step 9 (WOW 5): an Admin with access to every entity ends an Auditor's access now, from the Evidence page. The database
+ * does the check and the change (drizzle/0113 app_revoke_auditor_grant: unscoped Admin of this organisation only; sets
+ * revoked_at once, nothing else). A grant of another organisation, an unknown id and one already revoked are all
+ * "not found". The Auditor sees nothing from its next request on (no active grant = the empty period, drizzle/0078).
+ * Audited with the grant id only. Granting stays on the provisioning path.
+ */
+export async function revokeAuditorGrant(ctx: TenantContext, grantId: string, idempotencyKey: string) {
+  if (!can(ctx.role, "manage_members") || ctx.entityScope !== null) throw new AccessDenied(403, "Only an Admin with access to every entity ends auditor access.");
+  const key = IdempotencyKey.parse(idempotencyKey);
+  if (!z.string().uuid().safeParse(grantId).success) throw new AccessDenied(404, "Not found.");
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => idempotent(tx, ctx, key, { op: "admin_revoke_auditor_grant", grantId }, async () => {
+    const r = await tx.execute(sql`select app_revoke_auditor_grant(${grantId}::uuid) as ok`);
+    if ((r.rows[0] as { ok?: boolean } | undefined)?.ok !== true) throw new AccessDenied(404, "Not found.");
+    await serverAudit(tx, ctx, "auditor_grant_revoked", "auditor_grant", grantId, "An Admin ended an auditor's access", { grantId });
+    return { status: 200, body: { grantId, revoked: true } };
+  }));
 }
 
 export const AuditPage = z.object({ before: z.number().int().positive().optional(), pageSize: z.number().int().min(1).max(200).default(50) }).strict();
