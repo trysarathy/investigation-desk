@@ -18,3 +18,5 @@ export { SafetyAlert } from "./SafetyAlert";
 export { hashPillModel, safetyAlertModel, networkName, SAFETY_KINDS, type HashPillInput, type HashPillModel, type SafetyAlertInput, type SafetyAlertModel, type SafetyKind, type ContractCheck } from "./safety";
 export { CompletenessMeter } from "./CompletenessMeter";
 export { completenessModel, type CompletenessInput, type CompletenessModel } from "./completeness";
+export { FixPreview } from "./FixPreview";
+export { fixPreviewModel, fixPreviewFromProposal, type FixLine, type FixPreviewInput, type FixPreviewModel } from "./fix-preview";
