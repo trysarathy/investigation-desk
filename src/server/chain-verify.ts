@@ -134,6 +134,23 @@ async function targetsOf(tx: Tx, orgId: string, entityId: string, orderIds?: rea
   };
   for (const q of quotes) add(q.network, q.depositAddress, q.createdAt, q.orderId);
   for (const l of links) add(l.network, l.depositAddress, l.createdAt, l.orderId);
+  // v3 Step 10 (B41, PR 3/3): the entity's listed wallets (Setup → Wallets) are read too, from one day before the
+  // earliest open invoice (or the wallet's listing, if earlier or there is none). A wallet belongs to no order: a
+  // transfer to it that no provider record or deposit address explains reaches the engine as an unattributed receipt
+  // for a person (with ranked candidates), never an automatic match. A chain-check job scoped to some payments
+  // (`orderIds`) reads those payments' own addresses only.
+  if (!orderIds) {
+    const wallets = await tx.select({ network: t.entityWallets.network, address: t.entityWallets.address, createdAt: t.entityWallets.createdAt }).from(t.entityWallets)
+      .where(and(eq(t.entityWallets.orgId, orgId), eq(t.entityWallets.entityId, entityId), eq(t.entityWallets.status, "active")));
+    const firstInvoice = Math.min(...issued.values());
+    for (const w of wallets) {
+      const n = dbNetwork(w.network);
+      const k = `${n}|${normAddress(n, w.address)}`;
+      const fromMs = Math.min(firstInvoice, w.createdAt.getTime()) - LOOKBACK_MS;
+      const prev = addresses.get(k);
+      addresses.set(k, { network: n, address: prev?.address ?? w.address, fromMs: Math.min(prev?.fromMs ?? Infinity, fromMs) });
+    }
+  }
   let claims = await tx.selectDistinct({ network: t.chainTransfers.network, txHash: t.chainTransfers.txHash }).from(t.chainTransfers)
     .where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.entityId, entityId), eq(t.chainTransfers.source, "provider_export")));
   // ledger-grade: the stored facts in full (addresses from their sealed copies), so a re-read can be compared with them
