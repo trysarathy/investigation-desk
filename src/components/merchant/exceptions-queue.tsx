@@ -56,11 +56,12 @@ export function ExceptionsQueue({ rows }: { rows: QueueRow[] }) {
 }
 
 /**
- * On an exception page: "a" moves to the Owner control, "e" to the evidence form; arriving with #assign or #evidence
+ * On an exception page: "a" moves to the Owner control, "e" to the evidence form, "n" to the note form; arriving with #assign or #evidence
  * (from the queue's keys) does the same. Ignored while typing.
  */
 function focusPart(part: string) {
-  const el = part === "assign" ? document.querySelector<HTMLElement>("#assign select") : part === "evidence" ? document.querySelector<HTMLElement>("#evidence textarea") : null;
+  const el = part === "assign" ? document.querySelector<HTMLElement>("#assign select") : part === "evidence" ? document.querySelector<HTMLElement>("#evidence textarea")
+    : part === "note" ? document.querySelector<HTMLElement>("#note textarea") : null;
   if (!el) return false;
   el.scrollIntoView({ block: "center" });
   el.focus({ preventScroll: true });
@@ -75,6 +76,7 @@ export function ExceptionKeys() {
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if (e.key === "a" && focusPart("assign")) e.preventDefault();
       else if (e.key === "e" && focusPart("evidence")) e.preventDefault();
+      else if (e.key === "n" && focusPart("note")) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

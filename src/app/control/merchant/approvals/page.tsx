@@ -8,6 +8,7 @@ import { FlashMessage } from "@/components/control/forms";
 import { SubmitWriteoff } from "@/components/merchant/forms";
 import { Chip, Empty, differenceLabel, whenIn } from "@/components/merchant/ui";
 import { ApprovalCard } from "@/components/merchant/approval-card";
+import { ApprovalKeys } from "@/components/merchant/ApprovalKeys";
 import { StaticTable } from "@/components/merchant/StaticTable";
 import { CopyButton, Mono, StatusBadge } from "@/components/ui";
 import { FiatAmount } from "@/components/merchant/FiatAmount";
@@ -36,6 +37,7 @@ export default async function ApprovalsPage() {
   return (
     <>
       <h1 className={s.title}>Approvals</h1>
+      <ApprovalKeys />
       <p className={s.lede}>Write-offs, payment allocations and resolutions wait here for a <strong>different</strong> person with the Approver role. The approver decides the exact version they reviewed: its SHA-256 goes with the decision, and the server and the database refuse any other version, or a decision by the person who prepared it.</p>
       {closed.slice(0, 20).map((r) => <FlashMessage key={r.id} flashKey={`decision:${r.id}`} />)}
       {pending.filter((r) => r.kind === "merchant_writeoff").map((r) => <FlashMessage key={r.id} flashKey={`writeoff:${r.subjectId}`} />)}

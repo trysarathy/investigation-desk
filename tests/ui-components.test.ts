@@ -115,8 +115,9 @@ describe("keys", () => {
     expect(isPaletteKey({ key: "K", ctrlKey: true })).toBe(true);
     expect(isPaletteKey({ key: "k" })).toBe(false);
   });
-  it("approve has no shortcut", () => {
-    expect(SHORTCUTS.some((s) => /approv/i.test(s.does))).toBe(false);
+  it("no single key approves: approval keys only choose, and sending needs ⌘/Ctrl+Enter from the reason (B22)", () => {
+    const approve = SHORTCUTS.filter((s) => /approv/i.test(s.does));
+    expect(approve.every((s) => s.keys.length > 1 || /choose/.test(s.does))).toBe(true);
   });
   it("palette matching keeps prefix matches first", () => {
     const items = [{ id: "1", label: "Batches", group: "Pages", href: "/b" }, { id: "2", label: "Settlement batch import", group: "Pages", href: "/x" }, { id: "3", label: "Payments", group: "Pages", href: "/p" }];
