@@ -30,7 +30,7 @@ All 12 steps of the master prompt v3 have a draft PR into `v1/integrated` except
 - **No real Xero posting** (F2). Journals are previews and files until the posting rules are signed off.
 - The v3 rail screens on `/payments` and the First close page live on the file-based app, not the signed-in merchant app, so they are not yet in the one whole-flow test.
 - The `clearline-marketing` Vercel preview fails on every PR **and on `v1/integrated` itself**; it is not caused by the Step PRs. Which branch that project builds is a Vercel setting not visible from here.
-- Still to do in Step 12 (by Sun 20:00): full benchmark run, performance and security checks, final version of this file.
+- Done in Step 12 so far (#339): the whole-close browser test; every merchant page at 390/1280/1440 px with axe; load time (all 23 pages under 500 ms median, local build, small seeded demo); `npm audit --omit=dev` 0 critical, 0 high, 11 moderate; the 5,000-payment benchmark re-run on the whole stack, unchanged (`docs/MATCHING_EVALS.md` §13). Still to do (by Sun 20:00): First close and the `/payments` rails in a browser flow, the final version of this file.
 
 ## What only you can do
 
