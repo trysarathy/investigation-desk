@@ -35,7 +35,7 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 
 ## Next run (written 18 Dec 16:10 SGT)
 Steps 1–5 are merged; #315–#345 are all green and merge into `v1/integrated` without conflict, waiting for Aashmiin's clicks in number order (then #346). #338 (site branch) lint fixed and green. Remaining build work, smallest first:
-1. B33 "Run on my data" on the customer preview: add `first_close_own_account` / `first_close_own_ip` rules to `LIMITS` in `src/server/rate-limit.ts`, `count` + `underLimit` in `src/app/api/clearline/first-close/own/route.ts` (429 in plain words), then allow that exact path in `src/middleware.ts`. First check whether a visitor on the preview can hold a session at all (`sessionFrom`); if not, it stays refused and LATER.md says why. Security-sensitive: tests first.
+1. B33 checked and closed as B39: the customer preview cannot hold a session, so "Run on my data" stays refused there (it would be anonymous chain reads on the provider quota). Nothing to build.
 2. Final `docs/READY_BY_SUNDAY.md` by Sun 20 Dec 20:00 SGT once the stack is merged (recount `git rev-list --count origin/main..origin/v1/integrated`).
 
 ## Step 11 plan (written 18 Dec 07:25 SGT, for the next run)
