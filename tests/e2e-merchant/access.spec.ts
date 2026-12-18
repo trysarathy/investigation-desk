@@ -26,7 +26,7 @@ test("mutations need the exact Origin and an Idempotency-Key; roles and tenants 
   await page.goto("/control/merchant/payments/BK-24817");
   await expect(page.getByTestId("export-not-allowed")).toBeVisible();
   await expect(page.getByRole("link", { name: "Download PDF summary" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Evidence packs" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Evidence", exact: true })).toHaveCount(0);
   // another merchant's payment, exception and entity do not exist for this user
   expect((await api(page, "GET", "/api/control/merchant/payments/BK-25102")).status()).toBe(404);
   await page.goto("/control/merchant/payments/BK-25102");
