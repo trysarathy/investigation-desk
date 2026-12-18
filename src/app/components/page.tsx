@@ -3,7 +3,7 @@
  * design-system component, rendered from the same code the screens use. Illustrative states only: no customer data.
  */
 import type { Metadata } from "next";
-import { CostWaterfall, EvidenceRail, HashPill, MiniRail, RAIL_STAGES, SafetyAlert, type RailInput } from "@/components/ui";
+import { CompletenessMeter, CostWaterfall, EvidenceRail, HashPill, MiniRail, RAIL_STAGES, SafetyAlert, type RailInput } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Components" };
 
@@ -69,6 +69,13 @@ export default function ComponentsPage() {
         <SafetyAlert kind="address_poisoning" network="tron" lookalike={EX_LOOKALIKE} known={EX_KNOWN} evidence={[]} />
         <SafetyAlert kind="wrong_network" network="ethereum" expectedNetwork="tron" evidence={[{ label: "Transaction", value: EX_TX }]} />
         <SafetyAlert kind="frozen_address" network="tron" token="USDT" address={EX_LOOKALIKE} evidence={[]} />
+      </div>
+      <h2>Completeness meter</h2>
+      <p>Answers &ldquo;can I close this month?&rdquo; Illustrative counts; every count is a link on the Close screen.</p>
+      <div style={{ display: "grid", gap: 24 }}>
+        <CompletenessMeter matchedBySystem={1300} approvedByPerson={112} open={64} missingData={24} hrefs={{ open: "#", missing: "#" }} />
+        <CompletenessMeter matchedBySystem={1388} approvedByPerson={112} open={0} missingData={0} />
+        <CompletenessMeter matchedBySystem={0} approvedByPerson={0} open={0} missingData={0} />
       </div>
     </main>
   );

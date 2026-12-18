@@ -16,3 +16,5 @@ export { waterfallModel, type WaterfallInput, type WaterfallModel, type Waterfal
 export { HashPill } from "./HashPill";
 export { SafetyAlert } from "./SafetyAlert";
 export { hashPillModel, safetyAlertModel, networkName, SAFETY_KINDS, type HashPillInput, type HashPillModel, type SafetyAlertInput, type SafetyAlertModel, type SafetyKind, type ContractCheck } from "./safety";
+export { CompletenessMeter } from "./CompletenessMeter";
+export { completenessModel, type CompletenessInput, type CompletenessModel } from "./completeness";
