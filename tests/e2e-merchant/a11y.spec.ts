@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoAxeViolations, expectNoOverflow, signIn, signOut } from "./helpers";
+import { expectNoAxeViolations, expectNoOverflow, settled, signIn, signOut } from "./helpers";
 import { MERCHANT_PAGES, reconciledDemo } from "./setup";
 
 /* axe-core with 0 violations on every merchant page for three roles, keyboard reachability, and no horizontal overflow at 390, 1280 and 1440 px. */
@@ -101,4 +101,54 @@ test("high contrast (forced colours): focus rings stay visible and the completen
   });
   expect(fills.length, "completeness bar segments").toBeGreaterThan(0);
   for (const f of fills) expect(f.same, `segment indistinguishable from the page in forced colours: ${f.style}`).toBe(false);
+});
+
+// Step 12 quality gate (spec §12 "screen-reader and 200%/400% zoom checks"). axe checks rules one element at a time;
+// this checks the structure a screen-reader user navigates by, page by page: the language, a page title, one h1, the
+// main landmark the skip link points at, headings that never skip a level going down, a name on every table and
+// navigation, and no unlabelled image. The 200% zoom sweep is the 400% one at 640 px.
+test("screen reader structure on every merchant page, and reflow at 200% zoom (640 px)", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "one sweep is enough");
+  test.setTimeout(600_000);
+  await reconciledDemo(page, info);
+  await signIn(page, "finance@straits-demo.example", info);
+  const problems: string[] = [];
+  for (const path of MERCHANT_PAGES) {
+    await page.goto(path);
+    await settled(page);
+    const found = await page.evaluate(() => {
+      const out: string[] = [];
+      const shown = (e: Element) => (e as HTMLElement).offsetParent !== null || getComputedStyle(e).position === "fixed";
+      const hidden = (e: Element) => !!e.closest('[aria-hidden="true"], [hidden]');
+      const named = (e: Element) => !!(e.getAttribute("aria-label")?.trim() || e.getAttribute("aria-labelledby") || (e.tagName === "TABLE" && (e as HTMLTableElement).caption?.textContent?.trim()));
+      if (!document.documentElement.lang) out.push("no lang on <html>");
+      if (!document.title.trim()) out.push("empty <title>");
+      const h1s = [...document.querySelectorAll("h1")].filter(shown);
+      if (h1s.length !== 1) out.push(`${h1s.length} visible h1`);
+      const mains = document.querySelectorAll('main, [role="main"]');
+      if (mains.length !== 1) out.push(`${mains.length} main landmarks`);
+      const skip = document.querySelector<HTMLAnchorElement>('a[href^="#"]');
+      if (!skip || !/skip/i.test(skip.textContent ?? "")) out.push("first in-page link is not a skip link");
+      else if (!document.getElementById(skip.getAttribute("href")!.slice(1))) out.push(`skip link target ${skip.getAttribute("href")} missing`);
+      let last = 0;
+      for (const h of [...(mains[0] ?? document.body).querySelectorAll("h1, h2, h3, h4, h5, h6")].filter((e) => shown(e) && !hidden(e))) {
+        const level = Number(h.tagName[1]);
+        if (last && level > last + 1) out.push(`heading skips h${last} → h${level}: "${h.textContent?.trim().slice(0, 60)}"`);
+        last = level;
+      }
+      for (const t of document.querySelectorAll("table")) if (shown(t) && !hidden(t) && !named(t) && !named(t.closest('[role="region"]') ?? t)) out.push(`unnamed table: ${t.outerHTML.slice(0, 80)}`);
+      const navs = [...document.querySelectorAll('nav, [role="navigation"]')].filter((n) => !hidden(n));
+      if (navs.length > 1) for (const n of navs) if (!named(n)) out.push("more than one navigation, one has no name");
+      for (const img of document.querySelectorAll("img")) if (!hidden(img) && img.getAttribute("alt") === null) out.push(`img without alt: ${img.getAttribute("src")}`);
+      for (const svg of document.querySelectorAll("svg")) if (!hidden(svg) && !named(svg) && svg.getAttribute("role") !== "presentation" && !svg.querySelector("title")) out.push(`svg not hidden and not named: ${svg.outerHTML.slice(0, 80)}`);
+      return out;
+    });
+    problems.push(...found.map((p) => `${path}: ${p}`));
+  }
+  expect(problems, problems.join("\n")).toEqual([]);
+  await page.setViewportSize({ width: 640, height: 512 });
+  for (const path of MERCHANT_PAGES) {
+    await page.goto(path);
+    await expectNoOverflow(page, `${path} at 640px (200% zoom)`);
+  }
 });
