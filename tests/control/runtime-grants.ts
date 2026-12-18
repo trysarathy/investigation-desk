@@ -18,7 +18,9 @@
  * part B, sample_companies: SELECT, its isolation and four Auditor policies, and EXECUTE on is_sample_company; 7 added, 0 removed), and for 0100 (v1/self-serve, self_serve_orgs: SELECT, its isolation and four Auditor policies; 6 added, 0 removed), and for
  * 0102 (v1/self-serve part B: EXECUTE on the SECURITY DEFINER self_serve_touch and self_serve_my_workspace, and the four
  * Auditor policies on each of self_serve_activity_days and self_serve_erasures, which the runtime has no grant on; 10 added, 0 removed), and for 0108 (feat/retention-cron: EXECUTE on the SECURITY DEFINER
- * retention_runs_recent, Admins only, no table grant; 1 added, 0 removed);
+ * retention_runs_recent, Admins only, no table grant; 1 added, 0 removed), and for 0113 (v3 Step 9: EXECUTE on the SECURITY DEFINER
+ * app_revoke_auditor_grant, unscoped Admins only, still no table write on auditor_grants; 1 added, 0 removed, and for 0114 (v3 Step 10,
+ * entity_wallets: SELECT, its isolation, entity-scope and four Auditor policies, and its keep trigger function; 9 added, 0 removed);
  * tests/control/provisioning.test.ts compares it with the fully migrated database. Regenerate it ONLY when a reviewed migration intentionally changes the runtime grants:
  *   CLEARLINE_TEST_OWNER_URL=... npx tsx tests/control/runtime-grants.ts > tests/control/fixtures/runtime-grants.json
  */
