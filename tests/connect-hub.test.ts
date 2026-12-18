@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { connectCards, type Permission } from "@/lib/clearline/merchant/connect-hub";
 import { deploymentGate } from "../src/middleware";
+import { SETUP_STEPS } from "../src/server/db/onboarding-schema";
 
 const PERMS: Record<string, readonly Permission[]> = {
   admin: ["read", "manage_members"], finance: ["read"], payment_ops: ["read"], approver: ["read"], viewer: ["read"],
@@ -11,14 +12,22 @@ describe("Connect hub", () => {
   it("an unscoped Admin on a deployment with Setup sees every source", () => {
     expect(ids("admin")).toEqual(["wallets", "files", "xero", "posting-rules", "policy"]);
   });
-  it("wallets are offered only where Setup exists and only to an unscoped Admin", () => {
-    expect(ids("admin", false)).not.toContain("wallets");
-    expect(ids("admin", true, false)).not.toContain("wallets");
-    expect(ids("finance")).not.toContain("wallets");
+  // Step 12 finding (B38): the wallets card said "Add or change wallets in Setup", but Setup has no wallet step; the
+  // receiving addresses come in with the provider report (each order's deposit address). It now says so and opens
+  // Uploads, for every role that can read, on every deployment.
+  it("the wallets card opens Uploads, where the deposit addresses come in, never a Setup step that does not exist", () => {
+    const w = connectCards(() => true, { unscoped: true, setup: true }).find((c) => c.id === "wallets")!;
+    expect(SETUP_STEPS as readonly string[]).not.toContain("wallets");
+    expect(w.href).toBe("/control/merchant/uploads");
+    expect(w.action).not.toMatch(/setup/i);
+    expect(w.what).toMatch(/provider report/);
+    expect(w.what).toMatch(/deposit address/);
   });
-  it("every other role sees all but the wallets card", () => {
-    expect(ids("payment_ops")).toEqual(["files", "xero", "posting-rules", "policy"]);
-    expect(ids("viewer")).toEqual(ids("payment_ops"));
+  it("every role sees every card, Setup or not, scoped or not", () => {
+    for (const role of Object.keys(PERMS)) {
+      expect(ids(role)).toEqual(["wallets", "files", "xero", "posting-rules", "policy"]);
+      expect(ids(role, false, false)).toEqual(ids(role));
+    }
   });
   it("every card links to an existing page and says who acts, read only on chain", () => {
     const cards = connectCards(() => true, { unscoped: true, setup: true });

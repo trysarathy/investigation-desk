@@ -11,8 +11,9 @@ export type Permission = "manage_members" | "read";
 export interface ConnectCard { id: string; title: string; what: string; href: string; action: string; who: string }
 
 const CARDS: readonly (ConnectCard & { needs: Permission; adminUnscoped?: boolean; setupOnly?: boolean })[] = [
-  { id: "wallets", title: "Wallets", what: "The receiving addresses Clearline reads (Ethereum and Tron, USDT and USDC). Read only: Clearline never holds keys or moves money.",
-    href: "/control/merchant/setup", action: "Add or change wallets in Setup", who: "An Admin with access to every entity", needs: "manage_members", adminUnscoped: true, setupOnly: true },
+  // B38: there is no wallet list to fill in; the addresses arrive with the provider report, so the card opens Uploads.
+  { id: "wallets", title: "Wallets", what: "The receiving addresses Clearline reads come in with your provider report: each order's deposit address (Ethereum and Tron, USDT and USDC). There is no separate wallet list to fill in yet. Read only: Clearline never holds keys or moves money.",
+    href: "/control/merchant/uploads", action: "Upload a provider report", who: "Finance and Payment Ops upload; everyone sees which addresses were read", needs: "read" },
   { id: "files", title: "Provider reports, bank statements and invoices", what: "Upload a file: Clearline detects the format, you map its columns once, read the validation report, then confirm.",
     href: "/control/merchant/uploads", action: "Open Uploads", who: "Finance and Payment Ops upload; everyone reads the list", needs: "read" },
   { id: "xero", title: "Accounting system", what: "Connect Xero or QuickBooks Online to read sales invoices and payments. Posting stays off unless the server turns it on and an Approver approves.",
