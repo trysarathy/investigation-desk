@@ -30,3 +30,10 @@
 .num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wfInside th, .wfInside td { font-weight: 600; }
 .wfOutside th, .wfOutside td { font-weight: 600; color: var(--az-exception, var(--cl-st-exception-fg)); }
+/* High contrast / forced colours (spec §12, Step 12): the browser drops author backgrounds, so the filled marks would
+   vanish. Draw them with system colours instead; the hollow marks already use borders, which forced colours keep. */
+@media (forced-colors: active) {
+  .n-proven { border: 2px solid CanvasText; background: Canvas; color: CanvasText; }
+  .d-proven { forced-color-adjust: none; background: CanvasText; }
+  .d-missing { forced-color-adjust: none; background: Highlight; border: 1px solid CanvasText; }
+}

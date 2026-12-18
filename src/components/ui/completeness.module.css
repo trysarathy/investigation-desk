@@ -15,3 +15,13 @@
 .link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .link:focus-visible { outline: var(--az-focus-width, 2px) solid var(--az-focus, var(--cl-accent)); outline-offset: var(--az-focus-offset, 2px); }
 .sentence { margin: 8px 0 0; font-size: 14px; line-height: 22px; font-weight: 600; }
+/* High contrast / forced colours (spec §12, Step 12): the bar and keys are background-only, so draw them with system
+   colours and give each segment its own fill pattern (solid, hatched, hollow, highlight) so none relies on hue. */
+@media (forced-colors: active) {
+  .bar { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; }
+  .key { forced-color-adjust: none; border: 1px solid CanvasText; }
+  .s-system { forced-color-adjust: none; background: CanvasText; }
+  .s-person { forced-color-adjust: none; background: repeating-linear-gradient(45deg, CanvasText 0 2px, Canvas 2px 4px); }
+  .s-open { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 1px CanvasText; }
+  .s-missing { forced-color-adjust: none; background: Highlight; }
+}

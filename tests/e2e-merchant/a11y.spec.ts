@@ -65,3 +65,40 @@ test("reflow at 400% zoom: no horizontal overflow at 320 px", async ({ page }, i
     await expectNoOverflow(page, `${path} at 320px (400% zoom)`);
   }
 });
+
+// Step 12 quality gate (spec §12 "high-contrast checks"): Windows High Contrast is forced-colours mode. The browser
+// drops author backgrounds and box-shadows, so (1) every focus ring must be an outline, not a shadow, and (2) the
+// CompletenessMeter's background-only bar must keep a visible fill (tests/forced-colors.test.ts checks the CSS).
+test("high contrast (forced colours): focus rings stay visible and the completeness bar keeps its fill", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "one sweep is enough");
+  test.setTimeout(600_000);
+  await reconciledDemo(page, info);
+  await signIn(page, "finance@straits-demo.example", info);
+  await page.emulateMedia({ forcedColors: "active" });
+  expect(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(true);
+  for (const path of MERCHANT_PAGES) {
+    await page.goto(path);
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      const f = await page.evaluate(() => {
+        const e = document.activeElement as HTMLElement | null;
+        if (!e || e === document.body) return null;
+        const s = getComputedStyle(e);
+        return { what: `${e.tagName} ${(e.textContent ?? "").trim().slice(0, 30)}`, style: s.outlineStyle, width: parseFloat(s.outlineWidth) };
+      });
+      if (!f) continue;
+      expect(f.style !== "none" && f.width >= 1, `no visible focus ring in forced colours on ${path}: ${f.what}`).toBe(true);
+    }
+  }
+  await page.goto("/control/merchant/month-end?entity=ENT-SG-02&month=2026-11");
+  const fills = await page.evaluate(() => {
+    const canvas = getComputedStyle(document.body).backgroundColor;
+    return [...document.querySelectorAll("figure[data-can-close] [aria-hidden='true'] > span")].map((s) => {
+      const c = getComputedStyle(s);
+      const same = (c.backgroundColor === canvas || c.backgroundColor === "rgba(0, 0, 0, 0)") && c.backgroundImage === "none" && c.boxShadow === "none";
+      return { same, style: `${c.backgroundColor} ${c.backgroundImage} ${c.boxShadow} vs ${canvas}` };
+    });
+  });
+  expect(fills.length, "completeness bar segments").toBeGreaterThan(0);
+  for (const f of fills) expect(f.same, `segment indistinguishable from the page in forced colours: ${f.style}`).toBe(false);
+});
