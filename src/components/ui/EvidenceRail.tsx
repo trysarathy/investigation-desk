@@ -18,7 +18,7 @@ export function EvidenceRail({ nodes, showSummary = true }: { nodes: RailInput; 
   const m = railModel(nodes);
   return (
     <div className={styles.rail}>
-      <ol className={styles.full} role="img" aria-label={m.summary}>
+      <ol aria-label="Clear line" className={styles.full}>
         {m.nodes.map((n, i) => {
           const seg = m.segments[i];
           return (

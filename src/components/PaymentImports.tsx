@@ -42,7 +42,7 @@ export function PaymentImports({ mappings, imports, preview }: { mappings: Colum
       {imports.length > 0 && (
         <section className="panel" aria-label="Import history">
           <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}><h2>Import history</h2></div>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="table">
               <thead><tr><th>Import</th><th>Kind</th><th>File</th><th>Mapping</th><th>Outcome</th><th className="num">New</th><th className="num">Duplicate rows</th><th className="num">Rejected</th><th>SHA-256</th></tr></thead>
               <tbody>
@@ -155,9 +155,10 @@ function ImportPanel({ kind, title, mappings }: { kind: ImportKind; title: strin
     <section className="panel" aria-label={title}>
       <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
         <h2>{title}</h2>
-        <label className="muted" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <label className="muted" style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0, maxWidth: "100%" }}>
           Mapping
-          <select value={selectedId} onChange={(e) => choose(e.target.value)} aria-label={`${title} mapping`}>
+          {/* minWidth 0 lets a long mapping name shrink the select at 390 px instead of widening the page (Step 12). */}
+          <select value={selectedId} onChange={(e) => choose(e.target.value)} aria-label={`${title} mapping`} style={{ minWidth: 0, maxWidth: "100%", textOverflow: "ellipsis" }}>
             {latest.map((m) => <option key={m.mappingId} value={m.mappingId}>{m.name} · v{m.version}</option>)}
           </select>
         </label>
@@ -176,7 +177,7 @@ function ImportPanel({ kind, title, mappings }: { kind: ImportKind; title: strin
         )}
         <details>
           <summary className="muted">Columns and values ({draft.name}, v{draft.version}{changed ? ", edited" : ""})</summary>
-          <div className="table-wrap" style={{ marginTop: 8 }}>
+          <div className="table-wrap" tabIndex={0} style={{ marginTop: 8 }}>
             <table className="table">
               <thead><tr><th>Field</th><th>Column in file</th></tr></thead>
               <tbody>
@@ -249,7 +250,7 @@ function ImportResult({ log }: { log: ImportLog }) {
       {log.ignoredColumns.length > 0 && <p className="muted" style={{ margin: 0 }}>Columns not read: <span className="mono">{log.ignoredColumns.join(", ")}</span></p>}
       {log.outcome !== "no_change" && log.notes.map((n) => <p key={n} className="muted" style={{ margin: 0 }}>{n}</p>)}
       {log.rowErrors.length > 0 && (
-        <div className="table-wrap" style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)" }}>
+        <div className="table-wrap" tabIndex={0} style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)" }}>
           <table className="table" aria-label="Rejected rows">
             <thead><tr><th>Line</th><th>Column</th><th>Value</th><th>Problem</th></tr></thead>
             <tbody>

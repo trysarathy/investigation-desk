@@ -60,7 +60,9 @@ describe("EvidenceRail / MiniRail render", () => {
     for (const s of RAIL_STAGES) expect(html).toContain(s.label);
     expect(html).toContain("Provider claim only");
     expect(html).toContain("Pending: waiting for the settlement report");
-    expect(html).toContain('role="img"');
+    // A real list (B34): each stage is read with its words; role="img" on an <ol> broke the list for screen readers (axe).
+    expect(html).toContain('<ol aria-label="Clear line"');
+    expect(html).not.toContain('role="img"');
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,6}\b/); // colours come from tokens only
   });
   it("the mini rail is five marks with the summary as its accessible name", () => {

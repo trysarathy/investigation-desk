@@ -56,7 +56,7 @@ export default async function PaymentsPage() {
           {result.reviews.length > 0 && (
             <section className="panel" aria-label="Needs review">
               <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)" }}><h2>Needs review</h2></div>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="table">
                   <thead><tr><th>Review</th><th>Payment</th><th>Leg</th><th>Why</th><th>Detail</th><th>Held payment IDs</th><th className="num">Candidates</th></tr></thead>
                   <tbody>
@@ -89,7 +89,7 @@ export default async function PaymentsPage() {
             <p className="faint" style={{ margin: 0 }}>Showing the first {SHOWN} payments and reviews. Find one by its ID with Search, or export the full list from the inbox.</p>
           )}
           <section className="panel" aria-label="Payments">
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr>
