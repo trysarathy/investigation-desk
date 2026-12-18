@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import m from "./merchant.module.css";
 
-export interface NavItem { href: string; label: string }
+export interface NavItem { href: string; label: string; primary?: boolean }
 
 /**
  * v1 design-fluid: plain links (a full, server-rendered page load), as the Control menu. Measured on the production build:
@@ -18,7 +18,10 @@ export function MerchantNav({ items, label }: { items: NavItem[]; label: string 
   return (
     <nav className={m.mnav} aria-label={label}>
       <ul className={m.mnavList}>
-        {items.map((i) => <li key={i.href}><a href={i.href} aria-current={current(i.href) ? "page" : undefined}>{i.label}</a></li>)}
+        {items.map((i, n) => (
+          // a quiet divider between the §9 group (Close … Admin) and the other pages; decorative only
+          <li key={i.href} className={n > 0 && items[n - 1].primary && !i.primary ? m.mnavMore : undefined}><a href={i.href} aria-current={current(i.href) ? "page" : undefined}>{i.label}</a></li>
+        ))}
       </ul>
     </nav>
   );

@@ -145,7 +145,7 @@ test("Case 2 (one settlement, many payments): the bridge ties, the held payment 
   await signOut(page);
 
   await signIn(page, "finance@straits-demo.example", info);
-  await nav(page, "Month-end");
+  await nav(page, "Close");
   // The month is chosen explicitly: Case 2's data is November 2026. Left to the default, the month picker starts from
   // the first entity's latest month, and ENT-SG-01 (not reconciled in this journey) has none, so it falls back to the
   // current calendar month: the test then failed on any day after November 2026.
@@ -196,7 +196,7 @@ test("Case 3 (AED, two chains, two links): the 14.16 write-off proposed by Finan
   await signIn(page, "approver@dunehaven-demo.example", info);
   await approveByHash(page, hash, "write-off");
   await check(page, info, "approvals");
-  await nav(page, "Evidence packs");
+  await nav(page, "Evidence");
   const pack = JSON.parse((await download(page, () => page.getByRole("link", { name: "Download JSON" }).click())).bytes.toString("utf8"));
   expect(pack.scope).toEqual({ kind: "month", entityId: "ENT-AE-03", month: "2026-12" });
   expect(pack.writeoffs).toEqual([expect.objectContaining({ orderId: "BK-25102", amountMinor: "1416", status: "approved" })]);

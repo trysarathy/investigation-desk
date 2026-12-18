@@ -2,7 +2,7 @@ import "server-only";
 import { can } from "./authz";
 import type { TenantContext } from "./tenant";
 
-export interface NavItem { href: string; label: string }
+export interface NavItem { href: string; label: string; primary?: boolean }
 
 const MERCHANT_NAV: NavItem[] = [
   { href: "/control/merchant/getting-started", label: "Get started" },
@@ -16,8 +16,8 @@ const MERCHANT_NAV: NavItem[] = [
   { href: "/control/merchant/runs", label: "Runs" },
   { href: "/control/merchant/approvals", label: "Approvals" },
   { href: "/control/merchant/notifications", label: "Notifications" },
-  { href: "/control/merchant/month-end", label: "Month-end" },
-  { href: "/control/merchant/evidence", label: "Evidence packs" },
+  { href: "/control/merchant/month-end", label: "Close" },
+  { href: "/control/merchant/evidence", label: "Evidence" },
   { href: "/control/merchant/accounting", label: "Accounting export" },
   { href: "/control/merchant/ledger", label: "Ledger" },
   { href: "/control/merchant/posting-rules", label: "Posting rules" },
@@ -31,11 +31,33 @@ const PROVIDER_NAV: NavItem[] = [
   { href: "/control/merchant/provider/pilot", label: "Pilot metrics" },
 ];
 
+/** Master prompt v3 §9: the left nav reads Close · Payments · Exceptions · Batches · Evidence · Connect · Admin (B30). */
+export const PRIMARY_NAV_ORDER = [
+  "/control/merchant/month-end",
+  "/control/merchant/payments",
+  "/control/merchant/exceptions",
+  "/control/merchant/batches",
+  "/control/merchant/evidence",
+  "/control/merchant/connect",
+  "/control/merchant/admin",
+] as const;
+
+/** The §9 items first, in that order and marked primary; every other page after them in its previous order. Filters nothing. */
+export function orderNav(items: readonly NavItem[]): NavItem[] {
+  const rank = (href: string) => (PRIMARY_NAV_ORDER as readonly string[]).indexOf(href);
+  const primary = items.filter((i) => rank(i.href) >= 0).sort((a, b) => rank(a.href) - rank(b.href)).map((i) => ({ ...i, primary: true }));
+  return [...primary, ...items.filter((i) => rank(i.href) < 0)];
+}
+
 /**
  * The merchant workspace menu for this member's role (moved unchanged from the merchant layout so the command palette
  * uses the very same filtering): the nav shows these pages and the palette offers only these.
  */
 export function merchantNavFor(ctx: Pick<TenantContext, "role" | "entityScope">, kind: "merchant" | "provider", opts: { sampleCompany?: boolean } = {}): NavItem[] {
+  return kind === "merchant" ? orderNav(roleNav(ctx, kind, opts)) : roleNav(ctx, kind, opts);
+}
+
+function roleNav(ctx: Pick<TenantContext, "role" | "entityScope">, kind: "merchant" | "provider", opts: { sampleCompany?: boolean }): NavItem[] {
   // rc8 founder decision 3: the evidence packs page is listed only for the roles that may download them
   const evidenceFiltered = MERCHANT_NAV.filter((i) => i.href !== "/control/merchant/evidence" || can(ctx.role, "merchant_export"));
   // v1/ledger-grade part 6: "Trade cases" only with CLEARLINE_TRADE_FINANCE=1, for members with access to every entity
