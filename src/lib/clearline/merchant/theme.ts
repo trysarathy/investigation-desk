@@ -22,10 +22,10 @@ export interface SafeTheme {
  * numbers for the contrast arithmetic and the theme preview); tests/no-raw-colours.test.ts fails if they drift. On the
  * page itself a Clearline default header is painted with the tokens (CLEARLINE_THEME_VARS), so it follows the theme.
  */
-export const CLEARLINE_THEME: SafeTheme = { name: "Clearline", logoText: "CL", logoAlt: "Clearline", primary: "#0B1F3A", onPrimary: "#FFFFFF", accent: "#60A5FA", fromProvider: false };
+export const CLEARLINE_THEME: SafeTheme = { name: "Clearline", logoText: "CL", logoAlt: "Clearline", primary: "#0B1020", onPrimary: "#FFFFFF", accent: "#5AA2FF", fromProvider: false };
 
 /** Dark ink for a light provider colour: the light-theme --cl-text token (navy ink, never pure black). */
-export const DARK_INK = "#0F1B2D";
+export const DARK_INK = "#0E1525";
 
 /** The header custom properties for a theme: Clearline's own default follows the design tokens in both themes. */
 export function themeVars(t: SafeTheme): Record<"--brand" | "--on-brand" | "--accent", string> {
