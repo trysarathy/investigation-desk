@@ -2,6 +2,8 @@
  * Step 10 (spec §9 left nav "Connect", §10 screen 7): one page that gathers where data comes in, built from the pages
  * that already do the work (no second copy of any form). Pure: which cards a role sees, each with the page that does it
  * and who may act there. Permissions are the server's own names (authz.ts), passed in as a predicate.
+ * Every href must be a page the pilot deployment serves (the Connect page exists only there): no /clearline/ links, which
+ * a pilot answers 404 (tests/connect-hub.test.ts checks each card against deploymentGate; DECISIONS B35).
  */
 
 export type Permission = "manage_members" | "read";
@@ -11,8 +13,6 @@ export interface ConnectCard { id: string; title: string; what: string; href: st
 const CARDS: readonly (ConnectCard & { needs: Permission; adminUnscoped?: boolean; setupOnly?: boolean })[] = [
   { id: "wallets", title: "Wallets", what: "The receiving addresses Clearline reads (Ethereum and Tron, USDT and USDC). Read only: Clearline never holds keys or moves money.",
     href: "/control/merchant/setup", action: "Add or change wallets in Setup", who: "An Admin with access to every entity", needs: "manage_members", adminUnscoped: true, setupOnly: true },
-  { id: "wallet-check", title: "Check a wallet first", what: "Paste addresses to see which network and stablecoins each one is, before you add it.",
-    href: "/clearline/first-close", action: "Open First close", who: "Anyone in the organisation", needs: "read" },
   { id: "files", title: "Provider reports, bank statements and invoices", what: "Upload a file: Clearline detects the format, you map its columns once, read the validation report, then confirm.",
     href: "/control/merchant/uploads", action: "Open Uploads", who: "Finance and Payment Ops upload; everyone reads the list", needs: "read" },
   { id: "xero", title: "Accounting system", what: "Connect Xero or QuickBooks Online to read sales invoices and payments. Posting stays off unless the server turns it on and an Approver approves.",
