@@ -5,7 +5,7 @@ import { ButtonLink, ExtLink, Stage, type StageKind } from "@/components/Shared"
 import { ExecStatus, ReconStatus, SettlementStatus } from "@/components/Status";
 import { SAMPLE_EXCEPTIONS, SAMPLE_PAYMENTS } from "@/lib/sample";
 import { TRIAL_CASES } from "@/lib/cases";
-import { BOOKING_URL, EMAIL, TRIAL_URL, mailto } from "@/lib/site";
+import { BOOKING_URL, EMAIL, REPLAY_URL, TRIAL_URL, mailto } from "@/lib/site";
 import { pageMeta } from "@/lib/meta";
 
 export const metadata = pageMeta(
@@ -59,6 +59,7 @@ export default function Home() {
             <div className="actions">
               <ButtonLink href={TRIAL_URL} main>Explore Clearline</ButtonLink>
               <ButtonLink href={BOOKING_URL ?? mailto("A payment problem")} variant="secondary" onMidnight>Talk about a payment problem</ButtonLink>
+              <ButtonLink href={REPLAY_URL} variant="secondary" onMidnight>Watch the replay demo</ButtonLink>
             </div>
             <p className="cta-note">{BOOKING_URL ? "Book a time, or email " + EMAIL + "." : "Opens an email to the founder. Booking link pending."}</p>
           </div>
