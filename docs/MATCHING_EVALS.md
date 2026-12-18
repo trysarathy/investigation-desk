@@ -142,3 +142,32 @@ Code `src/lib/clearline/merchant/rank.ts`, test `tests/clearline/merchant/rank.t
 log2 evidence per field; rank and explain only. **The m/u values are hand-set and have never been fitted or measured.**
 No precision, recall or calibration figure exists for this ranking yet (needs labelled data, §3). Tests check behaviour
 only: field order, close calls, determinism.
+
+## 12. 5,000-payment synthetic benchmark (v3 Step 3, 17 Dec 2026, base `v3/step4-journal-balance` 52e64d6)
+**Synthetic, fictional data. Not accuracy on real payments** (DECISIONS B3): the truth comes from the documented rules,
+so agreement shows the engine follows its rules on every planted case. Re-run: `npm run eval:timed-run -- --bench`
+(seed 20261218, month 2026-11, 50 customers, Tron + Ethereum, two entities). Test: `tests/clearline/synthetic/benchmark.test.ts`.
+
+| Measure | Result | n | 95% Wilson |
+|---|---|---|---|
+| False auto-closes (closed an order the truth keeps open) | **0** | 488 orders the truth keeps open | — |
+| Wrong attachments (transfer put on the wrong order) | **0** | 4,900 orders | — |
+| Auto-match rate on non-ambiguous orders (WOW 2 target ≥ 90%) | **4,412 / 4,412** | 4,412 | 99.91%–100% |
+| Decision equals the truth | 4,900 / 4,900 | 4,900 (100 `unpaid` orders not evaluated) | 99.92%–100% |
+| Engine time, both entities, in-process | 765 ms; first entity's result 541 ms | one run on the build container | — |
+
+Per scenario (orders · closable by truth · closed by engine · false closes): exact 3,437·3,437·3,437·0 ·
+sender_side_fee 250·250·250·0 · rate_difference 150·150·150·0 · underpayment_within 100·100·100·0 ·
+underpayment_beyond 100·0·0·0 · overpayment_within 100·100·100·0 · overpayment_beyond 75·0·0·0 ·
+late_settlement 100·100·100·0 · requote_within 75·75·75·0 · requote_beyond 50·0·0·0 · partial_completed 75·75·75·0 ·
+partial_open 75·0·0·0 · duplicate_amount 50·50·50·0 · amount_coincidence 50·50·50·0 · held_by_provider 38·0·0·0 ·
+unknown_batch 25·0·0·0 · policy_band_small 25·25·25·0 · policy_band_large 25·0·0·0 · credit_mismatch 20·0·0·0 ·
+lookalike_token 20·0·0·0 · no_chain_transfer 20·0·0·0 · pending_claim 20·0·0·0 · pending_claimed_paid 20·0·0·0.
+Every scenario's decision agreement is orders/orders. The full JSON (with intervals per scenario) is what the command prints.
+
+Where this benchmark is still thin (honest list):
+- **Not in it yet:** split payments as orders (split is a separate proposal, §10), reorgs, FX rounding of a quoted rate,
+  batch ambiguity across settlements. Wrong network, address poisoning and counterfeit tokens appear only as the
+  `disabled_network`, `lookalike_unattributed` and `lookalike_token` cases (≥ 1% / 0.1% / 0.4% of payments).
+- Time excludes upload, parsing, the database and chain reads; time-to-first-result for WOW 1 is measured in Step 12.
+- Real-transfer replay set: still blocked on F4.

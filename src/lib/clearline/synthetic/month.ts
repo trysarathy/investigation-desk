@@ -19,6 +19,12 @@ export const SMALL_PRESET_PARAMS = (o: PresetOptions = {}): WorldParams => ({
   seed: o.seed ?? 40, month: o.month ?? "2026-11", paymentCount: 40, activeDays: 8, chains: ["tron", "ethereum"], policy: o.policy ?? TARGET_POLICY, ...(o.overrides ?? {}),
 });
 
+/** v3 benchmark (master prompt §11): 5,000 payments, 50 customers, every situation. Synthetic and fictional. */
+export const BENCH_PRESET_PARAMS = (o: PresetOptions = {}): WorldParams => ({
+  seed: o.seed ?? 20_261_218, month: o.month ?? "2026-11", paymentCount: 5_000, customerCount: 50, chains: ["tron", "ethereum"], policy: o.policy ?? TARGET_POLICY, ...(o.overrides ?? {}),
+});
+
+export function benchWorld(o: PresetOptions = {}): SyntheticWorld { return generateWorld(BENCH_PRESET_PARAMS(o)); }
 export function monthWorld(o: PresetOptions = {}): SyntheticWorld { return generateWorld(MONTH_PRESET_PARAMS(o)); }
 export function smallWorld(o: PresetOptions = {}): SyntheticWorld { return generateWorld(SMALL_PRESET_PARAMS(o)); }
 

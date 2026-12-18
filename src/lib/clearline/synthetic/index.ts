@@ -15,7 +15,7 @@ export {
 } from "./truth";
 export { toReconcileInput, toReconcileInputs } from "./toReconcileInput";
 export { renderFiles, fileName, type SyntheticFile, type SyntheticFileKind } from "./files";
-export { monthPreset, smallPreset, monthWorld, smallWorld, MONTH_PRESET_PARAMS, SMALL_PRESET_PARAMS, type Preset, type PresetOptions } from "./month";
+export { monthPreset, smallPreset, monthWorld, smallWorld, benchWorld, BENCH_PRESET_PARAMS, MONTH_PRESET_PARAMS, SMALL_PRESET_PARAMS, type Preset, type PresetOptions } from "./month";
 export { statementFor, type Statement } from "./writers/bank";
 export { zipEntries } from "./writers/zip";
-export { scoreRun, closes, type RunScore, type ScoredRecord } from "./score";
+export { scoreRun, scoreByScenario, wilson, closes, type RunScore, type ScenarioScore, type ScoredRecord } from "./score";
