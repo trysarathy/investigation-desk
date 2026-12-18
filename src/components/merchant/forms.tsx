@@ -131,7 +131,7 @@ export function ExceptionNoteForm({ exceptionId, kind }: { exceptionId: string; 
   );
 }
 
-export function ProposeResolutionForm({ exceptionId, evidence }: { exceptionId: string; evidence: { id: string; label: string }[] }) {
+export function ProposeResolutionForm({ exceptionId, evidence, defaultNote }: { exceptionId: string; evidence: { id: string; label: string }[]; /** pre-filled from the suggested fix; the person edits it */ defaultNote?: string }) {
   const x = useMutation(`resolution:${exceptionId}`);
   const id = useId();
   const opt = useExceptionOptimism();
@@ -146,7 +146,7 @@ export function ProposeResolutionForm({ exceptionId, evidence }: { exceptionId: 
     }}>
       <div className={s.field}>
         <label className={s.label} htmlFor={`${id}-note`}>Proposed resolution</label>
-        <textarea className={s.textarea} id={`${id}-note`} name="note" required minLength={10} maxLength={2000} aria-describedby={`${id}-hint`} />
+        <textarea className={s.textarea} id={`${id}-note`} name="note" defaultValue={defaultNote ? defaultNote.slice(0, 2000) : undefined} required minLength={10} maxLength={2000} aria-describedby={`${id}-hint`} />
         <span className={s.hint} id={`${id}-hint`}>At least 10 characters. A different person with the Approver role must approve this exact version before the exception is resolved.</span>
       </div>
       <fieldset className={s.fieldset}>

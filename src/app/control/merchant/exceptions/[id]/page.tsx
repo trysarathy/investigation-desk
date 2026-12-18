@@ -14,6 +14,12 @@ import { Chip, DecisionChip, FiatAmount, age, bankStatusLabel, differenceLabel, 
 import { ExceptionKeys } from "@/components/merchant/exceptions-queue";
 import { ExceptionOptimism, OwnerName, PendingNotes, PendingProposal } from "@/components/merchant/exception-optimism";
 import { Amount, EvidenceBadge, HashLink, Mono, StatusBadge } from "@/components/ui";
+import { exceptionType } from "@/lib/clearline/merchant/close-cockpit";
+import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
+import { fixAmountMinor, resolutionNote, suggestFix } from "@/lib/clearline/merchant/suggest-fix";
+import { xeroPostingEnabled } from "@/server/ledger-connect";
+import { SuggestedFixPanel } from "@/components/merchant/suggested-fix";
+import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant/journal";
 import { NEEDS_A_RATE, differenceNeedsRate, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 
 export const metadata: Metadata = { title: "Exception" };
@@ -39,6 +45,11 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
   const provider = pay ? (pay.parts.provider as { records: StoredProviderRecord[] }) : null;
   const bank = pay ? (pay.parts.bank as StoredBank) : null;
   const cur = d.match?.ledger.invoice.currency ?? "";
+  const fxType = exceptionType({ id: e.id, orderId: e.orderId, ruleId: d.match?.ruleId ?? null, ownerRole: e.ownerRole });
+  const fix = open ? suggestFix({ type: fxType, amountMinor: fixAmountMinor(fxType, d.match?.ledger, unk.open), currency: cur }) : null;
+  const decimals = (FIAT_DECIMALS as Record<string, number>)[cur] ?? 2;
+  const suggested = fix?.options.find((o) => o.recommended && o.available && o.id !== "leave_open");
+  const defaultNote = suggested ? resolutionNote(suggested, cur, decimals, (a) => MERCHANT_ACCOUNTS[a]) : undefined;
   const stillOpen = e.status === "resolved" ? null : <StatusBadge kind={e.status === "in_review" ? "needs_review" : "exception"} label={STATUS[e.status] ?? e.status} wrap />;
 
   return (
@@ -131,6 +142,8 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
         </section>
       ) : null}
 
+      {fix ? <SuggestedFixPanel fix={fix} currency={cur || "—"} decimals={decimals} entryDate={null} postingEnabled={xeroPostingEnabled()} /> : null}
+
       <section className={s.section} aria-labelledby="notes">
         <h2 className={s.h2} id="notes">Notes and evidence</h2>
         {d.notes.length === 0 ? <p>No notes or evidence yet.</p> : (
@@ -156,7 +169,7 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
             <div className={s.panel}>
               <h3 className={s.h3}>Propose a resolution</h3>
               {pending ? <p className={s.small}>Version {pending.version} is already waiting for approval. A new proposal replaces it (the old version can then no longer be approved).</p> : null}
-              <ProposeResolutionForm exceptionId={e.id} evidence={evidence.map((n) => ({ id: n.id, label: `${n.body}${n.reference ? ` [${n.reference}]` : ""}` }))} />
+              <ProposeResolutionForm exceptionId={e.id} defaultNote={defaultNote} evidence={evidence.map((n) => ({ id: n.id, label: `${n.body}${n.reference ? ` [${n.reference}]` : ""}` }))} />
             </div>
           </div>
         </section>
