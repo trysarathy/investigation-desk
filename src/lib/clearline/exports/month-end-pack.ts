@@ -6,6 +6,7 @@
  * Files only: nothing is posted, approved or sent anywhere. Amounts are exact minor units until they are written.
  */
 import { plainAmount } from "./journal-drafts";
+import { certificateLines, certificateVerdict } from "./certificate";
 import { BANK_EVIDENCE_RANK, BANK_EVIDENCE_SHORT, type BankEvidenceLevel } from "../merchant/types";
 
 type Minor = string;
@@ -172,6 +173,9 @@ export async function monthEndPdf(m: MonthEndPackModel, checks: PackCheck[]): Pr
   line(`Month-end pack - ${m.entity.name} (${m.entity.id}), ${m.month}`, { b: true, size: 15, gap: 3 });
   line(`${m.organisation} · ${cur} · ${m.entity.timezone} · generated ${m.generatedAt} · exception ages as of ${m.agesAsOf}`);
   line(m.postingRules.signed ? `Posting rules ${m.postingRules.version} signed by ${m.postingRules.signedBy} at ${m.postingRules.signedAt}. Journals still need their own approval; nothing is posted.` : `Posting rules NOT SIGNED (current version ${m.postingRules.version}): every journal below is a DRAFT and cannot be sent to a ledger.`, { b: true, gap: 4 });
+  // v3 Step 9 (WOW 5): the certificate first — "closed" only when nothing is unexplained (certificate.ts)
+  head("Month closed certificate");
+  certificateLines(certificateVerdict(m, checks)).forEach((t, i) => line(t, { b: i === 0, size: i === 0 ? 11 : 8.5 }));
   head("Totals reconcile across sections");
   for (const c of checks) line(`${c.agrees ? "AGREES" : "DIFFERS"} - ${c.description}: ${c.left} | ${c.right}`);
   head(`Bridges (${m.bridges.length})`);
