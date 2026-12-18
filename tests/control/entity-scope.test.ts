@@ -207,7 +207,8 @@ describe("the server check holds on its own", () => {
     // feat/split-payments (drizzle/0103): +1, payment_allocations
     // feat/chain-live (drizzle/0104): +1, chain_check_jobs
     // feat/xero-part2 (drizzle/0107): +1, ledger_postings
-    expect(pols.length).toBe(46);
+    // v3 Step 10 (drizzle/0114): +1, entity_wallets
+    expect(pols.length).toBe(47);
     try {
       for (const p of pols) await ownerDb().execute(sql.raw(`drop policy entity_scope on ${p.tablename}`));
       const f = await ctx("finance-one@straits-demo.example");
