@@ -50,3 +50,18 @@ test("no horizontal overflow at 390, 1280 and 1440 px", async ({ page }, info) =
     }
   }
 });
+
+// Step 12 quality gate (spec §12 "200%/400% zoom"): 400% zoom of a 1280 px window is a 320 CSS px viewport (WCAG 2.2
+// 1.4.10 Reflow). Every merchant page must read without horizontal scrolling there; wide tables scroll inside their
+// own focusable region, which expectNoOverflow allows.
+test("reflow at 400% zoom: no horizontal overflow at 320 px", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "one viewport sweep is enough");
+  test.setTimeout(600_000);
+  await reconciledDemo(page, info);
+  await signIn(page, "finance@straits-demo.example", info);
+  await page.setViewportSize({ width: 320, height: 256 });
+  for (const path of MERCHANT_PAGES) {
+    await page.goto(path);
+    await expectNoOverflow(page, `${path} at 320px (400% zoom)`);
+  }
+});

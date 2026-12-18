@@ -57,7 +57,7 @@ export function PendingNotes() {
     <ol className={s.timeline} aria-label="Being saved" data-testid="pending-notes">
       {notes.map((n) => (
         <li key={n.key} aria-busy="true">
-          <p className={s.small}><strong>Now</strong> · You · {n.kind === "evidence" ? <Chip>Evidence attached by a person — not independent</Chip> : "Note"}<Saving /></p>
+          <p className={s.small}><strong>Now</strong> · You · {n.kind === "evidence" ? <Chip wrap>Evidence attached by a person — not independent</Chip> : "Note"}<Saving /></p>
           <p>{n.body}{n.reference ? <> <span className={s.mono}>[{n.reference}]</span></> : null}</p>
         </li>
       ))}
