@@ -45,6 +45,7 @@
  "database CONNECT",
  "function app_auditor_period() definer",
  "function app_entity_scope() definer",
+ "function app_grant_auditor_months(text,date,date,timestamp with time zone) definer",
  "function app_is_auditor() definer",
  "function app_is_member(uuid) definer",
  "function app_is_unscoped_admin(uuid) definer",

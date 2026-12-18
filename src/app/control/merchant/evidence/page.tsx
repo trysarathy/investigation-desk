@@ -7,9 +7,9 @@ import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMo
 import { DEMO_LABEL, Empty, one } from "@/components/merchant/ui";
 import { EvidenceBadge, Mono, StatusBadge } from "@/components/ui";
 import { integrityStatus } from "@/server/integrity/status";
-import { auditorAccess } from "@/server/org-admin";
+import { auditorAccess, auditorMembers } from "@/server/org-admin";
 import g from "@/components/merchant/screens-g2.module.css";
-import { RevokeAuditorGrant } from "@/components/merchant/forms";
+import { GrantAuditorMonths, RevokeAuditorGrant } from "@/components/merchant/forms";
 
 export const metadata: Metadata = { title: "Evidence packs" };
 
@@ -19,6 +19,7 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
   const pick = pickEntityMonth(shell.entities, one(sp.entity), one(sp.month));
   const integ = can(ctx.role, "merchant_export") && pick ? await integrityStatus(ctx) : null;
   const auditors = await auditorAccess(ctx);
+  const auditorPeople = auditors ? await auditorMembers(ctx) : null;
   return (
     <>
       <h1 className={s.title}>Evidence packs</h1>
@@ -57,7 +58,11 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
                 {auditors.map((a) => <li key={a.grantId} className={s.small} data-state={a.state}><strong>{a.who}</strong> · months <Mono>{a.months}</Mono> · {a.state === "active" ? "Active" : a.state === "expired" ? "Ended" : "Revoked"}: {a.status}{a.state === "active" ? <RevokeAuditorGrant grantId={a.grantId} who={a.who} /> : null}</li>)}
               </ul>
             )}
-            <p className={s.small}>You can end an auditor&rsquo;s access early here. To give an auditor access to a month, ask Clearline support for now: access is granted on the provisioning path, not from this page yet.</p>
+            {auditorPeople && auditorPeople.length > 0 ? <>
+              <h3 className={s.h2} style={{ fontSize: "1rem" }}>Give an auditor access to more months</h3>
+              <GrantAuditorMonths auditors={auditorPeople} defaultMonth={pick.month} />
+            </> : null}
+            <p className={s.small}>You can give an existing auditor more months, or end access early, here. To make someone an auditor for the first time, ask Clearline support for now: new auditor accounts are created on the provisioning path.</p>
           </section> : null}
           <section className={s.section} aria-labelledby="levels">
             <h2 className={s.h2} id="levels">How bank evidence is labelled</h2>
