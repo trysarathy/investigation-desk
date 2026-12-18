@@ -1,4 +1,5 @@
 import "server-only";
+import { resultDigest, type ResultDigest } from "@/lib/clearline/exports/result-digest";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -20,6 +21,10 @@ import { certificateFiles } from "@/lib/clearline/exports/certificate";
 import { monthEndChecks } from "@/lib/clearline/exports/month-end-pack";
 import { isSampleOrg, SAMPLE_NOT_SIGNED, SAMPLE_NOT_SIGNED_REASON, sampleIntegrity } from "./integrity/sample";
 import { AccessDenied, requireEntity, type TenantContext, withTenant } from "./tenant";
+
+/** The result digest as listed in manifest.json: the hash, which files it covers and which it leaves out and why. */
+const digestSummary = (d: ResultDigest) => ({ alg: d.alg, sha256: d.sha256, files: d.files.map((f) => f.name), excluded: d.excluded,
+  note: "Same inputs and decisions give the same hash on every re-run; files listed under excluded change on every export by design." });
 
 /**
  * rc7 phase 3b exports, Finance, an Approver or an Admin only (merchant_export; rc8 founder decision 3). FILES only: nothing is posted to any ledger and
@@ -218,11 +223,12 @@ export async function monthEndPack(ctx: TenantContext, entityId: string, month: 
   const m = Month.parse(month);
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
     const { files, manifest, ups, journals, exs } = await monthEndFiles(tx, ctx, entityId, m);
-    const zip = storeZip([["manifest.json", JSON.stringify(manifest, null, 2) + "\n"] as [string, string], ...files].map(([name, data]) => ({ name, data })), lastDay(m));
+    const withDigest = { ...manifest, resultDigest: digestSummary(resultDigest(files.map(([name, data]) => ({ name, data })))) };
+    const zip = storeZip([["manifest.json", JSON.stringify(withDigest, null, 2) + "\n"] as [string, string], ...files].map(([name, data]) => ({ name, data })), lastDay(m));
     const digest = sha256(zip);
     await serverAudit(tx, ctx, "merchant_month_end_pack_exported", "merchant_entity", entityId, `Month-end pack for ${entityId} ${m}: ${files.length + 1} files, ${journals.length} journal proposal(s), ${exs.length} open exception(s), ${ups.length} source file(s) (sha256 ${digest.slice(0, 12)}…)`,
       { month: m, sha256: digest, counts: manifest.counts, uploadIds: ups.map((u) => u.id), journalIds: journals.map((j) => j.id), ruleSetVersion: manifest.ruleSetVersion, policyRevision: manifest.policyRevision });
-    return { body: zip, sha256: digest, fileName: `clearline-month-end-${ctx.orgSlug}-${entityId}-${m}.zip`, contentType: "application/zip", manifest };
+    return { body: zip, sha256: digest, fileName: `clearline-month-end-${ctx.orgSlug}-${entityId}-${m}.zip`, contentType: "application/zip", manifest: withDigest };
   });
 }
 
@@ -245,7 +251,9 @@ export async function monthEndSignedPack(ctx: TenantContext, entityId: string, m
     const model = await monthEndPackModel(tx, ctx, entityId, m);
     const cert = certificateFiles(model, monthEndChecks(model));
     files.push(["certificate.json", cert.certificateJson], ["payments.csv", cert.paymentsCsv]);
-    const sealed = sealPack(files.map(([name, data]) => ({ name, data })), { type: "clearline.month-end-pack", organisationId: ctx.orgId, ...base }, integ, lastDay(m),
+    // v3 Step 9 (WOW 5): one hash over the derived results, the same on every re-run of the same inputs and decisions
+    const digest = resultDigest(files.map(([name, data]) => ({ name, data })));
+    const sealed = sealPack(files.map(([name, data]) => ({ name, data })), { type: "clearline.month-end-pack", organisationId: ctx.orgId, ...base, resultDigest: digestSummary(digest) }, integ, lastDay(m),
       sample ? { unsignedReason: SAMPLE_NOT_SIGNED_REASON } : {});
     await serverAudit(tx, ctx, "merchant_month_end_pack_exported", "merchant_entity", entityId, `Signed month-end pack for ${entityId} ${m}: ${integ.records.length} record(s) with inclusion proofs, ${integ.roots.length} daily root(s), ${sealed.signed ? `signed (${sealed.keyId})` : sample ? SAMPLE_NOT_SIGNED : "UNSIGNED (no signing key configured)"} (sha256 ${sealed.sha256.slice(0, 12)}…)`,
       { month: m, format: "signed", sha256: sealed.sha256, signed: sealed.signed, keyId: sealed.keyId, records: integ.records.length, roots: integ.roots.length });
