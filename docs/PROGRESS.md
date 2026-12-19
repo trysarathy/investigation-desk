@@ -33,8 +33,8 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 | 11/12 | Public replay demo and marketing site | **Done** (public address is F4, built behind `CLEARLINE_REPLAY_ADDRESS`) | #336, #337, #338 |
 | 12/12 | Full benchmark, timed user tests, performance, security | In progress (all built parts merged) | #339–#346 |
 
-## Next run (written 19 Dec 17:30 SGT)
-New: #356 (stacked on #355, docs only): final pass of `docs/READY_BY_SUNDAY.md` — status "build complete, waiting for your merge clicks", the First close limit line updated for #355/B39, and the whole stack tip (`14218d6d`, #355) re-checked locally on 19 Dec 16:53–17:15 SGT: `npm ci`, `tsc --noEmit` clean, `vitest run` 3,994 passed / 57 skipped / 0 failed (273 files), `next build` green, `npm audit --omit=dev` 0 critical, 0 high, 11 moderate (unchanged). #347–#355 all checks green and mergeable on GitHub (checked 19 Dec 16:55 SGT; `clearline-marketing` Vercel failure is the known one). Merge order: #347 → … → #355 → #356.
+## Next run (written 19 Dec 17:00 SGT)
+New: #356 (stacked on #355, docs only): final pass of `docs/READY_BY_SUNDAY.md` — status "build complete, waiting for your merge clicks", the First close limit line updated for #355/B39, and the whole stack tip (`14218d6d`, #355) re-checked locally on 19 Dec 16:53–17:00 SGT: `npm ci`, `tsc --noEmit` clean, `vitest run` 3,994 passed / 57 skipped / 0 failed (273 files), `next build` green, `npm audit --omit=dev` 0 critical, 0 high, 11 moderate (unchanged). #347–#355 all checks green and mergeable on GitHub (checked 19 Dec 16:55 SGT; `clearline-marketing` Vercel failure is the known one). Merge order: #347 → … → #355 → #356.
 Left: founder items only. Next runs: if nothing new merges, re-check the stack's checks and stop; once the stack is merged, recount `git rev-list --count origin/main..origin/v1/integrated` and update step 1 of "Putting v1/integrated live".
 
 ## Earlier run notes (written 19 Dec 16:20 SGT)
