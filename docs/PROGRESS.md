@@ -33,7 +33,11 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 | 11/12 | Public replay demo and marketing site | **Done** (public address is F4, built behind `CLEARLINE_REPLAY_ADDRESS`) | #336, #337, #338 |
 | 12/12 | Full benchmark, timed user tests, performance, security | In progress (all built parts merged) | #339–#346 |
 
-## Next run (written 19 Dec 12:05 SGT)
+## Next run (written 19 Dec 14:20 SGT)
+New: #354 (stacked on #353, test only, B44): dark mode checked on every merchant page — axe 0 violations with dark chosen (theme cookie, all `MERCHANT_PAGES`) and with dark from the system preference (first three pages). Tested locally on PostgreSQL 16 with the pilot test build: passes (34.6 s); with `--az-text-2` in the dark tokens deliberately set to a low-contrast value it fails on `color-contrast`, so the test bites (token restored). Same run: `tsc --noEmit` clean, `vitest run` 3,990 passed / 57 skipped / 0 failed, `next build` green, on #353's head plus this test. Merge order: #347 → #348 → #349 → #350 → #351 → #352 → #353 → #354.
+Left: founder items only, and the final `docs/READY_BY_SUNDAY.md` pass before Sun 20 Dec 20:00 SGT.
+
+## Earlier run notes (written 19 Dec 12:05 SGT)
 #347–#352 re-checked 19 Dec 11:55 SGT: all mergeable into `v1/integrated`, every GitHub check green. New: #353 (stacked on #352, test only): the onboarding browser test now pastes wallets in Setup — USDT's contract refused in plain words, an Ethereum and a Tron address listed, axe 0 and no overflow at 390 px; 2/2 passed locally on PostgreSQL 16 with the pilot test build. Merge order: #347 → #348 → #349 → #350 → #351 → #352 → #353.
 Left: founder items only, and the final `docs/READY_BY_SUNDAY.md` pass before Sun 20 Dec 20:00 SGT.
 
