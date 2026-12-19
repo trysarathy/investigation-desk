@@ -33,7 +33,11 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 | 11/12 | Public replay demo and marketing site | **Done** (public address is F4, built behind `CLEARLINE_REPLAY_ADDRESS`) | #336, #337, #338 |
 | 12/12 | Full benchmark, timed user tests, performance, security | In progress (all built parts merged) | #339–#346 |
 
-## Next run (written 18 Dec 17:30 SGT, checked 18 Dec 23:00 SGT)
+## Next run (written 19 Dec 12:05 SGT)
+#347–#352 re-checked 19 Dec 11:55 SGT: all mergeable into `v1/integrated`, every GitHub check green. New: #353 (stacked on #352, test only): the onboarding browser test now pastes wallets in Setup — USDT's contract refused in plain words, an Ethereum and a Tron address listed, axe 0 and no overflow at 390 px; 2/2 passed locally on PostgreSQL 16 with the pilot test build. Merge order: #347 → #348 → #349 → #350 → #351 → #352 → #353.
+Left: founder items only, and the final `docs/READY_BY_SUNDAY.md` pass before Sun 20 Dec 20:00 SGT.
+
+## Earlier run notes (written 18 Dec 17:30 SGT, checked 18 Dec 23:00 SGT)
 Checked 18 Dec 23:00 SGT by the scheduled run: #347–#352 all mergeable into `v1/integrated` with no conflict and every GitHub check green (only the known `clearline-marketing` Vercel failure, see `docs/READY_BY_SUNDAY.md`). Merge order: #347 → #348 → #349 → #350 → #351 → #352. The new-Auditor flow (an Admin makes a new Auditor account) was looked at and left in `docs/LATER.md`: it needs account creation and an invitation path the tenant app role does not have today, an approval-only security change too large to rush before Sunday.
 
 Everything built for Steps 1–12 is merged into `v1/integrated` (#301–#346, 18 Dec 15:46–16:47 SGT; #338 into the site branch). No Step PR is open. GitHub does not run CI on pushes to `v1/integrated`, so the merged head `249ed8ba` was re-checked locally (18 Dec 17:00–17:30 SGT): `tsc --noEmit` clean; `vitest run` 3,990 passed / 57 skipped / 0 failed; pilot test build (`next build`, `CLEARLINE_TEST_BUILD=1 CLEARLINE_CONTROL_PILOT=1`) green; merchant browser suite on PostgreSQL 16 exactly as the merchant-e2e CI job runs it: 59 passed, 7 skipped (opt-in suites), 0 failed in 11.6 min, desktop and phone, including `close-flow.spec.ts` (the whole close), axe on every merchant page, overflow at 390/1280/1440 px and the §12 performance budgets. `docs/READY_BY_SUNDAY.md` now says the stack is merged and the go-live steps start at the `v1/integrated` → `main` PR (1,029 commits ahead).
