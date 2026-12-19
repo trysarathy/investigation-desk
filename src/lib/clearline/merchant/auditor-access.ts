@@ -1,8 +1,8 @@
 /**
  * Step 9 (WOW 5, "expiring auditor links"): what an Admin sees about the organisation's Auditor access on the Evidence
  * page. Pure: one row per grant, with the person, the whole months it covers, when it ends and its state in words.
- * Granting and revoking stay on the provisioning path (auditor_grants is SELECT-only for the app role, drizzle/0078);
- * this view never changes a grant.
+ * Granting stays on the provisioning path (auditor_grants is SELECT-only for the app role, drizzle/0078); an unscoped
+ * Admin ends a grant early through drizzle/0113 (`revokeAuditorGrant` in org-admin.ts, B40). This view never changes a grant.
  */
 
 export interface AuditorGrantRecord {

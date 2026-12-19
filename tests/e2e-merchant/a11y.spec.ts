@@ -103,6 +103,30 @@ test("high contrast (forced colours): focus rings stay visible and the completen
   for (const f of fills) expect(f.same, `segment indistinguishable from the page in forced colours: ${f.style}`).toBe(false);
 });
 
+// Step 12 quality gate (spec §10 "light + dark" on every screen): the axe sweep above runs in light only. This runs it
+// again with dark chosen (the theme cookie the toggle writes) and with dark coming from the system preference alone,
+// so contrast in the dark tokens is checked on every merchant page, not assumed (B44).
+test("dark mode: 0 axe violations on every merchant page, chosen and from the system preference", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "one sweep is enough");
+  test.setTimeout(600_000);
+  await reconciledDemo(page, info);
+  await signIn(page, "finance@straits-demo.example", info);
+  const origin = new URL(page.url()).origin;
+  await page.context().addCookies([{ name: "clearline_theme", value: "dark", url: origin }]);
+  for (const path of MERCHANT_PAGES) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme")), `theme on ${path}`).toBe("dark");
+    await expectNoAxeViolations(page, `${path} in dark (chosen)`);
+  }
+  await page.context().clearCookies({ name: "clearline_theme" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const path of MERCHANT_PAGES.slice(0, 3)) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme")), `system theme on ${path}`).toBe("dark");
+    await expectNoAxeViolations(page, `${path} in dark (system preference)`);
+  }
+});
+
 // Step 12 quality gate (spec §12 "screen-reader and 200%/400% zoom checks"). axe checks rules one element at a time;
 // this checks the structure a screen-reader user navigates by, page by page: the language, a page title, one h1, the
 // main landmark the skip link points at, headings that never skip a level going down, a name on every table and

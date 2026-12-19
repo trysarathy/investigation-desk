@@ -16,7 +16,8 @@ import { evidencePack, journalExport } from "../../src/server/merchant-ui";
 import { monthEndPack } from "../../src/server/exports";
 import { postingRulesStatus } from "../../src/server/posting-rules";
 import { auditorEvidencePack, auditorView } from "../../src/server/auditor";
-import { auditorAccess } from "../../src/server/org-admin";
+import { auditorAccess, auditorMembers, auditorPeriod, grantAuditorMonths, revokeAuditorGrant } from "../../src/server/org-admin";
+import { RequestRefused } from "../../src/server/errors";
 import { GET as auditGET } from "../../src/app/api/control/audit/evidence/route";
 import { GET as evidenceGET } from "../../src/app/api/control/merchant/evidence/route";
 
@@ -209,5 +210,108 @@ describe("Step 9: Auditor access on the Evidence page (read only)", () => {
     expect(byEmail(EXPIRED).state).not.toBe("active");
     expect(rowsSeen.findIndex((r) => r.state !== "active")).toBeGreaterThanOrEqual(rowsSeen.filter((r) => r.state === "active").length);
     for (const email of ["finance@straits-demo.example", "approver@straits-demo.example", "ops@straits-demo.example"]) expect(await auditorAccess(await ctx(email))).toBeNull();
+  });
+});
+
+describe("Step 9: an Admin ends an Auditor's access from the Evidence page (drizzle/0113)", () => {
+  const ADMIN = "admin@straits-demo.example";
+  const grantOf = async (email: string, org = seed.orgs.sg) => String((await rows(sql`select id from auditor_grants where org_id = ${org} and user_id = ${users[email]} order by created_at desc limit 1`))[0].id);
+
+  it("only an unscoped Admin: other roles are refused by the server (403) and by the database", async () => {
+    const g = await grantOf(OCT);
+    for (const email of ["finance@straits-demo.example", "approver@straits-demo.example", "ops@straits-demo.example"]) await refused(revokeAuditorGrant(await ctx(email), g, key()), 403);
+    await refused(revokeAuditorGrant(await ctx(NOV), g, key()), 403);
+    await dbRefuses(as("finance@straits-demo.example", sql`select app_revoke_auditor_grant(${g}::uuid)`), /only an Admin/);
+    // the app role still has no direct write on the table, Admin included
+    await dbRefuses(as(ADMIN, sql`update auditor_grants set revoked_at = now() where id = ${g}`), /permission denied/);
+    expect((await rows(sql`select revoked_at from auditor_grants where id = ${g}`))[0].revoked_at).toBeNull();
+  });
+
+  it("another organisation's grant, an unknown id and a malformed id are all 'not found'; nothing changes", async () => {
+    const other = "auditor.ae@audit-firm.example";
+    users[other] = await createUser(ownerDb(), { email: other, name: "ae auditor (fictional)", password: PASSWORD });
+    await grantAuditor(ownerDb(), { orgSlug: MERCHANT_SEED_ORGS.ae.slug, email: other, from: "2026-11", to: "2026-11", expiresAt: in7days(), grantedBy: "test" });
+    const aeGrant = await grantOf(other, seed.orgs.ae);
+    const admin = await ctx(ADMIN);
+    await refused(revokeAuditorGrant(admin, aeGrant, key()), 404);
+    await refused(revokeAuditorGrant(admin, "00000000-0000-4000-8000-000000000000", key()), 404);
+    await refused(revokeAuditorGrant(admin, "not-a-uuid", key()), 404);
+    expect((await rows(sql`select revoked_at from auditor_grants where id = ${aeGrant}`))[0].revoked_at).toBeNull();
+  });
+
+  it("the Admin ends it: revoked once, audited with the grant id, the Auditor is refused from its next request, a second end is 'not found'", async () => {
+    const g = await grantOf(OCT);
+    expect((await ctx(OCT)).audit).toBeDefined();
+    const r = await revokeAuditorGrant(await ctx(ADMIN), g, key());
+    expect(r.body).toEqual({ grantId: g, revoked: true });
+    expect((await rows(sql`select revoked_at from auditor_grants where id = ${g}`))[0].revoked_at).not.toBeNull();
+    const audit = await rows(sql`select actor_user_id, entity_id from audit_events where action = 'auditor_grant_revoked' and entity_id = ${g}`);
+    expect(audit).toEqual([{ actor_user_id: users[ADMIN], entity_id: g }]);
+    await refused(ctx(OCT), 403);
+    expect((await auditorAccess(await ctx(ADMIN)))!.find((a) => a.grantId === g)!.state).toBe("revoked");
+    await refused(revokeAuditorGrant(await ctx(ADMIN), g, key()), 404);
+    // the other Auditors keep their access
+    expect((await ctx(NOV)).audit).toBeDefined();
+  });
+});
+
+describe("Step 9: an Admin gives an existing Auditor more months from the Evidence page (drizzle/0115)", () => {
+  const ADMIN = "admin@straits-demo.example";
+  async function refusedInput(p: Promise<unknown>, re: RegExp) {
+    try { await p; } catch (e) { expect(e).toBeInstanceOf(RequestRefused); expect((e as RequestRefused).status).toBe(422); expect((e as Error).message).toMatch(re); return; }
+    throw new Error("expected 422");
+  }
+
+  it("the period is whole months, first to last day, at most twelve", () => {
+    expect(auditorPeriod("2026-11", "2026-11")).toEqual({ start: "2026-11-01", end: "2026-11-30" });
+    expect(auditorPeriod("2026-02", "2026-02")).toEqual({ start: "2026-02-01", end: "2026-02-28" });
+    expect(auditorPeriod("2026-01", "2026-12")).toEqual({ start: "2026-01-01", end: "2026-12-31" });
+    expect(auditorPeriod("2026-01", "2027-01")).toEqual({ error: "An auditor gets at most twelve months at a time." });
+    expect(auditorPeriod("2026-11", "2026-10")).toEqual({ error: "The last month is before the first month." });
+  });
+
+  it("only an unscoped Admin: other roles are refused by the server (403) and by the database; the form's list is the Admin's only", async () => {
+    const input = { userId: users[EXPIRED], from: "2026-11", to: "2026-11", days: 7 };
+    for (const email of ["finance@straits-demo.example", "approver@straits-demo.example", "ops@straits-demo.example"]) {
+      await refused(grantAuditorMonths(await ctx(email), input, key()), 403);
+      expect(await auditorMembers(await ctx(email))).toBeNull();
+    }
+    await dbRefuses(as("finance@straits-demo.example", sql`select app_grant_auditor_months(${users[EXPIRED]}, '2026-11-01'::date, '2026-11-30'::date, now() + interval '1 day')`), /only an Admin/);
+    // the app role still has no direct write on the table, Admin included
+    await dbRefuses(as(ADMIN, sql`insert into auditor_grants (org_id, user_id, period_start, period_end, expires_at, granted_by) values (${seed.orgs.sg}, ${users[EXPIRED]}, '2026-11-01', '2026-11-30', now() + interval '1 day', 'x')`), /permission denied/);
+    expect((await auditorMembers(await ctx(ADMIN)))!.map((a) => a.userId)).toContain(users[EXPIRED]);
+  });
+
+  it("someone who is not an Auditor of this organisation is 'not found' (a member with another role, another organisation's Auditor, an unknown id)", async () => {
+    const admin = await ctx(ADMIN);
+    for (const userId of [users["finance@straits-demo.example"], users["auditor.ae@audit-firm.example"], "no-such-user"]) {
+      await refused(grantAuditorMonths(admin, { userId, from: "2026-11", to: "2026-11", days: 7 }, key()), 404);
+    }
+    expect((await rows(sql`select count(*)::int as n from auditor_grants where granted_by like 'admin:%'`))[0].n).toBe(0);
+  });
+
+  it("bad months or days are refused with a plain sentence; nothing is written", async () => {
+    const admin = await ctx(ADMIN);
+    await refusedInput(grantAuditorMonths(admin, { userId: users[EXPIRED], from: "2026-11", to: "2026-10", days: 7 }, key()), /before the first month/);
+    await refusedInput(grantAuditorMonths(admin, { userId: users[EXPIRED], from: "2025-11", to: "2026-11", days: 7 }, key()), /twelve months/);
+    await refusedInput(grantAuditorMonths(admin, { userId: users[EXPIRED], from: "2026-11", to: "2026-11", days: 91 }, key()), /1 to 90 days/);
+    await refusedInput(grantAuditorMonths(admin, { userId: users[EXPIRED], from: "Nov", to: "2026-11", days: 7 }, key()), /month/);
+    expect((await rows(sql`select count(*)::int as n from auditor_grants where granted_by like 'admin:%'`))[0].n).toBe(0);
+  });
+
+  it("the Admin gives an Auditor whose access had ended one more month: one grant, recorded as the Admin's, audited; the Auditor sees that month again", async () => {
+    await refused(ctx(EXPIRED), 403);
+    const k = key();
+    const r = await grantAuditorMonths(await ctx(ADMIN), { userId: users[EXPIRED], from: "2026-11", to: "2026-11", days: 7 }, k);
+    expect(r.status).toBe(201);
+    const g = await rows(sql`select period_start::text as s, period_end::text as e, granted_by, expires_at > now() + interval '6 days' and expires_at <= now() + interval '7 days' as week from auditor_grants where id = ${r.body.grantId}`);
+    expect(g).toEqual([{ s: "2026-11-01", e: "2026-11-30", granted_by: `admin:${users[ADMIN]}`, week: true }]);
+    const audit = await rows(sql`select actor_user_id, entity_id from audit_events where action = 'auditor_granted' and entity_id = ${r.body.grantId}`);
+    expect(audit).toEqual([{ actor_user_id: users[ADMIN], entity_id: r.body.grantId }]);
+    expect((await ctx(EXPIRED)).audit).toMatchObject({ months: ["2026-11"] });
+    // the same request again (same key) does not make a second grant
+    await grantAuditorMonths(await ctx(ADMIN), { userId: users[EXPIRED], from: "2026-11", to: "2026-11", days: 7 }, k);
+    expect((await rows(sql`select count(*)::int as n from auditor_grants where granted_by like 'admin:%'`))[0].n).toBe(1);
+    expect((await auditorAccess(await ctx(ADMIN)))!.find((a) => a.grantId === r.body.grantId)!.state).toBe("active");
   });
 });

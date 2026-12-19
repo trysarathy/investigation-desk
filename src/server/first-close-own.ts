@@ -23,12 +23,18 @@ export function ownWalletsClientFromEnv(env: NodeJS.ProcessEnv = process.env): C
   return liveChainClientFromEnv(env, { timeoutMs: LIVE_REQUEST_TIMEOUT_MS, callTimeoutMs: DEFAULT_CHAIN_BUDGET.callMs });
 }
 
-export function ownWalletsResponse(body: unknown, client: ChainClient | null): Response {
+export const TOO_MANY_RUNS = "You have read your wallets several times in the last hour. Try again in an hour, or run the demo company now.";
+
+/** Asked once per run that would read the chain: true lets it go (and counts it), false refuses it. */
+export type RunLimiter = () => Promise<boolean>;
+
+export async function ownWalletsResponse(body: unknown, client: ChainClient | null, allowRun: RunLimiter = async () => true): Promise<Response> {
   const parsed = OwnRunBody.safeParse(body);
   if (!parsed.success) return json(400, { error: { code: "BAD_REQUEST", message: "Send the pasted wallets and a month as YYYY-MM." } });
   const { wallets, problems } = parseWallets(parsed.data.wallets);
   if (!wallets.length) return json(400, { error: { code: "NO_WALLETS", message: problems.length ? "None of the pasted lines is a wallet Clearline can read. Fix the lines marked “Check this” and run again." : "Paste at least one wallet address first." } });
   if (!client) return json(503, { error: { code: "CHAIN_NOT_CONFIGURED", message: CHAIN_NOT_CONFIGURED } });
+  if (!(await allowRun())) return json(429, { error: { code: "TOO_MANY_RUNS", message: TOO_MANY_RUNS } });
   const period = monthPeriod(parsed.data.period);
   return progressStream<OwnWalletEvent>(async (progress) => {
     let last: OwnWalletEvent | undefined;
