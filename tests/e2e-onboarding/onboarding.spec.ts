@@ -144,6 +144,28 @@ test("platform console → invitation → setup wizard → finish; a non-admin i
     await page.getByLabel("Last four characters of the account number").fill("6789");
     await page.getByRole("button", { name: "Add bank account" }).click();
     await expect(page.getByTestId("bank-account-row")).toContainText(["•••• 6789"]);
+
+    // v3 Step 12 (B41 in the browser): the entity's receiving wallets, pasted. A token contract is refused in plain words;
+    // an Ethereum and a Tron address (fictional bytes, as in tests/clearline/onboarding/wallets.test.ts) are each detected
+    // and listed; the page stays inside the phone's width with the full addresses shown. Axe 0.
+    const wallets = page.locator("form").filter({ has: page.getByRole("button", { name: "Add wallets" }) });
+    await expect(page.getByTestId("wallet-row")).toHaveCount(0);
+    await wallets.getByLabel("Wallet addresses").fill("0xdAC17F958D2ee523a2206206994597C13D831ec7"); // USDT's contract, not a wallet
+    await wallets.getByLabel("Label", { exact: true }).fill("Customer receipts");
+    await wallets.getByRole("button", { name: "Add wallets" }).click();
+    await expect(page.getByText(/Refused: .*USDT token contract on Ethereum/)).toBeVisible();
+    await expect(page.getByTestId("wallet-row")).toHaveCount(0);
+    const eth = "0x" + "ab12cd34ef".repeat(4), tron = "TBXSw8fM4jpQkGc6zZjsVABFpVN7UvXPdV";
+    await wallets.getByLabel("Wallet addresses").fill(`${eth}\n${tron}`);
+    await wallets.getByLabel("Label", { exact: true }).fill("Customer receipts");
+    await wallets.getByRole("button", { name: "Add wallets" }).click();
+    await expect(page.getByTestId("wallet-row")).toHaveCount(2);
+    await expect(page.getByTestId("wallet-row").nth(0)).toContainText("Ethereum");
+    await expect(page.getByTestId("wallet-row").nth(0)).toContainText(eth);
+    await expect(page.getByTestId("wallet-row").nth(1)).toContainText("Tron");
+    await expect(page.getByTestId("wallet-row").nth(1)).toContainText(tron);
+    await expectNoAxeViolations(page, "setup wallets listed");
+    await expectNoOverflow(page, "setup wallets listed");
     await markDone(page, "bank_accounts", "Bank accounts");
   });
 

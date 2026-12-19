@@ -7,8 +7,9 @@ import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMo
 import { DEMO_LABEL, Empty, one } from "@/components/merchant/ui";
 import { EvidenceBadge, Mono, StatusBadge } from "@/components/ui";
 import { integrityStatus } from "@/server/integrity/status";
-import { auditorAccess } from "@/server/org-admin";
+import { auditorAccess, auditorMembers } from "@/server/org-admin";
 import g from "@/components/merchant/screens-g2.module.css";
+import { GrantAuditorMonths, RevokeAuditorGrant } from "@/components/merchant/forms";
 
 export const metadata: Metadata = { title: "Evidence packs" };
 
@@ -18,6 +19,7 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
   const pick = pickEntityMonth(shell.entities, one(sp.entity), one(sp.month));
   const integ = can(ctx.role, "merchant_export") && pick ? await integrityStatus(ctx) : null;
   const auditors = await auditorAccess(ctx);
+  const auditorPeople = auditors ? await auditorMembers(ctx) : null;
   return (
     <>
       <h1 className={s.title}>Evidence packs</h1>
@@ -53,10 +55,14 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
             <p className={s.small}>An Auditor signs in with their own account, sees only the payments of the months granted to them and downloads their evidence packs, read only, until the access ends (at most 90 days). Every listing and download is in the audit history.</p>
             {auditors.length === 0 ? <p className={s.small} data-testid="auditor-access-none">No auditor has been given access yet.</p> : (
               <ul className={g.stack} style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                {auditors.map((a) => <li key={a.grantId} className={s.small} data-state={a.state}><strong>{a.who}</strong> · months <Mono>{a.months}</Mono> · {a.state === "active" ? "Active" : a.state === "expired" ? "Ended" : "Revoked"}: {a.status}</li>)}
+                {auditors.map((a) => <li key={a.grantId} className={s.small} data-state={a.state}><strong>{a.who}</strong> · months <Mono>{a.months}</Mono> · {a.state === "active" ? "Active" : a.state === "expired" ? "Ended" : "Revoked"}: {a.status}{a.state === "active" ? <RevokeAuditorGrant grantId={a.grantId} who={a.who} /> : null}</li>)}
               </ul>
             )}
-            <p className={s.small}>To give an auditor access to a month, or end it early, ask Clearline support for now: access is granted and revoked on the provisioning path, not from this page yet.</p>
+            {auditorPeople && auditorPeople.length > 0 ? <>
+              <h3 className={s.h2} style={{ fontSize: "1rem" }}>Give an auditor access to more months</h3>
+              <GrantAuditorMonths auditors={auditorPeople} defaultMonth={pick.month} />
+            </> : null}
+            <p className={s.small}>You can give an existing auditor more months, or end access early, here. To make someone an auditor for the first time, ask Clearline support for now: new auditor accounts are created on the provisioning path.</p>
           </section> : null}
           <section className={s.section} aria-labelledby="levels">
             <h2 className={s.h2} id="levels">How bank evidence is labelled</h2>
