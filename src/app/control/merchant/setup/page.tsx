@@ -127,6 +127,15 @@ function Step({ step, v, signedUp }: { step: SetupStep; v: SetupView; signedUp?:
             { name: "bankName", label: "Bank", required: true, maxLength: 120 },
             { name: "bic", label: "BIC", maxLength: 11 },
           ]} /></div> : null}
+        <h3 className={x.h3}>Wallets</h3>
+        <p className={x.note}>The addresses your customers pay into. Clearline reads USDT and USDC sent to them on Ethereum and Tron; it never holds keys or moves funds. A wallet belongs to one entity.</p>
+        <Table caption="Wallets" head={["Entity", "Network", "Address", "Label"]} rows={v.wallets.map((w) => [w.entityId, w.network === "tron" ? "Tron" : "Ethereum", w.address, w.label])} empty="No wallet yet: addresses come only with the provider report." testid="wallet-row" mono={[0, 2]} />
+        {open && v.entities.length ? <div className={`${x.card} ${x.formCard}`}><JsonForm flashKey="setup:wallets" url={`${API}/wallets`} submit="Add wallets" success="Saved: the wallets were added."
+          fields={[
+            { name: "entityId", label: "Entity", type: "select", required: true, options: entityOptions },
+            { name: "addresses", label: "Wallet addresses", type: "textarea", required: true, maxLength: 10000, hint: "One or more, separated by new lines, commas or spaces (up to 50). Ethereum 0x… or Tron T…" },
+            { name: "label", label: "Label", required: true, maxLength: 80, hint: "e.g. Customer receipts." },
+          ]} /></div> : null}
       </>
     );
     case "tolerance": return (

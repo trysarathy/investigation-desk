@@ -106,14 +106,15 @@ describe("the provisioning role holds only its function grants", () => {
     expect((await rows(sql`select has_schema_privilege('clearline_provisioning', 'public', 'CREATE') as c`))[0].c).toBe(false);
   });
 
-  it("may execute exactly the 37 prov_* entry points (the internal helpers are not executable), besides what PUBLIC may execute", async () => {
+  it("may execute exactly the 39 prov_* entry points (the internal helpers are not executable), besides what PUBLIC may execute", async () => {
     const fns = (await rows(sql`select p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname like 'prov\\_%' and has_function_privilege('clearline_provisioning', p.oid, 'EXECUTE') order by 1`)).map((r) => r.f);
     // v1/email-access: 0096 (prov_accept_pending_invitations, prov_signin_eligible) and 0097 (batch invitations) and 0098 (the sample company)
     // v1/self-serve: 0101 (prov_selfserve_signup, self sign-up)
     // v1/self-serve part B: 0102 (the platform console's Sign-ups section: prov_selfserve_*; prov_selfserve_audit is internal)
     // fix/sample-company-server-build: 0108 (prov_sample_due, prov_sample_failed, prov_sample_failures)
-    expect(fns).toEqual(["prov_accept_invitation", "prov_accept_invitation_batch", "prov_accept_pending_invitations", "prov_add_bank_account", "prov_add_entity", "prov_add_mapping_template", "prov_invite_member", "prov_is_platform_operator", "prov_link_provider", "prov_mark_step", "prov_member_deactivate", "prov_member_invite", "prov_member_revoke_invitation", "prov_platform_create_org", "prov_platform_invite_admin", "prov_platform_invite_person", "prov_platform_invite_targets", "prov_platform_orgs", "prov_queue_invitation_email", "prov_revoke_invitation", "prov_sample_companies", "prov_sample_create", "prov_sample_due", "prov_sample_failed", "prov_sample_failures", "prov_sample_lease", "prov_sample_people", "prov_sample_progress", "prov_selfserve_daily", "prov_selfserve_delete", "prov_selfserve_orgs", "prov_selfserve_set_limits", "prov_selfserve_set_suspended", "prov_selfserve_signup", "prov_set_entity_ledger", "prov_setup_state", "prov_signin_eligible"]);
+    // v3 Step 10: 0114 (prov_add_entity_wallet, prov_remove_entity_wallet: the wallet list per entity)
+    expect(fns).toEqual(["prov_accept_invitation", "prov_accept_invitation_batch", "prov_accept_pending_invitations", "prov_add_bank_account", "prov_add_entity", "prov_add_entity_wallet", "prov_add_mapping_template", "prov_invite_member", "prov_is_platform_operator", "prov_link_provider", "prov_mark_step", "prov_member_deactivate", "prov_member_invite", "prov_member_revoke_invitation", "prov_platform_create_org", "prov_platform_invite_admin", "prov_platform_invite_person", "prov_platform_invite_targets", "prov_platform_orgs", "prov_queue_invitation_email", "prov_remove_entity_wallet", "prov_revoke_invitation", "prov_sample_companies", "prov_sample_create", "prov_sample_due", "prov_sample_failed", "prov_sample_failures", "prov_sample_lease", "prov_sample_people", "prov_sample_progress", "prov_selfserve_daily", "prov_selfserve_delete", "prov_selfserve_orgs", "prov_selfserve_set_limits", "prov_selfserve_set_suspended", "prov_selfserve_signup", "prov_set_entity_ledger", "prov_setup_state", "prov_signin_eligible"]);
     // everything else it may execute, PUBLIC (hence the runtime role) may execute too: nothing extra was granted
     expect(await rows(sql`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname not like 'prov\\_%'
       and has_function_privilege('clearline_provisioning', p.oid, 'EXECUTE') and not has_function_privilege('clearline_runtime', p.oid, 'EXECUTE')`)).toEqual([]);
@@ -272,6 +273,80 @@ describe("the setup wizard (merchant Admin, provisioning role)", () => {
     expect((await rows(sql`select count(*)::int as n from merchant_entities where org_id = ${orgs.b} and id in ('ENT-B2', 'ENT-B3')`))[0].n).toBe(0);
     // the unscoped Admin of the same organisation still can
     expect((await wizard.setupView(otherAdmin)).entities.map((e) => e.id)).toEqual(["ENT-B"]);
+    // v3 Step 10 (0114): the wallet list is setup too — a scoped Admin cannot add a wallet either
+    await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'ethereum', '0x${"ab".repeat(20)}', 'Receipts (fictional)')`, as), /limited to some entities/);
+  });
+
+  it("v3 Step 10 (0114): an unscoped Admin adds and removes an entity's wallets; the app reads them and writes nothing", async () => {
+    const as = { userId: otherAdmin.userId, orgId: orgs.b };
+    const eth = `0x${"ab".repeat(20)}`, tron = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
+    const c = await provPool.connect();
+    try {
+      await c.query("begin");
+      await c.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [as.userId, as.orgId]);
+      const add = async (net: string, addr: string, label: string) => String((await c.query("select prov_add_entity_wallet('ENT-B', $1, $2, $3) as id", [net, addr, label])).rows[0].id);
+      const a = await add("ethereum", eth, "Receipts (fictional)");
+      expect(await add("ethereum", eth, "Another label")).toBe(a); // idempotent: the same active wallet keeps its id and label
+      const t = await add("tron", tron, " Tron receipts (fictional) ");
+      expect(t).not.toBe(a);
+      expect((await c.query("select prov_remove_entity_wallet($1) as r", [t])).rows[0].r).toBe(true);
+      expect((await c.query("select prov_remove_entity_wallet($1) as r", [t])).rows[0].r).toBe(false); // nothing active left to remove
+      await c.query("commit");
+    } finally { await c.query("rollback").catch(() => undefined); c.release(); }
+    const saved = await rows(sql`select network, address, label, status, created_by, removed_at is not null as removed from entity_wallets where org_id = ${orgs.b} order by network`);
+    expect(saved).toEqual([
+      { network: "ethereum", address: eth, label: "Receipts (fictional)", status: "active", created_by: otherAdmin.userId, removed: false },
+      { network: "tron", address: tron, label: "Tron receipts (fictional)", status: "removed", created_by: otherAdmin.userId, removed: true },
+    ]);
+    const audited = await rows(sql`select action from audit_events where org_id = ${orgs.b} and action like 'entity_wallet_%' order by at, action`);
+    expect(audited.map((r) => r.action)).toEqual(["entity_wallet_added", "entity_wallet_added", "entity_wallet_removed"]);
+    // refusals: bad address for the network, unknown entity, another entity already watching the wallet
+    await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'ethereum', '${eth.toUpperCase().replace("0X", "0x")}', 'x')`, as), /not a wallet address/);
+    await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'tron', '${eth}', 'x')`, as), /not a wallet address/);
+    await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'base', '${eth}', 'x')`, as), /ethereum or tron/);
+    await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-NOPE', 'ethereum', '${eth}', 'x')`, as), /no such entity/);
+    await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'ethereum', '${eth}', '   ')`, as), /label/);
+    // the table itself: never re-pointed, never deleted, a removed wallet is never restored (schema owner, triggers still fire)
+    await refused(ownerDb().execute(sql`update entity_wallets set address = ${`0x${"cd".repeat(20)}`} where org_id = ${orgs.b} and network = 'ethereum'`), /never change/);
+    await refused(ownerDb().execute(sql`update entity_wallets set status = 'active', removed_at = null where org_id = ${orgs.b} and network = 'tron'`), /never restored/);
+    await refused(ownerDb().execute(sql`delete from entity_wallets where org_id = ${orgs.b}`), /./);
+    // the runtime role reads its own organisation's wallets only, and cannot write them
+    const runtime = new Pool({ connectionString: process.env.CLEARLINE_TEST_RUNTIME_URL, max: 1 });
+    const rc = await runtime.connect();
+    try {
+      const asApp = async (orgId: string, text: string) => {
+        await rc.query("begin");
+        try {
+          await rc.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [otherAdmin.userId, orgId]);
+          return (await rc.query(text)).rows;
+        } finally { await rc.query("rollback"); }
+      };
+      expect((await asApp(orgs.b, "select address from entity_wallets where status = 'active'")).map((r) => r.address)).toEqual([eth]);
+      expect(await asApp(orgs.a, "select address from entity_wallets")).toEqual([]);
+      await refused(asApp(orgs.b, `insert into entity_wallets (org_id, entity_id, network, address, label) values ('${orgs.b}', 'ENT-B', 'ethereum', '0x${"ef".repeat(20)}', 'x')`), /permission denied/);
+      await refused(asApp(orgs.b, "update entity_wallets set label = 'y'"), /permission denied/);
+    } finally { rc.release(); await runtime.end(); }
+  });
+
+  it("v3 Step 10 (B41): Setup pastes wallets through the detector, lists them, and removes one", async () => {
+    const good = `0x${"12".repeat(20)}`;
+    const r = await wizard.addWallets(otherAdmin, { entityId: "ENT-B", label: "Customer receipts (fictional)",
+      addresses: `${good}\n${good.toUpperCase().replace("0X", "0x")}, TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t 0x123` });
+    expect(r.added.map((a) => a.address)).toEqual([good]); // upper-case hex is the same wallet: counted once
+    expect(r.duplicates).toBe(1);
+    expect(r.problems.map((p) => p.input)).toEqual(["TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", "0x123"]); // a token contract, a short address
+    expect(r.problems[0].message).toMatch(/token contract/);
+    // only problems: nothing added, every problem said
+    await refused(wizard.addWallets(otherAdmin, { entityId: "ENT-B", label: "x", addresses: "0x123" }), /0x123: Ethereum addresses are 0x followed by 40/);
+    const view = await wizard.setupView(otherAdmin);
+    expect(view.wallets.map((w) => [w.entityId, w.network, w.address, w.label])).toEqual([
+      ["ENT-B", "ethereum", good, "Customer receipts (fictional)"], ["ENT-B", "ethereum", `0x${"ab".repeat(20)}`, "Receipts (fictional)"]]);
+    await wizard.removeWallet(otherAdmin, { walletId: r.added[0].walletId });
+    expect((await wizard.setupView(otherAdmin)).wallets.map((w) => w.address)).toEqual([`0x${"ab".repeat(20)}`]);
+    await refused(wizard.removeWallet(otherAdmin, { walletId: r.added[0].walletId }), /Not found/);
+    // a non-Admin of the organisation cannot
+    const fin = await resolveTenant({ userId: ids["finance@xb1-a.example"], name: "Finance A", email: "finance@xb1-a.example" }, "xb1-merchant-a");
+    await refused(wizard.addWallets(fin, { entityId: "ENT-A", label: "x", addresses: good }), /Only an Admin/);
   });
 
   it("an invitation is rolled back when the email sender refuses it (no invitation nobody was told about)", async () => {
