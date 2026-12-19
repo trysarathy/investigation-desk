@@ -33,7 +33,11 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 | 11/12 | Public replay demo and marketing site | **Done** (public address is F4, built behind `CLEARLINE_REPLAY_ADDRESS`) | #336, #337, #338 |
 | 12/12 | Full benchmark, timed user tests, performance, security | In progress (all built parts merged) | #339–#346 |
 
-## Next run (written 19 Dec 14:20 SGT)
+## Next run (written 19 Dec 16:20 SGT)
+New: #355 (stacked on #354, B45): First close "Run on my data" limited per visitor before any chain read (LATER B33) — 10 runs an hour per signed-in account, 30 per network, on the existing `auth_rate_events` counters; over it a 429 with a plain sentence the page already shows. Tested: `tests/clearline/onboarding/first-close-own.test.ts` +1 (limiter asked only for a run that reaches the chain; 429 body; fails with the check removed), `tests/clearline/onboarding/first-close-limit.test.ts` 3 tests (per account, per network across accounts, unknown address never pooled, refused runs not counted); `tsc --noEmit` clean, full `vitest run` and `next build` green. Merge order: #347 → … → #354 → #355.
+Left: founder items only, and the final `docs/READY_BY_SUNDAY.md` pass before Sun 20 Dec 20:00 SGT.
+
+## Earlier run notes (written 19 Dec 14:20 SGT)
 New: #354 (stacked on #353, test only, B44): dark mode checked on every merchant page — axe 0 violations with dark chosen (theme cookie, all `MERCHANT_PAGES`) and with dark from the system preference (first three pages). Tested locally on PostgreSQL 16 with the pilot test build: passes (34.6 s); with `--az-text-2` in the dark tokens deliberately set to a low-contrast value it fails on `color-contrast`, so the test bites (token restored). Same run: `tsc --noEmit` clean, `vitest run` 3,990 passed / 57 skipped / 0 failed, `next build` green, on #353's head plus this test. Merge order: #347 → #348 → #349 → #350 → #351 → #352 → #353 → #354.
 Left: founder items only, and the final `docs/READY_BY_SUNDAY.md` pass before Sun 20 Dec 20:00 SGT.
 
