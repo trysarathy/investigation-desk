@@ -53,6 +53,12 @@ export const LIMITS = {
   signup_start_account: { max: 3, windowSeconds: 60 * 60 },
   /** Failed sign-up code entries from one network (each sign-up also dies after 3 wrong codes). */
   signup_verify_ip: { max: 30, windowSeconds: 15 * 60 },
+  /**
+   * Step 12 (LATER B33): First close "Run on my data" runs that would read the chain (each spends the provider quota),
+   * per signed-in account and per network. Every run that reaches the chain counts; refused bodies do not.
+   */
+  first_close_own_account: { max: 10, windowSeconds: 60 * 60 },
+  first_close_own_ip: { max: 30, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, Rule>;
 export type Scope = keyof typeof LIMITS;
 

@@ -673,6 +673,27 @@
       "when": 1797130000000,
       "tag": "0112_chain_reads_issuer_freeze",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1797140000000,
+      "tag": "0113_admin_revokes_auditor_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1797150000000,
+      "tag": "0114_entity_wallets",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1797160000000,
+      "tag": "0115_admin_grants_auditor_month",
+      "breakpoints": true
     }
   ]
 }

@@ -439,3 +439,52 @@ export function RevokeSessions({ userId, name }: { userId: string; name: string 
     </form>
   );
 }
+
+/** Step 9 (WOW 5): an Admin ends an Auditor's access now (Evidence page; drizzle/0113). */
+export function RevokeAuditorGrant({ grantId, who }: { grantId: string; who: string }) {
+  const x = useMutation(`revoke-auditor:${grantId}`);
+  return (
+    <form autoComplete="off" data-testid="revoke-auditor-grant" onSubmit={(ev) => {
+      ev.preventDefault();
+      if (!window.confirm(`End ${who}'s auditor access now? They will see nothing from their next click. To give access again, ask Clearline support.`)) return;
+      void x.run("POST", `${API}/admin/auditor-grants/${encodeURIComponent(grantId)}/revoke`, {}, () => `Access ended for ${who}.`);
+    }}>
+      <Submit busy={x.busy} variant="danger">End access now</Submit>
+      <Result outcome={x.outcome} />
+    </form>
+  );
+}
+
+/** Step 9 (WOW 5): an Admin gives an existing Auditor access to more months (Evidence page; drizzle/0115). */
+/** A field that never makes the page wider than the phone (a long auditor name in the select, the month picker). */
+const FIELD = { width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box" } as const;
+
+export function GrantAuditorMonths({ auditors, defaultMonth }: { auditors: { userId: string; who: string }[]; defaultMonth: string }) {
+  const x = useMutation("grant-auditor-months");
+  const id = useId();
+  const [userId, setUserId] = useState(auditors[0]?.userId ?? "");
+  const [from, setFrom] = useState(defaultMonth);
+  const [to, setTo] = useState(defaultMonth);
+  const [days, setDays] = useState("30");
+  if (auditors.length === 0) return null;
+  const who = auditors.find((a) => a.userId === userId)?.who ?? "the auditor";
+  return (
+    <form autoComplete="off" data-testid="grant-auditor-months" className={s.form} style={{ gridTemplateColumns: "minmax(0, 1fr)" }} onSubmit={(ev) => {
+      ev.preventDefault();
+      void x.run("POST", `${API}/admin/auditor-grants`, { userId, from, to, days }, () => `Access given to ${who} for ${from === to ? from : `${from} to ${to}`}.`);
+    }}>
+      <label htmlFor={`${id}-who`}>Auditor</label>
+      <select id={`${id}-who`} style={FIELD} value={userId} onChange={(e) => setUserId(e.target.value)}>
+        {auditors.map((a) => <option key={a.userId} value={a.userId}>{a.who}</option>)}
+      </select>
+      <label htmlFor={`${id}-from`}>First month</label>
+      <input id={`${id}-from`} style={FIELD} type="month" required value={from} onChange={(e) => setFrom(e.target.value)} />
+      <label htmlFor={`${id}-to`}>Last month</label>
+      <input id={`${id}-to`} style={FIELD} type="month" required value={to} onChange={(e) => setTo(e.target.value)} />
+      <label htmlFor={`${id}-days`}>Access ends after (days, at most 90)</label>
+      <input id={`${id}-days`} style={FIELD} type="number" min={1} max={90} required value={days} onChange={(e) => setDays(e.target.value)} />
+      <Submit busy={x.busy}>Give access</Submit>
+      <Result outcome={x.outcome} />
+    </form>
+  );
+}

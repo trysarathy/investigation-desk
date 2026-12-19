@@ -22,7 +22,8 @@ test("admin: members and audit log; notifications page; an Admin exports (rc8 de
 
   await page.goto("/control/merchant/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin");
-  await expect(page.getByTestId("member-row")).toHaveCount(5);
+  // the five seeded members (auditor-revoke.spec.ts adds fictional Auditors, which this count leaves out)
+  await expect(page.getByTestId("member-row").filter({ hasNotText: "Auditor" })).toHaveCount(5);
   await expect(page.getByTestId("member-row").filter({ hasText: "(you)" })).toContainText("Admin");
   await expect(page.getByTestId("audit-row").first()).toBeVisible();
   await axeBoth(page, info, "admin");

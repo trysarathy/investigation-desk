@@ -107,6 +107,22 @@ export const bankAccounts = pgTable("bank_accounts", {
 ]);
 
 /**
+ * v3 Step 10 (drizzle/0114, B41): the receiving wallets an entity watches. Read-only for the app role; written by an
+ * unscoped Admin through prov_add_entity_wallet / prov_remove_entity_wallet. Ethereum addresses lowercase, Tron base58.
+ */
+export const entityWallets = pgTable("entity_wallets", {
+  orgId: org(), id: uuid("id").notNull().defaultRandom(),
+  entityId: text("entity_id").notNull(),
+  network: text("network").notNull(),
+  address: text("address").notNull(),
+  label: text("label").notNull(),
+  status: text("status").notNull().default("active"),
+  createdBy: text("created_by").references(() => users.id),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  removedAt: ts("removed_at"),
+}, (t) => [primaryKey({ columns: [t.orgId, t.id] })]);
+
+/**
  * Per-entity policy. rc7 founder decision: band = the LARGER of 0.5% or a fixed amount per currency (SGD 5.00,
  * USD 5.00, AED 20.00); the code sets the per-currency amount when an entity is created. Editable by an Admin.
  */
