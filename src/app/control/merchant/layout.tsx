@@ -4,7 +4,7 @@ import { ROLE_LABELS } from "@/server/authz";
 import { merchantPage } from "@/server/merchant-page";
 import { unreadCount } from "@/server/notifications";
 import { SignOutButton } from "@/components/control/forms";
-import { AvatarMenu, ClearLineMark, Sidebar } from "@/components/merchant/Sidebar";
+import { AvatarMenu, ClearLineMark, MenuToggle, Sidebar } from "@/components/merchant/Sidebar";
 import { merchantActionsFor, merchantNavFor, sidebarSections } from "@/server/merchant-nav";
 import { dataAsOf, openExceptionCount } from "@/server/merchant-ui";
 import { CommandPalette, LiveRefresh, ShortcutSheet, ThemeToggle } from "@/components/ui";
@@ -63,13 +63,14 @@ export default async function MerchantLayout({ children }: { children: ReactNode
       <div className={sh.column}>
       <header className={`${m.brandBar} ${sh.topbar}`}>
         <div className={sh.topLeft}>
+          <MenuToggle />
           <HeaderOrgSwitcher who={ctx} currentSlug={ctx.orgSlug} />
           <p className={sh.orgName} data-testid="org-name">{shell.kind === "provider" ? "Provider console" : `Merchant reconciliation · ${ctx.orgName}`}</p>
           {shell.kind === "merchant" ? <CommandPalette pages={nav} actions={merchantActionsFor(ctx, nav)} searchUrl="/api/control/merchant/search" buttonClassName={m.brandButton} /> : <CommandPalette pages={nav} buttonClassName={m.brandButton} />}
         </div>
         <div className={sh.topRight}>
           {shell.kind === "merchant" ? <p className={sh.fresh} data-testid="data-as-of"><span className={asOf ? sh.dot : `${sh.dot} ${sh.dotNone}`} aria-hidden="true" />{asOf ? <>Data as of <time dateTime={asOf}>{asOfLabel(asOf, shell.entities[0]?.timezone)}</time></> : "No data loaded yet"}</p> : null}
-          <LiveRefresh />
+          <span className={sh.hideSmall}><LiveRefresh /></span>
           <ThemeToggle className={m.brandIcon} />
           <AvatarMenu initials={initialsOf(ctx.name)}>
             <p className={sh.menuRow} data-testid="signed-in-as">Signed in as <strong>{ctx.name}</strong> ({ctx.email}) · {ROLE_LABELS[ctx.role]}{ctx.entityScope !== null ? <span data-testid="entity-scope"> for {ctx.entityScope.length ? ctx.entityScope.join(", ") : "no entity"} only</span> : null}</p>

@@ -8,6 +8,23 @@ import sh from "./shell.module.css";
 export interface NavSection { title: string | null; items: NavItem[] }
 
 const KEY = "cl-sidebar-collapsed";
+const TOGGLE = "cl-sidebar-toggle";
+const STATE = "cl-sidebar-state";
+
+/** The phone-width Menu button in the top bar: opens and closes the sidebar drawer (hidden above 900 px). */
+export function MenuToggle() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onState = (e: Event) => setOpen((e as CustomEvent<boolean>).detail === true);
+    window.addEventListener(STATE, onState);
+    return () => window.removeEventListener(STATE, onState);
+  }, []);
+  return (
+    <button type="button" className={sh.menuButton} aria-expanded={open} aria-controls="cl-sidebar" onClick={() => window.dispatchEvent(new Event(TOGGLE))} data-testid="menu-button">
+      <span aria-hidden="true">☰</span> Menu
+    </button>
+  );
+}
 
 /** The five-dot clear-line mark (four filled dots and an open one: the evidence still to come). Decorative. */
 export function ClearLineMark({ className }: { className?: string }) {
@@ -35,6 +52,13 @@ export function Sidebar({ sections, label, brand, badges }: { sections: NavSecti
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+  // the Menu button lives in the top bar (MenuToggle); it and the drawer talk through two window events
+  useEffect(() => {
+    const onToggle = () => setOpen((o) => !o);
+    window.addEventListener(TOGGLE, onToggle);
+    return () => window.removeEventListener(TOGGLE, onToggle);
+  }, []);
+  useEffect(() => { window.dispatchEvent(new CustomEvent(STATE, { detail: open })); }, [open]);
   const toggle = () => setCollapsed((c) => { try { window.localStorage.setItem(KEY, c ? "0" : "1"); } catch { /* not remembered */ } return !c; });
   const all = sections.flatMap((s) => s.items);
   // an item whose path is the prefix of another item's (the daily report under /control/merchant) is current only on its own page
@@ -42,12 +66,9 @@ export function Sidebar({ sections, label, brand, badges }: { sections: NavSecti
   const current = (href: string) => (isRoot(href) ? path === href : path === href || path.startsWith(`${href}/`));
   return (
     <>
-      <button type="button" className={sh.menuButton} aria-expanded={open} aria-controls="cl-sidebar" onClick={() => setOpen((o) => !o)} data-testid="menu-button">
-        <span aria-hidden="true">☰</span> Menu
-      </button>
       {open ? <div className={sh.scrim} onClick={() => setOpen(false)} aria-hidden="true" /> : null}
       <aside id="cl-sidebar" className={sh.sidebar} data-open={open ? "true" : "false"} data-collapsed={collapsed ? "true" : "false"}>
-        <div className={sh.brandRow}>{brand}</div>
+        <div className={sh.brandRow}>{brand}<button type="button" className={sh.drawerClose} onClick={() => setOpen(false)} aria-label="Close the menu"><span aria-hidden="true">×</span></button></div>
         <nav className={sh.nav} aria-label={label}>
           {sections.map((s, n) => (
             <div key={s.title ?? `s${n}`} className={sh.section}>

@@ -51,7 +51,9 @@ export async function nav(page: Page, label: string) {
   const menu = page.getByRole("navigation", { name: /Merchant reconciliation|Provider console/ });
   // v3 D1: on a phone the sidebar is a drawer behind the Menu button
   const drawer = page.getByTestId("menu-button");
-  if (await drawer.isVisible() && (await drawer.getAttribute("aria-expanded")) !== "true") await drawer.click();
+  // (retried: a click that lands before the page is interactive does nothing)
+  // decided by the viewport, not by asking whether the button is visible yet (it may still be streaming in)
+  if ((page.viewportSize()?.width ?? 1440) <= 900) await expect(async () => { if ((await drawer.getAttribute("aria-expanded")) !== "true") await drawer.click({ timeout: 2_000 }); await expect(menu).toBeVisible({ timeout: 1_000 }); }).toPass({ timeout: 20_000 });
   await menu.getByRole("link", { name: label, exact: true }).click();
 }
 

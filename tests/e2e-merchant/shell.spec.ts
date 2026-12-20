@@ -22,11 +22,13 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
     const menu = page.getByRole("navigation", { name: "Merchant reconciliation" });
     if (phone) {
       await expect(menu).toBeHidden();
-      await page.getByTestId("menu-button").click();
-      await expect(menu).toBeVisible();
+      await expect(async () => { if ((await page.getByTestId("menu-button").getAttribute("aria-expanded")) !== "true") await page.getByTestId("menu-button").click({ timeout: 2_000 }); await expect(menu).toBeVisible({ timeout: 1_000 }); }).toPass({ timeout: 20_000 });
       await page.waitForTimeout(400); // the drawer's slide-in transition
       if (shots) await page.screenshot({ path: `${shots}/shell-390-${theme}-drawer.png` });
       await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+      await page.getByTestId("menu-button").click();
+      await page.getByRole("button", { name: "Close the menu" }).click();
       await expect(menu).toBeHidden();
     } else {
       await expect(menu).toBeVisible();
@@ -36,7 +38,7 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
       await expect(page.getByTestId("nav-badge-exceptions")).toHaveText(/^\d+$/);
       await expect(page.getByText("Read-only. Clearline never moves money.")).toBeVisible();
       const bar = await page.getByRole("banner").boundingBox();
-      expect(Math.round(bar!.height)).toBe(56);
+      expect(Math.round(bar!.height)).toBe(56); // desktop; a phone may wrap to two rows
       expect(Math.round((await page.locator("#cl-sidebar").boundingBox())!.width)).toBe(240);
     }
     await expect(page.getByTestId("data-as-of")).toBeAttached();
