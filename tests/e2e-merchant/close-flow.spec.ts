@@ -1,6 +1,8 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { resetMerchantDatabase } from "./db";
 import { api, download, expectNoAxeViolations, expectNoOverflow, nav, shot, signIn, signOut, submitAndConfirm } from "./helpers";
+/** CLEARLINE_SHELL_SHOTS=<dir> saves the v4 PR screenshots. */
+const shots = process.env.CLEARLINE_SHELL_SHOTS;
 
 /*
  * Step 12/12: the whole close, end to end, on the v3 screens, on the real stack (Better Auth sign-in, PostgreSQL with
@@ -140,6 +142,10 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const rows = page.getByTestId("payment-row");
     await expect(page.getByTestId("payment-minirail")).toHaveCount(await rows.count());
     await expect(page.getByTestId("payment-minirail").first().getByRole("img")).toHaveAttribute("aria-label", /.+/);
+    // v4: the transaction column: a truncated hash with its copy button (the full hash is the accessible name)
+    const tx = page.getByTestId("payment-tx").first();
+    await expect(tx.getByRole("button", { name: /^Copy transaction hash / })).toBeVisible();
+    if (shots) await page.screenshot({ path: `${shots}/transactions-${info.project.name === "mobile" ? 390 : 1440}.png` });
     await page.goto("/control/merchant/exceptions");
     await expect(page.getByTestId("exception-minirail").first()).toBeVisible();
     if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark

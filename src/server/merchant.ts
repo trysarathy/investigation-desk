@@ -596,7 +596,7 @@ function paymentRow(label: string, { rec, inv }: Pick<StoredRow, "rec" | "inv">,
     creditedMinor: rec.ledger.creditedMinor, openBalanceMinor: minorOrNull(unk.open, rec.ledger.openBalanceMinor), balanceLabel: rec.ledger.balanceLabel,
     differenceTypes: [...new Set(rec.explanation.differences.map((d) => d.type))], networks: [...new Set(tr.map((x) => x.network))],
     tokens: [...new Set(tr.flatMap((x) => [x.symbol, x.tokenContract]))], batchIds: [...new Set(rec.provider.records.map((r) => r.batchId).filter((x): x is string => !!x))],
-    txHashes: tr.map((x) => x.txHash), depositAddresses: deposit, ageDays: Math.floor((asOf - inv.issuedAt.getTime()) / 86_400_000),
+    txHashes: tr.map((x) => x.txHash), transfers: tr.map((x) => ({ network: x.network, txHash: x.txHash })), depositAddresses: deposit, ageDays: Math.floor((asOf - inv.issuedAt.getTime()) / 86_400_000),
   };
 }
 export type MerchantPaymentRow = ReturnType<typeof paymentRow>;
