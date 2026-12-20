@@ -31,6 +31,10 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   // payment arrived in several transfers (all of them are on the payment's page)
   { id: "tx", header: "Transaction", sortValue: (r) => r.transfers[0]?.txHash ?? null, filterValue: (r) => r.transfers.map((x) => `${x.network} ${x.txHash}`).join(" "),
     cell: (r) => (r.transfers.length ? <span data-testid="payment-tx"><HashLink value={r.transfers[0].txHash} network={r.transfers[0].network} />{r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null}</span> : <span className={s.muted}>No transfer</span>) },
+  // v4 (mockup 02-transactions): the amount received on chain in token units (exact, from base units), and under it the
+  // USD equivalent only from a recorded <TOKEN>/USD rate (its rate and source on hover); never an assumed 1:1 peg
+  { id: "amount", header: "Amount", numeric: true, sortValue: (r) => (r.received.length === 1 ? scaled(r.received[0]) : null), filterValue: (r) => r.received.map((x) => x.text).join(" "),
+    cell: (r) => <Received r={r} /> },
   // v4 (mockup 02-transactions): finality from the engine's own split. Transfers the engine counted are final (it
   // ignores any below the network's confirmation depth); "Pending" when it set at least one transfer aside as not final
   { id: "finality", header: "Finality", sortValue: (r) => (r.pendingTransfers > 0 ? 0 : r.transfers.length ? 1 : null), filterValue: (r) => (r.pendingTransfers > 0 ? "pending" : r.transfers.length ? "final" : ""),
@@ -55,6 +59,25 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
     cell: (r) => (r.differenceTypes.length ? r.differenceTypes.map(differenceLabel).join(", ") : <span className={s.muted}>None</span>) },
   { id: "age", header: "Age", numeric: true, sortValue: (r) => r.ageDays, cell: (r) => `${r.ageDays} d` },
 ];
+
+/** Base units scaled to 18 decimals, so amounts with different decimals sort correctly (exact bigint). */
+const scaled = (x: PaymentsTableRow["received"][number]) => BigInt(x.baseUnits) * 10n ** BigInt(Math.max(0, 18 - x.decimals));
+
+function Received({ r }: { r: PaymentsTableRow }) {
+  if (r.received.length === 0) return <span className={s.muted}>—</span>;
+  return (
+    <span className={m.received} data-testid="payment-amount">
+      {r.received.map((x) => (
+        <span key={x.symbol} className={m.receivedLine}>
+          <span className={s.mono}>{x.text}</span>
+          {x.usd.usdMinor !== null
+            ? <span className={m.receivedUsd} title={x.usd.note} data-testid="payment-usd">≈ <FiatAmount minor={x.usd.usdMinor} currency="USD" /><span className="sr-only">. {x.usd.note}</span></span>
+            : <span className={m.receivedUsd} title={x.usd.note} data-testid="payment-usd-none">USD: no recorded rate<span className="sr-only">. {x.usd.note}</span></span>}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 function Finality({ r }: { r: PaymentsTableRow }) {
   if (r.pendingTransfers === 0 && r.transfers.length === 0) return <span className={s.muted}>—</span>;

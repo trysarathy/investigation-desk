@@ -153,6 +153,9 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page.getByTestId("payment-finality").first()).toBeVisible();
     await expect(page.getByTestId("chain-badge").first()).toHaveText(/TRON|Ethereum/);
     await expect(page.getByTestId("token-badge").first()).toHaveText(/USD[CT]/);
+    // v4 M3b: the amount in token units, with a USD line that is either from a recorded rate or says there is none
+    await expect(page.getByTestId("payment-amount").first()).toHaveText(/\d[\d,]*(\.\d+)? USD[CT]/);
+    await expect(page.getByTestId("payment-amount").first().locator('[data-testid="payment-usd"], [data-testid="payment-usd-none"]').first()).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/transactions-${info.project.name === "mobile" ? 390 : 1440}.png` });
     await page.goto("/control/merchant/exceptions");
     await expect(page.getByTestId("exception-minirail").first()).toBeVisible();
