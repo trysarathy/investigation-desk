@@ -919,6 +919,18 @@ export function partsSummaryOf(m: typeof t.matchRecords.$inferSelect): PartsSumm
   };
 }
 
+/** v3 D3 part 3: the clear line of the given payments (in the member's entity scope), from their stored match records. */
+export async function railsOf(ctx: TenantContext, orderIds: string[]): Promise<Map<string, ReturnType<typeof railFromMatch>>> {
+  require(ctx, "read");
+  if (!orderIds.length) return new Map();
+  return tenantRead(ctx, async (tx) => {
+    const ms = (await tx.select({ m: t.matchRecords, entityId: t.invoices.entityId }).from(t.matchRecords)
+      .innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
+      .where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, orderIds)))).filter((x) => inEntityScope(ctx, x.entityId));
+    return new Map(ms.map(({ m }) => [m.orderId, railFromMatch(railInputOfParts(partsSummaryOf(m)))]));
+  });
+}
+
 /** Per order: what each of the five parts says on its own (never merged into one status). */
 export async function partsSummaries(ctx: TenantContext): Promise<Map<string, PartsSummary>> {
   require(ctx, "read");

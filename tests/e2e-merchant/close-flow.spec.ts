@@ -78,6 +78,13 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(blockers.locator("li").first()).toContainText(/: \d+ open/);
     await expect(blockers.locator("li").first()).toContainText(/Payment Operations|Finance|Approver|Admin|Unassigned/);
     await expect(page.getByTestId("blocker-signoff")).toHaveAttribute("data-done", "false");
+    // v3 D3 part 3: "Needs attention" — the open exceptions with their clear line, a status chip and a signed residual
+    const attention = page.getByTestId("needs-attention");
+    await expect(attention.getByRole("heading", { name: /Needs attention \(\d+\)/ })).toBeVisible();
+    await expect(attention.getByTestId("attention-row").first()).toBeVisible();
+    await expect(attention.getByTestId("attention-minirail").first()).toBeVisible();
+    await expect(attention.getByText(EXCEPTION, { exact: false }).first()).toBeVisible();
+    await expect(attention.getByText(/to move · /)).toBeVisible();
     // payment operations cannot export: the certificate is offered to Finance, an Approver or an Admin (checked below)
     await expect(page.getByTestId("generate-certificate")).toHaveCount(0);
     // and the server refuses the direct links too, not just the hidden button
@@ -93,6 +100,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
         await page.reload();
         await shot(page, info, `close-cockpit-${theme}`);
         await shot(page, info, `close-cockpit-blockers-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=blockers-to-close]" } : { scrollTo: "#can-close" });
+        await shot(page, info, `close-cockpit-attention-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=needs-attention]" } : { scrollTo: "#attention" });
       }
       await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
     }

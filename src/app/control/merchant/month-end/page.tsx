@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant";
-import { dataAsOf, monthEndView } from "@/server/merchant-ui";
+import { dataAsOf, monthEndView, railsOf } from "@/server/merchant-ui";
 import { merchantMember } from "@/server/merchant-page";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
@@ -20,6 +20,8 @@ import { certificateLinks } from "@/lib/clearline/exports/certificate";
 import { blockersToClose, cockpitHeader, typeBars } from "@/lib/clearline/merchant/cockpit-header";
 import { ROLE_LABELS, can, isAppRole } from "@/server/authz";
 import k from "@/components/merchant/cockpit.module.css";
+import { needsAttention } from "@/lib/clearline/merchant/needs-attention";
+import { NeedsAttentionTable } from "@/components/merchant/needs-attention";
 
 const ordersHref = (ids: string[]) => ids.length ? `/control/merchant/payments?orders=${encodeURIComponent(ids.slice(0, 200).join(","))}` : undefined;
 
@@ -46,6 +48,9 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
     periodStatus: lock?.status ?? "open", refMs: asOf ? Date.parse(asOf) : Date.now(),
     roleLabel: (r) => (isAppRole(r) ? ROLE_LABELS[r] : r),
   });
+  // D3 part 3: "Needs attention", with each payment's clear line
+  const rails = await railsOf(ctx, [...new Set(cc.attention.map((a) => a.orderId).filter((x): x is string => !!x))]);
+  const attention = needsAttention(cc.attention.map((a) => ({ ...a, owner: isAppRole(a.owner) ? ROLE_LABELS[a.owner] : a.owner, rail: a.orderId ? rails.get(a.orderId) ?? null : null })), asOf ? Date.parse(asOf) : Date.now());
   return (
     <>
       <div className={k.head}>
@@ -121,6 +126,18 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
               </li>
             ))}</ul>
           </div>
+        </div>
+        <div className={`${k.card} ${k.attention}`} data-testid="needs-attention">
+          <div className={k.attentionHead}>
+            <h3 className={k.cardTitle} id="attention">Needs attention{attention.total ? ` (${attention.total.toLocaleString("en-US")})` : ""}</h3>
+            {attention.total ? <p className={k.sub} id="attention-keys"><kbd>J</kbd> / <kbd>K</kbd> to move · <kbd>Enter</kbd> to open · residual = received − expected</p> : null}
+          </div>
+          {attention.total === 0 ? <p className={s.small}>Nothing needs a person for {month}: no open exception and no suggested match waiting.</p> : (
+            <>
+              <NeedsAttentionTable rows={attention.rows} currency={cc.currency} />
+              {attention.total > attention.rows.length ? <p className={s.small}><a href={`/control/merchant/exceptions?entity=${encodeURIComponent(entity.id)}`}>See all {attention.total.toLocaleString("en-US")} in the exceptions inbox</a> (showing the {attention.rows.length} with the largest residual).</p> : null}
+            </>
+          )}
         </div>
         {can(ctx.role, "merchant_export") ? (() => {
           const cert = certificateLinks(entity.id, month, cc.completeness.open + cc.completeness.missingData);
