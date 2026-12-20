@@ -66,6 +66,11 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const cockpit = page.getByTestId("close-cockpit");
     await expect(cockpit.getByRole("heading", { name: `Can I close ${MONTH}?` })).toBeVisible();
     await expect(page.getByTestId("auto-match-rate")).not.toBeEmpty();
+    // v3 D3: the mockup's header: "Close <Month Year>", the one-line answer, and the open exceptions as a link
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Close [A-Z][a-z]+ \d{4}$/);
+    await expect(page.getByTestId("close-answer")).toHaveText(/^Can this period be closed\? /);
+    await expect(page.getByTestId("review-exceptions")).toHaveText(/^Review \d+ exceptions?$/);
+    await expect(page.getByTestId("export-evidence-pack")).toHaveCount(0); // payment operations cannot export
     await expect(page.getByTestId("exceptions-by-type")).toBeVisible();
     // payment operations cannot export: the certificate is offered to Finance, an Approver or an Admin (checked below)
     await expect(page.getByTestId("generate-certificate")).toHaveCount(0);
