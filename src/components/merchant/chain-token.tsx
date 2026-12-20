@@ -8,6 +8,8 @@ import m from "./merchant.module.css";
  */
 const STRONG_NETWORKS = new Set(["base"]);
 const STRONG_TOKENS = new Set(["USDC"]);
+/** The mockup's marks: "$" for USDC, "T" for USDT; any other token its first letter. */
+const TOKEN_LETTER: Record<string, string> = { USDC: "$", USDT: "T" };
 
 export function networkName(network: string): string {
   return NETWORKS.find((n) => n.network === network)?.name ?? network;
@@ -23,5 +25,5 @@ export function ChainBadge({ network }: { network: string }) {
 }
 
 export function TokenBadge({ symbol }: { symbol: string }) {
-  return <span className={m.markRow} data-testid="token-badge"><Mark letter={symbol === "USDC" ? "$" : symbol.charAt(0).toUpperCase()} strong={STRONG_TOKENS.has(symbol)} />{symbol}</span>;
+  return <span className={m.markRow} data-testid="token-badge"><Mark letter={TOKEN_LETTER[symbol] ?? symbol.charAt(0).toUpperCase()} strong={STRONG_TOKENS.has(symbol)} />{symbol}</span>;
 }

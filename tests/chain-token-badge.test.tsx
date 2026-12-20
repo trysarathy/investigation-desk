@@ -16,5 +16,6 @@ describe("chain and token marks (v4 M3b, mockup 02-transactions)", () => {
     const tok = renderToStaticMarkup(<TokenBadge symbol="USDC" />);
     expect(tok).toContain("USDC");
     expect(tok).toMatch(/aria-hidden="true"[^>]*>\$</);
+    expect(renderToStaticMarkup(<TokenBadge symbol="USDT" />)).toMatch(/aria-hidden="true"[^>]*>T</);
   });
 });
