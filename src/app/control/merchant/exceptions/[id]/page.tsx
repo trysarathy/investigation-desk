@@ -1,4 +1,6 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- plain links on purpose: every page is a full load rendered on the server from the database (as in rc5 Control) */
+import { EvidenceRail } from "@/components/ui";
+import { railFromMatch } from "@/lib/clearline/merchant/rail";
 import type { Metadata } from "next";
 import { can } from "@/server/authz";
 import { orNotFound } from "@/server/control-page";
@@ -60,6 +62,14 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
       <FlashMessage flashKey={`resolution:${e.id}`} />
       <ExceptionKeys />
       <ExceptionOptimism>
+
+      {chain && provider && bank ? (
+        <section className={s.section} aria-labelledby="rail-h" data-testid="exception-rail">
+          <h2 className={s.h2} id="rail-h">The clear line</h2>
+          <EvidenceRail nodes={railFromMatch({ transfers: chain.transfers.length, pendingTransfers: chain.pending.length, providerRecords: provider.records.length,
+            bank: { status: bank.status, batchTied: bank.batchTied, hasBankLine: bank.bankLineLabels.length > 0, settled: bank.settled } })} />
+        </section>
+      ) : null}
 
       <div className={m.cols2}>
         <section className={s.panel} aria-labelledby="what">
