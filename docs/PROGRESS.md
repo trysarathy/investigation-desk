@@ -9,7 +9,7 @@
 | D4 Right evidence drawer 480 px | Not started | |
 | D5 Same shell and page pattern on every /control page, empty states | Not started | |
 | D6 Dark mode matching the dark mockup | Not started (D1 shell already themed light + dark) | |
-| W3 Clear line + CostWaterfall on /control payment and exception pages | Not started | |
+| W3 Clear line + CostWaterfall on /control payment and exception pages | In progress: WIP branch `v3/w3-merchant-rail` has `railFromMatch` (merchant match record → five rail stages, 6 unit tests); not wired or PR'd yet. Next: MiniRail column on /control Payments + Exceptions, EvidenceRail on the payment page, then the waterfall | |
 | SA Safety alerts on /control | Not started | |
 | W1 First close inside /control | Not started | |
 | RP Guided demo tour in /control | Not started | |
