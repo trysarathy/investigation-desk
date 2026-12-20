@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { chainFactsOnce, overviewKpis, receivedByChain, trimUnits, type ChainFact } from "@/lib/clearline/merchant/overview";
+
+const f = (o: Partial<ChainFact>): ChainFact => ({ network: "base", txHash: "0xaa", logIndex: 0, amountBaseUnits: "1000000", decimals: 6, blockTime: "2026-11-03T04:00:00Z", source: "chain_client", ...o });
+
+describe("v4 overview: received by chain", () => {
+  it("sums exact bigint base units per network and local day, never floats", () => {
+    const r = receivedByChain([
+      f({ txHash: "0x1", amountBaseUnits: "900719925474099300" , decimals: 18, network: "ethereum" }), // beyond 2^53
+      f({ txHash: "0x2", amountBaseUnits: "1", decimals: 18, network: "ethereum" }),
+      f({ txHash: "0x3", amountBaseUnits: "2500000" }),
+      f({ txHash: "0x4", amountBaseUnits: "125", blockTime: "2026-11-03T20:00:00Z" }), // 04:00 on the 4th in Singapore
+    ], "2026-11", 480);
+    expect(r.series.map((s) => s.network)).toEqual(["base", "ethereum"]);
+    expect(r.series[1].total).toBe("0.900719925474099301");
+    expect(r.series[0].byDay).toEqual({ "2026-11-03": "2.50", "2026-11-04": "0.000125" });
+    expect(r.series[0].total).toBe("2.500125");
+    expect(r.transfers).toBe(4);
+    expect(r.days).toHaveLength(30);
+  });
+  it("keeps 6- and 18-decimal tokens on one network exact", () => {
+    const r = receivedByChain([f({ txHash: "0x1", amountBaseUnits: "1000000", decimals: 6 }), f({ txHash: "0x2", amountBaseUnits: "1", decimals: 18 })], "2026-11", 0);
+    expect(r.series[0].total).toBe("1.000000000000000001");
+  });
+  it("leaves out provider claims, other months and duplicate reads of one transfer", () => {
+    const facts = [f({ source: "provider_export", txHash: "0x9" }), f({ blockTime: "2026-10-31T23:00:00Z", txHash: "0x8" }), f({ source: "recorded_fixture" }), f({ source: "chain_client", txHash: "0xAA" })];
+    expect(chainFactsOnce(facts).map((x) => `${x.txHash} ${x.source}`)).toEqual(["0x8 chain_client", "0xAA chain_client"]); // the chain read wins over the fixture
+    const r = receivedByChain(facts, "2026-11", 0);
+    expect(r.transfers).toBe(1);
+    expect(r.series[0].total).toBe("1.00");
+  });
+  it("orders chains as the mockup legend, unknown networks last", () => {
+    const r = receivedByChain([f({ network: "zeta", txHash: "1" }), f({ network: "solana", txHash: "2" }), f({ network: "tron", txHash: "3" }), f({ network: "base", txHash: "4" })], "2026-11", 0);
+    expect(r.series.map((s) => s.label)).toEqual(["Base", "Tron", "Solana", "zeta"]);
+  });
+  it("trims trailing zeros without rounding", () => {
+    expect(trimUnits("12.500000")).toBe("12.50");
+    expect(trimUnits("0.000125")).toBe("0.000125");
+    expect(trimUnits("7")).toBe("7.00");
+  });
+});
+
+describe("v4 overview: KPI strip", () => {
+  const cockpit = {
+    completeness: { matchedBySystem: 3, approvedByPerson: 1, open: 2, missingData: 1 },
+    autoMatch: { matched: 3, n: 7, percent: "42.8%" },
+    exceptionsByType: [
+      { type: "under", label: "Underpaid", count: 2, valueMinor: "32400", valueUnknown: 0, owners: [], ids: [], orderIds: [] },
+      { type: "unid", label: "Unidentified", count: 1, valueMinor: "0", valueUnknown: 1, owners: [], ids: [], orderIds: [] },
+    ],
+  };
+  const kpis = overviewKpis({ cockpit, received: receivedByChain([f({})], "2026-11", 0), currency: "SGD", month: "2026-11", entityId: "ENT-SG-01", postingEnabled: false, formatMinor: (m) => `SGD ${(Number(m) / 100).toFixed(2)}` });
+  it("states this period's facts, five cells, no trend", () => {
+    expect(kpis.map((k) => k.label)).toEqual(["Received on chain", "Matched by the system", "Open exceptions", "Unreconciled invoices", "Xero"]);
+    expect(kpis.map((k) => k.value)).toEqual(["1", "42.8%", "3", "3", "Preview only"]);
+    expect(kpis[2].sub).toBe("SGD 324.00 to explain · 1 without a known value");
+    expect(kpis[3].sub).toBe("2 open · 1 missing data");
+    expect(kpis[1].href).toBe("/control/merchant/month-end?entity=ENT-SG-01&month=2026-11");
+    expect(kpis.some((k) => /[▲▼↑↓%]\s*vs|previous/i.test(`${k.value} ${k.sub}`))).toBe(false);
+  });
+  it("says posting is on only when it is", () => {
+    const on = overviewKpis({ cockpit, received: receivedByChain([], "2026-11", 0), currency: "SGD", month: "2026-11", entityId: "E", postingEnabled: true, formatMinor: (m) => m });
+    expect(on[4].value).toBe("Posting on");
+    expect(on[0].sub).toBe("transfers on 0 chains · token amounts below");
+  });
+});
