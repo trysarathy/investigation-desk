@@ -112,15 +112,16 @@ export function ProviderChip({ p }: { p?: PartsSummary }) {
   if (!p.provider.records) return <Chip tone="warn">No record</Chip>;
   return <Chip tone="plain">Claims {p.provider.claims.join(", ").replace(/_/g, " ")}</Chip>;
 }
-export function BankChip({ p }: { p?: PartsSummary }) {
+/** `inTable`: one line, as table rows have a fixed height (a wrapping chip there spills into the next column). */
+export function BankChip({ p, inTable }: { p?: PartsSummary; inTable?: boolean }) {
   if (!p) return <span className={s.muted}>—</span>;
   const tone: ChipTone = p.bank.verified ? "ok" : p.bank.status === "held_by_provider" || p.bank.status === "not_in_batch" ? "warn" : "plain";
-  return <><Chip tone={tone}>{bankStatusLabel(p.bank.status)}{p.bank.tied ? " · tied" : ""}{p.bank.imported ? " · imported" : ""}</Chip> <EvidenceChip level={p.bank.evidence} label={p.bank.evidenceLabel} /></>;
+  return <><Chip tone={tone}>{bankStatusLabel(p.bank.status)}{p.bank.tied ? " · tied" : ""}{p.bank.imported ? " · imported" : ""}</Chip> <EvidenceChip level={p.bank.evidence} label={p.bank.evidenceLabel} wrap={!inTable} /></>;
 }
 /** v1 Phase 0.5: the bank evidence level, always shown beside (never inside) the match decision. */
-export function EvidenceChip({ level, label }: { level: string; label: string }) {
+export function EvidenceChip({ level, label, wrap = true }: { level: string; label: string; wrap?: boolean }) {
   // the evidence label is a sentence ("imported statement, confirmed by a second person (not bank-authenticated)"): it wraps on a phone
-  return <Chip tone={level === "none" ? "plain" : "info"} testId="bank-evidence" wrap>{label}</Chip>;
+  return <Chip tone={level === "none" ? "plain" : "info"} testId="bank-evidence" wrap={wrap}>{label}</Chip>;
 }
 export function LedgerChip({ p }: { p?: PartsSummary }) {
   if (!p) return <span className={s.muted}>—</span>;

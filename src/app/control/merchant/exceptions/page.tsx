@@ -42,14 +42,14 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
         {f.rows.length === 0 ? <Empty>{type ? `No open exceptions of type “${exceptionTypeLabel(type)}”.` : `No open exceptions${shell.entities.length ? "" : " (no entities yet)"}.`}</Empty> : (
           <ExceptionsQueue rows={f.rows.map((e) => ({
             id: e.id, orderId: e.orderId, ownerRole: e.ownerRole, ownerName: e.ownerName, age: age(e.openedAt, now), openedAt: e.openedAt, reason: e.reason, nextStep: e.nextStep,
-            evidenceCount: e.evidenceCount, noteCount: e.noteCount, status: e.status, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type), ownerUserId: e.ownerUserId,
+            evidenceCount: e.evidenceCount, noteCount: e.noteCount, status: e.status, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type), ownerUserId: e.ownerUserId, rail: e.rail,
           }))} owners={can(ctx.role, "merchant_investigate") ? v.owners : undefined} />
         )}
       </section>
       <section className={s.section} aria-labelledby="review">
         <h2 className={s.h2} id="review">Suggested for review ({v.needsReview.length})</h2>
         {v.needsReview.length === 0 ? <p>No payment is waiting for a review.</p> : (
-          <ReviewQueue rows={v.needsReview.map((r) => ({ orderId: r.orderId, owner: r.attention?.owner ?? "—", reason: r.attention?.reason ?? r.ruleId, nextStep: r.attention?.nextStep ?? "—" }))} />
+          <ReviewQueue rows={v.needsReview.map((r) => ({ orderId: r.orderId, owner: r.attention?.owner ?? "—", reason: r.attention?.reason ?? r.ruleId, nextStep: r.attention?.nextStep ?? "—", rail: r.rail }))} />
         )}
       </section>
     </>

@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { resetMerchantDatabase } from "./db";
-import { api, download, expectNoAxeViolations, expectNoOverflow, nav, signIn, signOut, submitAndConfirm } from "./helpers";
+import { api, download, expectNoAxeViolations, expectNoOverflow, nav, shot, signIn, signOut, submitAndConfirm } from "./helpers";
 
 /*
  * Step 12/12: the whole close, end to end, on the v3 screens, on the real stack (Better Auth sign-in, PostgreSQL with
@@ -88,11 +88,37 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
   await test.step("the exception and its payment, with the explanation of how it was decided", async () => {
     await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
     await expect(page.getByTestId("exception-reason")).toContainText("1,760.00 USDT of 2,000.00 USDT");
+    // W3: the clear line on the exception page, from the merchant engine's own record of the payment
+    await expect(page.getByTestId("exception-rail").getByRole("list", { name: "Clear line" }).getByRole("listitem")).toHaveCount(5);
     await screen(page, info, "exception");
     await page.goto("/control/merchant/payments/BK-24823");
     await expect(page.getByTestId("deciding-step")).toBeVisible();
     await expect(page.getByTestId("part-chain")).toBeVisible();
+    // W3: the same five stages on the payment page; the chain stage is proven (a final on-chain transfer is linked)
+    const rail = page.getByTestId("payment-rail").getByRole("list", { name: "Clear line" });
+    await expect(rail.getByRole("listitem")).toHaveCount(5);
+    await expect(rail.locator("[data-rail-node]").nth(2)).toHaveAttribute("data-rail-node", "proven");
     await screen(page, info, "payment detail");
+    // W3: a MiniRail in every row of the payments and exceptions tables, named by its own summary
+    await page.goto("/control/merchant/payments");
+    const rows = page.getByTestId("payment-row");
+    await expect(page.getByTestId("payment-minirail")).toHaveCount(await rows.count());
+    await expect(page.getByTestId("payment-minirail").first().getByRole("img")).toHaveAttribute("aria-label", /.+/);
+    await page.goto("/control/merchant/exceptions");
+    await expect(page.getByTestId("exception-minirail").first()).toBeVisible();
+    if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["light", "dark"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.goto("/control/merchant/payments");
+        await shot(page, info, `payments-minirail-${theme}`);
+        await page.goto("/control/merchant/exceptions");
+        await shot(page, info, `exceptions-minirail-${theme}`);
+        await page.goto("/control/merchant/payments/BK-24823");
+        await shot(page, info, `payment-rail-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-rail]" } : { scrollTo: "#rail-h" });
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+    }
   });
 
   let hash = "";

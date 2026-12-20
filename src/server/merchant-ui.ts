@@ -1,4 +1,5 @@
 import "server-only";
+import { railFromMatch, railInputOfParts } from "@/lib/clearline/merchant/rail";
 import { exceptionType } from "@/lib/clearline/merchant/close-cockpit";
 import { allocationRequestEntities, decideAllocation } from "./allocations";
 import { isFormulaLike } from "@/lib/csv/cell";
@@ -328,9 +329,11 @@ export async function exceptionsView(ctx: TenantContext) {
     const inv = ex.some((e) => e.orderId) ? await tx.select({ orderId: t.invoices.orderId, entityId: t.invoices.entityId }).from(t.invoices).where(and(eq(t.invoices.orgId, ctx.orgId), inArray(t.invoices.orderId, ex.map((e) => e.orderId).filter((x): x is string => !!x)))) : [];
     const names = await memberNames(tx, ctx.orgId);
     const exOrders = ex.map((e) => e.orderId).filter((x): x is string => !!x);
-    const ruleOf = new Map((exOrders.length ? await tx.select({ orderId: t.matchRecords.orderId, ruleId: t.matchRecords.ruleId }).from(t.matchRecords)
-      .where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, exOrders))) : []).map((r) => [r.orderId, r.ruleId]));
-    const recs = (await tx.select({ orderId: t.matchRecords.orderId, decision: t.matchRecords.decision, ruleId: t.matchRecords.ruleId, explanation: t.matchRecords.explanation, entityId: t.invoices.entityId }).from(t.matchRecords)
+    const exRecs = exOrders.length ? await tx.select().from(t.matchRecords).where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, exOrders))) : [];
+    const ruleOf = new Map(exRecs.map((r) => [r.orderId, r.ruleId]));
+    // W3: the clear line per row, from the same match record the payment page reads
+    const railOf = new Map(exRecs.map((r) => [r.orderId, railFromMatch(railInputOfParts(partsSummaryOf(r)))]));
+    const recs = (await tx.select({ orderId: t.matchRecords.orderId, decision: t.matchRecords.decision, ruleId: t.matchRecords.ruleId, explanation: t.matchRecords.explanation, entityId: t.invoices.entityId, m: t.matchRecords }).from(t.matchRecords)
       .innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
       .where(and(eq(t.matchRecords.orgId, ctx.orgId), eq(t.matchRecords.decision, "suggested_for_review"))).orderBy(asc(t.matchRecords.orderId))).filter((r) => inEntityScope(ctx, r.entityId));
     return {
@@ -342,8 +345,9 @@ export async function exceptionsView(ctx: TenantContext) {
         ownerUserId: e.ownerUserId, ownerName: e.ownerUserId ? names.get(e.ownerUserId) ?? "A former member" : null, reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(),
         evidenceCount: notes.filter((n) => n.exceptionId === e.id && n.kind === "evidence").length, noteCount: notes.filter((n) => n.exceptionId === e.id && n.kind === "note").length,
         pendingResolutionVersion: pending.find((p) => p.subjectId === e.id)?.version ?? null,
+        rail: e.orderId ? railOf.get(e.orderId) ?? null : null,
       })),
-      needsReview: recs.map((r) => ({ orderId: r.orderId, ruleId: r.ruleId, attention: (r.explanation as StoredExplanation).attention })),
+      needsReview: recs.map((r) => ({ orderId: r.orderId, ruleId: r.ruleId, attention: (r.explanation as StoredExplanation).attention, rail: railFromMatch(railInputOfParts(partsSummaryOf(r.m))) })),
       // v3 Step 8: who a bulk re-assign may choose (the same rule the server applies per exception)
       owners: await ownerChoices(tx, ctx.orgId),
     };
