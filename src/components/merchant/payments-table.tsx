@@ -6,20 +6,22 @@ import type { MerchantPaymentRow } from "@/server/merchant";
 import type { PartsSummary } from "@/server/merchant-ui";
 import { NEEDS_A_RATE } from "@/lib/clearline/merchant/fiat-value";
 import s from "@/components/control/control.module.css";
+import { rowAnchor } from "@/lib/clearline/merchant/evidence-drawer";
 import { BankChip, ChainChip, Chip, DecisionChip, FiatAmount, LedgerChip, ProviderChip, decisionLabel, differenceLabel } from "./ui";
 
 /** One page of payments (server paging and filters), with client sort, filter and column hiding on the rows shown. */
 /** feat/chain-live: `chainCheck` is the payment's latest chain-check job: "checking" while it is queued or running. */
-export type PaymentsTableRow = MerchantPaymentRow & { parts: PartsSummary | null; chainCheck?: "checking" | "failed" | null };
+/** D4: `evidenceHref` opens the right evidence drawer on this page (`?evidence=`); without it the row opens the payment page. */
+export type PaymentsTableRow = MerchantPaymentRow & { parts: PartsSummary | null; chainCheck?: "checking" | "failed" | null; evidenceHref?: string };
 const Checking = () => <Chip tone="info" testId="chain-checking">Checking chain…</Chip>;
 
 const DECISION_ORDER: Record<string, number> = { exception: 0, suggested_for_review: 1, matched_with_difference: 2, matched: 3 };
-const href = (r: PaymentsTableRow) => `/control/merchant/payments/${encodeURIComponent(r.orderId)}`;
+const href = (r: PaymentsTableRow) => r.evidenceHref ?? `/control/merchant/payments/${encodeURIComponent(r.orderId)}`;
 
 const COLUMNS: Column<PaymentsTableRow>[] = [
   { id: "order", header: "Order", hideable: false, rowHeader: true, sortValue: (r) => r.orderId, filterValue: (r) => `${r.orderId} ${r.txHashes.join(" ")}`,
     // a plain link: opening a payment is a full page load (the payment page renders on the server)
-    cell: (r) => <a href={href(r)} className={s.mono}>{r.orderId}</a> },
+    cell: (r) => <a href={href(r)} id={rowAnchor(r.orderId)} className={s.mono} data-testid="payment-open">{r.orderId}</a> },
   // W3: the clear line (Invoice → Provider → Chain → Batch → Bank) as five marks; its words are the accessible name
   { id: "rail", header: "Clear line", sortValue: (r) => (r.parts ? railFromMatch(railInputOfParts(r.parts)).filter((n) => n.state === "proven").length : null),
     cell: (r) => (r.parts ? <span data-testid="payment-minirail"><MiniRail nodes={railFromMatch(railInputOfParts(r.parts))} /></span> : <span className={s.muted}>—</span>) },

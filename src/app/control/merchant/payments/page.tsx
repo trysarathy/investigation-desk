@@ -9,6 +9,8 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { Empty, differenceLabel, one } from "@/components/merchant/ui";
 import { PaymentsTable } from "@/components/merchant/payments-table";
+import { EvidenceDrawer } from "@/components/merchant/evidence-drawer";
+import { drawerHref } from "@/lib/clearline/merchant/evidence-drawer";
 import { paymentChainChecks } from "@/server/chain-checks";
 
 export const metadata: Metadata = { title: "Payments" };
@@ -19,6 +21,8 @@ const TOKENS = [["USDT", "USDT (TRON contract TR7NHq…)"], ["USDC", "USDC (Ethe
 const num = (v: string | undefined) => (v && /^\d{1,4}$/.test(v) ? Number(v) : undefined);
 /** Rows per page: the list is paged so a month of payments loads quickly; filters and the count cover every payment. */
 const PAGE = 100;
+
+const PATH = "/control/merchant/payments";
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // the payments scan starts at once, beside the page shell (the shell's dataAsOf, the age reference, is awaited only
@@ -82,7 +86,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       {!f.success ? <p role="alert" className={`${s.result} ${s.resultError}`}>Some filters were not valid and were ignored.</p> : null}
       <p className={s.small} role="status" data-testid="payments-count">{shownCount} of {total} payments{orders.length ? ` (the ${orders.length} payments behind one bridge line)` : ""}. Age is measured from the latest data ({asOf ? asOf.slice(0, 10) : "none"}){shell.dataMode !== "sample" ? "." : ", so illustrative data ages the same way every day."}</p>
       {shownCount === 0 ? <Empty>{total === 0 && !active ? "No payments are reconciled yet. Run reconciliation from the daily report." : "No payment matches these filters."}</Empty> : (
-        <PaymentsTable rows={visible} />
+        <PaymentsTable rows={visible.map((r) => ({ ...r, evidenceHref: drawerHref(PATH, sp, r.orderId) }))} />
       )}
       {pages > 1 ? (
         <nav className={m.pager} aria-label="Pages of payments" data-testid="payments-pager">
@@ -91,6 +95,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           {pageNo < pages ? <a href={pageHref(pageNo + 1)} rel="next">Next page</a> : null}
         </nav>
       ) : null}
+      {one(sp.evidence) ? <EvidenceDrawer ctx={ctx} orderId={one(sp.evidence)!} path={PATH} query={sp} /> : null}
     </>
   );
 }

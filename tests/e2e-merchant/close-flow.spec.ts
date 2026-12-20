@@ -135,6 +135,30 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page).toHaveURL(/#ev-/);
   });
 
+  await test.step("D4 part 2: a Payments row opens the same evidence drawer, keeping the filters", async () => {
+    await page.goto(`/control/merchant/payments?entity=${ENTITY}`);
+    await page.getByTestId("payment-open").first().click();
+    await expect(page).toHaveURL(new RegExp(`/control/merchant/payments\\?entity=${ENTITY}&evidence=[^&#]+#ev-`));
+    const drawer = page.getByTestId("evidence-drawer");
+    await expect(drawer).toBeFocused();
+    await expect(drawer.getByRole("link", { name: "Open payment" })).toBeVisible();
+    await screen(page, info, "payments evidence drawer");
+    if (process.env.MERCHANT_SCREENSHOT_DIR) {
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["light", "dark"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await shot(page, info, `payments-drawer-${theme}`);
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+      await page.reload();
+    }
+    await expect(drawer).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(new RegExp(`/control/merchant/payments\\?entity=${ENTITY}#ev-`));
+    await page.goto(`/control/merchant/month-end?entity=${ENTITY}&month=${MONTH}`); // back to the cockpit for the next step
+  });
+
   await test.step("a type row opens the inbox filtered to that entity and type", async () => {
     const typeLink = page.getByTestId("exceptions-by-type").getByRole("rowheader").getByRole("link").first();
     await typeLink.click();
