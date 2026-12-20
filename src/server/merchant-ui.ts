@@ -231,6 +231,13 @@ export async function batchIds(ctx: TenantContext): Promise<string[]> {
     .orderBy(asc(t.settlementBatches.dayStart), asc(t.settlementBatches.batchId))).filter((b) => inEntityScope(ctx, b.entityId)).map((b) => b.batchId));
 }
 
+/** v4 M3b Wallet pill: the active receiving wallets (entity_wallets) the member may see, with their names. */
+export async function receivingWallets(ctx: TenantContext): Promise<{ network: string; address: string; label: string }[]> {
+  require(ctx, "read");
+  return tenantRead(ctx, async (tx) => (await tx.select({ entityId: t.entityWallets.entityId, network: t.entityWallets.network, address: t.entityWallets.address, label: t.entityWallets.label }).from(t.entityWallets)
+    .where(and(eq(t.entityWallets.orgId, ctx.orgId), eq(t.entityWallets.status, "active")))).filter((w) => inEntityScope(ctx, w.entityId)).map(({ network, address, label }) => ({ network, address, label })));
+}
+
 export async function listBatches(ctx: TenantContext) {
   require(ctx, "read");
   return tenantRead(ctx, async (tx) => {

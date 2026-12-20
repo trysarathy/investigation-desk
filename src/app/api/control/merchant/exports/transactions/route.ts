@@ -6,7 +6,7 @@ import { json } from "@/server/http";
 export const dynamic = "force-dynamic";
 
 /** The page's query names → the PaymentFilters fields (the same URL the Transactions page uses). */
-const PARAM: Record<string, string> = { entity: "entityId", result: "result", difference: "differenceType", network: "network", token: "token", batch: "batchId", minAge: "minAgeDays", maxAge: "maxAgeDays", search: "search", pending: "pending" };
+const PARAM: Record<string, string> = { entity: "entityId", result: "result", difference: "differenceType", network: "network", token: "token", batch: "batchId", minAge: "minAgeDays", maxAge: "maxAgeDays", search: "search", pending: "pending", wallet: "wallet", dateFrom: "dateFrom", dateTo: "dateTo" };
 const INT = new Set(["minAgeDays", "maxAgeDays"]);
 
 /**

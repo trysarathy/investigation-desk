@@ -38,3 +38,17 @@ describe("Transactions toolbar (v4 M3b, mockup 02)", () => {
     expect(filterChips({ result: "matched", pending: "1", search: "  " })).toEqual([]);
   });
 });
+
+describe("Transactions toolbar Wallet and date chips (v4 M3b, mockup 02)", () => {
+  it("names the wallet and shows the range as one chip; removing the date chip drops both ends", () => {
+    const chips = filterChips({ wallet: "TQ1", dateFrom: "2026-11-01", dateTo: "2026-12-01", token: "USDT" }, { walletLabel: (a) => (a === "TQ1" ? "Treasury – Tron (TRON)" : undefined) });
+    expect(chips.map((c) => c.label)).toEqual(["Token: USDT", "Wallet: Treasury – Tron (TRON)", "Dates: 1 Nov – 1 Dec"]);
+    const dates = chips.find((c) => c.key === "dates")!.removeHref;
+    expect(dates).toContain("wallet=TQ1");
+    expect(dates).not.toContain("dateFrom");
+    expect(dates).not.toContain("dateTo");
+  });
+  it("falls back to the address when the wallet has no name", () => {
+    expect(filterChips({ wallet: "0xabc" }).map((c) => c.label)).toEqual(["Wallet: 0xabc"]);
+  });
+});

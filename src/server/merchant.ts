@@ -42,6 +42,7 @@ import { queueChainChecks, type QueuedChainChecks } from "./chain-check-queue";
 import { countPaymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 import { receivedBySymbol, usdValueOf } from "@/lib/clearline/merchant/received-amount";
 import { walletLabeller } from "@/lib/clearline/merchant/wallet-labels";
+import { ISO_DAY, inDayRange, walletMatches } from "@/lib/clearline/merchant/tx-wallet-period";
 import type { FxRate } from "@/lib/clearline/merchant/types";
 
 /**
@@ -583,6 +584,10 @@ export const PaymentFilters = z.object({
   minAgeDays: z.number().int().min(0).optional(), maxAgeDays: z.number().int().min(0).optional(), asOf: z.string().optional(), search: z.string().trim().max(200).optional(),
   /** v4: only payments with at least one transfer the engine set aside as not final yet (chain.pending). */
   pending: z.boolean().optional(),
+  /** v4 M3b: only payments received at this wallet address (a transfer's To). */
+  wallet: z.string().trim().min(1).max(120).optional(),
+  /** v4 M3b: only payments with a transfer on a day in this range (entity local day, both ends included). */
+  dateFrom: z.string().regex(ISO_DAY).optional(), dateTo: z.string().regex(ISO_DAY).optional(),
 }).strict();
 
 type PaymentFilter = z.output<typeof PaymentFilters>;
@@ -629,6 +634,12 @@ async function walletLabels(tx: Tx, orgId: string): Promise<WalletLabelOf> {
   return walletLabeller(rows);
 }
 
+/** v4 M3b date pill: each entity's fixed UTC offset (its local day), by entity id. */
+async function entityOffsets(tx: Tx, orgId: string): Promise<Map<string, number>> {
+  const rows = await tx.select({ id: t.merchantEntities.id, off: t.merchantEntities.utcOffsetMinutes }).from(t.merchantEntities).where(eq(t.merchantEntities.orgId, orgId));
+  return new Map(rows.map((r) => [r.id, r.off]));
+}
+
 /** The recorded token/USD rates of an organisation (fx_rates), for the payments list's USD column. */
 async function usdRates(tx: Tx, orgId: string): Promise<(FxRate & { entityId: string | null })[]> {
   const rows = await tx.select().from(t.fxRates).where(and(eq(t.fxRates.orgId, orgId), sql`${t.fxRates.pair} like '%/USD'`));
@@ -637,13 +648,18 @@ async function usdRates(tx: Tx, orgId: string): Promise<(FxRate & { entityId: st
 export type MerchantPaymentRow = ReturnType<typeof paymentRow>;
 
 /** The fields the payment filters read (a payments-list row has every one of them). */
-type Filterable = Pick<MerchantPaymentRow, "orderId" | "decision" | "differenceTypes" | "networks" | "tokens" | "batchIds" | "ageDays" | "txHashes" | "depositAddresses"> & { pendingTransfers?: number };
+type Filterable = Pick<MerchantPaymentRow, "orderId" | "decision" | "differenceTypes" | "networks" | "tokens" | "batchIds" | "ageDays" | "txHashes" | "depositAddresses"> & {
+  pendingTransfers?: number;
+  /** v4 M3b wallet + date pills: each transfer's receiving address and time, and the entity's UTC offset (its local day). */
+  receivers?: readonly string[]; transferTimes?: readonly string[]; utcOffsetMinutes?: number;
+};
 function paymentFilter(f: PaymentFilter) {
   const q = f.search?.toLowerCase();
   return (r: Filterable) => (!f.result || r.decision === f.result) && (!f.pending || (r.pendingTransfers ?? 0) > 0) && (!f.differenceType || r.differenceTypes.includes(f.differenceType))
     && (!f.network || r.networks.includes(f.network)) && (!f.token || r.tokens.some((x) => x.toLowerCase() === f.token!.toLowerCase())) && (!f.batchId || r.batchIds.includes(f.batchId))
     && (f.minAgeDays === undefined || r.ageDays >= f.minAgeDays) && (f.maxAgeDays === undefined || r.ageDays <= f.maxAgeDays)
-    && (!q || [r.orderId, ...r.txHashes, ...r.depositAddresses].some((x) => x.toLowerCase().includes(q)));
+    && (!q || [r.orderId, ...r.txHashes, ...r.depositAddresses].some((x) => x.toLowerCase().includes(q)))
+    && walletMatches(f.wallet, r.receivers ?? []) && inDayRange(r.transferTimes ?? [], r.utcOffsetMinutes ?? 0, f.dateFrom, f.dateTo);
 }
 
 /** Deposit addresses by order, from their sealed copies (v1 Phase 5.3), quotes first then links, in stored order. */
@@ -670,8 +686,12 @@ export async function listMerchantPayments(ctx: TenantContext, filters: z.input<
     const label = await orgLabel(tx, ctx.orgId);
     const rates = await usdRates(tx, ctx.orgId);
     const labelOf = await walletLabels(tx, ctx.orgId);
-    const rows = (await storedRecords(tx, ctx.orgId, f.entityId)).filter(({ inv }) => inEntityScope(ctx, inv.entityId)).map((r) => paymentRow(label, r, deposits.get(r.rec.orderId) ?? [], asOf, rates, labelOf));
-    return rows.filter(paymentFilter(f));
+    const offsets = f.dateFrom || f.dateTo ? await entityOffsets(tx, ctx.orgId) : new Map<string, number>();
+    const keep = paymentFilter(f);
+    return (await storedRecords(tx, ctx.orgId, f.entityId)).filter(({ inv }) => inEntityScope(ctx, inv.entityId))
+      .map((r) => ({ tr: r.rec.chain.transfers, row: paymentRow(label, r, deposits.get(r.rec.orderId) ?? [], asOf, rates, labelOf) }))
+      .filter(({ tr, row }) => keep({ ...row, receivers: tr.map((x) => x.to), transferTimes: tr.map((x) => x.timestamp), utcOffsetMinutes: offsets.get(row.entityId) ?? 0 }))
+      .map(({ row }) => row);
   });
 }
 
@@ -704,24 +724,29 @@ export async function merchantPaymentsPage(ctx: TenantContext, filters: z.input<
       hashes: sql<string[] | null>`jsonb_path_query_array(${t.matchRecords.chain}, '$.transfers[*].txHash')`,
       batches: sql<(string | null)[] | null>`jsonb_path_query_array(${t.matchRecords.provider}, '$.records[*].batchId')`,
       pendingTransfers: sql<number | null>`jsonb_array_length(coalesce(${t.matchRecords.chain}->'pending', '[]'::jsonb))`,
+      receivers: sql<string[] | null>`jsonb_path_query_array(${t.matchRecords.chain}, '$.transfers[*].to')`,
+      times: sql<string[] | null>`jsonb_path_query_array(${t.matchRecords.chain}, '$.transfers[*].timestamp')`,
     };
     // The invoice side (entity and issue date) is read for every record only when something needs it: an entity
     // filter, an age filter, an entity-scoped or auditor membership. Otherwise every stored record has its invoice
     // (the match_records_invoice_fk foreign key) under the same organisation policy, so the rows are the same, and the
     // invoices of the rows shown are read with their full records below.
-    const needInvoice = f.entityId !== undefined || f.minAgeDays !== undefined || f.maxAgeDays !== undefined || ctx.entityScope !== null || !!ctx.audit || ctx.role === "auditor";
-    const light: { orderId: string; decision: string; issuedAt: Date | null; diffs: string[] | null; networks: string[] | null; symbols: string[] | null; contracts: string[] | null; hashes: string[] | null; batches: (string | null)[] | null; pendingTransfers: number | null }[] = needInvoice
+    const dated = !!(f.dateFrom || f.dateTo);
+    const needInvoice = dated || f.entityId !== undefined || f.minAgeDays !== undefined || f.maxAgeDays !== undefined || ctx.entityScope !== null || !!ctx.audit || ctx.role === "auditor";
+    const light: { orderId: string; decision: string; issuedAt: Date | null; diffs: string[] | null; networks: string[] | null; symbols: string[] | null; contracts: string[] | null; hashes: string[] | null; batches: (string | null)[] | null; pendingTransfers: number | null; receivers: string[] | null; times: string[] | null; entityId?: string }[] = needInvoice
       ? (await tx.select({ ...proj, entityId: t.invoices.entityId, issuedAt: t.invoices.issuedAt }).from(t.matchRecords)
         .innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
         .where(and(eq(t.matchRecords.orgId, ctx.orgId), ...(f.entityId ? [eq(t.invoices.entityId, f.entityId)] : []))).orderBy(asc(t.matchRecords.orderId)))
         .filter((r) => inEntityScope(ctx, r.entityId))
       : (await tx.select(proj).from(t.matchRecords).where(eq(t.matchRecords.orgId, ctx.orgId)).orderBy(asc(t.matchRecords.orderId))).map((r) => ({ ...r, issuedAt: null }));
     const deposits = f.search ? await depositsByOrder(tx, ctx.orgId) : null;
+    const offsets = dated ? await entityOffsets(tx, ctx.orgId) : new Map<string, number>();
     const keep = paymentFilter(f);
     const asFilterable = (r: (typeof light)[number]): Filterable => ({
       orderId: r.orderId, decision: r.decision as MatchDecision, differenceTypes: r.diffs ?? [], networks: r.networks ?? [], tokens: [...(r.symbols ?? []), ...(r.contracts ?? [])],
       batchIds: (r.batches ?? []).filter((x): x is string => !!x), ageDays: r.issuedAt ? Math.floor((asOf - r.issuedAt.getTime()) / 86_400_000) : 0, txHashes: r.hashes ?? [], depositAddresses: deposits?.get(r.orderId) ?? [],
       pendingTransfers: Number(r.pendingTransfers ?? 0),
+      receivers: r.receivers ?? [], transferTimes: r.times ?? [], utcOffsetMinutes: (r.entityId && offsets.get(r.entityId)) || 0,
     });
     const filtered = light.filter((r) => keep(asFilterable(r))).map((r) => r.orderId);
     // v4 M3b: the status tabs' counts, over every filter except the status itself (result / pending)

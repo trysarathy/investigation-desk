@@ -310,3 +310,5 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .txChips li.txClear { border: 0; background: transparent; padding: 2px 6px; }
 .txChips li.txClear a { color: var(--cl-accent); text-decoration: underline; padding: 0 4px; }
 @media (max-width: 600px) { .txSearch { max-width: none; flex-basis: 100%; } .txMore[open] { flex-basis: 100%; } .txMorePanel { position: static; width: auto; margin-top: 8px; box-shadow: none; } }
+/* v4 M3b date pill: a solid pill like Chain / Token (mockup 02), its panel anchored under the toolbar */
+.txDates > summary { border-style: solid; color: var(--cl-text); font-variant-numeric: tabular-nums; }

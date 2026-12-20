@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { DIFFERENCE_TYPES } from "@/server/db/merchant-schema";
 import { PaymentFilters, merchantPaymentsPage } from "@/server/merchant";
-import { batchIds, dataAsOf, partsSummaryOf } from "@/server/merchant-ui";
+import { batchIds, dataAsOf, partsSummaryOf, receivingWallets } from "@/server/merchant-ui";
 import { merchantMember } from "@/server/merchant-page";
 import { pageContext } from "@/server/control-page";
 import s from "@/components/control/control.module.css";
@@ -13,6 +13,8 @@ import { paymentChainChecks } from "@/server/chain-checks";
 import { paymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 import { can } from "@/server/authz";
 import { CHAIN_OPTIONS, TOKEN_OPTIONS, filterChips, moreFiltersActive } from "@/lib/clearline/merchant/tx-toolbar";
+import { periodLabel, sameAddress, walletOptions } from "@/lib/clearline/merchant/tx-wallet-period";
+import { NETWORK_READ_SPECS } from "@/lib/clearline/merchant/chain/networks";
 
 export const metadata: Metadata = { title: "Transactions" };
 
@@ -28,6 +30,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const f = PaymentFilters.safeParse({
     entityId: one(sp.entity), result: one(sp.result), differenceType: one(sp.difference), network: one(sp.network), token: one(sp.token), batchId: one(sp.batch),
     minAgeDays: num(one(sp.minAge)), maxAgeDays: num(one(sp.maxAge)), search: one(sp.search), pending: one(sp.pending) === "1" ? true : undefined,
+    wallet: one(sp.wallet) || undefined, dateFrom: one(sp.dateFrom) || undefined, dateTo: one(sp.dateTo) || undefined,
   });
   const orders = (one(sp.orders) ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 200);
   const asOfLater = member.then((r) => dataAsOf(r.shell.entities));
@@ -38,7 +41,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const { ctx, shell } = await member;
   const asOf = dataAsOf(shell.entities);
   const filters = f.success ? { ...f.data, ...(asOf ? { asOf } : {}) } : {};
-  const [pg, batches] = await Promise.all([pgP, batchIds(ctx)]);
+  const [pg, batches, wallets] = await Promise.all([pgP, batchIds(ctx), receivingWallets(ctx)]);
   const active = Object.values(filters).some((v) => v !== undefined && v !== asOf) || orders.length > 0;
   const { pages, pageNo } = pg;
   const total = pg.total, shownCount = pg.shown;
@@ -66,7 +69,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const canExport = can(ctx.role, "merchant_export");
   const flat: Record<string, string | undefined> = Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, one(v)]));
   const moreCount = moreFiltersActive(flat);
-  const chips = filterChips(flat, { differenceLabel });
+  // v4 M3b Wallet pill: the organisation's active receiving wallets by name (entity_wallets), each address once
+  const walletOpts = walletOptions(wallets, (n) => NETWORK_READ_SPECS[n as keyof typeof NETWORK_READ_SPECS]?.name ?? n);
+  const walletLabel = (a: string) => walletOpts.find((o) => sameAddress(o.address, a))?.label;
+  const datesSet = !!(flat.dateFrom || flat.dateTo);
+  const chips = filterChips(flat, { differenceLabel, walletLabel });
   // "Clear all" drops the toolbar filters and keeps the tab the user is on
   const clearHref = `/control/merchant/payments${flat.result ? `?result=${encodeURIComponent(flat.result)}` : f.success && f.data.pending ? "?pending=1" : ""}`;
   const pageHref = (n: number) => {
@@ -102,6 +109,22 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           <select id="f-network" name="network" defaultValue={one(sp.network) ?? ""}><option value="">Any</option>{CHAIN_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
         <div className={m.txChip}><label htmlFor="f-token">Token</label>
           <select id="f-token" name="token" defaultValue={one(sp.token) ?? ""}><option value="">Any</option>{TOKEN_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+        <div className={m.txChip}><label htmlFor="f-wallet">Wallet</label>
+          <select id="f-wallet" name="wallet" defaultValue={one(sp.wallet) ?? ""} data-testid="tx-wallet"><option value="">Any</option>
+            {walletOpts.map((w) => <option key={w.address} value={w.address}>{w.label}</option>)}
+            {/* a wallet from an old link that is no longer active stays selectable, so the filter shown is the one applied */}
+            {flat.wallet && !walletLabel(flat.wallet) ? <option value={flat.wallet}>{flat.wallet}</option> : null}</select></div>
+        {/* v4 M3b date pill ("1 Nov – 1 Dec"): the entity's local day of the transfer, both ends included */}
+        <details className={`${m.txMore} ${m.txDates}`} data-testid="tx-dates">
+          <summary aria-label={`Dates: ${periodLabel(flat.dateFrom, flat.dateTo)}`}>{periodLabel(flat.dateFrom, flat.dateTo)}{datesSet ? null : " ▾"}</summary>
+          <div className={m.txMorePanel}>
+            <div className={s.field}><label className={s.label} htmlFor="f-from">Received from</label>
+              <input className={s.input} id="f-from" name="dateFrom" type="date" defaultValue={flat.dateFrom ?? ""} /></div>
+            <div className={s.field}><label className={s.label} htmlFor="f-to">Received to</label>
+              <input className={s.input} id="f-to" name="dateTo" type="date" defaultValue={flat.dateTo ?? ""} /></div>
+            <p className={s.small}>Days are each entity&rsquo;s local day; both ends included.</p>
+          </div>
+        </details>
         <details className={m.txMore} open={moreCount > 0 || undefined} data-testid="tx-more-filters">
           <summary>+ Filter{moreCount > 0 ? <span className={m.statusTabCount}> {moreCount}</span> : null}</summary>
           <div className={m.txMorePanel}>
