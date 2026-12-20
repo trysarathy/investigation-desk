@@ -137,5 +137,5 @@ Much of the accounting layer already exists (`src/lib/clearline/merchant/journal
 | Moving chain jobs off Vercel cron | F5 |
 
 ## Next run
-20 Dec 13:20 UTC run: W3 part 1 opened as #364 (clear line on /control; B49 row added here). Next: W3 part 2 (CostWaterfall on the /control payment and exception pages), then D3 part 3 (Needs attention table), then D4.
+20 Dec 13:20 UTC run: W3 part 1 opened as #364 (clear line on /control; B49 row added here). WIP branch `v3/w3-waterfall` (stacked on #364) has `waterfallFromMatch` (pure, 4 tests, not wired). Next: W3 part 2 (wire the CostWaterfall with the entity tolerance band on the /control payment and exception pages), then D3 part 3 (Needs attention table), then D4.
 #359 (D1): the sign-out helper waited for the avatar menu only once (it is still streaming in right after a sign-in); now retried, `shell.spec.ts` 2/2 locally. D2 is #360 and D3 part 1 is #362, both based on `v1/integrated` (independent; merge in any order). The Finish table and decision rows live only in #359 so the three PRs never conflict on docs. Combined check 20 Dec ~10:00 UTC: #359 + #360 + #362 merged locally onto `v1/integrated` merge with no conflict; `tsc` clean, pilot test build green, `shell.spec.ts` + `close-flow.spec.ts` 2/2 on desktop. Next: D3 part 2 (Blockers to close card, Needs attention table), then D4.
