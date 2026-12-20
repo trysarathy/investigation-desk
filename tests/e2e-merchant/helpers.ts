@@ -41,7 +41,8 @@ export async function signOut(page: Page) {
   // v3 D1: Sign out sits in the avatar menu of the top bar
   const account = page.getByRole("banner").getByTestId("account-menu");
   const button = page.getByRole("banner").getByRole("button", { name: "Sign out" });
-  if (await account.count()) await expect(async () => { if (!(await button.isVisible())) await account.click(); await expect(button).toBeVisible({ timeout: 1_000 }); }).toPass({ timeout: 15_000 });
+  // the menu may still be streaming in right after a sign-in: wait for it rather than counting it once
+  await expect(async () => { if (!(await button.isVisible())) await account.click({ timeout: 2_000 }); await expect(button).toBeVisible({ timeout: 1_000 }); }).toPass({ timeout: 20_000 });
   await button.click();
   await expect(page).toHaveURL(/\/control\/sign-in$/);
 }

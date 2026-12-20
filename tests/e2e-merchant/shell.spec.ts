@@ -24,6 +24,7 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
       await expect(menu).toBeHidden();
       await page.getByTestId("menu-button").click();
       await expect(menu).toBeVisible();
+      await page.waitForTimeout(400); // the drawer's slide-in transition
       if (shots) await page.screenshot({ path: `${shots}/shell-390-${theme}-drawer.png` });
       await page.keyboard.press("Escape");
       await expect(menu).toBeHidden();
