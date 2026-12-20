@@ -6,7 +6,7 @@ The v4 brief and the approved mockups override every older plan below (decision 
 | Item | State | PRs | How tested |
 |---|---|---|---|
 | S1 Repo audit | Draft PR open (docs only) | [#370](https://github.com/trysarathy/investigation-desk/pull/370) | read-only review of `v1/integrated` at `4f37add2` |
-| M3a App shell, dark by default | Not started (next) | | |
+| M3a App shell, dark by default | Parts 1–2 in draft: sidebar sections + dark default (#371), v4 colour tokens (#372). Part 3 (full-width top bar, icons, logo A, demo strip) next | [#371](https://github.com/trysarathy/investigation-desk/pull/371), [#372](https://github.com/trysarathy/investigation-desk/pull/372) | unit tests (sidebar, theme boot script, contrast, colour-blind, palette lint); full vitest; pilot test build; `shell.spec.ts` desktop + mobile with axe and overflow; screenshots vs `01-overview-dark` |
 | M3b Screens to the mockups | Not started | | |
 | M2 Engine gaps (statuses, SLA, confidence on every row, "Audit log verified") | Not started | | |
 | M4 Demo workspace + "Try with a real wallet" | Not started | | |
