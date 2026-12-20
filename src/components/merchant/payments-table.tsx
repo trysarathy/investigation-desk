@@ -31,6 +31,13 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   // payment arrived in several transfers (all of them are on the payment's page)
   { id: "tx", header: "Transaction", sortValue: (r) => r.transfers[0]?.txHash ?? null, filterValue: (r) => r.transfers.map((x) => `${x.network} ${x.txHash}`).join(" "),
     cell: (r) => (r.transfers.length ? <span data-testid="payment-tx"><HashLink value={r.transfers[0].txHash} network={r.transfers[0].network} />{r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null}</span> : <span className={s.muted}>No transfer</span>) },
+  // v4 (mockup 02-transactions): who sent it (the sender address, copy + explorer link) and where it arrived (the name
+  // the entity gave that receiving wallet, else its address); "+N" when the payment arrived in several transfers
+  { id: "from", header: "From", sortValue: (r) => r.transfers[0]?.from ?? null, filterValue: (r) => r.transfers.map((x) => x.from ?? "").join(" "),
+    cell: (r) => (r.transfers[0]?.from ? <span data-testid="payment-from"><HashLink kind="address" value={r.transfers[0].from} network={r.transfers[0].network} />{more(r)}</span> : <span className={s.muted}>—</span>) },
+  { id: "to", header: "To", sortValue: (r) => (r.transfers[0] ? r.transfers[0].toLabel ?? r.transfers[0].to : null), filterValue: (r) => r.transfers.map((x) => `${x.toLabel ?? ""} ${x.to}`).join(" "),
+    cell: (r) => { const x = r.transfers[0]; if (!x) return <span className={s.muted}>—</span>;
+      return <span data-testid="payment-to">{x.toLabel ? <span title={x.to}>{x.toLabel}<span className="sr-only"> ({x.to})</span></span> : <HashLink kind="address" value={x.to} network={x.network} />}{more(r)}</span>; } },
   // v4 (mockup 02-transactions): the amount received on chain in token units (exact, from base units), and under it the
   // USD equivalent only from a recorded <TOKEN>/USD rate (its rate and source on hover); never an assumed 1:1 peg
   { id: "amount", header: "Amount", numeric: true, sortValue: (r) => (r.received.length === 1 ? scaled(r.received[0]) : null), filterValue: (r) => r.received.map((x) => x.text).join(" "),
@@ -59,6 +66,8 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
     cell: (r) => (r.differenceTypes.length ? r.differenceTypes.map(differenceLabel).join(", ") : <span className={s.muted}>None</span>) },
   { id: "age", header: "Age", numeric: true, sortValue: (r) => r.ageDays, cell: (r) => `${r.ageDays} d` },
 ];
+
+const more = (r: PaymentsTableRow) => (r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null);
 
 /** Base units scaled to 18 decimals, so amounts with different decimals sort correctly (exact bigint). */
 const scaled = (x: PaymentsTableRow["received"][number]) => BigInt(x.baseUnits) * 10n ** BigInt(Math.max(0, 18 - x.decimals));

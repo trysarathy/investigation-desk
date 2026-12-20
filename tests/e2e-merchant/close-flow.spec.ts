@@ -155,6 +155,9 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page.getByTestId("token-badge").first()).toHaveText(/USD[CT]/);
     // v4 M3b: the amount in token units, with a USD line that is either from a recorded rate or says there is none
     await expect(page.getByTestId("payment-amount").first()).toHaveText(/\d[\d,]*(\.\d+)? USD[CT]/);
+    // v4 M3b: the sender address and the receiving wallet (its name when the entity gave it one)
+    await expect(page.getByTestId("payment-from").first()).toBeVisible();
+    await expect(page.getByTestId("payment-to").first()).toBeVisible();
     await expect(page.getByTestId("payment-amount").first().locator('[data-testid="payment-usd"], [data-testid="payment-usd-none"]').first()).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/transactions-${info.project.name === "mobile" ? 390 : 1440}.png` });
     await page.goto("/control/merchant/exceptions");

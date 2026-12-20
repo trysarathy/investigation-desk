@@ -41,6 +41,7 @@ import { sampleChainClientFor } from "./sample-company/chain";
 import { queueChainChecks, type QueuedChainChecks } from "./chain-check-queue";
 import { countPaymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 import { receivedBySymbol, usdValueOf } from "@/lib/clearline/merchant/received-amount";
+import { walletLabeller } from "@/lib/clearline/merchant/wallet-labels";
 import type { FxRate } from "@/lib/clearline/merchant/types";
 
 /**
@@ -511,7 +512,7 @@ export async function bankLinesFromImport(ctx: TenantContext, importId: string, 
 // Read models
 // ---------------------------------------------------------------------------------------------
 
-interface StoredTransfer { network: string; txHash: string; timestamp: string; to: string; symbol: string; tokenContract: string; amountBaseUnits?: string | number; decimals?: number }
+interface StoredTransfer { network: string; txHash: string; timestamp: string; to: string; symbol: string; tokenContract: string; amountBaseUnits?: string | number; decimals?: number; from?: string }
 interface StoredRecord { orderId: string; decision: MatchDecision; ruleId: string; chain: { transfers: StoredTransfer[]; pending?: { txHash: string }[] }; provider: { records: { batchId?: string }[] }; ledger: { invoice: { amountMinor: string; currency: string; entityId: string }; creditedMinor: string; openBalanceMinor: string; customerOverpaymentMinor?: string; balanceState?: string; balanceLabel: string; fiatValue?: { status: string; amountMinor?: string } }; explanation: { differences: { type: string }[] } }
 
 async function storedRecords(tx: Tx, orgId: string, entityId?: string) {
@@ -588,7 +589,7 @@ type PaymentFilter = z.output<typeof PaymentFilters>;
 type StoredRow = Awaited<ReturnType<typeof storedRecords>>[number];
 
 /** One payments-list row from its stored record and invoice (the same shape for the full list and for one page). */
-function paymentRow(label: string, { rec, inv }: Pick<StoredRow, "rec" | "inv">, deposit: string[], asOf: number, rates: readonly (FxRate & { entityId: string | null })[] = []) {
+function paymentRow(label: string, { rec, inv }: Pick<StoredRow, "rec" | "inv">, deposit: string[], asOf: number, rates: readonly (FxRate & { entityId: string | null })[] = [], labelOf: WalletLabelOf = () => null) {
   const tr = rec.chain.transfers;
   // v1 (#173): a token-priced invoice's fiat value only from a recorded rate; without one its amounts are null and
   // fiatValueStatus says "needs_rate" (never 0)
@@ -601,7 +602,7 @@ function paymentRow(label: string, { rec, inv }: Pick<StoredRow, "rec" | "inv">,
     creditedMinor: rec.ledger.creditedMinor, openBalanceMinor: minorOrNull(unk.open, rec.ledger.openBalanceMinor), balanceLabel: rec.ledger.balanceLabel,
     differenceTypes: [...new Set(rec.explanation.differences.map((d) => d.type))], networks: [...new Set(tr.map((x) => x.network))],
     tokens: [...new Set(tr.flatMap((x) => [x.symbol, x.tokenContract]))], batchIds: [...new Set(rec.provider.records.map((r) => r.batchId).filter((x): x is string => !!x))],
-    txHashes: tr.map((x) => x.txHash), transfers: tr.map((x) => ({ network: x.network, txHash: x.txHash, symbol: x.symbol })), pendingTransfers: rec.chain.pending?.length ?? 0, depositAddresses: deposit, ageDays: Math.floor((asOf - inv.issuedAt.getTime()) / 86_400_000),
+    txHashes: tr.map((x) => x.txHash), transfers: tr.map((x) => ({ network: x.network, txHash: x.txHash, symbol: x.symbol, from: x.from ?? null, to: x.to, toLabel: labelOf(inv.entityId, x.network, x.to) })), pendingTransfers: rec.chain.pending?.length ?? 0, depositAddresses: deposit, ageDays: Math.floor((asOf - inv.issuedAt.getTime()) / 86_400_000),
     received: receivedView(tr, rates.filter((r) => r.entityId === inv.entityId)),
   };
 }
@@ -617,6 +618,15 @@ function receivedView(tr: readonly StoredTransfer[], rates: readonly FxRate[]) {
     return { symbol: l.symbol, text: l.text, baseUnits: l.baseUnits.toString(), decimals: l.decimals,
       usd: usd.status === "rated" ? { usdMinor: usd.usdMinor.toString(), note: `USD at ${usd.rate} per ${l.symbol}, ${usd.source}, rate recorded ${usd.rateAt}` } : { usdMinor: null, note: usd.reason } };
   });
+}
+
+type WalletLabelOf = (entityId: string, network: string, address: string) => string | null;
+
+/** v4 M3b: the organisation's active receiving wallets and their names (entity_wallets), for the To column. */
+async function walletLabels(tx: Tx, orgId: string): Promise<WalletLabelOf> {
+  const rows = await tx.select({ entityId: t.entityWallets.entityId, network: t.entityWallets.network, address: t.entityWallets.address, label: t.entityWallets.label }).from(t.entityWallets)
+    .where(and(eq(t.entityWallets.orgId, orgId), eq(t.entityWallets.status, "active")));
+  return walletLabeller(rows);
 }
 
 /** The recorded token/USD rates of an organisation (fx_rates), for the payments list's USD column. */
@@ -659,7 +669,8 @@ export async function listMerchantPayments(ctx: TenantContext, filters: z.input<
     const deposits = await depositsByOrder(tx, ctx.orgId);
     const label = await orgLabel(tx, ctx.orgId);
     const rates = await usdRates(tx, ctx.orgId);
-    const rows = (await storedRecords(tx, ctx.orgId, f.entityId)).filter(({ inv }) => inEntityScope(ctx, inv.entityId)).map((r) => paymentRow(label, r, deposits.get(r.rec.orderId) ?? [], asOf, rates));
+    const labelOf = await walletLabels(tx, ctx.orgId);
+    const rows = (await storedRecords(tx, ctx.orgId, f.entityId)).filter(({ inv }) => inEntityScope(ctx, inv.entityId)).map((r) => paymentRow(label, r, deposits.get(r.rec.orderId) ?? [], asOf, rates, labelOf));
     return rows.filter(paymentFilter(f));
   });
 }
@@ -729,7 +740,8 @@ export async function merchantPaymentsPage(ctx: TenantContext, filters: z.input<
     const pageDeposits = deposits ?? await depositsByOrder(tx, ctx.orgId, ids);
     if (!ageFilter) asOf = await asOfOf();
     const rates = ids.length ? await usdRates(tx, ctx.orgId) : [];
-    const rows = ids.map((id) => byId.get(id)!).map((r) => paymentRow(label, r, pageDeposits.get(r.rec.orderId) ?? [], asOf, rates));
+    const labelOf = ids.length ? await walletLabels(tx, ctx.orgId) : () => null;
+    const rows = ids.map((id) => byId.get(id)!).map((r) => paymentRow(label, r, pageDeposits.get(r.rec.orderId) ?? [], asOf, rates, labelOf));
     // the stored records of the rows shown, for their record summaries (partsSummaryOf in merchant-ui)
     return { total: filtered.length, shown: shown.length, pages, pageNo, rows, tabCounts, records: ids.map((id) => byId.get(id)!.m) };
   });
