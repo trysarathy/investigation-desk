@@ -9,7 +9,7 @@
 | D4 Right evidence drawer 480 px | Not started | |
 | D5 Same shell and page pattern on every /control page, empty states | Not started | |
 | D6 Dark mode matching the dark mockup | Not started (D1 shell already themed light + dark) | |
-| W3 Clear line + CostWaterfall on /control payment and exception pages | In progress: WIP branch `v3/w3-merchant-rail` has `railFromMatch` (merchant match record → five rail stages, 6 unit tests); not wired or PR'd yet. Next: MiniRail column on /control Payments + Exceptions, EvidenceRail on the payment page, then the waterfall | |
+| W3 Clear line + CostWaterfall on /control payment and exception pages | Part 1 (the clear line, B49) in draft: MiniRail column on /control Payments, Open exceptions and Suggested for review; EvidenceRail on the /control payment and exception pages, from the merchant engine's match record; `close-flow.spec.ts` + `a11y.spec.ts` green locally (desktop 1440 + iPhone 13). Next: part 2, the CostWaterfall ("where the money went") from the same record | [#364](https://github.com/trysarathy/investigation-desk/pull/364) |
 | SA Safety alerts on /control | Not started | |
 | W1 First close inside /control | Not started | |
 | RP Guided demo tour in /control | Not started | |
@@ -137,4 +137,5 @@ Much of the accounting layer already exists (`src/lib/clearline/merchant/journal
 | Moving chain jobs off Vercel cron | F5 |
 
 ## Next run
+20 Dec 13:20 UTC run: W3 part 1 opened as #364 (clear line on /control; B49 row added here). Next: W3 part 2 (CostWaterfall on the /control payment and exception pages), then D3 part 3 (Needs attention table), then D4.
 #359 (D1): the sign-out helper waited for the avatar menu only once (it is still streaming in right after a sign-in); now retried, `shell.spec.ts` 2/2 locally. D2 is #360 and D3 part 1 is #362, both based on `v1/integrated` (independent; merge in any order). The Finish table and decision rows live only in #359 so the three PRs never conflict on docs. Combined check 20 Dec ~10:00 UTC: #359 + #360 + #362 merged locally onto `v1/integrated` merge with no conflict; `tsc` clean, pilot test build green, `shell.spec.ts` + `close-flow.spec.ts` 2/2 on desktop. Next: D3 part 2 (Blockers to close card, Needs attention table), then D4.
