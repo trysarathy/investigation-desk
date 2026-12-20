@@ -268,6 +268,24 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page).not.toHaveURL(/network=/);
     await expect(page).toHaveURL(/result=exception/);
     await expect(page.getByTestId("tx-filter-chips")).toHaveCount(0);
+    // v4 M3b Time column: received time in the entity's local time, the offset in the header when the rows share one
+    await page.goto("/control/merchant/payments");
+    await expect(page.getByRole("columnheader", { name: /^Time/ })).toBeVisible();
+    const firstTime = page.getByTestId("payment-time").first();
+    await expect(firstTime).toHaveText(/^\d{1,2} [A-Z][a-z]{2} \d{2}:\d{2}:\d{2}$/);
+    await expect(firstTime).toHaveAttribute("title", /UTC/);
+    if (shots) {
+      const w = info.project.name === "mobile" ? 390 : 1440;
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await page.getByTestId("payment-time").first().waitFor(); // past the loading skeleton
+        await page.screenshot({ path: `${shots}/transactions-time-${w}-${theme}.png` });
+      }
+      await page.context().clearCookies({ name: "clearline_theme" });
+    }
+    await page.goto("/control/merchant/payments?result=exception");
     // v4 M3b Wallet and date pills: a range before any payment leaves nothing; the chip names the range and removes both ends
     await page.getByTestId("tx-dates").locator("summary").click();
     await bar.getByLabel("Received from").fill("2001-01-01");

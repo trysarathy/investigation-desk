@@ -43,6 +43,7 @@ import { countPaymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 import { receivedBySymbol, usdValueOf } from "@/lib/clearline/merchant/received-amount";
 import { walletLabeller } from "@/lib/clearline/merchant/wallet-labels";
 import { ISO_DAY, inDayRange, walletMatches } from "@/lib/clearline/merchant/tx-wallet-period";
+import { earliestTime } from "@/lib/clearline/merchant/tx-time";
 import type { FxRate } from "@/lib/clearline/merchant/types";
 
 /**
@@ -594,7 +595,7 @@ type PaymentFilter = z.output<typeof PaymentFilters>;
 type StoredRow = Awaited<ReturnType<typeof storedRecords>>[number];
 
 /** One payments-list row from its stored record and invoice (the same shape for the full list and for one page). */
-function paymentRow(label: string, { rec, inv }: Pick<StoredRow, "rec" | "inv">, deposit: string[], asOf: number, rates: readonly (FxRate & { entityId: string | null })[] = [], labelOf: WalletLabelOf = () => null) {
+function paymentRow(label: string, { rec, inv }: Pick<StoredRow, "rec" | "inv">, deposit: string[], asOf: number, rates: readonly (FxRate & { entityId: string | null })[] = [], labelOf: WalletLabelOf = () => null, offsetOf: (entityId: string) => number | null = () => null) {
   const tr = rec.chain.transfers;
   // v1 (#173): a token-priced invoice's fiat value only from a recorded rate; without one its amounts are null and
   // fiatValueStatus says "needs_rate" (never 0)
@@ -609,6 +610,8 @@ function paymentRow(label: string, { rec, inv }: Pick<StoredRow, "rec" | "inv">,
     tokens: [...new Set(tr.flatMap((x) => [x.symbol, x.tokenContract]))], batchIds: [...new Set(rec.provider.records.map((r) => r.batchId).filter((x): x is string => !!x))],
     txHashes: tr.map((x) => x.txHash), transfers: tr.map((x) => ({ network: x.network, txHash: x.txHash, symbol: x.symbol, from: x.from ?? null, to: x.to, toLabel: labelOf(inv.entityId, x.network, x.to) })), pendingTransfers: rec.chain.pending?.length ?? 0, depositAddresses: deposit, ageDays: Math.floor((asOf - inv.issuedAt.getTime()) / 86_400_000),
     received: receivedView(tr, rates.filter((r) => r.entityId === inv.entityId)),
+    // v4 M3b Time column: the earliest transfer's block time (UTC ISO) and the entity's UTC offset to show it in
+    receivedAt: earliestTime(tr.map((x) => x.timestamp)), utcOffsetMinutes: offsetOf(inv.entityId),
   };
 }
 
@@ -686,10 +689,10 @@ export async function listMerchantPayments(ctx: TenantContext, filters: z.input<
     const label = await orgLabel(tx, ctx.orgId);
     const rates = await usdRates(tx, ctx.orgId);
     const labelOf = await walletLabels(tx, ctx.orgId);
-    const offsets = f.dateFrom || f.dateTo ? await entityOffsets(tx, ctx.orgId) : new Map<string, number>();
+    const offsets = await entityOffsets(tx, ctx.orgId);
     const keep = paymentFilter(f);
     return (await storedRecords(tx, ctx.orgId, f.entityId)).filter(({ inv }) => inEntityScope(ctx, inv.entityId))
-      .map((r) => ({ tr: r.rec.chain.transfers, row: paymentRow(label, r, deposits.get(r.rec.orderId) ?? [], asOf, rates, labelOf) }))
+      .map((r) => ({ tr: r.rec.chain.transfers, row: paymentRow(label, r, deposits.get(r.rec.orderId) ?? [], asOf, rates, labelOf, (e) => offsets.get(e) ?? null) }))
       .filter(({ tr, row }) => keep({ ...row, receivers: tr.map((x) => x.to), transferTimes: tr.map((x) => x.timestamp), utcOffsetMinutes: offsets.get(row.entityId) ?? 0 }))
       .map(({ row }) => row);
   });
@@ -766,7 +769,8 @@ export async function merchantPaymentsPage(ctx: TenantContext, filters: z.input<
     if (!ageFilter) asOf = await asOfOf();
     const rates = ids.length ? await usdRates(tx, ctx.orgId) : [];
     const labelOf = ids.length ? await walletLabels(tx, ctx.orgId) : () => null;
-    const rows = ids.map((id) => byId.get(id)!).map((r) => paymentRow(label, r, pageDeposits.get(r.rec.orderId) ?? [], asOf, rates, labelOf));
+    const pageOffsets = ids.length ? (dated ? offsets : await entityOffsets(tx, ctx.orgId)) : offsets;
+    const rows = ids.map((id) => byId.get(id)!).map((r) => paymentRow(label, r, pageDeposits.get(r.rec.orderId) ?? [], asOf, rates, labelOf, (e) => pageOffsets.get(e) ?? null));
     // the stored records of the rows shown, for their record summaries (partsSummaryOf in merchant-ui)
     return { total: filtered.length, shown: shown.length, pages, pageNo, rows, tabCounts, records: ids.map((id) => byId.get(id)!.m) };
   });

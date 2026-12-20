@@ -8,6 +8,8 @@ import { NEEDS_A_RATE } from "@/lib/clearline/merchant/fiat-value";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
 import { ChainBadge, TokenBadge, networkName } from "./chain-token";
+import { localTimeText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
+import { useMemo } from "react";
 import { BankChip, ChainChip, Chip, DecisionChip, FiatAmount, LedgerChip, ProviderChip, decisionLabel, differenceLabel } from "./ui";
 
 /** One page of payments (server paging and filters), with client sort, filter and column hiding on the rows shown. */
@@ -22,6 +24,9 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   { id: "order", header: "Order", hideable: false, rowHeader: true, sortValue: (r) => r.orderId, filterValue: (r) => `${r.orderId} ${r.txHashes.join(" ")}`,
     // a plain link: opening a payment is a full page load (the payment page renders on the server)
     cell: (r) => <a href={href(r)} className={s.mono}>{r.orderId}</a> },
+  // v4 M3b (mockup 02-transactions): when the payment was received (earliest transfer), in the entity's local time
+  { id: "time", header: "Time", sortValue: (r) => r.receivedAt, filterValue: (r) => (r.receivedAt ? localTimeText(r.receivedAt, r.utcOffsetMinutes ?? 0) : ""),
+    cell: (r) => (r.receivedAt ? <time className={s.mono} dateTime={r.receivedAt} title={timeTitle(r.receivedAt, r.utcOffsetMinutes ?? 0)} data-testid="payment-time">{localTimeText(r.receivedAt, r.utcOffsetMinutes ?? 0)}</time> : <span className={s.muted}>—</span>) },
   // v4 (mockup 02-transactions): the chain and token of the payment's transfers, a mark and the name; several are listed
   { id: "network", header: "Network", sortValue: (r) => r.networks.map(networkName).join(", ") || null, filterValue: (r) => r.networks.map(networkName).join(" "),
     cell: (r) => (r.networks.length ? <span className={m.markRow}>{r.networks.map((n) => <ChainBadge key={n} network={n} />)}</span> : <span className={s.muted}>—</span>) },
@@ -102,9 +107,12 @@ function Finality({ r }: { r: PaymentsTableRow }) {
 }
 
 export function PaymentsTable({ rows }: { rows: PaymentsTableRow[] }) {
+  // "Time (GMT+8)" when every row shown shares one offset; otherwise each cell's title names its own
+  const header = timeHeader(rows.map((r) => r.utcOffsetMinutes));
+  const columns = useMemo(() => COLUMNS.map((c) => (c.id === "time" ? { ...c, header } : c)), [header]);
   return (
     <div role="region" aria-label="Payments table">
-      <DataTable rows={rows} columns={COLUMNS} rowKey={(r) => r.orderId} label="Payments" onOpen={(r) => window.location.assign(href(r))} filterLabel="Filter the payments shown"
+      <DataTable rows={rows} columns={columns} rowKey={(r) => r.orderId} label="Payments" onOpen={(r) => window.location.assign(href(r))} filterLabel="Filter the payments shown"
         virtualizeAbove={Infinity} rowTestId={() => "payment-row"} />
     </div>
   );
