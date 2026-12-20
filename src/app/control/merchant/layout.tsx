@@ -39,7 +39,8 @@ function asOfLabel(iso: string, timeZone: string | undefined): string {
 export default async function MerchantLayout({ children }: { children: ReactNode }) {
   const { ctx, shell } = await merchantPage();
   const t = shell.theme;
-  const vars = themeVars(t) as CSSProperties;
+  // v3 D1: muted sidebar text is the on-brand colour itself on a provider theme (a light provider colour gets dark ink)
+  const vars = { ...themeVars(t), ...(t.fromProvider ? { "--side-muted": "var(--on-brand)" } : {}) } as CSSProperties;
   const nav = merchantNavFor(ctx, shell.kind, { sampleCompany: shell.dataMode === "sample_company" });
   const sample = shell.dataMode === "sample_company" ? await sampleStatus(ctx) : null;
   const unread = shell.kind === "merchant" ? await unreadCount(ctx) : 0;

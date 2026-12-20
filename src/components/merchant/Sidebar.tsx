@@ -79,12 +79,24 @@ export function Sidebar({ sections, label, brand, badges }: { sections: NavSecti
   );
 }
 
-/** The avatar menu: name, role, notifications, Security, Sign out. A native disclosure, so it works without script. */
+/**
+ * The avatar menu: name, role, notifications, Security, Sign out. Its open state lives in the client, so the live
+ * refresh (which re-renders the server parts of the page) never closes it under the person. Escape closes it.
+ */
 export function AvatarMenu({ initials, children }: { initials: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
   return (
-    <details className={sh.avatarMenu}>
-      <summary className={sh.avatar} data-testid="account-menu"><span aria-hidden="true">{initials}</span><span className={sh.srOnly}>Account menu</span></summary>
-      <div className={sh.avatarPanel}>{children}</div>
-    </details>
+    <div className={sh.avatarMenu}>
+      <button type="button" className={sh.avatar} data-testid="account-menu" aria-expanded={open} aria-controls="cl-account-menu" onClick={() => setOpen((o) => !o)}>
+        <span aria-hidden="true">{initials}</span><span className={sh.srOnly}>Account menu</span>
+      </button>
+      <div id="cl-account-menu" className={sh.avatarPanel} hidden={!open}>{children}</div>
+    </div>
   );
 }
