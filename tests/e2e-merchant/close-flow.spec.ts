@@ -106,6 +106,35 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     }
   });
 
+  await test.step("D4: a Needs attention row opens the right evidence drawer and Escape returns to the same row", async () => {
+    await page.goto(`/control/merchant/month-end?entity=${ENTITY}&month=${MONTH}`);
+    await page.getByTestId("needs-attention").getByTestId("attention-open").first().click();
+    await expect(page).toHaveURL(/[?&]evidence=[^&#]+.*#ev-/);
+    const drawer = page.getByTestId("evidence-drawer");
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toBeFocused();
+    await expect(drawer.getByText("Payment evidence")).toBeVisible();
+    await expect(drawer.getByTestId("drawer-waterfall")).toBeVisible();
+    await expect(drawer.getByRole("link", { name: "Open payment" })).toBeVisible();
+    await expect(page.getByTestId("needs-attention")).toBeVisible(); // the table stays on the page behind the drawer
+    await screen(page, info, "close cockpit evidence drawer");
+    if (process.env.MERCHANT_SCREENSHOT_DIR) {
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["light", "dark"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await shot(page, info, `close-cockpit-drawer-${theme}`);
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+      await page.reload();
+    }
+    await expect(page.getByTestId("evidence-drawer")).toBeFocused(); // hydrated: Escape is handled
+    await page.keyboard.press("Escape");
+    await expect(page).not.toHaveURL(/evidence=/);
+    await expect(page.getByTestId("evidence-drawer")).toHaveCount(0);
+    await expect(page).toHaveURL(/#ev-/);
+  });
+
   await test.step("a type row opens the inbox filtered to that entity and type", async () => {
     const typeLink = page.getByTestId("exceptions-by-type").getByRole("rowheader").getByRole("link").first();
     await typeLink.click();

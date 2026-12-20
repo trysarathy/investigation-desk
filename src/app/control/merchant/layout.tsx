@@ -61,7 +61,7 @@ export default async function MerchantLayout({ children }: { children: ReactNode
       <a className={m.skip} href="#main">Skip to content</a>
       <Sidebar sections={sections} label={label} brand={brand} badges={openEx ? { "/control/merchant/exceptions": openEx } : undefined} />
       <div className={sh.column}>
-      <header className={`${m.brandBar} ${sh.topbar}`}>
+      <header className={`${m.brandBar} ${sh.topbar}`} data-topbar="">
         <div className={sh.topLeft}>
           <MenuToggle />
           <HeaderOrgSwitcher who={ctx} currentSlug={ctx.orgSlug} />

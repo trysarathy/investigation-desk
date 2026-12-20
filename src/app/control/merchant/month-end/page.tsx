@@ -22,10 +22,14 @@ import { ROLE_LABELS, can, isAppRole } from "@/server/authz";
 import k from "@/components/merchant/cockpit.module.css";
 import { needsAttention } from "@/lib/clearline/merchant/needs-attention";
 import { NeedsAttentionTable } from "@/components/merchant/needs-attention";
+import { EvidenceDrawer } from "@/components/merchant/evidence-drawer";
+import { drawerHref } from "@/lib/clearline/merchant/evidence-drawer";
 
 const ordersHref = (ids: string[]) => ids.length ? `/control/merchant/payments?orders=${encodeURIComponent(ids.slice(0, 200).join(","))}` : undefined;
 
 export const metadata: Metadata = { title: "Close" };
+
+const PATH = "/control/merchant/month-end";
 
 export default async function MonthEndPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, shell } = await merchantMember();
@@ -134,7 +138,7 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
           </div>
           {attention.total === 0 ? <p className={s.small}>Nothing needs a person for {month}: no open exception and no suggested match waiting.</p> : (
             <>
-              <NeedsAttentionTable rows={attention.rows} currency={cc.currency} />
+              <NeedsAttentionTable rows={attention.rows.map((r) => ({ ...r, evidenceHref: r.orderId ? drawerHref(PATH, sp, r.orderId) : null }))} currency={cc.currency} />
               {attention.total > attention.rows.length ? <p className={s.small}><a href={`/control/merchant/exceptions?entity=${encodeURIComponent(entity.id)}`}>See all {attention.total.toLocaleString("en-US")} in the exceptions inbox</a> (showing the {attention.rows.length} with the largest residual).</p> : null}
             </>
           )}
@@ -248,6 +252,7 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
           </>
         ) : <p className={s.small} data-testid="export-not-allowed">Exports are made by Finance, an Approver or an Admin.</p>}
       </section>
+      {one(sp.evidence) ? <EvidenceDrawer ctx={ctx} orderId={one(sp.evidence)!} path={PATH} query={sp} /> : null}
     </>
   );
 }

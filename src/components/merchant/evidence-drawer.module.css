@@ -1,0 +1,24 @@
+/* D4 (v3 §9): the right evidence drawer, 480 px, under the 56 px top bar; full width on a phone. */
+.drawer { position: fixed; top: 56px; right: 0; bottom: 0; width: 480px; max-width: 100vw; overflow-y: auto; overflow-x: hidden;
+  background: var(--cl-surface); color: var(--cl-text); border-left: 1px solid var(--cl-border); box-shadow: var(--cl-shadow);
+  padding: 20px 24px 24px; z-index: 30; overflow-wrap: anywhere; }
+.drawer:focus { outline: none; }
+.drawer:focus-visible { outline: none; box-shadow: inset 3px 0 0 var(--cl-accent), var(--cl-shadow); }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.eyebrow { margin: 0; font-size: 13px; color: var(--cl-muted); }
+.title { margin: 2px 0 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.close { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 4px; color: var(--cl-text); text-decoration: none; font-size: 20px; line-height: 1; }
+.drawer a.close { text-decoration: none; }
+.close:hover, .close:focus-visible { background: var(--cl-tint); }
+.h { margin: 18px 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cl-muted); }
+.reasons { margin: 0; padding: 0; list-style: none; font-size: 14px; display: grid; gap: 4px; }
+.reasons li { display: grid; grid-template-columns: 16px 1fr; gap: 4px; }
+.sign { font-weight: 700; color: var(--cl-accent); }
+.minus { color: var(--cl-st-exception-fg); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.btn { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 4px; border: 1px solid var(--cl-border); color: var(--cl-text); background: var(--cl-surface); text-decoration: none; font-weight: 500; font-size: 14px; }
+.primary { background: var(--cl-accent); border-color: var(--cl-accent); color: var(--cl-on-accent); }
+.btn:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: 2px; }
+.small { font-size: 13px; color: var(--cl-muted); }
+@media (max-width: 600px) { .drawer { width: 100vw; border-left: 0; padding: 16px; } }
+.vh { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
