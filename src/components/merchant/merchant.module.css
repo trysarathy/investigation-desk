@@ -283,3 +283,6 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .received { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
 .receivedLine { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .receivedUsd { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* v4 M3b (mockup 02-transactions): "Export CSV" in the title row, a link styled as the secondary button */
+.titleRow > a.exportLink { display: inline-flex; align-items: center; text-decoration: none; }

@@ -11,6 +11,7 @@ import { Empty, differenceLabel, one } from "@/components/merchant/ui";
 import { PaymentsTable } from "@/components/merchant/payments-table";
 import { paymentChainChecks } from "@/server/chain-checks";
 import { paymentTabs } from "@/lib/clearline/merchant/payment-tabs";
+import { can } from "@/server/authz";
 
 export const metadata: Metadata = { title: "Payments" };
 
@@ -56,6 +57,15 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     const qs = u.toString();
     return `/control/merchant/payments${qs ? `?${qs}` : ""}`;
   };
+  // v4 M3b "Export CSV": the same filters as the page (every matching payment, not only this page); exports are for
+  // Finance, an Approver or an Admin (merchant_export), so the link is shown only to them
+  const exportHref = (() => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) { const x = one(v); if (x && k !== "page") u.set(k, x); }
+    const qs = u.toString();
+    return `/api/control/merchant/exports/transactions${qs ? `?${qs}` : ""}`;
+  })();
+  const canExport = can(ctx.role, "merchant_export");
   const pageHref = (n: number) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries(sp)) { const x = one(v); if (x && k !== "page") u.set(k, x); }
@@ -66,7 +76,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <h1 className={s.title}>Payments</h1>
+      <div className={m.titleRow}>
+        <h1 className={s.title}>Payments</h1>
+        {canExport && shownCount > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={exportHref} download data-testid="transactions-export-csv">Export CSV</a> : null}
+      </div>
       <p className={s.lede}>Every payment with its five records kept apart: what the chain shows, what the provider claims, what the bank shows, what the ledger owes, and Clearline&rsquo;s explanation.</p>
       <nav aria-label="Payments by status" data-testid="payment-tabs">
         <ul className={m.statusTabs}>

@@ -229,4 +229,25 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     expect(csv.name).toMatch(/\.csv$/);
     expect(csv.bytes.toString("utf8").split("\n")[0]).toContain(",");
   });
+
+  await test.step("v4 M3b: Export CSV on Transactions gives the filtered list (approver may export)", async () => {
+    await page.goto("/control/merchant/payments?result=exception");
+    const shown = await page.getByTestId("payment-row").count();
+    const file = await download(page, () => page.getByTestId("transactions-export-csv").click());
+    expect(file.name).toMatch(/^clearline-transactions-.*\.csv$/);
+    const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(lines[0]).toMatch(/^order_id,entity,status,finality,networks,tx_hashes,/);
+    expect(lines.length - 1).toBe(shown); // fewer than one page of exceptions in the seed, so every row is on screen
+    for (const l of lines.slice(1)) expect(l).toContain(",Exception,");
+    if (shots) { // the v4 PR screenshots of the title row with Export CSV, dark (default) and light
+      const origin = new URL(page.url()).origin;
+      const w = info.project.name === "mobile" ? 390 : 1440;
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.goto("/control/merchant/payments");
+        await expect(page.getByTestId("transactions-export-csv")).toBeVisible();
+        await page.screenshot({ path: `${shots}/transactions-export-${w}-${theme}.png` });
+      }
+    }
+  });
 });
