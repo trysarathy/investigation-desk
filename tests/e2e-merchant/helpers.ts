@@ -38,12 +38,19 @@ export async function signIn(page: Page, email: string, info: TestInfo, landing:
 }
 
 export async function signOut(page: Page) {
-  await page.getByRole("banner").getByRole("button", { name: "Sign out" }).click();
+  // v3 D1: Sign out sits in the avatar menu of the top bar
+  const account = page.getByRole("banner").getByTestId("account-menu");
+  const button = page.getByRole("banner").getByRole("button", { name: "Sign out" });
+  if (await account.count()) await expect(async () => { if (!(await button.isVisible())) await account.click(); await expect(button).toBeVisible({ timeout: 1_000 }); }).toPass({ timeout: 15_000 });
+  await button.click();
   await expect(page).toHaveURL(/\/control\/sign-in$/);
 }
 
 export async function nav(page: Page, label: string) {
   const menu = page.getByRole("navigation", { name: /Merchant reconciliation|Provider console/ });
+  // v3 D1: on a phone the sidebar is a drawer behind the Menu button
+  const drawer = page.getByTestId("menu-button");
+  if (await drawer.isVisible() && (await drawer.getAttribute("aria-expanded")) !== "true") await drawer.click();
   await menu.getByRole("link", { name: label, exact: true }).click();
 }
 

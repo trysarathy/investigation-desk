@@ -1,5 +1,25 @@
 # Progress: master prompt v3 build order
 
+## Finish table (v3 finishing list: look and layout, wow features on /control, missing spec features)
+| Item | State | PRs |
+|---|---|---|
+| D1 App shell (§9 sidebar, 56 px top bar, drawer at 390 px) | In review | v3/d1-sidebar-shell (draft PR, see below) |
+| D2 Type and controls (§8) | Not started | |
+| D3 Close cockpit like the mockup | Not started | |
+| D4 Right evidence drawer 480 px | Not started | |
+| D5 Same shell and page pattern on every /control page, empty states | Not started | |
+| D6 Dark mode matching the dark mockup | Not started (D1 shell already themed light + dark) | |
+| W3 Clear line + CostWaterfall on /control payment and exception pages | Not started | |
+| SA Safety alerts on /control | Not started | |
+| W1 First close inside /control | Not started | |
+| RP Guided demo tour in /control | Not started | |
+| M1 Expiring auditor share link | Not started | |
+| M2 Admin creates a new Auditor | Not started | |
+| M3 Exceptions "E" key, "Ask customer" draft | Not started | |
+| M4 Payments saved views and bulk select | Not started | |
+| M5 Customer wallet learning | Not started | |
+| M6 Visual regression snapshots in CI | Not started | |
+
 ## Sunday deadline (all 12 steps by Sun 20 Dec 2026, 23:59 SGT)
 | Step | Deadline (SGT) | State |
 |---|---|---|

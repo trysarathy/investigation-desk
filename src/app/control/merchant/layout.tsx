@@ -4,8 +4,9 @@ import { ROLE_LABELS } from "@/server/authz";
 import { merchantPage } from "@/server/merchant-page";
 import { unreadCount } from "@/server/notifications";
 import { SignOutButton } from "@/components/control/forms";
-import { MerchantNav } from "@/components/merchant/Nav";
-import { merchantActionsFor, merchantNavFor } from "@/server/merchant-nav";
+import { AvatarMenu, ClearLineMark, Sidebar } from "@/components/merchant/Sidebar";
+import { merchantActionsFor, merchantNavFor, sidebarSections } from "@/server/merchant-nav";
+import { dataAsOf, openExceptionCount } from "@/server/merchant-ui";
 import { CommandPalette, LiveRefresh, ShortcutSheet, ThemeToggle } from "@/components/ui";
 import { NavPendingFrame } from "@/components/ui/NavPending";
 import { DataChip, SampleNotice } from "@/components/merchant/ui";
@@ -16,6 +17,18 @@ import { mfaGraceOf } from "@/server/mfa-gate";
 import { WorkspaceNotices } from "@/components/self-serve/Workspace";
 import { supportContact, workspaceNotice } from "@/server/self-serve/workspace";
 import m from "@/components/merchant/merchant.module.css";
+import sh from "@/components/merchant/shell.module.css";
+
+const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+
+/** "Data as of" in the first entity's own time zone (the newest stored chain transfer: merchantShell's dataAsOf). */
+function asOfLabel(iso: string, timeZone: string | undefined): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: timeZone ?? "UTC", timeZoneName: "short" }).format(new Date(iso));
+  } catch {
+    return `${iso.slice(0, 16).replace("T", " ")} UTC`;
+  }
+}
 
 /**
  * The white-label merchant reconciliation surface. The provider's name, logo placeholder and colours come from the
@@ -35,25 +48,34 @@ export default async function MerchantLayout({ children }: { children: ReactNode
   const graceHours = grace ? Math.max(1, Math.ceil((grace.getTime() - Date.now()) / 3600_000)) : 0;
   // v1/self-serve part B: suspended / inactivity notices for a self-serve workspace (null, nothing shown, for any other)
   const selfServe = await workspaceNotice(ctx);
+  const sections = sidebarSections(nav, shell.kind);
+  const openEx = shell.kind === "merchant" ? await openExceptionCount(ctx) : null;
+  const asOf = dataAsOf(shell.entities);
+  const label = shell.kind === "provider" ? "Provider console" : "Merchant reconciliation";
+  const brand = t.fromProvider
+    ? <><span className={sh.logoChip} role="img" aria-label={t.logoAlt} data-testid="brand-logo">{t.logoText}</span><p className={sh.wordmark} data-testid="brand-name">{t.name}</p></>
+    : <><span role="img" aria-label={t.logoAlt} data-testid="brand-logo"><ClearLineMark className={sh.mark} /></span><p className={sh.wordmark} data-testid="brand-name">{t.name}</p></>;
   return (
-    <div className={m.mroot} style={vars}>
+    <div className={`${m.mroot} ${sh.shell}`} style={vars}>
       <a className={m.skip} href="#main">Skip to content</a>
-      <header className={m.brandBar}>
-        <div className={m.brandInner}>
-          <div className={m.brandLeft}>
-            <span className={m.logo} role="img" aria-label={t.logoAlt} data-testid="brand-logo">{t.logoText}</span>
-            <div>
-              <p className={m.brandName} data-testid="brand-name">{t.name}</p>
-              <p className={m.brandSub} data-testid="org-name">{shell.kind === "provider" ? "Provider console" : `Merchant reconciliation · ${ctx.orgName}`}</p>
-            </div>
-          </div>
-          <div className={m.brandTools}>
-            <HeaderOrgSwitcher who={ctx} currentSlug={ctx.orgSlug} />
-            {shell.kind === "merchant" ? <CommandPalette pages={nav} actions={merchantActionsFor(ctx, nav)} searchUrl="/api/control/merchant/search" buttonClassName={m.brandButton} /> : <CommandPalette pages={nav} buttonClassName={m.brandButton} />}
-            <LiveRefresh />
-            <ThemeToggle className={m.brandIcon} />
-          </div>
-          <p className={m.brandWho} data-testid="signed-in-as">Signed in as <strong>{ctx.name}</strong> ({ctx.email}) · {ROLE_LABELS[ctx.role]}{ctx.entityScope !== null ? <span data-testid="entity-scope"> for {ctx.entityScope.length ? ctx.entityScope.join(", ") : "no entity"} only</span> : null} · {shell.kind === "merchant" ? <><a className={m.bell} href="/control/merchant/notifications" data-testid="bell">Notifications <span className={m.bellCount}>{unread}</span><span className={m.srOnly}> unread</span></a> · </> : null}<a href="/control/security">Security</a> · <SignOutButton /></p>
+      <Sidebar sections={sections} label={label} brand={brand} badges={openEx ? { "/control/merchant/exceptions": openEx } : undefined} />
+      <div className={sh.column}>
+      <header className={`${m.brandBar} ${sh.topbar}`}>
+        <div className={sh.topLeft}>
+          <HeaderOrgSwitcher who={ctx} currentSlug={ctx.orgSlug} />
+          <p className={sh.orgName} data-testid="org-name">{shell.kind === "provider" ? "Provider console" : `Merchant reconciliation · ${ctx.orgName}`}</p>
+          {shell.kind === "merchant" ? <CommandPalette pages={nav} actions={merchantActionsFor(ctx, nav)} searchUrl="/api/control/merchant/search" buttonClassName={m.brandButton} /> : <CommandPalette pages={nav} buttonClassName={m.brandButton} />}
+        </div>
+        <div className={sh.topRight}>
+          {shell.kind === "merchant" ? <p className={sh.fresh} data-testid="data-as-of"><span className={asOf ? sh.dot : `${sh.dot} ${sh.dotNone}`} aria-hidden="true" />{asOf ? <>Data as of <time dateTime={asOf}>{asOfLabel(asOf, shell.entities[0]?.timezone)}</time></> : "No data loaded yet"}</p> : null}
+          <LiveRefresh />
+          <ThemeToggle className={m.brandIcon} />
+          <AvatarMenu initials={initialsOf(ctx.name)}>
+            <p className={sh.menuRow} data-testid="signed-in-as">Signed in as <strong>{ctx.name}</strong> ({ctx.email}) · {ROLE_LABELS[ctx.role]}{ctx.entityScope !== null ? <span data-testid="entity-scope"> for {ctx.entityScope.length ? ctx.entityScope.join(", ") : "no entity"} only</span> : null}</p>
+            {shell.kind === "merchant" ? <p className={sh.menuRow}><a href="/control/merchant/notifications" data-testid="bell">Notifications <span className={sh.menuCount}>{unread}</span><span className={sh.srOnly}> unread</span></a></p> : null}
+            <p className={sh.menuRow}><a href="/control/security">Security</a></p>
+            <p className={sh.menuRow}><SignOutButton /></p>
+          </AvatarMenu>
         </div>
       </header>
       <aside className={m.demo} aria-label="Data notice"><DataChip label={shell.label} />{sample ? <SampleNotice status={sample} /> : null}<DemoBar dataMode={shell.dataMode} who={{ userId: ctx.userId, name: ctx.name, email: ctx.email }} /></aside>
@@ -62,13 +84,13 @@ export default async function MerchantLayout({ children }: { children: ReactNode
           <p className={m.graceInner}>Set up two-factor sign-in (a passkey or an authenticator app) within {graceHours === 1 ? "the next hour" : `${graceHours} hours`}. After that, Clearline asks for it before you can continue. <a href="/control/security">Set up now</a></p>
         </aside>
       ) : null}
-      <MerchantNav items={nav} label={shell.kind === "provider" ? "Provider console" : "Merchant reconciliation"} />
       <main className={m.mmain} id="main"><WorkspaceNotices notice={selfServe} contact={supportContact()} /><NavPendingFrame>{children}</NavPendingFrame></main>
       <ShortcutSheet />
       <footer className={m.mfooter}>
         <p>Read-only reconciliation: nothing here moves money or tokens. Provider statuses are claims, not proof{shell.dataMode === "demo" ? "; imported bank statements are not bank-authenticated; chain data in this demo build is recorded (fictional)" : shell.dataMode === "sample_company" ? "; this is a fictional sample company: its chain data is fictional sample data, not chain-verified, and its packs are never signed" : shell.dataMode === "live" ? "; imported bank statements are not bank-authenticated" : "; chain data in this pilot is a recorded fixture"}. {shell.label}.</p>
         <p className={m.powered}>powered by Clearline</p>
       </footer>
+      </div>
     </div>
   );
 }
