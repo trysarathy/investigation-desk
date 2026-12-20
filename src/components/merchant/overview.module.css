@@ -46,3 +46,6 @@ a.r { color: var(--cl-accent); }
 .stOk { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 11.5px; font-weight: 500; background: var(--cl-st-matched-bg); color: var(--cl-st-matched-fg); white-space: nowrap; }
 .stN { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 11.5px; font-weight: 500; background: var(--cl-st-awaiting-bg); color: var(--cl-st-awaiting-fg); white-space: nowrap; }
 .scroll:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
+a.stOk, a.stBreak { gap: 5px; height: 26px; text-decoration: none; }
+.stBreak { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 11.5px; font-weight: 500; background: var(--cl-st-exception-bg); color: var(--cl-st-exception-fg); white-space: nowrap; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

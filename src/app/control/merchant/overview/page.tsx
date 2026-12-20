@@ -16,6 +16,8 @@ import { overviewKpis, type ReceivedByChain } from "@/lib/clearline/merchant/ove
 import { overviewView } from "@/server/overview";
 import { xeroPostingEnabled } from "@/server/ledger-posting";
 import o from "@/components/merchant/overview.module.css";
+import { integrityStatus } from "@/server/integrity/status";
+import { auditBadge } from "@/lib/clearline/integrity/audit-badge";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -69,7 +71,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const { ctx, shell } = await merchantMember();
   const sp = await searchParams;
   const picked = shell.kind === "merchant" ? pickEntityMonth(shell.entities, sp.entity, sp.month) : null;
-  const [c, fresh, ov] = await Promise.all([overviewCounts(ctx), sourceFreshness(ctx), picked ? overviewView(ctx, picked.entity.id, picked.month) : Promise.resolve(null)]);
+  const [c, fresh, ov, integ] = await Promise.all([overviewCounts(ctx), sourceFreshness(ctx), picked ? overviewView(ctx, picked.entity.id, picked.month) : Promise.resolve(null),
+    can(ctx.role, "merchant_export") ? integrityStatus(ctx) : Promise.resolve(null)]);
+  // v4 §6: the hash-chained audit log, checked inside the database on every view (roles that may export evidence)
+  const audit = integ ? auditBadge(integ.chain) : null;
   const cur = (ov?.cockpit.currency ?? "USD") as FiatCurrency;
   const fmt = (minor: string) => fmtFiat(BigInt(minor), cur);
   const kpis = ov && picked ? overviewKpis({ cockpit: ov.cockpit, received: ov.received, currency: cur, month: picked.month, entityId: picked.entity.id, postingEnabled: xeroPostingEnabled(), formatMinor: fmt }) : [];
@@ -82,7 +87,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       <p className={o.crumb}>Workspace</p>
       <div className={o.head}>
         <h1 className={o.h1}>Overview {picked ? <span className={o.c}>{picked.entity.name} · {cur} books</span> : null}</h1>
-        <div className={o.headRight}>{picked ? <a className={o.btn} href={`/control/merchant/month-end?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} data-testid="overview-report">Reconciliation report</a> : null}</div>
+        <div className={o.headRight}>{audit ? <a href="/control/merchant/evidence" className={audit.tone === "ok" ? o.stOk : o.stBreak} title={audit.detail} data-testid="audit-verified"><span aria-hidden="true">{audit.tone === "ok" ? "✓" : "!"}</span> {audit.text}<span className={o.sr}>: {audit.detail}</span></a> : null}{picked ? <a className={o.btn} href={`/control/merchant/month-end?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} data-testid="overview-report">Reconciliation report</a> : null}</div>
       </div>
       {picked && ov ? (
         <>
