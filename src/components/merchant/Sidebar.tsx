@@ -26,6 +26,60 @@ export function MenuToggle() {
   );
 }
 
+/**
+ * v4 logo, Option A "matched pair" (founder, 21 Dec 2026): two points joined by a line in a blue tile. Decorative; the
+ * accessible name is on the wrapper. Colours are tokens (the tile is the accent, the mark is the on-brand ink).
+ */
+export function LogoA({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+      <rect className={sh.logoTile} width="24" height="24" rx="6" />
+      <line className={sh.logoLine} x1="7.5" y1="12" x2="16.5" y2="12" strokeWidth="2" strokeLinecap="round" />
+      <circle className={sh.logoDot} cx="7" cy="12" r="2.6" />
+      <circle className={sh.logoDot} cx="17" cy="12" r="2.6" />
+    </svg>
+  );
+}
+
+/** Sidebar icons from the approved mockups (clearline-design-source.py.txt, 24×24 strokes). */
+const ICON_PATHS: Record<string, string> = {
+  overview: "M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z",
+  tx: "M7 7h12l-3-3M17 17H5l3 3",
+  inv: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7",
+  rec: "M4 7h7M4 12h7M4 17h7M15 9l2 2 4-4M15 16h6",
+  exc: "M12 3 2 20h20zM12 10v4M12 17h.01",
+  wal: "M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM16 12h2M3 9h15",
+  jrn: "M4 4h16v16H4zM4 9h16M9 9v11",
+  rep: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  int: "M9 7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h4M15 7h4a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4M8 12h8",
+  dev: "m8 8-4 4 4 4M16 8l4 4-4 4M13 5l-2 14",
+  set: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z",
+  lock: "M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4",
+};
+
+/** Which mockup icon each existing page uses (the nearest v4 screen); anything unlisted gets the reconciliation icon. */
+const ICON_FOR: Record<string, keyof typeof ICON_PATHS> = {
+  "/control/merchant/overview": "overview", "/control/merchant": "overview", "/control/merchant/month-end": "rep",
+  "/control/merchant/payments": "tx", "/control/merchant/exceptions": "exc", "/control/merchant/trade": "inv",
+  "/control/merchant/batches": "rec", "/control/merchant/approvals": "rec", "/control/merchant/runs": "rec",
+  "/control/merchant/ledger": "jrn", "/control/merchant/posting-rules": "jrn", "/control/merchant/evidence": "rep",
+  "/control/merchant/accounting": "rep", "/control/merchant/pilot": "rep", "/control/merchant/audit": "rep",
+  "/control/merchant/connect": "int", "/control/merchant/uploads": "int", "/control/merchant/setup": "wal",
+  "/control/merchant/settings": "set", "/control/merchant/admin": "set", "/control/merchant/access-review": "set",
+  "/control/merchant/notifications": "set", "/control/merchant/getting-started": "set", "/control/security": "lock",
+  "/control/merchant/provider": "overview", "/control/merchant/provider/onboarding": "int", "/control/merchant/provider/pilot": "rep",
+};
+
+export const navIconFor = (href: string): keyof typeof ICON_PATHS => ICON_FOR[href] ?? "rec";
+
+function NavIcon({ href }: { href: string }) {
+  return (
+    <svg className={sh.icon} viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+      <path d={ICON_PATHS[navIconFor(href)]} />
+    </svg>
+  );
+}
+
 /** The five-dot clear-line mark (four filled dots and an open one: the evidence still to come). Decorative. */
 export function ClearLineMark({ className }: { className?: string }) {
   return (
@@ -37,11 +91,11 @@ export function ClearLineMark({ className }: { className?: string }) {
 }
 
 /**
- * Master prompt v3 §9 left sidebar: 240 px, collapsible to 64 px (remembered per browser), a drawer behind the Menu
+ * v4 section sidebar (approved mockups): 224 px under the full-width navy top bar, mockup icons, collapsible to 64 px (remembered per browser), a drawer behind the Menu
  * button under 900 px. Plain links (full page loads, as before: see Nav.tsx for the measurement). Filters nothing:
  * the sections come from sidebarSections(merchantNavFor(...)) on the server.
  */
-export function Sidebar({ sections, label, brand, badges }: { sections: NavSection[]; label: string; brand: React.ReactNode; badges?: Record<string, number> }) {
+export function Sidebar({ sections, label, badges }: { sections: NavSection[]; label: string; badges?: Record<string, number> }) {
   const path = usePathname() ?? "";
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -68,7 +122,7 @@ export function Sidebar({ sections, label, brand, badges }: { sections: NavSecti
     <>
       {open ? <div className={sh.scrim} onClick={() => setOpen(false)} aria-hidden="true" /> : null}
       <aside id="cl-sidebar" className={sh.sidebar} data-open={open ? "true" : "false"} data-collapsed={collapsed ? "true" : "false"}>
-        <div className={sh.brandRow}>{brand}<button type="button" className={sh.drawerClose} onClick={() => setOpen(false)} aria-label="Close the menu"><span aria-hidden="true">×</span></button></div>
+        <div className={sh.brandRow}><button type="button" className={sh.drawerClose} onClick={() => setOpen(false)} aria-label="Close the menu"><span aria-hidden="true">×</span></button></div>
         <nav className={sh.nav} aria-label={label}>
           {sections.map((s, n) => (
             <div key={s.title ?? `s${n}`} className={sh.section}>
@@ -79,7 +133,7 @@ export function Sidebar({ sections, label, brand, badges }: { sections: NavSecti
                   return (
                     <li key={i.href}>
                       <a href={i.href} className={sh.item} aria-current={current(i.href) ? "page" : undefined} title={collapsed ? i.label : undefined}>
-                        <span className={sh.glyph} aria-hidden="true">{i.label.slice(0, 1)}</span>
+                        <NavIcon href={i.href} />
                         <span className={sh.itemLabel}>{i.label}</span>
                         {badge ? <span className={sh.badge} aria-hidden="true" data-testid={`nav-badge-${i.label.toLowerCase()}`}>{badge}</span> : null}
                       </a>
@@ -91,7 +145,7 @@ export function Sidebar({ sections, label, brand, badges }: { sections: NavSecti
             </div>
           ))}
         </nav>
-        <p className={sh.sideFoot}>Read-only. Clearline never moves money.</p>
+        <p className={sh.sideFoot}><svg className={sh.footIcon} viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d={ICON_PATHS.lock} /></svg><span>Read-only. Clearline never holds keys or moves funds.</span></p>
         <button type="button" className={sh.collapse} onClick={toggle} aria-pressed={collapsed} aria-label={collapsed ? "Expand the menu" : "Collapse the menu"}>
           <span aria-hidden="true">{collapsed ? "»" : "«"}</span><span className={sh.itemLabel}>{collapsed ? "" : "Collapse"}</span>
         </button>
