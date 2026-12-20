@@ -272,3 +272,5 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .finality { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .finalityTrack { width: 32px; height: 4px; border-radius: 2px; background: var(--cl-border); overflow: hidden; }
 .finalityFill { display: block; height: 100%; background: var(--cl-accent); }
+/* phone: the tabs stay on one line and scroll sideways inside their own strip (the page itself never scrolls sideways) */
+@media (max-width: 600px) { .statusTabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 0 16px; scrollbar-width: thin; } }
