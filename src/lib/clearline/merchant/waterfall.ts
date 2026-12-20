@@ -1,7 +1,7 @@
 /**
  * "Where the money went" for a merchant-engine payment (master prompt v3 §3 WOW 3, W3 part 2 on /control): maps the
  * stored ledger part and the current differences onto the shared CostWaterfall input (src/components/ui/waterfall).
- * Pure; integer minor units only. Decision B50 (WIP, not wired yet):
+ * Pure; integer minor units only. Decision B50 (wired on the /control payment and exception pages through MerchantWaterfall):
  * - Invoice = the ledger's invoice amount; Received = what the ledger credited (the provider's credit at its rate).
  * - Differences that explain a cost become steps: provider_fee → provider fee, sender_side_fee → network fee,
  *   rate_difference / requote_after_expiry → FX. Every other difference (under/over payment, unexplained, …) is not a

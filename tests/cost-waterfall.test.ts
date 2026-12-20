@@ -55,8 +55,11 @@ describe("CostWaterfall render", () => {
   it("shows every row, the signed residual and the sentence, with no raw colours", () => {
     const html = renderToStaticMarkup(h(CostWaterfall, { ...base, steps: [{ kind: "provider_fee", label: "Provider fee", amountMinor: -2_500n }], receivedMinor: 497_000n }));
     for (const t of ["Invoice amount", "Provider fee", "Expected", "Received", "Difference", "-5.00", "outside the ±2.50 USD tolerance"]) expect(html).toContain(t);
-    expect(html).toContain("4975.00");
-    expect(html).toContain("4970.00");
+    expect(html).toContain("4,975.00");
+    expect(html).toContain("4,970.00");
+    // W3 part 2: one bar per row (decoration, hidden from assistive tech), residual hatched outside the band
+    expect(html).toContain('data-bar="residual-out"');
+    expect(html.match(/aria-hidden="true"/g)?.length).toBe(5); // invoice, step, expected, received, residual
     expect(html).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
   });
 });
@@ -67,6 +70,16 @@ describe("components page", () => {
     const html = renderToStaticMarkup(h(Page));
     expect(html).toContain("inside the ±2.50 USD tolerance");
     expect(html).toContain("outside the ±2.50 USD tolerance");
+  });
+});
+
+describe("grouped", () => {
+  it("groups the integer part only, keeping sign and decimals exact", async () => {
+    const { grouped } = await import("../src/components/ui/CostWaterfall");
+    expect(grouped("-12345.60")).toBe("-12,345.60");
+    expect(grouped("+1000000.000001")).toBe("+1,000,000.000001");
+    expect(grouped("999.99")).toBe("999.99");
+    expect(grouped("0.00")).toBe("0.00");
   });
 });
 
