@@ -5,7 +5,7 @@ The v4 brief and the approved mockups override every older plan below (decision 
 
 | Item | State | PRs | How tested |
 |---|---|---|---|
-| S1 Repo audit | Draft PR open (docs only) | this PR | read-only review of `v1/integrated` at `4f37add2` |
+| S1 Repo audit | Draft PR open (docs only) | [#370](https://github.com/trysarathy/investigation-desk/pull/370) | read-only review of `v1/integrated` at `4f37add2` |
 | M3a App shell, dark by default | Not started (next) | | |
 | M3b Screens to the mockups | Not started | | |
 | M2 Engine gaps (statuses, SLA, confidence on every row, "Audit log verified") | Not started | | |
