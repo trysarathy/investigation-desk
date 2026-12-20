@@ -1,10 +1,11 @@
 /**
  * SA (v3 finish list): the SafetyAlert input for a /control payment or exception, from the merchant engine's own
- * deciding rule and the stored transfer. Pure. WIP (decision B51, not wired yet):
+ * deciding rule and the stored transfer. Pure. Shown on /control/merchant/payments/[orderId] and
+ * /control/merchant/exceptions/[id] (decision B52):
  * - The kind comes only from the engine's rule (SAFETY_TYPES, the same map the suggested fix uses); nothing is
  *   inferred from amounts or names, so a payment the engine did not flag never shows an alert.
  * - Evidence is the chain's own fields (network, token contract, tx, from, to); the invoice's expected network is
- *   passed in when the record has one. Freeze "could not check" (issuer read unavailable) comes in part 2 with the
+ *   passed in when the invoice is priced in a token (its network). Freeze "could not check" (issuer read unavailable) comes in part 2 with the
  *   engine's freeze reads.
  */
 import type { SafetyAlertInput } from "@/components/ui/safety";

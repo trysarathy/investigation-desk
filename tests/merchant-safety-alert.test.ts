@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { SafetyAlert } from "@/components/ui/SafetyAlert";
 import { safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
 import { safetyAlertModel } from "@/components/ui/safety";
 
@@ -25,5 +28,18 @@ describe("safetyAlertFromMatch (SA: only the engine's own safety rules raise an 
   });
   it("without a transfer the alert still shows, with no invented evidence", () => {
     expect(safetyAlertFromMatch("M2.reference.address_poisoning", null)!.evidence).toEqual([]);
+  });
+});
+
+describe("SafetyAlert on the /control payment and exception pages (what the page renders for a stored record)", () => {
+  it("a counterfeit-token record renders the calm alert with the chain's own evidence and no auto-resolve", () => {
+    const html = renderToStaticMarkup(h(SafetyAlert, safetyAlertFromMatch("M1.identity.lookalike_token", tx)!));
+    expect(html).toContain("Not real USDT");
+    expect(html).toContain("TFakeContract");
+    expect(html).toContain("fict_tx_1");
+    expect(html).toContain("Clearline never resolves this automatically.");
+  });
+  it("an ordinary exception renders nothing (the page shows no alert)", () => {
+    expect(safetyAlertFromMatch("M4.tolerance.underpayment_beyond_band", tx)).toBeNull();
   });
 });

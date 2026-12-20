@@ -17,6 +17,8 @@ import { ExceptionKeys } from "@/components/merchant/exceptions-queue";
 import { ExceptionOptimism, OwnerName, PendingNotes, PendingProposal } from "@/components/merchant/exception-optimism";
 import { Amount, EvidenceBadge, HashLink, Mono, StatusBadge } from "@/components/ui";
 import { exceptionType } from "@/lib/clearline/merchant/close-cockpit";
+import { SafetyAlert } from "@/components/ui/SafetyAlert";
+import { safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
 import { fixAmountMinor, resolutionNote, suggestFix } from "@/lib/clearline/merchant/suggest-fix";
 import { xeroPostingEnabled } from "@/server/ledger-connect";
@@ -52,6 +54,8 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
   const decimals = (FIAT_DECIMALS as Record<string, number>)[cur] ?? 2;
   const suggested = fix?.options.find((o) => o.recommended && o.available && o.id !== "leave_open");
   const defaultNote = suggested ? resolutionNote(suggested, cur, decimals, (a) => MERCHANT_ACCOUNTS[a]) : undefined;
+  // SA: only the engine's own safety rule raises the alert; evidence is the stored transfer's own fields
+  const safety = safetyAlertFromMatch(d.match?.ruleId, chain?.transfers[0] ?? null, d.match?.ledger.invoice.price?.token.network);
   const stillOpen = e.status === "resolved" ? null : <StatusBadge kind={e.status === "in_review" ? "needs_review" : "exception"} label={STATUS[e.status] ?? e.status} wrap />;
 
   return (
@@ -59,6 +63,7 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
       <p className={s.small}><a href="/control/merchant/exceptions">← All exceptions</a></p>
       <h1 className={s.title}>Exception {e.id}</h1>
       <p className={s.lede}>{e.orderId ? <>Payment <a href={`/control/merchant/payments/${encodeURIComponent(e.orderId)}`}>{e.orderId}</a> · </> : null}opened {when(e.openedAt)} ({age(e.openedAt, pageNow(shell.dataMode))} ago) · <span data-testid="exception-status">{stillOpen ?? <StatusBadge kind="approved" label={STATUS[e.status] ?? e.status} />}</span></p>
+      {safety ? <div className={s.section} data-testid="exception-safety"><SafetyAlert {...safety} /></div> : null}
       <FlashMessage flashKey={`resolution:${e.id}`} />
       <ExceptionKeys />
       <ExceptionOptimism>
