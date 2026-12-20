@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { resetMerchantDatabase } from "./db";
-import { api, download, expectNoAxeViolations, expectNoOverflow, nav, signIn, signOut, submitAndConfirm } from "./helpers";
+import { api, download, expectNoAxeViolations, expectNoOverflow, nav, shot, signIn, signOut, submitAndConfirm } from "./helpers";
 
 /*
  * Step 12/12: the whole close, end to end, on the v3 screens, on the real stack (Better Auth sign-in, PostgreSQL with
@@ -66,7 +66,25 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const cockpit = page.getByTestId("close-cockpit");
     await expect(cockpit.getByRole("heading", { name: `Can I close ${MONTH}?` })).toBeVisible();
     await expect(page.getByTestId("auto-match-rate")).not.toBeEmpty();
+    // v3 D3: the mockup's header: "Close <Month Year>", the one-line answer, and the open exceptions as a link
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Close [A-Z][a-z]+ \d{4}$/);
+    await expect(page.getByTestId("close-answer")).toHaveText(/^Can this period be closed\? /);
+    await expect(page.getByTestId("review-exceptions")).toHaveText(/^Review \d+ exceptions?$/);
+    await expect(page.getByTestId("export-evidence-pack")).toHaveCount(0); // payment operations cannot export
     await expect(page.getByTestId("exceptions-by-type")).toBeVisible();
+    // v3 D3 part 2: "Blockers to close" with an owner per line, ending with the month sign-off (not done while open)
+    const blockers = page.getByTestId("blockers-to-close");
+    await expect(blockers.getByRole("heading", { name: "Blockers to close" })).toBeVisible();
+    await expect(blockers.locator("li").first()).toContainText(/: \d+ open/);
+    await expect(blockers.locator("li").first()).toContainText(/Payment Operations|Finance|Approver|Admin|Unassigned/);
+    await expect(page.getByTestId("blocker-signoff")).toHaveAttribute("data-done", "false");
+    // v3 D3 part 3: "Needs attention" — the open exceptions with their clear line, a status chip and a signed residual
+    const attention = page.getByTestId("needs-attention");
+    await expect(attention.getByRole("heading", { name: /Needs attention \(\d+\)/ })).toBeVisible();
+    await expect(attention.getByTestId("attention-row").first()).toBeVisible();
+    await expect(attention.getByTestId("attention-minirail").first()).toBeVisible();
+    await expect(attention.getByText(EXCEPTION, { exact: false }).first()).toBeVisible();
+    await expect(attention.getByText(/to move · /)).toBeVisible();
     // payment operations cannot export: the certificate is offered to Finance, an Approver or an Admin (checked below)
     await expect(page.getByTestId("generate-certificate")).toHaveCount(0);
     // and the server refuses the direct links too, not just the hidden button
@@ -75,6 +93,17 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       expect(r.status(), `month-end ${format} as payment operations`).toBe(403);
     }
     await screen(page, info, "close cockpit");
+    if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark (the theme cookie the toggle writes)
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["light", "dark"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await shot(page, info, `close-cockpit-${theme}`);
+        await shot(page, info, `close-cockpit-blockers-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=blockers-to-close]" } : { scrollTo: "#can-close" });
+        await shot(page, info, `close-cockpit-attention-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=needs-attention]" } : { scrollTo: "#attention" });
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+    }
   });
 
   await test.step("a type row opens the inbox filtered to that entity and type", async () => {
@@ -88,11 +117,37 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
   await test.step("the exception and its payment, with the explanation of how it was decided", async () => {
     await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
     await expect(page.getByTestId("exception-reason")).toContainText("1,760.00 USDT of 2,000.00 USDT");
+    // W3: the clear line on the exception page, from the merchant engine's own record of the payment
+    await expect(page.getByTestId("exception-rail").getByRole("list", { name: "Clear line" }).getByRole("listitem")).toHaveCount(5);
     await screen(page, info, "exception");
     await page.goto("/control/merchant/payments/BK-24823");
     await expect(page.getByTestId("deciding-step")).toBeVisible();
     await expect(page.getByTestId("part-chain")).toBeVisible();
+    // W3: the same five stages on the payment page; the chain stage is proven (a final on-chain transfer is linked)
+    const rail = page.getByTestId("payment-rail").getByRole("list", { name: "Clear line" });
+    await expect(rail.getByRole("listitem")).toHaveCount(5);
+    await expect(rail.locator("[data-rail-node]").nth(2)).toHaveAttribute("data-rail-node", "proven");
     await screen(page, info, "payment detail");
+    // W3: a MiniRail in every row of the payments and exceptions tables, named by its own summary
+    await page.goto("/control/merchant/payments");
+    const rows = page.getByTestId("payment-row");
+    await expect(page.getByTestId("payment-minirail")).toHaveCount(await rows.count());
+    await expect(page.getByTestId("payment-minirail").first().getByRole("img")).toHaveAttribute("aria-label", /.+/);
+    await page.goto("/control/merchant/exceptions");
+    await expect(page.getByTestId("exception-minirail").first()).toBeVisible();
+    if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["light", "dark"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.goto("/control/merchant/payments");
+        await shot(page, info, `payments-minirail-${theme}`);
+        await page.goto("/control/merchant/exceptions");
+        await shot(page, info, `exceptions-minirail-${theme}`);
+        await page.goto("/control/merchant/payments/BK-24823");
+        await shot(page, info, `payment-rail-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-rail]" } : { scrollTo: "#rail-h" });
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+    }
   });
 
   let hash = "";

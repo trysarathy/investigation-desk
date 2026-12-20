@@ -13,7 +13,8 @@ import { stableJson } from "@/lib/clearline/merchant/adapters";
 import { differenceIdsFor, splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { exceptionRate, exceptionRateCounts } from "@/lib/clearline/merchant/exception-rate";
 import { NEEDS_RATE_STATUS, minorOrNull, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
-import { closeCockpit } from "@/lib/clearline/merchant/close-cockpit";
+import { closeCockpit, exceptionType, exceptionTypeLabel } from "@/lib/clearline/merchant/close-cockpit";
+import { signedResidual, type AttentionItem } from "@/lib/clearline/merchant/needs-attention";
 import type { StatementLineInput } from "@/lib/clearline";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
@@ -808,7 +809,34 @@ export async function closeCockpitView(ctx: TenantContext, entityId: string, mon
       ex.map((e) => ({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole })),
     );
     const lastRunAt = recs.map((r) => r.row.computedAt.toISOString()).sort().at(-1) ?? null;
-    return { label: await orgLabel(tx, ctx.orgId), entityId, month, currency: ent.functionalCurrency, lastRunAt, ...model };
+    // v3 D3: the oldest open exception per type, for the age on the "Blockers to close" card
+    const oldestOpenedAt: Record<string, string> = {};
+    for (const e of ex) {
+      const type = exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole });
+      const at = e.openedAt.toISOString();
+      if (!oldestOpenedAt[type] || at < oldestOpenedAt[type]) oldestOpenedAt[type] = at;
+    }
+    // open payments that no open exception names: suggested matches waiting for a person's review
+    const exOrders = new Set(ex.map((e) => e.orderId).filter((x): x is string => !!x));
+    const awaitingReview = model.orderIds.open.filter((id) => orders.has(id) && !exOrders.has(id)).length;
+    // v3 D3 part 3: the "Needs attention" rows (open exceptions + suggested matches waiting for a person), from the same records
+    const recOf = new Map(recs.map((r) => [r.row.orderId, r]));
+    const pending = ex.length ? new Set((await tx.select({ subjectId: t.approvalRequests.subjectId }).from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId),
+      eq(t.approvalRequests.subjectKind, "merchant_resolution"), eq(t.approvalRequests.status, "pending"), inArray(t.approvalRequests.subjectId, ex.map((e) => e.id))))).map((p) => p.subjectId)) : new Set<string>();
+    const money = (orderId: string | null) => {
+      const r = orderId ? recOf.get(orderId) : undefined;
+      if (!r) return { invoiceMinor: null, receivedMinor: null, residualMinor: null };
+      const u = unknownFiat(r.rec.ledger);
+      return { invoiceMinor: u.invoice ? null : String(r.rec.ledger.invoice.amountMinor), receivedMinor: u.invoice ? null : String(r.rec.ledger.creditedMinor ?? 0), residualMinor: signedResidual(r.rec.ledger, u.open || u.overpaid) };
+    };
+    const attention: Omit<AttentionItem, "rail">[] = [
+      ...ex.map((e) => ({ exceptionId: e.id, orderId: e.orderId, status: (e.status === "in_review" ? "in_review" : "open") as AttentionItem["status"], awaitingApproval: pending.has(e.id),
+        typeLabel: exceptionTypeLabel(exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole })),
+        owner: e.ownerRole, openedAt: e.openedAt.toISOString(), ...money(e.orderId) })),
+      ...recs.filter((r) => r.rec.decision === "suggested_for_review" && !exOrders.has(r.row.orderId)).map((r) => ({ exceptionId: null, orderId: r.row.orderId, status: "review" as const, awaitingApproval: false,
+        typeLabel: "Suggested match", owner: (r.rec.explanation as { attention?: { owner?: string } }).attention?.owner ?? "Unassigned", openedAt: r.row.computedAt.toISOString(), ...money(r.row.orderId) })),
+    ];
+    return { label: await orgLabel(tx, ctx.orgId), entityId, month, currency: ent.functionalCurrency, lastRunAt, oldestOpenedAt, awaitingReview, attention, ...model };
   });
 }
 
