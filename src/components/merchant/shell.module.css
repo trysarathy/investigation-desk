@@ -71,7 +71,9 @@
   .shell, .shell:has(.sidebar[data-collapsed="true"]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .shell > .column { grid-column: 1; }
   .brandRow { display: flex; height: 44px; align-items: center; padding: 0 4px; }
-  .brand { width: auto; }
+  /* phone: row 1 is the brand and the account controls, row 2 the Menu button and search */
+  .brand { width: auto; flex: 1 1 0; min-width: 0; }
+  .topLeft { order: 3; flex: 1 1 100%; }
   .sidebar, .sidebar[data-collapsed="true"] { position: fixed; left: 0; top: 0; bottom: 0; grid-column: auto; grid-row: auto; width: 280px; max-width: 85vw; height: auto; padding: 12px; transform: translateX(-100%); visibility: hidden; transition: transform var(--cl-dur, 160ms) var(--cl-ease, ease); }
   .sidebar[data-open="true"] { transform: none; visibility: visible; }
   .sidebar[data-collapsed="true"] .wordmark, .sidebar[data-collapsed="true"] .itemLabel, .sidebar[data-collapsed="true"] .sectionTitle, .sidebar[data-collapsed="true"] .sideFoot, .sidebar[data-collapsed="true"] .mark { display: revert; }
