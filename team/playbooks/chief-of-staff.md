@@ -34,6 +34,11 @@ exact: keep the section order and headings so she always knows where to look. Kn
 Everything else goes under a `DETAILS` line. Before sending, count the words above DETAILS and
 put the count in your Log row; over the limit → cut, don't send.
 - **Counts, not rates, when n < 10** ("2 replies from 61 sent", never "3.3%").
+- **PR counts:** count open PRs per base with the base filter
+  (`pulls?state=open&base=<branch>&per_page=100`, `--jq length`), never from a list you are
+  reading by eye, and write ready + draft ("12 open into main: 8 ready, 4 draft"). When you correct
+  another employee's number, run the call again and put the command in DETAILS. (18 Dec ship review
+  said "8 (4 draft)" while correcting QA; the true count was 12.)
 - Use the planning assumptions in `team/knowledge/chief-of-staff/okrs-metrics.md` (incl. the 2:1
   pilots offered → paid ratio) and say which one you used.
 - Her minutes come from `company/CEO_DAILY_60_MINUTES.md`; never plan more of her time than it allows.
@@ -270,6 +275,10 @@ question; Goals & metrics.
 7. **Advisor update draft** (`investor-advisor-updates.md`): 5-8 lines, honest numbers incl. zeros,
    one ask. Put it in the report and a Doc `Clearline advisor update <date> (DRAFT)`. Never send; never
    create a draft addressed to an advisor unless she asks, and then only in an existing thread.
+8. **Playbook fixes stack up unmerged:** before opening this week's fix PR, list the earlier fix PRs
+   still open (`pulls?state=open&base=ai-team`, plus `main`) by number. A fix that is already in an
+   open PR is referenced, not rewritten. In the report, say plainly that a fix waiting in an
+   unmerged PR has not reached the employee, so its repeat error is expected.
 **Format:** `Subject: Clearline weekly report <YYYY-MM-DD>` · BLUF · STOP AND RISKS · NUMBERS · SPOT CHECK
 · PIPELINE · WHAT WE LEARNED · TEAM · MY METRIC · ADVISOR UPDATE (DRAFT - not sent) + Doc link · DECISIONS.
 **Log:** `weekly report sent | spot check <n> checked, <n> errors, <n> couldn't check | advisor draft <Doc link>`.
