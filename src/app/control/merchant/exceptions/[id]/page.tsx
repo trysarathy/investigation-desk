@@ -1,6 +1,8 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- plain links on purpose: every page is a full load rendered on the server from the database (as in rc5 Control) */
 import { EvidenceRail } from "@/components/ui";
 import { railFromMatch } from "@/lib/clearline/merchant/rail";
+import { MerchantWaterfall } from "@/components/merchant/waterfall";
+import { entityToleranceMinor } from "@/server/allocations";
 import type { Metadata } from "next";
 import { can } from "@/server/authz";
 import { orNotFound } from "@/server/control-page";
@@ -47,6 +49,7 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
   const provider = pay ? (pay.parts.provider as { records: StoredProviderRecord[] }) : null;
   const bank = pay ? (pay.parts.bank as StoredBank) : null;
   const cur = d.match?.ledger.invoice.currency ?? "";
+  const tolerance = d.match && d.match.ledger.invoice.amountMinor !== null ? await entityToleranceMinor(ctx, d.match.ledger.invoice.entityId, BigInt(d.match.ledger.invoice.amountMinor)) : null;
   const fxType = exceptionType({ id: e.id, orderId: e.orderId, ruleId: d.match?.ruleId ?? null, ownerRole: e.ownerRole });
   const fix = open ? suggestFix({ type: fxType, amountMinor: fixAmountMinor(fxType, d.match?.ledger, unk.open), currency: cur }) : null;
   const decimals = (FIAT_DECIMALS as Record<string, number>)[cur] ?? 2;
@@ -70,6 +73,7 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
             bank: { status: bank.status, batchTied: bank.batchTied, hasBankLine: bank.bankLineLabels.length > 0, settled: bank.settled } })} />
         </section>
       ) : null}
+      {d.match ? <MerchantWaterfall ledger={d.match.ledger} differences={d.match.differences} toleranceMinor={tolerance} unknownFiat={unk.invoice} testId="exception-waterfall" /> : null}
 
       <div className={m.cols2}>
         <section className={s.panel} aria-labelledby="what">

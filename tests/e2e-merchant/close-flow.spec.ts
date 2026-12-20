@@ -119,6 +119,11 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page.getByTestId("exception-reason")).toContainText("1,760.00 USDT of 2,000.00 USDT");
     // W3: the clear line on the exception page, from the merchant engine's own record of the payment
     await expect(page.getByTestId("exception-rail").getByRole("list", { name: "Clear line" }).getByRole("listitem")).toHaveCount(5);
+    // W3 part 2: where the money went, from the same record; the shortfall is the signed residual, outside the band
+    const exWf = page.getByTestId("exception-waterfall");
+    await expect(exWf.getByRole("rowheader", { name: "Invoice amount" })).toBeVisible();
+    await expect(exWf.locator("tr[data-kind=residual]")).toContainText(/Difference \(outside/);
+    await expect(exWf.locator("tr[data-kind=residual] td").last()).toHaveText(/^-/);
     await screen(page, info, "exception");
     await page.goto("/control/merchant/payments/BK-24823");
     await expect(page.getByTestId("deciding-step")).toBeVisible();
@@ -127,6 +132,8 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const rail = page.getByTestId("payment-rail").getByRole("list", { name: "Clear line" });
     await expect(rail.getByRole("listitem")).toHaveCount(5);
     await expect(rail.locator("[data-rail-node]").nth(2)).toHaveAttribute("data-rail-node", "proven");
+    await expect(page.getByTestId("payment-waterfall").locator("tr[data-kind=received]")).toBeVisible();
+    await expect(page.getByTestId("payment-waterfall").locator("figcaption")).toHaveText(/Received/);
     await screen(page, info, "payment detail");
     // W3: a MiniRail in every row of the payments and exceptions tables, named by its own summary
     await page.goto("/control/merchant/payments");
@@ -145,6 +152,9 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
         await shot(page, info, `exceptions-minirail-${theme}`);
         await page.goto("/control/merchant/payments/BK-24823");
         await shot(page, info, `payment-rail-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-rail]" } : { scrollTo: "#rail-h" });
+        await shot(page, info, `payment-waterfall-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-waterfall]" } : { scrollTo: "#payment-waterfall-h" });
+        await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
+        await shot(page, info, `exception-waterfall-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=exception-waterfall]" } : { scrollTo: "#exception-waterfall-h" });
       }
       await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
     }
