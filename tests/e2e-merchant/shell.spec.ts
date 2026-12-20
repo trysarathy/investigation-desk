@@ -42,6 +42,7 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
       expect(Math.round((await page.locator("#cl-sidebar").boundingBox())!.width)).toBe(224);
     }
     await expect(page.getByTestId("data-as-of")).toBeAttached();
+    await expect(page.getByTestId("workspace-sample-tag")).toHaveText("Sample data"); // fictional e2e workspace
     await expectNoAxeViolations(page, `month-end shell ${theme}`);
     await expectNoOverflow(page, `month-end shell ${theme}`);
     if (shots) await page.screenshot({ path: `${shots}/shell-${phone ? 390 : 1440}-${theme}.png` });

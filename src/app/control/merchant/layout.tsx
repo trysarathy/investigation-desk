@@ -64,6 +64,8 @@ export default async function MerchantLayout({ children }: { children: ReactNode
         <div className={sh.topLeft}>
           <MenuToggle />
           <HeaderOrgSwitcher who={ctx} currentSlug={ctx.orgSlug} />
+          {/* v4: every workspace that is not the merchant's own data says so next to its name (the strip below says what it is) */}
+          {shell.dataMode !== "live" ? <span className={sh.wsTag} data-testid="workspace-sample-tag">Sample data</span> : null}
           <p className={sh.orgName} data-testid="org-name">{shell.kind === "provider" ? "Provider console" : `Merchant reconciliation · ${ctx.orgName}`}</p>
           {shell.kind === "merchant" ? <CommandPalette pages={nav} actions={merchantActionsFor(ctx, nav)} searchUrl="/api/control/merchant/search" buttonClassName={m.brandButton} /> : <CommandPalette pages={nav} buttonClassName={m.brandButton} />}
         </div>

@@ -45,6 +45,7 @@
 .sidebar[data-collapsed="true"] .collapse { justify-content: center; }
 
 .topbar { position: sticky; top: 0; z-index: 20; height: 52px; background: var(--brand); color: var(--on-brand); display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid color-mix(in srgb, var(--on-brand) 12%, var(--brand)) !important; }
+.wsTag { font-size: 11px; font-weight: 600; line-height: 18px; padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 30%, var(--brand)); color: var(--on-brand); white-space: nowrap; }
 .topLeft { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
 .topRight { display: flex; align-items: center; gap: 14px; flex: none; }
 .orgName { margin: 0; font-size: 13px; color: var(--side-muted, var(--cl-on-brand-muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
