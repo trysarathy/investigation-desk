@@ -33,7 +33,10 @@ Updated after every PR. "Done" means merged with CI green. Founder decisions (F1
 | 11/12 | Public replay demo and marketing site | **Done** (public address is F4, built behind `CLEARLINE_REPLAY_ADDRESS`) | #336, #337, #338 |
 | 12/12 | Full benchmark, timed user tests, performance, security | **Done** (all built parts merged; timed user tests are Aashmiin's, visual snapshots in LATER.md) | #339–#347, #353–#356 |
 
-## Next run (written 20 Dec 15:05 SGT)
+## Next run (written 20 Dec 16:12 SGT)
+Aashmiin merged #358 (retention pass falls back to the hosted owner login when `DATABASE_RETENTION_URL` is unset) at 15:21 SGT. This PR now carries that merge: head with #358 re-checked locally 20 Dec 15:52–16:10 SGT: `npm ci`, `tsc --noEmit` clean, `vitest run` 4,000 passed / 57 skipped / 0 failed (273 files passed, 1 skipped), `next build` green. `READY_BY_SUNDAY.md` updated for #358 and the new count (1,052 commits ahead of `main`, counted 15:58 SGT). Next runs: if nothing new merges, check the head's checks and stop.
+
+## Run notes (written 20 Dec 15:05 SGT)
 #347–#356 merged by Aashmiin on 20 Dec 14:36 SGT. Merged head `63422294` re-checked locally 20 Dec 14:53–14:59 SGT: `npm ci`, `tsc --noEmit` clean, `vitest run` 3,994 passed / 57 skipped / 0 failed (273 files), `next build` green, `npm audit --omit=dev` 0 critical, 0 high, 11 moderate. GitHub checks on the merged head: all green except the known `clearline-marketing` Vercel failure. `v1/integrated` is 1,050 commits ahead of `main` (counted 20 Dec 14:53 SGT). This PR marks Step 12 done and step 1 of "Putting v1/integrated live" done.
 Left: founder items only (F1–F5, timed user tests, site hero line, the `v1/integrated` → `main` PR). Next runs: if nothing new merges, check the head's checks and stop.
 
