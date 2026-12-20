@@ -6,7 +6,7 @@ The v4 brief and the approved mockups override every older plan below (decision 
 | Item | State | PRs | How tested |
 |---|---|---|---|
 | S1 Repo audit | Draft PR open (docs only) | [#370](https://github.com/trysarathy/investigation-desk/pull/370) | read-only review of `v1/integrated` at `4f37add2` |
-| M3a App shell, dark by default | Parts 1–2 in draft: sidebar sections + dark default (#371), v4 colour tokens (#372). Part 3 (full-width top bar, icons, logo A, demo strip) next | [#371](https://github.com/trysarathy/investigation-desk/pull/371), [#372](https://github.com/trysarathy/investigation-desk/pull/372) | unit tests (sidebar, theme boot script, contrast, colour-blind, palette lint); full vitest; pilot test build; `shell.spec.ts` desktop + mobile with axe and overflow; screenshots vs `01-overview-dark` |
+| M3a App shell, dark by default | All parts in draft: sidebar sections + dark default (#371), v4 colour tokens (#372), full-width navy top bar + logo A + icon sidebar + read-only footer + "Sample data" tag + thin data strip (#373), palette lint bans purple (#374, stacked on #372). Left for later: connector-sync status and bell in the bar (need M1/M4) | [#371](https://github.com/trysarathy/investigation-desk/pull/371), [#372](https://github.com/trysarathy/investigation-desk/pull/372), [#373](https://github.com/trysarathy/investigation-desk/pull/373), [#374](https://github.com/trysarathy/investigation-desk/pull/374) | unit tests (sidebar, theme boot script, contrast, colour-blind, palette lint); full vitest; pilot test build; `shell.spec.ts` desktop + mobile with axe and overflow; screenshots vs `01-overview-dark` |
 | M3b Screens to the mockups | Not started | | |
 | M2 Engine gaps (statuses, SLA, confidence on every row, "Audit log verified") | Not started | | |
 | M4 Demo workspace + "Try with a real wallet" | Not started | | |
@@ -14,6 +14,10 @@ The v4 brief and the approved mockups override every older plan below (decision 
 | M5 /v1 API, keys, signed webhooks | Not started | | |
 | M6 Xero sync log + evidence pack CSV | Not started | | |
 | M7 Ethereum, Tron, Solana, Arbitrum, Polygon on one adapter | Readers exist (audit §1); cursor ingestion not started | | |
+
+### Next run
+- Check CI on #370–#374 (merchant-e2e was still running at 17:40 UTC). Locally `access.spec.ts` desktop failed at "export-not-allowed" when run alone with `shell.spec.ts` (page showed "No data loaded yet"): looks like a spec-order dependency, not the shell; confirm against CI.
+- Then M3b: Overview to `01-overview-dark` (KPI strip without fake trends, received-by-chain chart in blue shades, exceptions by type, connectors table).
 
 ### Blocked on founder
 - F2 (real Xero posting) still open: M6 is built gated, posting stays off.
