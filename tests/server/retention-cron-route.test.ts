@@ -50,14 +50,24 @@ describe("GET /api/control/cron/retention", () => {
 
   it("refuses loudly without DATABASE_RETENTION_URL: 503 with a plain message, logged and sent to the error tracker", async () => {
     delete process.env.DATABASE_RETENTION_URL;
+    delete process.env.CLEARLINE_DB_FROM_NEON;
     const r = await GET(req(`Bearer ${SECRET}`));
     expect(r.status).toBe(503);
     const body = await r.json();
     expect(body.error.code).toBe("RETENTION_NOT_CONFIGURED");
-    expect(body.error.message).toMatch(/DATABASE_RETENTION_URL .* not configured\. Uploaded files are not being deleted\./);
+    expect(body.error.message).toMatch(/DATABASE_RETENTION_URL .* not configured, and no hosted owner login was found\. Uploaded files are not being deleted\./);
     expect(calls.run).toBe(0);
     expect(console.error).toHaveBeenCalledWith(JSON.stringify({ event: "retention_cron_failed", code: "RETENTION_NOT_CONFIGURED" }));
     expect(tracker.events.map((e) => e.tags)).toEqual([{ event: "retention_cron_failed", code: "RETENTION_NOT_CONFIGURED" }]);
+  });
+
+  it("on a hosted Neon deployment without DATABASE_RETENTION_URL, runs on the hosted owner login", async () => {
+    delete process.env.DATABASE_RETENTION_URL;
+    Object.assign(process.env, { CLEARLINE_DB_FROM_NEON: "1", CLEARLINE_OWNER_PASSWORD: "fictional-owner-pw", PGHOST_UNPOOLED: "ep-fictional.example.neon.tech" });
+    delete process.env.CLEARLINE_DB_NAME; delete process.env.CLEARLINE_DB_PORT; delete process.env.CLEARLINE_DB_SSLMODE;
+    const r = await GET(req(`Bearer ${SECRET}`));
+    expect(r.status).toBe(200);
+    expect(calls).toMatchObject({ open: ["postgres://clearline_owner:fictional-owner-pw@ep-fictional.example.neon.tech/clearline?sslmode=verify-full"], run: 1, closed: 1 });
   });
 
   it("runs the full retention pass on the retention login and answers counts only", async () => {

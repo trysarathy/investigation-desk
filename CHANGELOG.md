@@ -6,6 +6,8 @@ anything they need to do.
 
 ## Unreleased
 
+- **20 Dec 2026: uploaded files are deleted after 90 days on the live app without an extra setting.** The daily deletion job needed a separate database address (`DATABASE_RETENTION_URL`) that was never set on Vercel, so it refused every day. On a hosted deployment it now uses the same owner login the deploy already uses to set up the database. No new secret, nothing to do. If `DATABASE_RETENTION_URL` is set, it still wins.
+
 - **Clearline rc7: reconcile your own files from any payment provider (draft PRs #139–#156 plus the docs PR, not merged).** Reviews were not independent.
   - **Upload your own files:** provider exports as CSV, Excel (.xlsx) or JSON; settlement reports; order lists; and bank statements as CSV, Excel, MT940 or camt.053. Amounts are read exactly; anything unclear (date order, decimal separator) is asked, never guessed.
   - **Map once, reuse:** you match a file's columns to Clearline's fields once and save the mapping. Suggestions are never confirmed for you.
