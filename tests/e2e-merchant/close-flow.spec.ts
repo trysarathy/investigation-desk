@@ -241,6 +241,33 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     expect(lines[0]).toMatch(/^order_id,entity,status,finality,networks,tx_hashes,/);
     expect(lines.length - 1).toBe(shown); // fewer than one page of exceptions in the seed, so every row is on screen
     for (const l of lines.slice(1)) expect(l).toContain(",Exception,");
+    // v4 M3b toolbar: Chain + Token in one row, the rest behind "+ Filter", active filters as removable chips; the tab stays
+    await page.goto("/control/merchant/payments?result=exception");
+    const bar = page.getByRole("search", { name: "Filter payments" });
+    await bar.getByLabel("Chain", { exact: true }).selectOption("tron");
+    await bar.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page).toHaveURL(/network=tron/);
+    await expect(page).toHaveURL(/result=exception/);
+    const chips = page.getByTestId("tx-filter-chips");
+    await expect(chips).toContainText("Chain: TRON");
+    await screen(page, info, "transactions toolbar with a chip");
+    if (shots) {
+      const origin = new URL(page.url()).origin;
+      const w = info.project.name === "mobile" ? 390 : 1440;
+      await page.getByTestId("tx-more-filters").locator("summary").click();
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await page.getByTestId("tx-more-filters").locator("summary").click();
+        await page.screenshot({ path: `${shots}/transactions-toolbar-${w}-${theme}.png` });
+      }
+      await page.context().clearCookies({ name: "clearline_theme" });
+      await page.reload(); // closes the "+ Filter" popover, which sits over the chip row while open
+    }
+    await chips.getByRole("link", { name: "Remove filter Chain: TRON" }).click();
+    await expect(page).not.toHaveURL(/network=/);
+    await expect(page).toHaveURL(/result=exception/);
+    await expect(page.getByTestId("tx-filter-chips")).toHaveCount(0);
     if (shots) { // the v4 PR screenshots of the title row with Export CSV, dark (default) and light
       const origin = new URL(page.url()).origin;
       const w = info.project.name === "mobile" ? 390 : 1440;
