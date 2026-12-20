@@ -1,5 +1,25 @@
 # Progress: master prompt v3 build order
 
+## Finish table (v3 finishing list: look and layout, wow features on /control, missing spec features)
+| Item | State | PRs |
+|---|---|---|
+| D1 App shell (§9 sidebar, 56 px top bar, drawer at 390 px) | Draft, CI green, ready to merge (sign-out helper fixed; `shell.spec.ts` 2/2 locally, desktop + phone, screenshots in `docs/product/screenshots-v3/d1/`) | [#359](https://github.com/trysarathy/investigation-desk/pull/359) |
+| D2 Type and controls (§8) | Draft, CI green, ready to merge | [#360](https://github.com/trysarathy/investigation-desk/pull/360) |
+| D3 Close cockpit like the mockup | All three parts in draft: part 1 (header, answer, buttons, KPI cards, value bars) CI green; part 2 (Blockers to close, B48) CI green, stacked on #362; part 3 (Needs attention table with MiniRail, chips, invoice/received/signed residual, B51) opened 20 Dec 15:10 UTC, stacked on #363 + #364, `close-flow.spec.ts` 2/2 locally (desktop + phone, axe 0) | [#362](https://github.com/trysarathy/investigation-desk/pull/362), [#363](https://github.com/trysarathy/investigation-desk/pull/363), [#366](https://github.com/trysarathy/investigation-desk/pull/366) |
+| D4 Right evidence drawer 480 px | Not started | |
+| D5 Same shell and page pattern on every /control page, empty states | Not started | |
+| D6 Dark mode matching the dark mockup | Not started (D1 shell already themed light + dark) | |
+| W3 Clear line + CostWaterfall on /control payment and exception pages | Part 1 (the clear line, B49) in draft, CI green, ready to merge. Part 2 (CostWaterfall "where the money went", B50) in draft, stacked on #364: from the engine's ledger part and differences with the entity's tolerance band, mockup bars; `close-flow.spec.ts` + `a11y.spec.ts` 12 passed locally (desktop 1440 + iPhone 13). Next: D3 part 3 (Needs attention table with MiniRail), then D4 drawer | [#364](https://github.com/trysarathy/investigation-desk/pull/364), [#365](https://github.com/trysarathy/investigation-desk/pull/365) |
+| SA Safety alerts on /control | WIP (branch `v3/sa-safety-alerts`, not a PR yet): `safetyAlertFromMatch` (pure, 5 tests) turns only the engine's own safety rules (the suggested-fix `SAFETY_TYPES` map) plus the stored transfer into a SafetyAlert input; next: wire it on the /control exception and payment pages and the cockpit, add a seeded safety case to the e2e, then the freeze "could not check" state from the engine's freeze reads | |
+| W1 First close inside /control | Not started | |
+| RP Guided demo tour in /control | Not started | |
+| M1 Expiring auditor share link | Not started | |
+| M2 Admin creates a new Auditor | Not started | |
+| M3 Exceptions "E" key, "Ask customer" draft | Not started | |
+| M4 Payments saved views and bulk select | Not started | |
+| M5 Customer wallet learning | Not started | |
+| M6 Visual regression snapshots in CI | Not started | |
+
 ## Sunday deadline (all 12 steps by Sun 20 Dec 2026, 23:59 SGT)
 | Step | Deadline (SGT) | State |
 |---|---|---|
@@ -115,3 +135,8 @@ Much of the accounting layer already exists (`src/lib/clearline/merchant/journal
 | Any real Xero posting | F2, plus accountant sign-off of `POSTING_RULES.md` |
 | Marketing-site pricing copy | F3 |
 | Moving chain jobs off Vercel cron | F5 |
+
+## Next run
+20 Dec 14:52 UTC run: D3 part 3 opened as #366 (stacked on #363 + #364). Fixed cross-PR conflicts: #364 close-flow import line now matches #362; #363's B48 row moved here. All six (#359 #360 #362 #363 #364 #365) merge together onto `v1/integrated` with no conflict. Merge order: #359, #360, #362, #363, #364, #365, then #366. Next: D4 (480 px evidence drawer), then SA (WIP branch `v3/sa-safety-alerts`).
+20 Dec 13:20 UTC run: W3 part 1 opened as #364 (clear line on /control; B49 row added here). WIP branch `v3/w3-waterfall` (stacked on #364) has `waterfallFromMatch` (pure, 4 tests, not wired). Next: W3 part 2 (wire the CostWaterfall with the entity tolerance band on the /control payment and exception pages), then D3 part 3 (Needs attention table), then D4.
+#359 (D1): the sign-out helper waited for the avatar menu only once (it is still streaming in right after a sign-in); now retried, `shell.spec.ts` 2/2 locally. D2 is #360 and D3 part 1 is #362, both based on `v1/integrated` (independent; merge in any order). The Finish table and decision rows live only in #359 so the three PRs never conflict on docs. Combined check 20 Dec ~10:00 UTC: #359 + #360 + #362 merged locally onto `v1/integrated` merge with no conflict; `tsc` clean, pilot test build green, `shell.spec.ts` + `close-flow.spec.ts` 2/2 on desktop. Next: D3 part 2 (Blockers to close card, Needs attention table), then D4.

@@ -919,6 +919,18 @@ export function partsSummaryOf(m: typeof t.matchRecords.$inferSelect): PartsSumm
   };
 }
 
+/** v3 D3 part 3: the clear line of the given payments (in the member's entity scope), from their stored match records. */
+export async function railsOf(ctx: TenantContext, orderIds: string[]): Promise<Map<string, ReturnType<typeof railFromMatch>>> {
+  require(ctx, "read");
+  if (!orderIds.length) return new Map();
+  return tenantRead(ctx, async (tx) => {
+    const ms = (await tx.select({ m: t.matchRecords, entityId: t.invoices.entityId }).from(t.matchRecords)
+      .innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
+      .where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, orderIds)))).filter((x) => inEntityScope(ctx, x.entityId));
+    return new Map(ms.map(({ m }) => [m.orderId, railFromMatch(railInputOfParts(partsSummaryOf(m)))]));
+  });
+}
+
 /** Per order: what each of the five parts says on its own (never merged into one status). */
 export async function partsSummaries(ctx: TenantContext): Promise<Map<string, PartsSummary>> {
   require(ctx, "read");
@@ -928,4 +940,14 @@ export async function partsSummaries(ctx: TenantContext): Promise<Map<string, Pa
       .where(eq(t.matchRecords.orgId, ctx.orgId))).filter((x) => inEntityScope(ctx, x.entityId)).map((x) => x.m);
     return new Map(ms.map((m) => [m.orderId, partsSummaryOf(m)]));
   });
+}
+
+/**
+ * The sidebar's Exceptions badge: how many exceptions are not resolved, with the same organisation and entity-scope
+ * filter as the Exceptions page (exceptionsView). One small read per page; null for a member who may not read.
+ */
+export async function openExceptionCount(ctx: TenantContext): Promise<number | null> {
+  if (!can(ctx.role, "read")) return null;
+  return tenantRead(ctx, async (tx) => (await tx.select({ entityId: t.reconExceptions.entityId }).from(t.reconExceptions)
+    .where(and(eq(t.reconExceptions.orgId, ctx.orgId), sql`${t.reconExceptions.status} <> 'resolved'`))).filter((e) => inEntityScope(ctx, e.entityId)).length);
 }

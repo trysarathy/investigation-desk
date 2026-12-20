@@ -83,6 +83,18 @@ async function policyOf(tx: Tx, ctx: TenantContext, entityId: string): Promise<T
   return { tolerancePct: p.toleranceBps, toleranceAbsMinor: p.toleranceAbsMinor, toleranceCombine: p.toleranceCombine as "larger" | "smaller" };
 }
 
+/**
+ * The entity's tolerance band on an amount (W3 part 2: the cost waterfall's ± band), or null when the entity has no
+ * matching policy yet (the waterfall then claims no band). Read-only; entity scope enforced.
+ */
+export async function entityToleranceMinor(ctx: TenantContext, entityId: string, amountMinor: bigint): Promise<bigint | null> {
+  requireEntity(ctx, entityId);
+  return tenantRead(ctx, async (tx) => {
+    const [p] = await tx.select().from(t.merchantPolicy).where(and(eq(t.merchantPolicy.orgId, ctx.orgId), eq(t.merchantPolicy.entityId, entityId)));
+    return p ? toleranceBand(amountMinor < 0n ? -amountMinor : amountMinor, { tolerancePct: p.toleranceBps, toleranceAbsMinor: p.toleranceAbsMinor, toleranceCombine: p.toleranceCombine as "larger" | "smaller" }) : null;
+  });
+}
+
 type Row = typeof t.paymentAllocations.$inferSelect;
 const allocRows = (tx: Tx, ctx: TenantContext, where: ReturnType<typeof and>) =>
   tx.select().from(t.paymentAllocations).where(and(eq(t.paymentAllocations.orgId, ctx.orgId), where)).orderBy(asc(t.paymentAllocations.createdAt), asc(t.paymentAllocations.orderId));

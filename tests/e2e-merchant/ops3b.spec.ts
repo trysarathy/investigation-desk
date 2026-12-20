@@ -18,6 +18,9 @@ async function axeBoth(page: Page, info: TestInfo, where: string) {
 test("admin: members and audit log; notifications page; an Admin exports (rc8 decision 3)", async ({ page }, info) => {
   test.setTimeout(240_000);
   await signIn(page, "admin@straits-demo.example", info);
+  // v3 D1: Notifications and its unread count sit in the account menu of the top bar
+  const account = page.getByRole("banner").getByTestId("account-menu");
+  await expect(async () => { if (!(await page.getByTestId("bell").isVisible())) await account.click({ timeout: 2_000 }); await expect(page.getByTestId("bell")).toBeVisible({ timeout: 1_000 }); }).toPass({ timeout: 20_000 });
   await expect(page.getByTestId("bell")).toHaveAccessibleName(/^Notifications \d+ unread$/);
 
   await page.goto("/control/merchant/admin");

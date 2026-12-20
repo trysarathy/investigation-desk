@@ -30,9 +30,22 @@
 .num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wfInside th, .wfInside td { font-weight: 600; }
 .wfOutside th, .wfOutside td { font-weight: 600; color: var(--az-exception, var(--cl-st-exception-fg)); }
+/* W3 part 2: the mockup's bars, one scale per waterfall (decoration; the numbers carry the meaning) */
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wfBarCell { width: 40%; min-width: 64px; }
+.wfTable thead th { white-space: nowrap; }
+@media (max-width: 480px) { .wfBarCell { width: 28%; min-width: 48px; } }
+.wfTrack { display: block; height: 12px; border-radius: 2px; background: var(--az-surface-subtle, var(--cl-border)); overflow: hidden; }
+.wfBar { display: block; height: 100%; width: var(--wf-w, 0%); border-radius: 2px; background: var(--az-viz-1, var(--cl-accent)); }
+.wfBar[data-bar="invoice"] { background: var(--az-viz-2, var(--cl-accent)); }
+.wfBar[data-bar="expected"] { background: var(--az-viz-3, var(--cl-accent)); }
+.wfBar[data-bar="step"] { background: var(--az-viz-8, var(--cl-muted)); }
+.wfBar[data-bar="residual-in"] { background: repeating-linear-gradient(90deg, var(--az-viz-1, var(--cl-accent)) 0 3px, transparent 3px 6px); }
+.wfBar[data-bar="residual-out"] { background: repeating-linear-gradient(90deg, var(--az-exception, var(--cl-st-exception-fg)) 0 3px, transparent 3px 6px); }
 /* High contrast / forced colours (spec §12, Step 12): the browser drops author backgrounds, so the filled marks would
    vanish. Draw them with system colours instead; the hollow marks already use borders, which forced colours keep. */
 @media (forced-colors: active) {
+  .wfBar { background: CanvasText !important; forced-color-adjust: none; }
   .n-proven { border: 2px solid CanvasText; background: Canvas; color: CanvasText; }
   .d-proven { forced-color-adjust: none; background: CanvasText; }
   .d-missing { forced-color-adjust: none; background: Highlight; border: 1px solid CanvasText; }

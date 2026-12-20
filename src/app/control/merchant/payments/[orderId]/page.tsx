@@ -6,7 +6,8 @@ import { orNotFound } from "@/server/control-page";
 import { merchantPaymentDetail } from "@/server/merchant";
 import { paymentContext, type StoredBank, type StoredDifference, type StoredExplanation, type StoredLedger, type StoredProviderRecord, type StoredTransfer } from "@/server/merchant-ui";
 import { merchantMember } from "@/server/merchant-page";
-import { invoiceAllocations } from "@/server/allocations";
+import { entityToleranceMinor, invoiceAllocations } from "@/server/allocations";
+import { MerchantWaterfall } from "@/components/merchant/waterfall";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { SubmitWriteoff } from "@/components/merchant/forms";
@@ -50,6 +51,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   const ledger = d.parts.ledger as StoredLedger;
   const ex = d.explanation as StoredExplanation;
   const cur = ledger.invoice.currency;
+  const tolerance = ledger.invoice.amountMinor === null ? null : await entityToleranceMinor(ctx, c.entityId, BigInt(ledger.invoice.amountMinor));
   const mayPropose = can(ctx.role, "propose_writeoff");
   const fin = (r: (typeof c.chainRows)[number] | undefined) => (r ? (r.finalised ? "final" : "not final") : "—");
   const ent = shell.entities.find((e) => e.id === c.entityId) ?? null;
@@ -85,6 +87,8 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
         <EvidenceRail nodes={railFromMatch({ transfers: chain.transfers.length, pendingTransfers: chain.pending.length, providerRecords: provider.records.length,
           bank: { status: bank.status, batchTied: bank.batchTied, hasBankLine: bank.bankLineLabels.length > 0, settled: bank.settled } })} />
       </section>
+
+      <MerchantWaterfall ledger={ledger} differences={ex.differences} toleranceMinor={tolerance} unknownFiat={unknownFiat(ledger).invoice} testId="payment-waterfall" />
 
       <section className={s.section} aria-labelledby="five">
         <h2 className={s.h2} id="five">Five records, side by side</h2>

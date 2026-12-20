@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant";
-import { dataAsOf, monthEndView } from "@/server/merchant-ui";
-import { can } from "@/server/authz";
+import { dataAsOf, monthEndView, railsOf } from "@/server/merchant-ui";
 import { merchantMember } from "@/server/merchant-page";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
@@ -18,16 +17,21 @@ import { xeroPostingEnabled } from "@/server/ledger-posting";
 import { closeCockpitView } from "@/server/merchant";
 import { CompletenessMeter } from "@/components/ui/CompletenessMeter";
 import { certificateLinks } from "@/lib/clearline/exports/certificate";
+import { blockersToClose, cockpitHeader, typeBars } from "@/lib/clearline/merchant/cockpit-header";
+import { ROLE_LABELS, can, isAppRole } from "@/server/authz";
+import k from "@/components/merchant/cockpit.module.css";
+import { needsAttention } from "@/lib/clearline/merchant/needs-attention";
+import { NeedsAttentionTable } from "@/components/merchant/needs-attention";
 
 const ordersHref = (ids: string[]) => ids.length ? `/control/merchant/payments?orders=${encodeURIComponent(ids.slice(0, 200).join(","))}` : undefined;
 
-export const metadata: Metadata = { title: "Month-end" };
+export const metadata: Metadata = { title: "Close" };
 
 export default async function MonthEndPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, shell } = await merchantMember();
   const sp = await searchParams;
   const pick = pickEntityMonth(shell.entities, one(sp.entity), one(sp.month));
-  if (!pick) return (<><h1 className={s.title}>Month-end</h1><Empty>No entities are set up yet.</Empty></>);
+  if (!pick) return (<><h1 className={s.title}>Close</h1><Empty>No entities are set up yet.</Empty></>);
   const { entity, month } = pick;
   const [v, cc] = await Promise.all([monthEndView(ctx, entity.id, month, dataAsOf(shell.entities)), closeCockpitView(ctx, entity.id, month)]);
   const invoiceIds = (ids: string[]) => ids.filter((id) => !id.startsWith("EX-") && !id.startsWith("CHAIN-REORG-"));
@@ -35,39 +39,106 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
   const ready = v.journals.filter((j) => j.status === "proposed");
   const periods = await listPeriods(ctx, entity.id);
   const lock = periods.periods.find((p) => p.period === month);
+  const h = cockpitHeader(month, cc);
+  const bars = typeBars(cc.exceptionsByType);
+  const asOf = dataAsOf(shell.entities);
+  const blockers = blockersToClose({
+    month, entityId: entity.id, groups: cc.exceptionsByType, oldestOpenedAt: cc.oldestOpenedAt, awaitingReview: cc.awaitingReview,
+    missingData: cc.completeness.missingData, missingHref: ordersHref(cc.orderIds.missing) ?? "/control/merchant/payments",
+    periodStatus: lock?.status ?? "open", refMs: asOf ? Date.parse(asOf) : Date.now(),
+    roleLabel: (r) => (isAppRole(r) ? ROLE_LABELS[r] : r),
+  });
+  // D3 part 3: "Needs attention", with each payment's clear line
+  const rails = await railsOf(ctx, [...new Set(cc.attention.map((a) => a.orderId).filter((x): x is string => !!x))]);
+  const attention = needsAttention(cc.attention.map((a) => ({ ...a, owner: isAppRole(a.owner) ? ROLE_LABELS[a.owner] : a.owner, rail: a.orderId ? rails.get(a.orderId) ?? null : null })), asOf ? Date.parse(asOf) : Date.now());
   return (
     <>
-      <h1 className={s.title}>Month-end</h1>
-      <p className={s.lede}>What is still open at the end of {month} for {entity.name}: money the provider has confirmed but not yet settled, exceptions by age, foreign-currency balances and the journal proposals ready to export.</p>
+      <div className={k.head}>
+        <div>
+          <h1 className={k.title}>Close {h.monthName}</h1>
+          <p className={k.answer} data-testid="close-answer">{h.answer}</p>
+        </div>
+        <p className={k.actions}>
+          {can(ctx.role, "merchant_export") ? <a className={k.secondary} data-testid="export-evidence-pack" href={`/api/control/merchant/exports/month-end?entity=${encodeURIComponent(entity.id)}&month=${month}&format=signed`}>Export evidence pack</a> : null}
+          {h.openExceptions ? <a className={k.primary} data-testid="review-exceptions" href={`/control/merchant/exceptions?entity=${encodeURIComponent(entity.id)}`}>Review {h.openExceptions.toLocaleString("en-US")} {h.openExceptions === 1 ? "exception" : "exceptions"}</a> : null}
+        </p>
+      </div>
+      <p className={s.small}>For {entity.name}: what is still open at the end of {month}, money confirmed but not yet settled, exceptions by age, foreign-currency balances and the journal proposals ready to export.</p>
       <EntityMonthForm action="/control/merchant/month-end" entities={shell.entities} entity={entity} month={month} label="Choose entity and month" />
 
       <section className={s.section} aria-labelledby="can-close" data-testid="close-cockpit">
         <h2 className={s.h2} id="can-close">Can I close {month}?</h2>
         <p className={s.small}>Invoices issued in {month} ({entity.name}&apos;s calendar), plus any receipt no invoice explains yet. Every count opens the payments behind it.</p>
-        <CompletenessMeter {...cc.completeness} hrefs={{ system: ordersHref(cc.orderIds.system), person: ordersHref(cc.orderIds.person), open: ordersHref(invoiceIds(cc.orderIds.open)), missing: ordersHref(cc.orderIds.missing) }} />
-        <ul className={m.kpis}>
-          <li className={m.kpi}><span className={m.kpiValue} data-testid="auto-match-rate">{cc.autoMatch.percent}</span><span className={m.kpiLabel}>Matched by the system: {cc.autoMatch.matched.toLocaleString("en-US")} of {cc.autoMatch.n.toLocaleString("en-US")} invoices</span></li>
-          <li className={m.kpi}><span className={m.kpiValue}>{entity.dataAsOf ? entity.dataAsOf.slice(0, 16).replace("T", " ") : "None"}</span><span className={m.kpiLabel}>Last data load (UTC){cc.lastRunAt ? `; last run ${cc.lastRunAt.slice(0, 16).replace("T", " ")} UTC` : "; not run yet"}</span></li>
+        <ul className={k.cards}>
+          <li className={k.card}>
+            <p className={k.cardLabel}>Completeness</p>
+            <CompletenessMeter {...cc.completeness} hrefs={{ system: ordersHref(cc.orderIds.system), person: ordersHref(cc.orderIds.person), open: ordersHref(invoiceIds(cc.orderIds.open)), missing: ordersHref(cc.orderIds.missing) }} />
+          </li>
+          <li className={k.card}>
+            <p className={k.cardLabel}>Auto-matched</p>
+            <span className={k.big} data-testid="auto-match-rate">{cc.autoMatch.n ? <a href={ordersHref(cc.orderIds.system) ?? "/control/merchant/payments"}>{cc.autoMatch.percent}</a> : cc.autoMatch.percent}</span>
+            <span className={k.sub}>{cc.autoMatch.matched.toLocaleString("en-US")} of {cc.autoMatch.n.toLocaleString("en-US")} invoices, by the system</span>
+          </li>
+          <li className={k.card}>
+            <p className={k.cardLabel}>Open exceptions</p>
+            <span className={k.big} data-testid="open-exceptions"><a href={`/control/merchant/exceptions?entity=${encodeURIComponent(entity.id)}`}>{h.openExceptions.toLocaleString("en-US")}</a></span>
+            <span className={k.sub}><FiatAmount minor={h.openValueMinor} currency={cc.currency} /> to explain{h.openValueUnknown ? `, + ${h.openValueUnknown} without a known value` : ""}</span>
+          </li>
+          <li className={k.card}>
+            <p className={k.cardLabel}>Last data load</p>
+            <span className={k.big}>{entity.dataAsOf ? <time dateTime={entity.dataAsOf}>{entity.dataAsOf.slice(0, 10)}</time> : "None"}</span>
+            <span className={k.sub}>{entity.dataAsOf ? `${entity.dataAsOf.slice(11, 16)} UTC` : "No chain data yet"}{cc.lastRunAt ? `; last run ${cc.lastRunAt.slice(0, 16).replace("T", " ")} UTC` : "; not run yet"}</span>
+          </li>
         </ul>
-        {cc.exceptionsByType.length === 0 ? <p className={s.row}><StatusBadge kind="matched" label="No open exceptions for this month" /></p> : (
-          <div className={g.wrap} role="region" aria-label="Open exceptions by type" tabIndex={0}>
-            <table className={g.dense} data-testid="exceptions-by-type">
-              <caption>Open exceptions by type (each opens the inbox filtered to it): what blocks the close, the amount still to explain (open balance, or what was paid over) and who owns it</caption>
-              <thead><tr><th scope="col">Type</th><th scope="col" className={g.num}>Open</th><th scope="col" className={g.num}>Amount to explain</th><th scope="col">Owner</th></tr></thead>
-              <tbody>{cc.exceptionsByType.map((x) => {
-                const href = `/control/merchant/exceptions?entity=${encodeURIComponent(entity.id)}&type=${encodeURIComponent(x.type)}`;
-                return (
-                  <tr key={x.type}>
-                    <th scope="row"><a href={href}>{x.label}</a></th>
-                    <td className={g.num}>{x.count.toLocaleString("en-US")}</td>
-                    <td className={g.num}><FiatAmount minor={x.valueMinor} currency={cc.currency} />{x.valueUnknown ? <span className={s.small}> + {x.valueUnknown} without a known value</span> : null}</td>
-                    <td>{x.owners.join(", ")}</td>
-                  </tr>
-                );
-              })}</tbody>
-            </table>
+        <div className={k.pair}>
+          <div className={k.pairItem}>
+          {cc.exceptionsByType.length === 0 ? <p className={s.row}><StatusBadge kind="matched" label="No open exceptions for this month" /></p> : (
+            <div className={g.wrap} role="region" aria-label="Open exceptions by type" tabIndex={0}>
+              <table className={g.dense} data-testid="exceptions-by-type">
+                <caption>Open exceptions by type (each opens the inbox filtered to it): what blocks the close, the amount still to explain (open balance, or what was paid over) and who owns it</caption>
+                <thead><tr><th scope="col">Type</th><th scope="col" className={k.barCell}><span className={s.small}>Share of value</span></th><th scope="col" className={g.num}>Open</th><th scope="col" className={g.num}>Amount to explain</th><th scope="col">Owner</th></tr></thead>
+                <tbody>{cc.exceptionsByType.map((x) => {
+                  const href = `/control/merchant/exceptions?entity=${encodeURIComponent(entity.id)}&type=${encodeURIComponent(x.type)}`;
+                  return (
+                    <tr key={x.type}>
+                      <th scope="row"><a href={href}>{x.label}</a></th>
+                      <td className={k.barCell}><span className={k.bar} aria-hidden="true"><span style={{ width: `${Math.round((bars[x.type] ?? 0) * 100)}%` }} /></span></td>
+                      <td className={g.num}>{x.count.toLocaleString("en-US")}</td>
+                      <td className={g.num}><FiatAmount minor={x.valueMinor} currency={cc.currency} />{x.valueUnknown ? <span className={s.small}> + {x.valueUnknown} without a known value</span> : null}</td>
+                      <td>{x.owners.join(", ")}</td>
+                    </tr>
+                  );
+                })}</tbody>
+              </table>
+            </div>
+          )}
           </div>
-        )}
+          <div className={`${k.card} ${k.pairItem}`} data-testid="blockers-to-close">
+            <h3 className={k.cardTitle} id="blockers">Blockers to close</h3>
+            <ul className={k.blockers} aria-labelledby="blockers">{blockers.map((b) => (
+              <li key={b.key} className={k.blocker} data-done={b.done ? "true" : "false"} data-testid={`blocker-${b.key}`}>
+                <span className={k.check} aria-hidden="true" />
+                <span className={k.blockerText}>
+                  <a href={b.href}>{b.title}</a>
+                  <span className={k.sub}>{b.detail}</span>
+                </span>
+                <span className={k.blockerMeta}>{b.done ? "Done" : <>{b.owners.length ? b.owners.join(", ") : "Unassigned"}{b.ageDays !== null ? <> · {b.ageDays} d</> : null}</>}<span className={k.vh}>{b.done ? "" : ", not done"}</span></span>
+              </li>
+            ))}</ul>
+          </div>
+        </div>
+        <div className={`${k.card} ${k.attention}`} data-testid="needs-attention">
+          <div className={k.attentionHead}>
+            <h3 className={k.cardTitle} id="attention">Needs attention{attention.total ? ` (${attention.total.toLocaleString("en-US")})` : ""}</h3>
+            {attention.total ? <p className={k.sub} id="attention-keys"><kbd>J</kbd> / <kbd>K</kbd> to move · <kbd>Enter</kbd> to open · residual = received − expected</p> : null}
+          </div>
+          {attention.total === 0 ? <p className={s.small}>Nothing needs a person for {month}: no open exception and no suggested match waiting.</p> : (
+            <>
+              <NeedsAttentionTable rows={attention.rows} currency={cc.currency} />
+              {attention.total > attention.rows.length ? <p className={s.small}><a href={`/control/merchant/exceptions?entity=${encodeURIComponent(entity.id)}`}>See all {attention.total.toLocaleString("en-US")} in the exceptions inbox</a> (showing the {attention.rows.length} with the largest residual).</p> : null}
+            </>
+          )}
+        </div>
         {can(ctx.role, "merchant_export") ? (() => {
           const cert = certificateLinks(entity.id, month, cc.completeness.open + cc.completeness.missingData);
           return (
