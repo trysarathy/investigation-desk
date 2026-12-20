@@ -3,7 +3,7 @@
 .title { font-size: 28px; line-height: 1.2; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
 .answer { margin: 0; color: var(--cl-muted); font-size: 15px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.primary, .secondary { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border-radius: 4px; font-weight: 600; font-size: 14px; text-decoration: none; border: 1px solid var(--cl-accent); }
+.primary, .secondary { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border-radius: 4px; font-weight: 600; font-size: 14px; text-decoration: none !important; border: 1px solid var(--cl-accent); }
 .primary { background: var(--cl-accent); color: var(--cl-on-accent) !important; }
 .primary:hover { background: var(--cl-accent-hover); border-color: var(--cl-accent-hover); }
 .secondary { background: var(--cl-surface); color: var(--cl-text) !important; border-color: var(--cl-border-strong); }

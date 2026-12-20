@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { resetMerchantDatabase } from "./db";
-import { api, download, expectNoAxeViolations, expectNoOverflow, nav, signIn, signOut, submitAndConfirm } from "./helpers";
+import { api, download, expectNoAxeViolations, expectNoOverflow, nav, shot, signIn, signOut, submitAndConfirm } from "./helpers";
 
 /*
  * Step 12/12: the whole close, end to end, on the v3 screens, on the real stack (Better Auth sign-in, PostgreSQL with
@@ -80,6 +80,15 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       expect(r.status(), `month-end ${format} as payment operations`).toBe(403);
     }
     await screen(page, info, "close cockpit");
+    if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark (the theme cookie the toggle writes)
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["light", "dark"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await shot(page, info, `close-cockpit-${theme}`);
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+    }
   });
 
   await test.step("a type row opens the inbox filtered to that entity and type", async () => {
