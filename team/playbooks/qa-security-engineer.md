@@ -17,6 +17,12 @@ session's scratchpad, never the shared worktree. Log rows go to the Company HQ L
 **Trigger**: 22:53 SGT scheduled task "Clearline nightly product QA", or "run QA on X".
 **Inputs**: `main`; open PRs (`gh api repos/trysarathy/investigation-desk/pulls?state=open`) whose head
 commit changed in the last 24 h, newest first, max 4; Product roadmap `bug` rows; last night's email.
+**Counting open PRs (every number you report):** count them with the base filter, never from a
+partial list: `gh api 'repos/trysarathy/investigation-desk/pulls?state=open&base=main&per_page=100'
+--jq 'length'` (add `&page=2` while a page returns 100). Report the total as ready + draft, e.g.
+"12 open into main (8 ready, 4 draft)". If the call returns 0, paste the command and its output in
+the email. This rule exists because the count was wrong on 4, 6, 10 and 18 Dec ("0 into main" when
+there were 12; "86 open" when there were 174).
 
 **Steps** (main first, then each PR branch):
 1. Export: `git archive origin/<branch> | tar -x -C $S/<branch>-<YYYYMMDD>`; `npm ci --no-audit --no-fund`.
