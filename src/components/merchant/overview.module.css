@@ -45,3 +45,4 @@ a.r { color: var(--cl-accent); }
 .scroll { overflow-x: auto; }
 .stOk { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 11.5px; font-weight: 500; background: var(--cl-st-matched-bg); color: var(--cl-st-matched-fg); white-space: nowrap; }
 .stN { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 11.5px; font-weight: 500; background: var(--cl-st-awaiting-bg); color: var(--cl-st-awaiting-fg); white-space: nowrap; }
+.scroll:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
