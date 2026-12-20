@@ -3,7 +3,7 @@
 ## Finish table (v3 finishing list: look and layout, wow features on /control, missing spec features)
 | Item | State | PRs |
 |---|---|---|
-| D1 App shell (§9 sidebar, 56 px top bar, drawer at 390 px) | In review (draft; local browser re-run on final head not finished, screenshots pending) | [#359](https://github.com/trysarathy/investigation-desk/pull/359) |
+| D1 App shell (§9 sidebar, 56 px top bar, drawer at 390 px) | Draft, **blocked on one e2e bug**: `signOut` in `tests/e2e-merchant/helpers.ts` times out clicking Sign out in the new avatar menu (setup.ts:22), so the browser suites will fail until fixed | [#359](https://github.com/trysarathy/investigation-desk/pull/359) |
 | D2 Type and controls (§8) | Not started | |
 | D3 Close cockpit like the mockup | Not started | |
 | D4 Right evidence drawer 480 px | Not started | |
@@ -137,4 +137,4 @@ Much of the accounting layer already exists (`src/lib/clearline/merchant/journal
 | Moving chain jobs off Vercel cron | F5 |
 
 ## Next run (written 20 Dec 2026 ~09:20 UTC by the scheduled run)
-#359 (D1 shell) is open as a draft. Left for it: confirm the merchant-e2e CI job is green (helpers now open the avatar menu / drawer; the keyboard test in `a11y.spec.ts` tabs 80 times and the sidebar adds stops, watch it), run `CLEARLINE_SHELL_SHOTS=<dir> npx playwright test -c playwright.merchant.config.ts shell.spec.ts` and add the 1440/390 light/dark screenshots to the PR body. Then D2.
+#359 (D1 shell) is open as a draft. FIRST: fix the Sign out click in the avatar menu (`signOut` helper; three local runs on 20 Dec timed out at `button.click()` after the menu opened — check whether the panel closes/re-renders, e.g. an outside-click or LiveRefresh, or give Sign out a stable testid). Then: confirm the merchant-e2e CI job is green (helpers now open the avatar menu / drawer; the keyboard test in `a11y.spec.ts` tabs 80 times and the sidebar adds stops, watch it), run `CLEARLINE_SHELL_SHOTS=<dir> npx playwright test -c playwright.merchant.config.ts shell.spec.ts` and add the 1440/390 light/dark screenshots to the PR body. Then D2.
