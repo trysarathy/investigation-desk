@@ -9,7 +9,7 @@
 | D4 Right evidence drawer 480 px | Not started | |
 | D5 Same shell and page pattern on every /control page, empty states | Not started | |
 | D6 Dark mode matching the dark mockup | Not started (D1 shell already themed light + dark) | |
-| W3 Clear line + CostWaterfall on /control payment and exception pages | Part 1 (the clear line, B49) in draft: MiniRail column on /control Payments, Open exceptions and Suggested for review; EvidenceRail on the /control payment and exception pages, from the merchant engine's match record; `close-flow.spec.ts` + `a11y.spec.ts` green locally (desktop 1440 + iPhone 13). Next: part 2, the CostWaterfall ("where the money went") from the same record | [#364](https://github.com/trysarathy/investigation-desk/pull/364) |
+| W3 Clear line + CostWaterfall on /control payment and exception pages | Part 1 (the clear line, B49) in draft, CI green, ready to merge. Part 2 (CostWaterfall "where the money went", B50) in draft, stacked on #364: from the engine's ledger part and differences with the entity's tolerance band, mockup bars; `close-flow.spec.ts` + `a11y.spec.ts` 12 passed locally (desktop 1440 + iPhone 13). Next: D3 part 3 (Needs attention table with MiniRail), then D4 drawer | [#364](https://github.com/trysarathy/investigation-desk/pull/364), [#365](https://github.com/trysarathy/investigation-desk/pull/365) |
 | SA Safety alerts on /control | Not started | |
 | W1 First close inside /control | Not started | |
 | RP Guided demo tour in /control | Not started | |
