@@ -16,7 +16,7 @@ The v4 brief and the approved mockups override every older plan below (decision 
 | M7 Ethereum, Tron, Solana, Arbitrum, Polygon on one adapter | Readers exist (audit §1); cursor ingestion not started | | |
 
 ### Next run
-- Check CI on #370–#374 (merchant-e2e was still running at 17:40 UTC). Locally `access.spec.ts` desktop failed at "export-not-allowed" when run alone with `shell.spec.ts` (page showed "No data loaded yet"): looks like a spec-order dependency, not the shell; confirm against CI.
+- Check CI on #370–#374. #371's first merchant-e2e run failed only in journey Case 3 (it clicked the old "Payments" link); fixed in its second commit (now "Transactions", also in the demo journey). `access.spec.ts` passes in CI; it fails only when run alone locally (it relies on data an earlier spec loads).
 - Then M3b: Overview to `01-overview-dark` (KPI strip without fake trends, received-by-chain chart in blue shades, exceptions by type, connectors table).
 
 ### Blocked on founder
