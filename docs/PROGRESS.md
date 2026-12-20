@@ -1,4 +1,26 @@
-# Progress: master prompt v3 build order
+# Progress: v4 build (founder's v4 brief, approved design 21 Dec 2026)
+
+## v4 Finish table
+The v4 brief and the approved mockups override every older plan below (decision "Founder v4" in `docs/DECISIONS.md`). Audit: `docs/AUDIT_V4.md`.
+
+| Item | State | PRs | How tested |
+|---|---|---|---|
+| S1 Repo audit | Draft PR open (docs only) | this PR | read-only review of `v1/integrated` at `4f37add2` |
+| M3a App shell, dark by default | Not started (next) | | |
+| M3b Screens to the mockups | Not started | | |
+| M2 Engine gaps (statuses, SLA, confidence on every row, "Audit log verified") | Not started | | |
+| M4 Demo workspace + "Try with a real wallet" | Not started | | |
+| M1 Base USDC ingestion (viem, cursor, reorg) | Not started | | |
+| M5 /v1 API, keys, signed webhooks | Not started | | |
+| M6 Xero sync log + evidence pack CSV | Not started | | |
+| M7 Ethereum, Tron, Solana, Arbitrum, Polygon on one adapter | Readers exist (audit §1); cursor ingestion not started | | |
+
+### Blocked on founder
+- F2 (real Xero posting) still open: M6 is built gated, posting stays off.
+
+---
+
+# (Earlier) Progress: master prompt v3 build order
 
 ## Finish table (v3 finishing list: look and layout, wow features on /control, missing spec features)
 | Item | State | PRs |
