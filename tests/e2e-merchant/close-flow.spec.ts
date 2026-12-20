@@ -146,6 +146,8 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const tx = page.getByTestId("payment-tx").first();
     await expect(tx.getByRole("button", { name: /^Copy transaction hash / })).toBeVisible();
     // v4: status tabs with counts (All = the list without a status) and a finality cell on every row with a transfer
+    // v4 M3b: the page is called Transactions, with the count of payments beside it (mockup 02)
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Transactions \d[\d,]*$/);
     const tabs = page.getByTestId("payment-tabs");
     await expect(tabs.getByRole("link", { name: /^All \d/ })).toHaveAttribute("aria-current", "page");
     await expect(tabs.getByRole("link", { name: /^Exceptions \d/ })).toBeVisible();

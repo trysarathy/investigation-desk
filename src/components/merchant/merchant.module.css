@@ -286,3 +286,5 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 
 /* v4 M3b (mockup 02-transactions): "Export CSV" in the title row, a link styled as the secondary button */
 .titleRow > a.exportLink { display: inline-flex; align-items: center; text-decoration: none; }
+/* v4 M3b (mockup 02-transactions): the count beside the page title, quieter and in tabular numerals */
+.titleCount { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 6px; }

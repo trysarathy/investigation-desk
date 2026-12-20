@@ -13,7 +13,7 @@ import { paymentChainChecks } from "@/server/chain-checks";
 import { paymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 import { can } from "@/server/authz";
 
-export const metadata: Metadata = { title: "Payments" };
+export const metadata: Metadata = { title: "Transactions" };
 
 const RESULTS = [["matched", "Matched"], ["matched_with_difference", "Matched with difference"], ["suggested_for_review", "Suggested for review"], ["exception", "Exception"]] as const;
 const NETWORKS = [["tron", "TRON"], ["ethereum", "Ethereum"]] as const;
@@ -77,7 +77,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <div className={m.titleRow}>
-        <h1 className={s.title}>Payments</h1>
+        {/* v4 M3b (mockup 02-transactions): "Transactions" with the number of payments that pass the filters (every tab) */}
+        <h1 className={s.title}>Transactions <span className={m.titleCount} data-testid="transactions-count">{total.toLocaleString("en-US")}</span></h1>
         {canExport && shownCount > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={exportHref} download data-testid="transactions-export-csv">Export CSV</a> : null}
       </div>
       <p className={s.lede}>Every payment with its five records kept apart: what the chain shows, what the provider claims, what the bank shows, what the ledger owes, and Clearline&rsquo;s explanation.</p>
