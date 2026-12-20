@@ -3,7 +3,7 @@
 ## Finish table (v3 finishing list: look and layout, wow features on /control, missing spec features)
 | Item | State | PRs |
 |---|---|---|
-| D1 App shell (§9 sidebar, 56 px top bar, drawer at 390 px) | In review | v3/d1-sidebar-shell (draft PR, see below) |
+| D1 App shell (§9 sidebar, 56 px top bar, drawer at 390 px) | In review (draft; local browser re-run on final head not finished, screenshots pending) | [#359](https://github.com/trysarathy/investigation-desk/pull/359) |
 | D2 Type and controls (§8) | Not started | |
 | D3 Close cockpit like the mockup | Not started | |
 | D4 Right evidence drawer 480 px | Not started | |
@@ -135,3 +135,6 @@ Much of the accounting layer already exists (`src/lib/clearline/merchant/journal
 | Any real Xero posting | F2, plus accountant sign-off of `POSTING_RULES.md` |
 | Marketing-site pricing copy | F3 |
 | Moving chain jobs off Vercel cron | F5 |
+
+## Next run (written 20 Dec 2026 ~09:20 UTC by the scheduled run)
+#359 (D1 shell) is open as a draft. Left for it: confirm the merchant-e2e CI job is green (helpers now open the avatar menu / drawer; the keyboard test in `a11y.spec.ts` tabs 80 times and the sidebar adds stops, watch it), run `CLEARLINE_SHELL_SHOTS=<dir> npx playwright test -c playwright.merchant.config.ts shell.spec.ts` and add the 1440/390 light/dark screenshots to the PR body. Then D2.
