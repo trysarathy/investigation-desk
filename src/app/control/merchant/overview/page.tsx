@@ -9,7 +9,6 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { DecisionChip, EvidenceChip } from "@/components/merchant/ui";
 import { FreshnessStrip } from "@/components/merchant/freshness";
-import { LiveRefresh } from "@/components/ui";
 import { BANK_EVIDENCE_SHORT, fmtFiat, type FiatCurrency } from "@/lib/clearline/merchant";
 import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
 import { Mono } from "@/components/ui";
@@ -59,7 +58,7 @@ function ReceivedChart({ r }: { r: ReceivedByChain }) {
       </svg>
       <figcaption className={o.legend}>
         {r.series.length ? r.series.map((s, k) => (
-          <span key={s.network} className={o.legendItem}><span className={`${o.swatch} ${o[`v${(k % 4) + 1}`]}`} aria-hidden="true" />{s.label} <Mono>{s.total}</Mono> <span className={o.muted}>· {s.transfers} transfers</span></span>
+          <span key={s.network} className={o.legendItem}><span className={`${o.swatch} ${o[`v${(k % 4) + 1}`]}`} aria-hidden="true" />{s.label} <Mono>{s.total}</Mono> <span className={o.muted}>· {s.transfers} {s.transfers === 1 ? "transfer" : "transfers"}</span></span>
         )) : <span className={o.muted}>No on-chain transfers stored for this month yet.</span>}
       </figcaption>
     </figure>
@@ -83,7 +82,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       <p className={o.crumb}>Workspace</p>
       <div className={o.head}>
         <h1 className={o.h1}>Overview {picked ? <span className={o.c}>{picked.entity.name} · {cur} books</span> : null}</h1>
-        <div className={o.headRight}><LiveRefresh />{picked ? <a className={o.btn} href={`/control/merchant/month-end?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} data-testid="overview-report">Reconciliation report</a> : null}</div>
+        <div className={o.headRight}>{picked ? <a className={o.btn} href={`/control/merchant/month-end?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} data-testid="overview-report">Reconciliation report</a> : null}</div>
       </div>
       {picked && ov ? (
         <>
