@@ -7,6 +7,7 @@ import type { PartsSummary } from "@/server/merchant-ui";
 import { NEEDS_A_RATE } from "@/lib/clearline/merchant/fiat-value";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
+import { ChainBadge, TokenBadge, networkName } from "./chain-token";
 import { BankChip, ChainChip, Chip, DecisionChip, FiatAmount, LedgerChip, ProviderChip, decisionLabel, differenceLabel } from "./ui";
 
 /** One page of payments (server paging and filters), with client sort, filter and column hiding on the rows shown. */
@@ -21,6 +22,11 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   { id: "order", header: "Order", hideable: false, rowHeader: true, sortValue: (r) => r.orderId, filterValue: (r) => `${r.orderId} ${r.txHashes.join(" ")}`,
     // a plain link: opening a payment is a full page load (the payment page renders on the server)
     cell: (r) => <a href={href(r)} className={s.mono}>{r.orderId}</a> },
+  // v4 (mockup 02-transactions): the chain and token of the payment's transfers, a mark and the name; several are listed
+  { id: "network", header: "Network", sortValue: (r) => r.networks.map(networkName).join(", ") || null, filterValue: (r) => r.networks.map(networkName).join(" "),
+    cell: (r) => (r.networks.length ? <span className={m.markRow}>{r.networks.map((n) => <ChainBadge key={n} network={n} />)}</span> : <span className={s.muted}>—</span>) },
+  { id: "token", header: "Token", sortValue: (r) => [...new Set(r.transfers.map((x) => x.symbol))].join(", ") || null, filterValue: (r) => r.transfers.map((x) => x.symbol).join(" "),
+    cell: (r) => { const syms = [...new Set(r.transfers.map((x) => x.symbol))]; return syms.length ? <span className={m.markRow}>{syms.map((x) => <TokenBadge key={x} symbol={x} />)}</span> : <span className={s.muted}>—</span>; } },
   // v4 (mockup 02-transactions): the on-chain transaction, truncated, with copy and a block-explorer link; "+N" when a
   // payment arrived in several transfers (all of them are on the payment's page)
   { id: "tx", header: "Transaction", sortValue: (r) => r.transfers[0]?.txHash ?? null, filterValue: (r) => r.transfers.map((x) => `${x.network} ${x.txHash}`).join(" "),

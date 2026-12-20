@@ -274,3 +274,7 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .finalityFill { display: block; height: 100%; background: var(--cl-accent); }
 /* phone: the tabs stay on one line and scroll sideways inside their own strip (the page itself never scrolls sideways) */
 @media (max-width: 600px) { .statusTabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 0 16px; scrollbar-width: thin; } }
+/* v4 M3b: chain and token marks (a letter in a round tile; the name is always written next to it) */
+.markRow { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mark { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; line-height: 1; background: var(--cl-border); color: var(--cl-text); flex: none; }
+.markStrong { background: var(--cl-accent); color: var(--cl-bg); }

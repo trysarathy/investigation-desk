@@ -151,6 +151,8 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(tabs.getByRole("link", { name: /^Exceptions \d/ })).toBeVisible();
     await expect(tabs.getByRole("link", { name: /^Pending finality \d/ })).toBeVisible();
     await expect(page.getByTestId("payment-finality").first()).toBeVisible();
+    await expect(page.getByTestId("chain-badge").first()).toHaveText(/TRON|Ethereum/);
+    await expect(page.getByTestId("token-badge").first()).toHaveText(/USD[CT]/);
     if (shots) await page.screenshot({ path: `${shots}/transactions-${info.project.name === "mobile" ? 390 : 1440}.png` });
     await page.goto("/control/merchant/exceptions");
     await expect(page.getByTestId("exception-minirail").first()).toBeVisible();
