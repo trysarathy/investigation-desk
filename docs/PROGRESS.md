@@ -4,8 +4,8 @@
 | Item | State | PRs |
 |---|---|---|
 | D1 App shell (§9 sidebar, 56 px top bar, drawer at 390 px) | Draft, ready for review once CI is green (sign-out helper fixed; `shell.spec.ts` 2/2 locally, desktop + phone, screenshots in `docs/product/screenshots-v3/d1/`) | [#359](https://github.com/trysarathy/investigation-desk/pull/359) |
-| D2 Type and controls (§8) | Not started | |
-| D3 Close cockpit like the mockup | Not started | |
+| D2 Type and controls (§8) | Draft, local browser + unit green | [#360](https://github.com/trysarathy/investigation-desk/pull/360) |
+| D3 Close cockpit like the mockup | Part 1 (header, answer, buttons, four KPI cards, value bars) in draft; part 2 (Blockers card, Needs attention table with MiniRail) next | [#362](https://github.com/trysarathy/investigation-desk/pull/362) |
 | D4 Right evidence drawer 480 px | Not started | |
 | D5 Same shell and page pattern on every /control page, empty states | Not started | |
 | D6 Dark mode matching the dark mockup | Not started (D1 shell already themed light + dark) | |
@@ -137,4 +137,4 @@ Much of the accounting layer already exists (`src/lib/clearline/merchant/journal
 | Moving chain jobs off Vercel cron | F5 |
 
 ## Next run
-#359 (D1): the sign-out helper waited for the avatar menu only once (it is still streaming in right after a sign-in); now retried, `shell.spec.ts` 2/2 locally. D2 next (on v1/integrated, not stacked).
+#359 (D1): the sign-out helper waited for the avatar menu only once (it is still streaming in right after a sign-in); now retried, `shell.spec.ts` 2/2 locally. D2 is #360 and D3 part 1 is #362, both based on `v1/integrated` (independent; merge in any order). The Finish table and decision rows live only in #359 so the three PRs never conflict on docs. Next: D3 part 2 (Blockers to close card, Needs attention table), then D4.
