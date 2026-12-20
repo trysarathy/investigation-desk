@@ -925,3 +925,13 @@ export async function partsSummaries(ctx: TenantContext): Promise<Map<string, Pa
     return new Map(ms.map((m) => [m.orderId, partsSummaryOf(m)]));
   });
 }
+
+/**
+ * The sidebar's Exceptions badge: how many exceptions are not resolved, with the same organisation and entity-scope
+ * filter as the Exceptions page (exceptionsView). One small read per page; null for a member who may not read.
+ */
+export async function openExceptionCount(ctx: TenantContext): Promise<number | null> {
+  if (!can(ctx.role, "read")) return null;
+  return tenantRead(ctx, async (tx) => (await tx.select({ entityId: t.reconExceptions.entityId }).from(t.reconExceptions)
+    .where(and(eq(t.reconExceptions.orgId, ctx.orgId), sql`${t.reconExceptions.status} <> 'resolved'`))).filter((e) => inEntityScope(ctx, e.entityId)).length);
+}

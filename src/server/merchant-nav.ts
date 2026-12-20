@@ -80,3 +80,37 @@ export function merchantActionsFor(ctx: Pick<TenantContext, "role">, nav: readon
     ...(has("/control/merchant/month-end") ? [{ href: "/control/merchant/month-end", label: "Check the month-end close" }] : []),
   ];
 }
+
+/** Master prompt v3 §9 sidebar: the primary group, then CONNECT and ADMIN. */
+export interface NavSection { title: string | null; items: NavItem[] }
+
+/** The pages each sidebar section lists, in order, with the sidebar's label where it differs from the page's own. */
+const SIDEBAR: { title: string | null; items: { href: string; label?: string }[] }[] = [
+  { title: null, items: [{ href: "/control/merchant/month-end" }, { href: "/control/merchant/payments" }, { href: "/control/merchant/exceptions" }, { href: "/control/merchant/trade" }, { href: "/control/merchant/batches" }, { href: "/control/merchant/evidence" }, { href: "/control/merchant/audit" }] },
+  { title: "Connect", items: [{ href: "/control/merchant/uploads", label: "Uploads & mapping" }, { href: "/control/merchant/accounting" }, { href: "/control/merchant/posting-rules" }, { href: "/control/merchant/ledger" }, { href: "/control/merchant/connect" }, { href: "/control/merchant/setup" }] },
+  { title: "Admin", items: [{ href: "/control/merchant/admin", label: "Roles & access" }, { href: "/control/merchant/access-review" }, { href: "/control/security", label: "Security" }, { href: "/control/merchant/settings" }, { href: "/control/merchant/pilot" }, { href: "/control/merchant/approvals" }, { href: "/control/merchant/runs" }, { href: "/control/merchant/notifications" }, { href: "/control/merchant", label: "Daily report" }, { href: "/control/merchant/overview" }, { href: "/control/merchant/getting-started" }] },
+];
+
+/**
+ * The role-filtered nav (merchantNavFor) grouped into the §9 sidebar sections. Filters nothing and adds nothing a role
+ * may not see: every page of `items` appears exactly once (a page no section names goes last in Admin), and the one
+ * extra link is Security, which every signed-in member already reaches from the header. A provider console keeps one
+ * untitled section.
+ */
+export function sidebarSections(items: readonly NavItem[], kind: "merchant" | "provider"): NavSection[] {
+  if (kind === "provider") return [{ title: null, items: [...items] }, { title: "Admin", items: [{ href: "/control/security", label: "Security" }] }];
+  const byHref = new Map(items.map((i) => [i.href, i]));
+  const placed = new Set<string>();
+  const sections = SIDEBAR.map((s) => ({
+    title: s.title,
+    items: s.items.flatMap((want) => {
+      const have = byHref.get(want.href);
+      if (!have && want.href !== "/control/security") return [];
+      placed.add(want.href);
+      return [{ href: want.href, label: want.label ?? have?.label ?? want.href, ...(have?.primary ? { primary: true } : {}) }];
+    }),
+  }));
+  const rest = items.filter((i) => !placed.has(i.href));
+  sections[2].items.push(...rest);
+  return sections.filter((s) => s.items.length > 0);
+}
