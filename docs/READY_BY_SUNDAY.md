@@ -1,6 +1,6 @@
-# Ready by Sunday (updated Sat 19 Dec 2026, 17:00 SGT)
+# Ready by Sunday (updated Sun 20 Dec 2026, 15:05 SGT)
 
-**Status: build complete, waiting for your merge clicks.** All 12 steps are built. Steps 1–11 are merged into `v1/integrated`; Step 12's built parts are merged too (#339–#346), and the last nine follow-ups (#347–#355) are open, green and stacked in merge order (below). What is left of Step 12 is yours (timed user tests) or cut to `docs/LATER.md` (visual snapshots). The scheduled build run keeps this file current until Sun 20 Dec 20:00 SGT. Numbers below say how they were measured. Nothing here is live: promoting `v1/integrated` to `main` is your click, and the steps for it are at the end.
+**Status: build complete and merged into `v1/integrated`.** All 12 steps are built and merged: Steps 1–11, Step 12's parts (#339–#346) and the last ten follow-ups (#347–#356, merged Sun 20 Dec 14:36 SGT). The merged head was re-checked locally after that merge (below). What is left of Step 12 is yours (timed user tests) or cut to `docs/LATER.md` (visual snapshots). The scheduled build run keeps this file current until Sun 20 Dec 20:00 SGT. Numbers below say how they were measured. Nothing here is live: promoting `v1/integrated` to `main` is your click, and the steps for it are at the end.
 
 ## What works (built, tested, merged into `v1/integrated`)
 
@@ -53,11 +53,11 @@ Every Step PR #301–#346 was merged into `v1/integrated` on 18 Dec between 15:4
 
 ## Putting `v1/integrated` live (your clicks, in this order)
 
-`v1/integrated` is 1,029 commits ahead of `main`, counted with `git rev-list --count origin/main..origin/v1/integrated` on 18 Dec 17:00 SGT (886 before the Step stack was merged).
+`v1/integrated` is 1,050 commits ahead of `main`, counted with `git rev-list --count origin/main..origin/v1/integrated` on Sun 20 Dec 14:53 SGT, after #347–#356 merged (886 before the Step stack was merged).
 
-The whole open stack (tip #355, `14218d6d`) was re-checked locally on Sat 19 Dec 16:53–17:00 SGT: `npm ci`, `tsc --noEmit` clean, `vitest run` 3,994 passed / 57 skipped / 0 failed (273 files), `next build` green, `npm audit --omit=dev` 0 critical, 0 high, 11 moderate.
+The merged head (`63422294`, #356) was re-checked locally on Sun 20 Dec 14:53–14:59 SGT: `npm ci`, `tsc --noEmit` clean, `vitest run` 3,994 passed / 57 skipped / 0 failed (273 files), `next build` green, `npm audit --omit=dev` 0 critical, 0 high, 11 moderate.
 
-1. **Merge the ten open follow-up PRs into `v1/integrated`, in this order (#356 last, docs only, this file):** #347 (progress notes), #348 (Admin ends Auditor access), #349 (wallet list table), #350 (wallets in Setup), #351 (chain reader reads listed wallets), #352 (Admin gives an existing Auditor more months), #353 (browser test of wallets in Setup, test only), #354 (dark mode checked with axe on every merchant page, test only), #355 (First close "Run on my data" limited per visitor before any chain read), #356 (this file's final pass). Each is stacked on the one before; all GitHub checks green, no conflicts (checked 18 Dec 23:00 SGT, #354 added 19 Dec 14:20 SGT, #355 19 Dec 16:05 SGT; the `clearline-marketing` Vercel failure is the known one above). #348, #349 and #352 are approval-only (migrations 0113–0115 change database access). The earlier Step stack (#301–#346) and #338 are already merged.
+1. ~~Merge the ten follow-up PRs #347–#356 into `v1/integrated`~~ **Done** (merged Sun 20 Dec 14:36 SGT). On the merged head every GitHub check is green except the known `clearline-marketing` Vercel failure above. #348, #349 and #352 add migrations 0113–0115 (database access changes): they run with the normal migration step when `main` deploys.
 2. **Write the site hero line** on the site branch `release/clearline-site-v2-20261113` (and update the site test that pins it) when you are ready.
 3. **Open one PR `v1/integrated` → `main`** and review it by slice using the Step PRs above (the approach in `docs/release/MERGE_PLAN_V1.md`).
 4. **Before merging it, walk `docs/release/GO_LIVE_CHECKLIST.md`** in Vercel and the database: `CLEARLINE_DEPLOY_ENV`, `DATABASE_RETENTION_URL`, `CLEARLINE_XERO_POSTING` unset (F2), `CLEARLINE_REPLAY_ADDRESS` only once F4 is decided.
