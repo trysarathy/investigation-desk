@@ -6,6 +6,7 @@ import type { MerchantPaymentRow } from "@/server/merchant";
 import type { PartsSummary } from "@/server/merchant-ui";
 import { NEEDS_A_RATE } from "@/lib/clearline/merchant/fiat-value";
 import s from "@/components/control/control.module.css";
+import m from "./merchant.module.css";
 import { BankChip, ChainChip, Chip, DecisionChip, FiatAmount, LedgerChip, ProviderChip, decisionLabel, differenceLabel } from "./ui";
 
 /** One page of payments (server paging and filters), with client sort, filter and column hiding on the rows shown. */
@@ -24,6 +25,10 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   // payment arrived in several transfers (all of them are on the payment's page)
   { id: "tx", header: "Transaction", sortValue: (r) => r.transfers[0]?.txHash ?? null, filterValue: (r) => r.transfers.map((x) => `${x.network} ${x.txHash}`).join(" "),
     cell: (r) => (r.transfers.length ? <span data-testid="payment-tx"><HashLink value={r.transfers[0].txHash} network={r.transfers[0].network} />{r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null}</span> : <span className={s.muted}>No transfer</span>) },
+  // v4 (mockup 02-transactions): finality from the engine's own split. Transfers the engine counted are final (it
+  // ignores any below the network's confirmation depth); "Pending" when it set at least one transfer aside as not final
+  { id: "finality", header: "Finality", sortValue: (r) => (r.pendingTransfers > 0 ? 0 : r.transfers.length ? 1 : null), filterValue: (r) => (r.pendingTransfers > 0 ? "pending" : r.transfers.length ? "final" : ""),
+    cell: (r) => <Finality r={r} /> },
   // W3: the clear line (Invoice → Provider → Chain → Batch → Bank) as five marks; its words are the accessible name
   { id: "rail", header: "Clear line", sortValue: (r) => (r.parts ? railFromMatch(railInputOfParts(r.parts)).filter((n) => n.state === "proven").length : null),
     cell: (r) => (r.parts ? <span data-testid="payment-minirail"><MiniRail nodes={railFromMatch(railInputOfParts(r.parts))} /></span> : <span className={s.muted}>—</span>) },
@@ -44,6 +49,19 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
     cell: (r) => (r.differenceTypes.length ? r.differenceTypes.map(differenceLabel).join(", ") : <span className={s.muted}>None</span>) },
   { id: "age", header: "Age", numeric: true, sortValue: (r) => r.ageDays, cell: (r) => `${r.ageDays} d` },
 ];
+
+function Finality({ r }: { r: PaymentsTableRow }) {
+  if (r.pendingTransfers === 0 && r.transfers.length === 0) return <span className={s.muted}>—</span>;
+  const pending = r.pendingTransfers > 0;
+  const words = pending ? `Pending: ${r.pendingTransfers} transfer${r.pendingTransfers === 1 ? "" : "s"} not final yet` : "Final";
+  return (
+    <span className={m.finality} data-testid="payment-finality" title={words}>
+      <span className={m.finalityTrack} aria-hidden="true"><span className={m.finalityFill} style={{ width: pending ? "33%" : "100%" }} /></span>
+      <span className={pending ? undefined : s.muted}>{pending ? "Pending" : "Final"}</span>
+      {pending ? <span className="sr-only">{words}</span> : null}
+    </span>
+  );
+}
 
 export function PaymentsTable({ rows }: { rows: PaymentsTableRow[] }) {
   return (

@@ -10,6 +10,7 @@ import m from "@/components/merchant/merchant.module.css";
 import { Empty, differenceLabel, one } from "@/components/merchant/ui";
 import { PaymentsTable } from "@/components/merchant/payments-table";
 import { paymentChainChecks } from "@/server/chain-checks";
+import { paymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 
 export const metadata: Metadata = { title: "Payments" };
 
@@ -27,7 +28,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const f = PaymentFilters.safeParse({
     entityId: one(sp.entity), result: one(sp.result), differenceType: one(sp.difference), network: one(sp.network), token: one(sp.token), batchId: one(sp.batch),
-    minAgeDays: num(one(sp.minAge)), maxAgeDays: num(one(sp.maxAge)), search: one(sp.search),
+    minAgeDays: num(one(sp.minAge)), maxAgeDays: num(one(sp.maxAge)), search: one(sp.search), pending: one(sp.pending) === "1" ? true : undefined,
   });
   const orders = (one(sp.orders) ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 200);
   const asOfLater = member.then((r) => dataAsOf(r.shell.entities));
@@ -46,6 +47,15 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const checks = await paymentChainChecks(ctx, pg.rows.map((r) => r.orderId));
   const checkOf = (orderId: string) => { const c = checks.get(orderId); return !c ? null : c.status === "queued" || c.status === "running" ? "checking" as const : c.status === "failed" ? "failed" as const : null; };
   const visible = pg.rows.map((r, i) => ({ ...r, parts: partsSummaryOf(pg.records[i]), chainCheck: checkOf(r.orderId) }));
+  // v4 M3b (mockup 02-transactions): status tabs; each keeps the other filters and replaces the status (result / pending)
+  const tabs = paymentTabs(pg.tabCounts, { result: f.success ? f.data.result : undefined, pending: f.success ? f.data.pending : undefined });
+  const tabHref = (params: { result?: string; pending?: string }) => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) { const x = one(v); if (x && k !== "page" && k !== "result" && k !== "pending") u.set(k, x); }
+    for (const [k, v] of Object.entries(params)) if (v) u.set(k, v);
+    const qs = u.toString();
+    return `/control/merchant/payments${qs ? `?${qs}` : ""}`;
+  };
   const pageHref = (n: number) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries(sp)) { const x = one(v); if (x && k !== "page") u.set(k, x); }
@@ -58,6 +68,14 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     <>
       <h1 className={s.title}>Payments</h1>
       <p className={s.lede}>Every payment with its five records kept apart: what the chain shows, what the provider claims, what the bank shows, what the ledger owes, and Clearline&rsquo;s explanation.</p>
+      <nav aria-label="Payments by status" data-testid="payment-tabs">
+        <ul className={m.statusTabs}>
+          {tabs.map((t) => (
+            <li key={t.id}><a href={tabHref(t.params)} aria-current={t.current ? "page" : undefined} data-testid={`payment-tab-${t.id}`}>
+              {t.label} <span className={m.statusTabCount}>{t.count.toLocaleString("en-US")}</span></a></li>
+          ))}
+        </ul>
+      </nav>
       <form className={m.filters} method="get" action="/control/merchant/payments" aria-label="Filter payments">
         <div className={s.field}><label className={s.label} htmlFor="f-entity">Entity</label>
           <select className={s.select} id="f-entity" name="entity" defaultValue={one(sp.entity) ?? ""}><option value="">All</option>{shell.entities.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}</select></div>
@@ -77,6 +95,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           <input className={s.input} id="f-max" name="maxAge" inputMode="numeric" pattern="[0-9]*" defaultValue={one(sp.maxAge) ?? ""} /></div>
         <div className={`${s.field} ${m.wide}`}><label className={s.label} htmlFor="f-search">Search order, tx hash or deposit address</label>
           <input className={s.input} id="f-search" name="search" type="search" maxLength={200} defaultValue={one(sp.search) ?? ""} /></div>
+        {f.success && f.data.pending ? <input type="hidden" name="pending" value="1" /> : null}
         <div className={s.row}><button type="submit" className={s.button}>Apply filters</button>{active ? <a href="/control/merchant/payments">Clear</a> : null}</div>
       </form>
       {!f.success ? <p role="alert" className={`${s.result} ${s.resultError}`}>Some filters were not valid and were ignored.</p> : null}

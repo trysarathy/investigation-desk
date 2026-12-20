@@ -39,6 +39,7 @@ import { stampAt, stampNow } from "./live-clock";
 import { heldForRun, writeEvidencePlan } from "./evidence-ledger";
 import { sampleChainClientFor } from "./sample-company/chain";
 import { queueChainChecks, type QueuedChainChecks } from "./chain-check-queue";
+import { countPaymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 
 /**
  * rc6 Merchant Reconciliation services. Every function takes a TenantContext built on the server from the session
@@ -509,7 +510,7 @@ export async function bankLinesFromImport(ctx: TenantContext, importId: string, 
 // ---------------------------------------------------------------------------------------------
 
 interface StoredTransfer { network: string; txHash: string; timestamp: string; to: string; symbol: string; tokenContract: string }
-interface StoredRecord { orderId: string; decision: MatchDecision; ruleId: string; chain: { transfers: StoredTransfer[] }; provider: { records: { batchId?: string }[] }; ledger: { invoice: { amountMinor: string; currency: string; entityId: string }; creditedMinor: string; openBalanceMinor: string; customerOverpaymentMinor?: string; balanceState?: string; balanceLabel: string; fiatValue?: { status: string; amountMinor?: string } }; explanation: { differences: { type: string }[] } }
+interface StoredRecord { orderId: string; decision: MatchDecision; ruleId: string; chain: { transfers: StoredTransfer[]; pending?: { txHash: string }[] }; provider: { records: { batchId?: string }[] }; ledger: { invoice: { amountMinor: string; currency: string; entityId: string }; creditedMinor: string; openBalanceMinor: string; customerOverpaymentMinor?: string; balanceState?: string; balanceLabel: string; fiatValue?: { status: string; amountMinor?: string } }; explanation: { differences: { type: string }[] } }
 
 async function storedRecords(tx: Tx, orgId: string, entityId?: string) {
   const rows = await tx.select({ m: t.matchRecords, inv: t.invoices }).from(t.matchRecords)
@@ -577,6 +578,8 @@ export const PaymentFilters = z.object({
   entityId: z.string().max(64).optional(), result: z.enum(["matched", "matched_with_difference", "suggested_for_review", "exception"]).optional(),
   differenceType: z.string().max(40).optional(), network: z.string().max(20).optional(), token: z.string().max(120).optional(), batchId: z.string().max(64).optional(),
   minAgeDays: z.number().int().min(0).optional(), maxAgeDays: z.number().int().min(0).optional(), asOf: z.string().optional(), search: z.string().trim().max(200).optional(),
+  /** v4: only payments with at least one transfer the engine set aside as not final yet (chain.pending). */
+  pending: z.boolean().optional(),
 }).strict();
 
 type PaymentFilter = z.output<typeof PaymentFilters>;
@@ -596,16 +599,16 @@ function paymentRow(label: string, { rec, inv }: Pick<StoredRow, "rec" | "inv">,
     creditedMinor: rec.ledger.creditedMinor, openBalanceMinor: minorOrNull(unk.open, rec.ledger.openBalanceMinor), balanceLabel: rec.ledger.balanceLabel,
     differenceTypes: [...new Set(rec.explanation.differences.map((d) => d.type))], networks: [...new Set(tr.map((x) => x.network))],
     tokens: [...new Set(tr.flatMap((x) => [x.symbol, x.tokenContract]))], batchIds: [...new Set(rec.provider.records.map((r) => r.batchId).filter((x): x is string => !!x))],
-    txHashes: tr.map((x) => x.txHash), transfers: tr.map((x) => ({ network: x.network, txHash: x.txHash })), depositAddresses: deposit, ageDays: Math.floor((asOf - inv.issuedAt.getTime()) / 86_400_000),
+    txHashes: tr.map((x) => x.txHash), transfers: tr.map((x) => ({ network: x.network, txHash: x.txHash })), pendingTransfers: rec.chain.pending?.length ?? 0, depositAddresses: deposit, ageDays: Math.floor((asOf - inv.issuedAt.getTime()) / 86_400_000),
   };
 }
 export type MerchantPaymentRow = ReturnType<typeof paymentRow>;
 
 /** The fields the payment filters read (a payments-list row has every one of them). */
-type Filterable = Pick<MerchantPaymentRow, "orderId" | "decision" | "differenceTypes" | "networks" | "tokens" | "batchIds" | "ageDays" | "txHashes" | "depositAddresses">;
+type Filterable = Pick<MerchantPaymentRow, "orderId" | "decision" | "differenceTypes" | "networks" | "tokens" | "batchIds" | "ageDays" | "txHashes" | "depositAddresses"> & { pendingTransfers?: number };
 function paymentFilter(f: PaymentFilter) {
   const q = f.search?.toLowerCase();
-  return (r: Filterable) => (!f.result || r.decision === f.result) && (!f.differenceType || r.differenceTypes.includes(f.differenceType))
+  return (r: Filterable) => (!f.result || r.decision === f.result) && (!f.pending || (r.pendingTransfers ?? 0) > 0) && (!f.differenceType || r.differenceTypes.includes(f.differenceType))
     && (!f.network || r.networks.includes(f.network)) && (!f.token || r.tokens.some((x) => x.toLowerCase() === f.token!.toLowerCase())) && (!f.batchId || r.batchIds.includes(f.batchId))
     && (f.minAgeDays === undefined || r.ageDays >= f.minAgeDays) && (f.maxAgeDays === undefined || r.ageDays <= f.maxAgeDays)
     && (!q || [r.orderId, ...r.txHashes, ...r.depositAddresses].some((x) => x.toLowerCase().includes(q)));
@@ -666,13 +669,14 @@ export async function merchantPaymentsPage(ctx: TenantContext, filters: z.input<
       contracts: sql<string[] | null>`jsonb_path_query_array(${t.matchRecords.chain}, '$.transfers[*].tokenContract')`,
       hashes: sql<string[] | null>`jsonb_path_query_array(${t.matchRecords.chain}, '$.transfers[*].txHash')`,
       batches: sql<(string | null)[] | null>`jsonb_path_query_array(${t.matchRecords.provider}, '$.records[*].batchId')`,
+      pendingTransfers: sql<number | null>`jsonb_array_length(coalesce(${t.matchRecords.chain}->'pending', '[]'::jsonb))`,
     };
     // The invoice side (entity and issue date) is read for every record only when something needs it: an entity
     // filter, an age filter, an entity-scoped or auditor membership. Otherwise every stored record has its invoice
     // (the match_records_invoice_fk foreign key) under the same organisation policy, so the rows are the same, and the
     // invoices of the rows shown are read with their full records below.
     const needInvoice = f.entityId !== undefined || f.minAgeDays !== undefined || f.maxAgeDays !== undefined || ctx.entityScope !== null || !!ctx.audit || ctx.role === "auditor";
-    const light: { orderId: string; decision: string; issuedAt: Date | null; diffs: string[] | null; networks: string[] | null; symbols: string[] | null; contracts: string[] | null; hashes: string[] | null; batches: (string | null)[] | null }[] = needInvoice
+    const light: { orderId: string; decision: string; issuedAt: Date | null; diffs: string[] | null; networks: string[] | null; symbols: string[] | null; contracts: string[] | null; hashes: string[] | null; batches: (string | null)[] | null; pendingTransfers: number | null }[] = needInvoice
       ? (await tx.select({ ...proj, entityId: t.invoices.entityId, issuedAt: t.invoices.issuedAt }).from(t.matchRecords)
         .innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
         .where(and(eq(t.matchRecords.orgId, ctx.orgId), ...(f.entityId ? [eq(t.invoices.entityId, f.entityId)] : []))).orderBy(asc(t.matchRecords.orderId)))
@@ -680,10 +684,15 @@ export async function merchantPaymentsPage(ctx: TenantContext, filters: z.input<
       : (await tx.select(proj).from(t.matchRecords).where(eq(t.matchRecords.orgId, ctx.orgId)).orderBy(asc(t.matchRecords.orderId))).map((r) => ({ ...r, issuedAt: null }));
     const deposits = f.search ? await depositsByOrder(tx, ctx.orgId) : null;
     const keep = paymentFilter(f);
-    const filtered = light.filter((r) => keep({
+    const asFilterable = (r: (typeof light)[number]): Filterable => ({
       orderId: r.orderId, decision: r.decision as MatchDecision, differenceTypes: r.diffs ?? [], networks: r.networks ?? [], tokens: [...(r.symbols ?? []), ...(r.contracts ?? [])],
       batchIds: (r.batches ?? []).filter((x): x is string => !!x), ageDays: r.issuedAt ? Math.floor((asOf - r.issuedAt.getTime()) / 86_400_000) : 0, txHashes: r.hashes ?? [], depositAddresses: deposits?.get(r.orderId) ?? [],
-    })).map((r) => r.orderId);
+      pendingTransfers: Number(r.pendingTransfers ?? 0),
+    });
+    const filtered = light.filter((r) => keep(asFilterable(r))).map((r) => r.orderId);
+    // v4 M3b: the status tabs' counts, over every filter except the status itself (result / pending)
+    const keepOthers = paymentFilter({ ...f, result: undefined, pending: undefined });
+    const tabCounts = countPaymentTabs(light.map(asFilterable).filter(keepOthers).map((r) => ({ decision: r.decision, pendingTransfers: r.pendingTransfers ?? 0 })));
     const orders = opts.orders ?? [];
     const shown = orders.length ? filtered.filter((o) => orders.includes(o)) : filtered;
     const pages = Math.max(1, Math.ceil(shown.length / opts.pageSize));
@@ -698,7 +707,7 @@ export async function merchantPaymentsPage(ctx: TenantContext, filters: z.input<
     if (!ageFilter) asOf = await asOfOf();
     const rows = ids.map((id) => byId.get(id)!).map((r) => paymentRow(label, r, pageDeposits.get(r.rec.orderId) ?? [], asOf));
     // the stored records of the rows shown, for their record summaries (partsSummaryOf in merchant-ui)
-    return { total: filtered.length, shown: shown.length, pages, pageNo, rows, records: ids.map((id) => byId.get(id)!.m) };
+    return { total: filtered.length, shown: shown.length, pages, pageNo, rows, tabCounts, records: ids.map((id) => byId.get(id)!.m) };
   });
 }
 

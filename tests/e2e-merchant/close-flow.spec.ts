@@ -145,6 +145,12 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // v4: the transaction column: a truncated hash with its copy button (the full hash is the accessible name)
     const tx = page.getByTestId("payment-tx").first();
     await expect(tx.getByRole("button", { name: /^Copy transaction hash / })).toBeVisible();
+    // v4: status tabs with counts (All = the list without a status) and a finality cell on every row with a transfer
+    const tabs = page.getByTestId("payment-tabs");
+    await expect(tabs.getByRole("link", { name: /^All \d/ })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("link", { name: /^Exceptions \d/ })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: /^Pending finality \d/ })).toBeVisible();
+    await expect(page.getByTestId("payment-finality").first()).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/transactions-${info.project.name === "mobile" ? 390 : 1440}.png` });
     await page.goto("/control/merchant/exceptions");
     await expect(page.getByTestId("exception-minirail").first()).toBeVisible();

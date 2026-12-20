@@ -261,3 +261,14 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .typeChips { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .typeChips a { display: inline-flex; gap: 6px; align-items: center; min-height: 28px; padding: 4px 10px; }
 .typeChips a[aria-current="page"] { background: var(--az-azure-soft); border-color: var(--az-azure); color: var(--az-azure-text); font-weight: 700; }
+/* v4 M3b (mockup 02-transactions): status tabs above the Transactions table; the current tab is marked by colour,
+   weight, an underline and aria-current (not colour alone) */
+.statusTabs { list-style: none; padding: 0; margin: 12px 0 8px; display: flex; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--cl-border); }
+.statusTabs a { display: inline-flex; align-items: baseline; gap: 6px; min-height: 36px; padding: 8px 0; color: var(--cl-muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.statusTabs a:hover { color: var(--cl-text); }
+.statusTabs a[aria-current="page"] { color: var(--cl-text); font-weight: 600; border-bottom-color: var(--cl-accent); }
+.statusTabCount { font-variant-numeric: tabular-nums; color: var(--cl-muted); font-weight: 400; }
+/* the finality bar: a thin track filled in the accent blue for final, a third for pending */
+.finality { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.finalityTrack { width: 32px; height: 4px; border-radius: 2px; background: var(--cl-border); overflow: hidden; }
+.finalityFill { display: block; height: 100%; background: var(--cl-accent); }
