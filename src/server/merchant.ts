@@ -13,7 +13,7 @@ import { stableJson } from "@/lib/clearline/merchant/adapters";
 import { differenceIdsFor, splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { exceptionRate, exceptionRateCounts } from "@/lib/clearline/merchant/exception-rate";
 import { NEEDS_RATE_STATUS, minorOrNull, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
-import { closeCockpit } from "@/lib/clearline/merchant/close-cockpit";
+import { closeCockpit, exceptionType } from "@/lib/clearline/merchant/close-cockpit";
 import type { StatementLineInput } from "@/lib/clearline";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
@@ -808,7 +808,17 @@ export async function closeCockpitView(ctx: TenantContext, entityId: string, mon
       ex.map((e) => ({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole })),
     );
     const lastRunAt = recs.map((r) => r.row.computedAt.toISOString()).sort().at(-1) ?? null;
-    return { label: await orgLabel(tx, ctx.orgId), entityId, month, currency: ent.functionalCurrency, lastRunAt, ...model };
+    // v3 D3: the oldest open exception per type, for the age on the "Blockers to close" card
+    const oldestOpenedAt: Record<string, string> = {};
+    for (const e of ex) {
+      const type = exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole });
+      const at = e.openedAt.toISOString();
+      if (!oldestOpenedAt[type] || at < oldestOpenedAt[type]) oldestOpenedAt[type] = at;
+    }
+    // open payments that no open exception names: suggested matches waiting for a person's review
+    const exOrders = new Set(ex.map((e) => e.orderId).filter((x): x is string => !!x));
+    const awaitingReview = model.orderIds.open.filter((id) => orders.has(id) && !exOrders.has(id)).length;
+    return { label: await orgLabel(tx, ctx.orgId), entityId, month, currency: ent.functionalCurrency, lastRunAt, oldestOpenedAt, awaitingReview, ...model };
   });
 }
 
