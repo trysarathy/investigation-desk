@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chainFactsOnce, overviewKpis, receivedByChain, trimUnits, type ChainFact } from "@/lib/clearline/merchant/overview";
+import { chainFactsOnce, connectorRows, overviewKpis, receivedByChain, trimUnits, type ChainFact } from "@/lib/clearline/merchant/overview";
 
 const f = (o: Partial<ChainFact>): ChainFact => ({ network: "base", txHash: "0xaa", logIndex: 0, amountBaseUnits: "1000000", decimals: 6, blockTime: "2026-11-03T04:00:00Z", source: "chain_client", ...o });
 
@@ -62,5 +62,28 @@ describe("v4 overview: KPI strip", () => {
     const on = overviewKpis({ cockpit, received: receivedByChain([], "2026-11", 0), currency: "SGD", month: "2026-11", entityId: "E", postingEnabled: true, formatMinor: (m) => m });
     expect(on[4].value).toBe("Posting on");
     expect(on[0].sub).toBe("transfers on 0 chains · token amounts below");
+  });
+});
+
+
+describe("v4 overview: connectors", () => {
+  const cf = (o: Partial<{ network: string; block: number; source: string; blockTime: string; readAt: string | null }>) => ({ network: "ethereum", block: 100, source: "chain_client", blockTime: "2026-11-03T04:00:00Z", readAt: "2026-11-20T08:30:00.000Z", ...o });
+  it("one row per chain with facts or wallets, then the provider and bank files", () => {
+    const rows = connectorRows({
+      facts: [cf({ block: 21_904_117 }), cf({ block: 21_900_000, blockTime: "2026-10-03T04:00:00Z", readAt: "2026-11-21T09:00:00.000Z" }), cf({ network: "tron", source: "recorded_fixture", block: 68_220_415 }), cf({ network: "base", source: "provider_export" })],
+      walletNetworks: ["solana", "ethereum", "ethereum"], depth: { ethereum: 64, tron: 19 }, month: "2026-11", utcOffsetMinutes: 0,
+      provider: { at: "2026-11-26T00:00:00.000Z" }, bank: null,
+    });
+    expect(rows.map((r) => r.key)).toEqual(["ethereum", "tron", "solana", "provider", "bank"]); // a provider claim alone is no connector
+    const [eth, tron, sol, prov, bank] = rows;
+    expect(eth).toMatchObject({ wallets: 2, lastBlock: "21,904,117", depth: "finalized checkpoint + 64 blocks", events: 1, status: "Read 2026-11-21 09:00 UTC", tone: "ok" });
+    expect(tron).toMatchObject({ type: "Onchain · TRC-20 (TronGrid)", depth: "solidified block + 19 blocks", status: "Recorded data (not a live read)", tone: "neutral" });
+    expect(sol).toMatchObject({ wallets: 1, lastBlock: "–", events: 0, status: "No transfers read yet", depth: "–" });
+    expect(prov).toMatchObject({ lastBlock: "2026-11-26", events: null, status: "Newest 2026-11-26" });
+    expect(bank).toMatchObject({ status: "No file yet", tone: "neutral" });
+  });
+  it("never says synced", () => {
+    const rows = connectorRows({ facts: [cf({})], walletNetworks: [], depth: {}, month: "2026-11", utcOffsetMinutes: 0, provider: null, bank: null });
+    expect(rows.some((r) => /synced/i.test(r.status))).toBe(false);
   });
 });

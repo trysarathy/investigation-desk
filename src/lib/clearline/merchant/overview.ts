@@ -123,3 +123,57 @@ export function overviewKpis(i: {
     { key: "accounting", label: "Xero", value: i.postingEnabled ? "Posting on" : "Preview only", sub: i.postingEnabled ? "posts only after an Approver approves" : "nothing is written until posting is signed off", href: "/control/merchant/accounting" },
   ];
 }
+
+/** How each network's reader decides finality (src/lib/clearline/merchant/chain/finality.ts), in plain words. */
+const FINALITY_WORDS: Record<string, string> = {
+  ethereum: "finalized checkpoint",
+  tron: "solidified block",
+  base: "finalized tag",
+  arbitrum: "finalized tag",
+  polygon: "finalized tag",
+};
+const READER_KIND: Record<string, string> = { tron: "Onchain · TRC-20 (TronGrid)", solana: "Onchain · SPL transfers" };
+const SEEDED = new Set(["recorded_fixture", "seed_fictional"]);
+
+export interface ConnectorFact { network: string; block: number; source: string; blockTime: string; readAt: string | null }
+export interface ConnectorRow { key: string; source: string; type: string; wallets: number | null; lastBlock: string; depth: string; events: number | null; status: string; tone: "ok" | "neutral" }
+
+/**
+ * The Overview's Connectors table: one row per chain that has stored facts or listed wallets, then the provider and
+ * bank files. Only what is stored is shown: the last block read, the depth policy, this month's events and when the
+ * chain was last read. A chain whose facts are all recorded or fictional says so instead of claiming a live sync.
+ */
+export function connectorRows(i: {
+  facts: readonly ConnectorFact[];
+  walletNetworks: readonly string[];
+  depth: Readonly<Record<string, number>>;
+  month: string;
+  utcOffsetMinutes: number;
+  provider: { at: string } | null;
+  bank: { at: string } | null;
+}): ConnectorRow[] {
+  const nets = new Set([...i.facts.filter((f) => f.source !== "provider_export").map((f) => f.network), ...i.walletNetworks]);
+  const rank = (n: string) => { const k = (CHAIN_ORDER as readonly string[]).indexOf(n); return k < 0 ? CHAIN_ORDER.length : k; };
+  const rows = [...nets].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map((network): ConnectorRow => {
+    const fs = i.facts.filter((f) => f.network === network && f.source !== "provider_export");
+    const last = fs.reduce((a, f) => Math.max(a, f.block), -1);
+    const readAt = fs.map((f) => f.readAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
+    const seededOnly = fs.length > 0 && fs.every((f) => SEEDED.has(f.source));
+    const d = i.depth[network];
+    const depth = [FINALITY_WORDS[network], d ? `${d.toLocaleString("en-US")} blocks` : null].filter(Boolean).join(" + ") || "–";
+    return {
+      key: network, source: chainLabel(network), type: READER_KIND[network] ?? "Onchain · ERC-20 logs",
+      wallets: i.walletNetworks.filter((n) => n === network).length,
+      lastBlock: last >= 0 ? (network === "solana" ? `slot ${last.toLocaleString("en-US")}` : last.toLocaleString("en-US")) : "–",
+      depth,
+      events: fs.filter((f) => localDate(f.blockTime, i.utcOffsetMinutes).startsWith(`${i.month}-`)).length,
+      status: fs.length === 0 ? "No transfers read yet" : seededOnly ? "Recorded data (not a live read)" : readAt ? `Read ${readAt.slice(0, 16).replace("T", " ")} UTC` : "Read",
+      tone: fs.length > 0 && !seededOnly ? "ok" : "neutral",
+    };
+  });
+  const file = (key: string, source: string, type: string, f: { at: string } | null): ConnectorRow => ({
+    key, source, type, wallets: null, lastBlock: f ? f.at.slice(0, 10) : "–", depth: "–", events: null,
+    status: f ? `Newest ${f.at.slice(0, 10)}` : "No file yet", tone: f ? "ok" : "neutral",
+  });
+  return [...rows, file("provider", "Provider export", "File · payments and settlements", i.provider), file("bank", "Bank statement", "File · statement lines", i.bank)];
+}

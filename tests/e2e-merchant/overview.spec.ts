@@ -23,6 +23,8 @@ test("the v4 overview: five KPI cells, received by chain, exceptions by type, li
     await expect(page.getByTestId("kpi-accounting")).toContainText(/Preview only|Posting on/);
     await expect(page.getByTestId("received-chart")).toBeAttached();
     await expect(page.getByTestId("overview-exceptions").or(page.getByTestId("overview-no-exceptions"))).toBeVisible();
+    await expect(page.getByTestId("overview-connectors").getByRole("row")).not.toHaveCount(0);
+    await expect(page.getByTestId("connector-provider")).toBeVisible();
     await expect(page.getByTestId("overview-report")).toHaveAttribute("href", /\/control\/merchant\/month-end\?entity=.+&month=\d{4}-\d{2}$/);
     await expectNoAxeViolations(page, `overview ${theme}`);
     await expectNoOverflow(page, `overview ${theme}`);
