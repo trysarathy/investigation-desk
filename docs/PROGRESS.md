@@ -7,8 +7,8 @@ The v4 brief and the approved mockups override every older plan below (decision 
 |---|---|---|---|
 | S1 Repo audit | Draft PR open (docs only) | [#370](https://github.com/trysarathy/investigation-desk/pull/370) | read-only review of `v1/integrated` at `4f37add2` |
 | M3a App shell, dark by default | All parts in draft: sidebar sections + dark default (#371), v4 colour tokens (#372), full-width navy top bar + logo A + icon sidebar + read-only footer + "Sample data" tag + thin data strip (#373), palette lint bans purple (#374, stacked on #372). Left for later: connector-sync status and bell in the bar (need M1/M4) | [#371](https://github.com/trysarathy/investigation-desk/pull/371), [#372](https://github.com/trysarathy/investigation-desk/pull/372), [#373](https://github.com/trysarathy/investigation-desk/pull/373), [#374](https://github.com/trysarathy/investigation-desk/pull/374) | unit tests (sidebar, theme boot script, contrast, colour-blind, palette lint); full vitest; pilot test build; `shell.spec.ts` desktop + mobile with axe and overflow; screenshots vs `01-overview-dark` |
-| M3b Screens to the mockups | Not started | | |
-| M2 Engine gaps (statuses, SLA, confidence on every row, "Audit log verified") | Not started | | |
+| M3b Screens to the mockups | Overview in draft: part 1 KPI strip + received by chain + exceptions by type (#375), part 2 Connectors table (#376, stacked on #375). Next: Transactions | [#375](https://github.com/trysarathy/investigation-desk/pull/375), [#376](https://github.com/trysarathy/investigation-desk/pull/376) | unit tests (bigint sums beyond 2^53, mixed decimals, local days, provider claims left out, status words); `overview.spec.ts` desktop + mobile with axe and overflow; screenshots vs `01-overview-dark` |
+| M2 Engine gaps (statuses, SLA, confidence on every row, "Audit log verified") | "Audit log verified" check on the Overview in draft (#377, stacked on #376), with tamper tests. Statuses/SLA/confidence not started | [#377](https://github.com/trysarathy/investigation-desk/pull/377) | tamper tests (edited event, removed entry); e2e badge check |
 | M4 Demo workspace + "Try with a real wallet" | Not started | | |
 | M1 Base USDC ingestion (viem, cursor, reorg) | Not started | | |
 | M5 /v1 API, keys, signed webhooks | Not started | | |
@@ -17,7 +17,7 @@ The v4 brief and the approved mockups override every older plan below (decision 
 
 ### Next run
 - Check CI on #370–#374. #371's first merchant-e2e run failed only in journey Case 3 (it clicked the old "Payments" link); fixed in its second commit (now "Transactions", also in the demo journey). `access.spec.ts` passes in CI; it fails only when run alone locally (it relies on data an earlier spec loads).
-- Then M3b: Overview to `01-overview-dark` (KPI strip without fake trends, received-by-chain chart in blue shades, exceptions by type, connectors table).
+- Then M3b: Transactions to `02-transactions-dark` (tabs, toolbar, dense table, chain/token icons, truncated hash with copy + explorer link, finality bar). #367 (safety alerts) is kept and moves into the detail panel later.
 
 ### Blocked on founder
 - F2 (real Xero posting) still open: M6 is built gated, posting stays off.
