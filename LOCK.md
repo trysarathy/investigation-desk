@@ -1,1 +1,1 @@
-status: running 2026-12-20T17:31:42Z scheduled-run
+status: free 2026-12-20T17:44:04Z (scheduled-run: v4 S1 audit #370; M3a #371 nav+dark default (e2e fix pushed), #372 tokens green, #373 top bar+logo A, #374 no-purple lint stacked on #372; closed D4 #368/#369)
