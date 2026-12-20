@@ -13,7 +13,8 @@ import { SubmitWriteoff } from "@/components/merchant/forms";
 import { PaymentChainCheck, RecheckChain } from "@/components/merchant/chain-checks";
 import { paymentChainCheck } from "@/server/chain-checks";
 import { FlashMessage } from "@/components/control/forms";
-import { EvidenceBadge, HashLink, Mono, StatusBadge } from "@/components/ui";
+import { EvidenceBadge, EvidenceRail, HashLink, Mono, StatusBadge } from "@/components/ui";
+import { railFromMatch } from "@/lib/clearline/merchant/rail";
 import { Chip, DecisionChip, STEP_NAMES, bankStatusLabel, differenceLabel, fiat, networkLabel, token, whenIn } from "@/components/merchant/ui";
 import { NEEDS_A_RATE, differenceNeedsRate, fiatOrNeedsRate, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 
@@ -72,6 +73,12 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
       <p className={s.small}><a href="/control/merchant/payments">← All payments</a></p>
       <h1 className={s.title}>{orderId}</h1>
       <p className={s.lede}>Invoice {invoiceText} · entity {c.entityId} · issued {when(c.issuedAt)} · {checking ? <Chip tone="info">Checking chain…</Chip> : <DecisionChip decision={d.decision} />}</p>
+
+      <section className={s.section} aria-labelledby="rail-h" data-testid="payment-rail">
+        <h2 className={s.h2} id="rail-h">The clear line</h2>
+        <EvidenceRail nodes={railFromMatch({ transfers: chain.transfers.length, pendingTransfers: chain.pending.length, providerRecords: provider.records.length,
+          bank: { status: bank.status, batchTied: bank.batchTied, hasBankLine: bank.bankLineLabels.length > 0, settled: bank.settled } })} />
+      </section>
 
       <section className={s.section} aria-labelledby="five">
         <h2 className={s.h2} id="five">Five records, side by side</h2>

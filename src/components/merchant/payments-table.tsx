@@ -1,6 +1,7 @@
 "use client";
 
-import { DataTable, type Column } from "@/components/ui";
+import { DataTable, MiniRail, type Column } from "@/components/ui";
+import { railFromMatch, railInputOfParts } from "@/lib/clearline/merchant/rail";
 import type { MerchantPaymentRow } from "@/server/merchant";
 import type { PartsSummary } from "@/server/merchant-ui";
 import { NEEDS_A_RATE } from "@/lib/clearline/merchant/fiat-value";
@@ -19,6 +20,9 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   { id: "order", header: "Order", hideable: false, rowHeader: true, sortValue: (r) => r.orderId, filterValue: (r) => `${r.orderId} ${r.txHashes.join(" ")}`,
     // a plain link: opening a payment is a full page load (the payment page renders on the server)
     cell: (r) => <a href={href(r)} className={s.mono}>{r.orderId}</a> },
+  // W3: the clear line (Invoice → Provider → Chain → Batch → Bank) as five marks; its words are the accessible name
+  { id: "rail", header: "Clear line", sortValue: (r) => (r.parts ? railFromMatch(railInputOfParts(r.parts)).filter((n) => n.state === "proven").length : null),
+    cell: (r) => (r.parts ? <span data-testid="payment-minirail"><MiniRail nodes={railFromMatch(railInputOfParts(r.parts))} /></span> : <span className={s.muted}>—</span>) },
   { id: "entity", header: "Entity", sortValue: (r) => r.entityId, cell: (r) => <span className={s.mono}>{r.entityId}</span> },
   { id: "invoice", header: "Invoice", numeric: true,
     sortValue: (r) => ("priceToken" in r && r.priceToken ? r.fiatValueMinor ?? null : r.invoiceMinor === null ? null : BigInt(r.invoiceMinor)) as bigint | string | null,
@@ -30,7 +34,7 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   { id: "explanation", header: "Explanation", sortValue: (r) => DECISION_ORDER[r.decision] ?? 9, filterValue: (r) => decisionLabel(r.decision), cell: (r) => (r.chainCheck === "checking" ? <Checking /> : <DecisionChip decision={r.decision} />) },
   { id: "chain", header: "Chain", sortValue: (r) => r.parts?.chain.transfers ?? null, filterValue: (r) => r.networks.join(" "), cell: (r) => (r.chainCheck === "checking" ? <Checking /> : r.chainCheck === "failed" ? <Chip tone="warn" testId="chain-check-failed">Chain check failed</Chip> : <ChainChip p={r.parts ?? undefined} />) },
   { id: "provider", header: "Provider", sortValue: (r) => r.parts?.provider.claims.join(",") ?? null, cell: (r) => <ProviderChip p={r.parts ?? undefined} /> },
-  { id: "bank", header: "Bank", sortValue: (r) => r.parts?.bank.status ?? null, filterValue: (r) => `${r.parts?.bank.status ?? ""} ${r.batchIds.join(" ")}`, cell: (r) => <BankChip p={r.parts ?? undefined} /> },
+  { id: "bank", header: "Bank", sortValue: (r) => r.parts?.bank.status ?? null, filterValue: (r) => `${r.parts?.bank.status ?? ""} ${r.batchIds.join(" ")}`, cell: (r) => <BankChip p={r.parts ?? undefined} inTable /> },
   { id: "ledger", header: "Ledger", sortValue: (r) => r.parts?.ledger.label ?? null, cell: (r) => <LedgerChip p={r.parts ?? undefined} /> },
   { id: "differences", header: "Differences", sortValue: (r) => r.differenceTypes.map(differenceLabel).join(", "),
     cell: (r) => (r.differenceTypes.length ? r.differenceTypes.map(differenceLabel).join(", ") : <span className={s.muted}>None</span>) },

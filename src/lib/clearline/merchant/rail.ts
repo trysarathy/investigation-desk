@@ -16,7 +16,18 @@ export interface MerchantRailInput {
   transfers: number;
   pendingTransfers: number;
   providerRecords: number;
-  bank: { status: "not_in_batch" | "in_batch" | "held_by_provider" | "proposed_grouping"; batchTied: boolean; bankLineIds: readonly string[]; settled: boolean };
+  /** status is the stored bank part's status (not_in_batch, in_batch, held_by_provider, proposed_grouping); anything else reads as "not in a batch yet". */
+  bank: { status: string; batchTied: boolean; hasBankLine: boolean; settled: boolean };
+}
+
+/** The same input from the per-row parts summary the /control payments table already loads (no extra query). */
+export function railInputOfParts(p: {
+  chain: { transfers: number; pending: number };
+  provider: { records: number };
+  bank: { status: string; tied: boolean; imported: boolean; settled: boolean };
+}): MerchantRailInput {
+  return { transfers: p.chain.transfers, pendingTransfers: p.chain.pending, providerRecords: p.provider.records,
+    bank: { status: p.bank.status, batchTied: p.bank.tied, hasBankLine: p.bank.imported, settled: p.bank.settled } };
 }
 
 export function railFromMatch(m: MerchantRailInput): RailInput {
@@ -32,7 +43,7 @@ export function railFromMatch(m: MerchantRailInput): RailInput {
       : b.status === "proposed_grouping" ? { state: "pending" as const, waitingFor: "a person to confirm the proposed batch grouping" }
         : { state: "pending" as const, waitingFor: "a settlement batch" };
   const bank = b.settled ? { state: "proven" as const }
-    : b.bankLineIds.length ? { state: "pending" as const, waitingFor: "the bank evidence to be confirmed by a second person" }
+    : b.hasBankLine ? { state: "pending" as const, waitingFor: "the bank evidence to be confirmed by a second person" }
       : { state: "pending" as const, waitingFor: "a bank statement line" };
   return [
     { stage: "invoice", state: "proven" },
