@@ -167,6 +167,28 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page.getByTestId("payment-to").first()).toBeVisible();
     await expect(page.getByTestId("payment-amount").first().locator('[data-testid="payment-usd"], [data-testid="payment-usd-none"]').first()).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/transactions-${info.project.name === "mobile" ? 390 : 1440}.png` });
+    await page.goto("/control/merchant/payments?result=exception");
+    // v4 M3b part 2 (mockup 03): the row opens the detail panel beside the list; tabs, then Escape back to the row
+    await page.getByTestId("payment-open").filter({ hasText: "BK-24823" }).click();
+    const panel = page.getByTestId("tx-panel");
+    await expect(panel).toBeFocused();
+    await expect(page).toHaveURL(/result=exception&open=BK-24823/);
+    await expect(panel.getByTestId("tx-lineage").getByRole("listitem")).toHaveCount(5);
+    // axe cannot judge text painted in exactly its background colour, so the filled button is checked here
+    const [ink, fill] = await panel.getByRole("link", { name: "Open exception" }).evaluate((el) => { const c = getComputedStyle(el); return [c.color, c.backgroundColor]; });
+    expect(ink).not.toBe(fill);
+    await screen(page, info, "transaction panel: lineage");
+    for (const [tab, text] of [["Details", /Tx hash/], ["Match", /Decided at step/], ["Activity", /Reconciled by Clearline/], ["Raw", /"amountBaseUnits": "\d+"/]] as const) {
+      await panel.getByRole("link", { name: tab, exact: true }).click();
+      await expect(panel.getByRole("link", { name: tab, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(panel).toContainText(text);
+      await screen(page, info, `transaction panel: ${tab}`);
+    }
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(page).toHaveURL(/payments\?result=exception#tx-BK-24823$/);
+    await page.goto("/control/merchant/payments?open=NO-SUCH-ORDER");
+    await expect(panel).toContainText("Payment not found");
     await page.goto("/control/merchant/exceptions");
     await expect(page.getByTestId("exception-minirail").first()).toBeVisible();
     if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark
@@ -175,6 +197,10 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
         await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
         await page.goto("/control/merchant/payments");
         await shot(page, info, `payments-minirail-${theme}`);
+        for (const tab of ["lineage", "details", "match", "raw"]) {
+          await page.goto(`/control/merchant/payments?open=BK-24823&tab=${tab}`);
+          await shot(page, info, `tx-panel-${tab}-${theme}`);
+        }
         await page.goto("/control/merchant/exceptions");
         await shot(page, info, `exceptions-minirail-${theme}`);
         await page.goto("/control/merchant/payments/BK-24823");

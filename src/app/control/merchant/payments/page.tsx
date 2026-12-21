@@ -9,6 +9,8 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { Empty, differenceLabel, one } from "@/components/merchant/ui";
 import { PaymentsTable } from "@/components/merchant/payments-table";
+import { TxPanel } from "@/components/merchant/tx-panel";
+import { txPanelHref, txTabOf } from "@/lib/clearline/merchant/tx-panel";
 import { paymentChainChecks } from "@/server/chain-checks";
 import { paymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 import { can } from "@/server/authz";
@@ -26,7 +28,9 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   // the payments scan starts at once, beside the page shell (the shell's dataAsOf, the age reference, is awaited only
   // where ages are needed); the access checks below still run before anything is shown
   const member = merchantMember();
-  const sp = await searchParams;
+  // v4 M3b: `open` / `tab` belong to the detail panel; every list link below is built without them
+  const { open: openQ, tab: tabQ, ...sp } = await searchParams;
+  const openOrder = one(openQ)?.slice(0, 200);
   const f = PaymentFilters.safeParse({
     entityId: one(sp.entity), result: one(sp.result), differenceType: one(sp.difference), network: one(sp.network), token: one(sp.token), batchId: one(sp.batch),
     minAgeDays: num(one(sp.minAge)), maxAgeDays: num(one(sp.maxAge)), search: one(sp.search), pending: one(sp.pending) === "1" ? true : undefined,
@@ -84,7 +88,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     return `/control/merchant/payments${qs ? `?${qs}` : ""}`;
   };
 
-  return (
+  const list = (
     <>
       <div className={m.titleRow}>
         {/* v4 M3b (mockup 02-transactions): "Transactions" with the number of payments that pass the filters (every tab) */}
@@ -154,7 +158,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       {!f.success ? <p role="alert" className={`${s.result} ${s.resultError}`}>Some filters were not valid and were ignored.</p> : null}
       <p className={s.small} role="status" data-testid="payments-count">{shownCount} of {total} payments{orders.length ? ` (the ${orders.length} payments behind one bridge line)` : ""}. Age is measured from the latest data ({asOf ? asOf.slice(0, 10) : "none"}){shell.dataMode !== "sample" ? "." : ", so illustrative data ages the same way every day."}</p>
       {shownCount === 0 ? <Empty>{total === 0 && !active ? "No payments are reconciled yet. Run reconciliation from the daily report." : "No payment matches these filters."}</Empty> : (
-        <PaymentsTable rows={visible} />
+        <PaymentsTable rows={visible.map((r) => ({ ...r, panelHref: txPanelHref(sp, r.orderId) }))} openOrder={openOrder} />
       )}
       {pages > 1 ? (
         <nav className={m.pager} aria-label="Pages of payments" data-testid="payments-pager">
@@ -164,5 +168,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         </nav>
       ) : null}
     </>
+  );
+  if (!openOrder) return list;
+  return (
+    <div className={m.txSplit}>
+      <div className={m.txList}>{list}</div>
+      <TxPanel ctx={ctx} orderId={openOrder} tab={txTabOf(one(tabQ))} query={sp} entities={shell.entities} />
+    </div>
   );
 }
