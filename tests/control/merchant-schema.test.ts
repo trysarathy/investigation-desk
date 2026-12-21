@@ -38,11 +38,17 @@ afterAll(async () => { await closeDatabase(); await closeOwner(); });
 
 describe("reference data", () => {
   it("only the three public token contracts are seeded (USDT on Ethereum by founder decision, rc7), and only TRON and Ethereum are enabled", async () => {
-    const t = (await q(`select network, contract, symbol, decimals from token_config order by network, contract`)).rows;
+    const t = (await q(`select network, contract, symbol, decimals from token_config where not sample_only order by network, contract`)).rows;
     expect(t).toEqual([
       { network: "ethereum", contract: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", symbol: "USDC", decimals: 6 },
       { network: "ethereum", contract: "0xdAC17F958D2ee523a2206206994597C13D831ec7", symbol: "USDT", decimals: 6 },
       { network: "tron", contract: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", symbol: "USDT", decimals: 6 },
+    ]);
+    // v4 M4 (0118): Circle's USDC on Base and Solana, hidden from every workspace but a sample company (sample-networks.test.ts)
+    const extra = (await q(`select network, contract, symbol, decimals from token_config where sample_only order by network`)).rows;
+    expect(extra).toEqual([
+      { network: "base", contract: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", symbol: "USDC", decimals: 6 },
+      { network: "solana", contract: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", symbol: "USDC", decimals: 6 },
     ]);
     const n = (await q(`select network from network_config where enabled order by network`)).rows.map((r) => (r as { network: string }).network);
     expect(n).toEqual(["ethereum", "tron"]);

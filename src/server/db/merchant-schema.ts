@@ -42,6 +42,8 @@ export const tokenConfig = pgTable("token_config", {
   contract: text("contract").notNull(),
   symbol: text("symbol").notNull(),
   decimals: integer("decimals").notNull(),
+  /** v4 M4 (0118): only a sample company sees this row (row-level security). */
+  sampleOnly: boolean("sample_only").notNull().default(false),
 }, (t) => [primaryKey({ columns: [t.network, t.contract] }), check("token_config_dec_chk", sql`${t.decimals} between 0 and 36`)]);
 
 /** A provider's merchants grant it read access: 'aggregates' (default, implicit) or 'full'. */

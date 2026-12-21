@@ -10,6 +10,7 @@ import { TEST_MODE_LABEL, type IssuerFreezeFact } from "@/lib/clearline/merchant
 import { normAddress } from "@/lib/clearline/merchant/config";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
+import { networkConfigOf, tokenConfigOf } from "./network-config";
 import { openRows, sealRows } from "./crypto/fields";
 import { cipherFor } from "./crypto/org-keys";
 
@@ -63,9 +64,9 @@ export async function loadReconcileInput(tx: Tx, orgId: string, entityId: string
     tolerancePct: pol.toleranceBps, toleranceAbsMinor: pol.toleranceAbsMinor, toleranceCombine: pol.toleranceCombine === "smaller" ? "smaller" : "larger", writeoffThresholdMinor: pol.writeoffThresholdMinor,
     approverRoles: pol.approverRoles as string[], allowImportedBankLinesAsVerified: pol.allowImportedBankLinesAsVerified, senderFeeBoundBaseUnits: BigInt(pol.senderFeeBoundBaseUnits),
   };
-  const netRows = await tx.select().from(t.networkConfig);
+  const netRows = await networkConfigOf(tx, orgId);
   const networks = NETWORKS.map((n) => { const r = netRows.find((x) => dbNetwork(x.network) === n.network); return r ? { ...n, confirmationsRequired: r.confirmationsRequired, enabled: r.enabled } : n; });
-  const tokens = (await tx.select().from(t.tokenConfig).orderBy(asc(t.tokenConfig.network), asc(t.tokenConfig.contract)))
+  const tokens = (await tokenConfigOf(tx, orgId))
     .map((k) => ({ network: dbNetwork(k.network), contract: k.contract, symbol: k.symbol, decimals: k.decimals }));
 
   const inv = await tx.select().from(t.invoices).where(and(eq(t.invoices.orgId, orgId), eq(t.invoices.entityId, entityId))).orderBy(asc(t.invoices.orderId));

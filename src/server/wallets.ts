@@ -4,6 +4,7 @@ import { depthRows, walletViews } from "@/lib/clearline/merchant/wallets-view";
 import { can } from "./authz";
 import { openRows } from "./crypto/fields";
 import * as t from "./db/schema";
+import { networkConfigOf } from "./network-config";
 import { withProvisioning } from "./db/provisioning";
 import { AccessDenied, inEntityScope, withTenant, type TenantContext } from "./tenant";
 
@@ -26,7 +27,7 @@ export async function walletsView(ctx: TenantContext, now: number) {
         facts: facts.map((f) => ({ network: f.network, txHash: f.txHash, logIndex: f.logIndex, amountBaseUnits: f.amountBaseUnits, decimals: f.decimals, blockTime: f.blockTime.toISOString(), source: f.source,
           entityId: f.entityId, tokenContract: f.tokenContract, from: f.fromAddress, to: f.toAddress, block: f.block, readAt: (f.fetchedAt ?? null)?.toISOString() ?? null })),
       }),
-      depths: depthRows(await tx.select().from(t.networkConfig), process.env),
+      depths: depthRows(await networkConfigOf(tx, ctx.orgId), process.env),
     };
   }, { read: true });
 }

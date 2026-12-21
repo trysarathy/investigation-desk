@@ -49,5 +49,5 @@ export const DEFAULT_POLICY: MerchantPolicy = {
   senderFeeBoundBaseUnits: 2_000_000n,
 };
 
-/** Ethereum addresses compare case-insensitively; TRON (base58) addresses are case-sensitive. */
-export const normAddress = (network: string, address: string): string => (network === "tron" ? address : address.toLowerCase());
+/** EVM addresses compare case-insensitively; TRON and Solana (base58) addresses are case-sensitive. */
+export const normAddress = (network: string, address: string): string => (network === "tron" || network === "solana" ? address : address.toLowerCase());

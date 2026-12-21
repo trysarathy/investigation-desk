@@ -1,10 +1,13 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { RecordingChainClient, type VerifyChainClient } from "@/lib/clearline/merchant/chain";
+import { NETWORKS } from "@/lib/clearline/merchant/config";
+import { networksForMode } from "@/lib/clearline/merchant/sample-networks";
 import { SAMPLE_CHAIN_HOST } from "@/lib/clearline/sample/chain-label";
 import { decodePack } from "@/lib/clearline/sample/pack-codec";
-import { SAMPLE_PACK } from "@/lib/clearline/sample/pack";
+import { SAMPLE_PACK, SAMPLE_PACK_ENTITY_IDS } from "@/lib/clearline/sample/pack";
 import * as t from "../db/schema";
+import { RequestRefused } from "../errors";
 import { AccessDenied, type TenantContext, withTenant } from "../tenant";
 
 /**
@@ -37,5 +40,10 @@ export async function orgModeFromDb(ctx: Pick<TenantContext, "userId" | "orgId">
 /** The sample chain source for a sample company, reading at `now`; refused (not found) for every other organisation. */
 export async function sampleChainClientFor(ctx: Pick<TenantContext, "userId" | "orgId">, now: Date = new Date()): Promise<VerifyChainClient> {
   if ((await orgModeFromDb(ctx)) !== "sample_company") throw new SampleChainRefused();
-  return new RecordingChainClient(await packRecording(), { now: now.toISOString(), host: SAMPLE_CHAIN_HOST });
+  // a company made from an earlier sample has transfers this recording does not know: reading them as "gone" would report
+  // reorganised payments that never happened, so the run is refused and says what to do
+  const known = await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => tx.select({ id: t.merchantEntities.id }).from(t.merchantEntities)
+    .where(and(eq(t.merchantEntities.orgId, ctx.orgId), inArray(t.merchantEntities.id, [...SAMPLE_PACK_ENTITY_IDS]))).limit(1), { read: true });
+  if (!known.length) throw new RequestRefused(409, "SAMPLE_OUT_OF_DATE", "This sample company was made from an earlier sample. Its results stay as they are; a platform operator can reset it to get the current one.");
+  return new RecordingChainClient(await packRecording(), { now: now.toISOString(), host: SAMPLE_CHAIN_HOST, networks: networksForMode("sample_company", NETWORKS) });
 }
