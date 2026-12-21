@@ -325,3 +325,32 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .lineageLine { margin: 2px 0 0; color: var(--cl-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .lineageMono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .lineageDetail { margin: 4px 0 0; color: var(--cl-muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* v4 M3b (mockup 03-transaction-detail): the detail panel, 460 px beside the list. In the page flow, never an overlay: below 1100 px it takes the list's place (the page title stays, so the page keeps its h1) until it is closed */
+.mmain:has(.txSplit) { max-width: none; }
+.txSplit { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 24px; align-items: start; }
+.txSplit tr:has(a[aria-current="true"]) > * { background: var(--cl-tint); }
+.txSplit tr { scroll-margin-top: 72px; }
+.txPanel { position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto; margin: -20px -24px -56px 0; padding: 16px 18px; background: var(--cl-surface); color: var(--cl-text); border-left: 1px solid var(--cl-border); overflow-wrap: anywhere; }
+.txPanel:focus { outline: none; }
+.txPanel:focus-visible { outline: none; box-shadow: inset 3px 0 0 var(--cl-focus); }
+.txPanelHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.txPanelEyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--cl-muted); }
+.txPanelIcons { display: flex; gap: 4px; }
+.txPanel a.txPanelIcon { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; color: var(--cl-muted); text-decoration: none; font-size: 18px; line-height: 1; }
+.txPanel a.txPanelIcon:hover { background: var(--cl-tint); color: var(--cl-text); }
+.txPanelTitle { margin: 4px 0 8px; font-size: 17px; font-weight: 600; }
+.txPanelChips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.txPanelTabs { flex-wrap: nowrap; gap: 0 18px; overflow-x: auto; }
+.txPanelH { margin: 18px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cl-muted); }
+.txSteps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.txSteps li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 6px; }
+.txSteps li > span:first-child { font-weight: 700; color: var(--cl-accent); }
+.txSteps li[data-sign="Failed"] > span:first-child { color: var(--cl-st-exception-fg); }
+.txRaw { margin: 0; padding: 12px; max-height: 420px; overflow: auto; background: var(--cl-sunk); border: 1px solid var(--cl-border); border-radius: 6px; font-family: var(--mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.txPanelActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+.txPanelActions > a { display: inline-flex; align-items: center; text-decoration: none; }
+/* the generic link colour would paint a filled button's words in its own fill */
+.txPanel .txPanelActions > a.txPanelPrimary { color: var(--cl-on-strong); }
+.txList .statusTabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+@media (max-width: 1099px) { .txSplit { grid-template-columns: minmax(0, 1fr); } .txSplit { gap: 12px; } .txSplit > .txList > *:not(.titleRow) { display: none; } .txSplit > .txList .exportLink { display: none; } .txPanel { position: static; height: auto; margin: 0; padding: 0; background: transparent; border-left: 0; } }

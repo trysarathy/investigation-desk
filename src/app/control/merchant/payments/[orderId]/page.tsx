@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { can } from "@/server/authz";
 import { orNotFound } from "@/server/control-page";
 import { merchantPaymentDetail } from "@/server/merchant";
-import { paymentContext, paymentJournal, receivingWallets, type StoredBank, type StoredDifference, type StoredExplanation, type StoredLedger, type StoredProviderRecord, type StoredTransfer } from "@/server/merchant-ui";
+import { paymentContext, type StoredBank, type StoredDifference, type StoredExplanation, type StoredLedger, type StoredProviderRecord, type StoredTransfer } from "@/server/merchant-ui";
 import { merchantMember } from "@/server/merchant-page";
 import { entityToleranceMinor, invoiceAllocations } from "@/server/allocations";
 import { MerchantWaterfall } from "@/components/merchant/waterfall";
@@ -16,9 +16,7 @@ import { paymentChainCheck } from "@/server/chain-checks";
 import { FlashMessage } from "@/components/control/forms";
 import { EvidenceBadge, EvidenceRail, HashLink, Mono, StatusBadge } from "@/components/ui";
 import { railFromMatch } from "@/lib/clearline/merchant/rail";
-import { buildLineage } from "@/lib/clearline/merchant/lineage";
-import { TxLineage } from "@/components/merchant/lineage";
-import { xeroPostingEnabled } from "@/server/ledger-posting";
+import { PaymentLineage } from "@/components/merchant/payment-lineage";
 import { Chip, DecisionChip, STEP_NAMES, bankStatusLabel, differenceLabel, fiat, networkLabel, token, whenIn } from "@/components/merchant/ui";
 import { NEEDS_A_RATE, differenceNeedsRate, fiatOrNeedsRate, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 
@@ -42,7 +40,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   const { ctx, shell } = await merchantMember();
   const { orderId: raw } = await params;
   const orderId = decodeURIComponent(raw);
-  const [d, c, alloc, check, jr, wallets] = await Promise.all([orNotFound(merchantPaymentDetail(ctx, orderId)), orNotFound(paymentContext(ctx, orderId)), orNotFound(invoiceAllocations(ctx, orderId)), paymentChainCheck(ctx, orderId), paymentJournal(ctx, orderId), receivingWallets(ctx)]);
+  const [d, c, alloc, check] = await Promise.all([orNotFound(merchantPaymentDetail(ctx, orderId)), orNotFound(paymentContext(ctx, orderId)), orNotFound(invoiceAllocations(ctx, orderId)), paymentChainCheck(ctx, orderId)]);
   // feat/chain-live: "Checking chain…" while this payment's chain check runs; "Re-check chain" for live data
   const checking = check?.status === "queued" || check?.status === "running";
   const mayRecheck = can(ctx.role, "merchant_reconcile") && shell.dataMode === "live";
@@ -71,20 +69,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   const price = ledger.invoice.price;
   // v1 (#173): without a recorded rate the fiat amounts are unknown: "needs a rate", never 0
   const unk = unknownFiat(ledger);
-  const diffAmountText = (x: { type: string; amountMinor: string; currency: string }) => (differenceNeedsRate(x.type, ledger) ? NEEDS_A_RATE : fiat(x.amountMinor, x.currency));
   const diffAmount = (x: { type: string; amountMinor: string; currency: string }) => fiatOrNeedsRate(differenceNeedsRate(x.type, ledger), () => fiat(x.amountMinor, x.currency));
-  // v4 M3b (03-transaction-detail-dark): the lineage from the first transfer (a payment in parts lists every part below)
-  const first = chain.transfers[0];
-  const firstRow = first ? c.chainRows.find((r) => r.txHash === first.txHash && r.logIndex === first.logIndex) : undefined;
-  const lineage = buildLineage({
-    orderId, decision: d.decision, ruleId: d.ruleId, pendingTransfers: chain.pending.length, postingEnabled: xeroPostingEnabled(),
-    transfer: first ? { network: first.network, networkLabel: networkLabel(first.network), txHash: first.txHash, logIndex: first.logIndex, block: first.block, confirmations: first.confirmations,
-      symbol: first.symbol, tokenContract: first.tokenContract, amountBaseUnits: first.amountBaseUnits, decimals: first.decimals, to: first.to,
-      toLabel: wallets.find((w) => w.network === first.network && w.address.toLowerCase() === first.to.toLowerCase())?.label ?? null,
-      finality: firstRow ? { state: firstRow.finalityState === "final" ? "final" : "pending", label: firstRow.finality } : null } : null,
-    differences: ex.differences.map((x) => `${differenceLabel(x.type)} ${diffAmountText(x)}`),
-    journal: jr.journal, sync: jr.sync,
-  });
   const invoiceText = price ? `${price.baseUnits} base units of ${price.token.contract} on ${networkLabel(price.token.network)} (priced in a token)` : fiat(ledger.invoice.amountMinor, cur);
   return (
     <>
@@ -94,7 +79,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
 
       <section className={s.section} aria-labelledby="lineage-h">
         <h2 className={s.h2} id="lineage-h">Lineage</h2>
-        <TxLineage steps={lineage} />
+        <PaymentLineage ctx={ctx} orderId={orderId} d={d} c={c} />
       </section>
 
       <section className={s.section} aria-labelledby="rail-h" data-testid="payment-rail">
