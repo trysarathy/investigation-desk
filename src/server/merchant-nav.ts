@@ -23,6 +23,7 @@ const MERCHANT_NAV: NavItem[] = [
   { href: "/control/merchant/ledger", label: "Ledger" },
   { href: "/control/merchant/posting-rules", label: "Posting rules" },
   { href: "/control/merchant/pilot", label: "Pilot metrics" },
+  { href: "/control/merchant/wallets", label: "Wallets" },
   { href: "/control/merchant/settings", label: "Settings" },
 ];
 
@@ -94,7 +95,7 @@ export interface NavSection { title: string | null; items: NavItem[] }
 const SIDEBAR: { title: string; items: { href: string; label?: string }[] }[] = [
   { title: "Workspace", items: [{ href: "/control/merchant/overview" }, { href: "/control/merchant/payments", label: "Transactions" }, { href: "/control/merchant/reconciliation" }, { href: "/control/merchant/exceptions" }, { href: "/control/merchant/month-end" }, { href: "/control/merchant/batches" }, { href: "/control/merchant/approvals" }, { href: "/control/merchant/trade" }, { href: "/control/merchant/runs" }, { href: "/control/merchant", label: "Daily report" }] },
   { title: "Accounting", items: [{ href: "/control/merchant/ledger", label: "Journal" }, { href: "/control/merchant/posting-rules" }, { href: "/control/merchant/evidence" }, { href: "/control/merchant/accounting" }, { href: "/control/merchant/pilot" }, { href: "/control/merchant/connect", label: "Integrations" }, { href: "/control/merchant/uploads", label: "Uploads & mapping" }] },
-  { title: "Setup", items: [{ href: "/control/merchant/setup" }, { href: "/control/merchant/settings" }, { href: "/control/merchant/admin", label: "Roles & access" }, { href: "/control/merchant/access-review" }, { href: "/control/merchant/audit" }, { href: "/control/security", label: "Security" }, { href: "/control/merchant/notifications" }, { href: "/control/merchant/getting-started" }] },
+  { title: "Setup", items: [{ href: "/control/merchant/setup" }, { href: "/control/merchant/wallets" }, { href: "/control/merchant/settings" }, { href: "/control/merchant/admin", label: "Roles & access" }, { href: "/control/merchant/access-review" }, { href: "/control/merchant/audit" }, { href: "/control/security", label: "Security" }, { href: "/control/merchant/notifications" }, { href: "/control/merchant/getting-started" }] },
 ];
 
 /**
