@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import s from "./control.module.css";
+import p from "./passwordless.module.css";
 
 /**
  * Small client components for Clearline Control mutations. Each one sends the request to /api/control (which checks
@@ -119,9 +120,20 @@ type Target = { kind: "case" | "exception"; id: string };
 
 // --------------------------------------------------------------------------------------------- sign-in / sign-out
 
+/**
+ * True once the page's own code is running. Until then a form must not be sent or a choice made: the browser would
+ * submit it the plain way (the page reloads and the typed password is lost), or the choice would be reset.
+ */
+export function useReady(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  return ready;
+}
+
 export function SignInForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const ready = useReady();
   async function onSubmit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
@@ -148,16 +160,16 @@ export function SignInForm() {
   return (
     <form method="post" className={s.form} autoComplete="off" onSubmit={onSubmit}>
       <div className={s.field}>
-        <label className={s.label} htmlFor="email">Email</label>
+        <label className={s.label} htmlFor="email">Work email</label>
         <input className={s.input} id="email" name="email" type="email" autoComplete="username" required />
       </div>
-      <div className={s.field}>
+      <div className={`${s.field} ${p.password}`}>
         <label className={s.label} htmlFor="password">Password</label>
         <input className={s.input} id="password" name="password" type="password" autoComplete="current-password" required minLength={12} />
+        <a href="/control/sign-in/forgot">Forgot your password?</a>
       </div>
-      <div><Submit busy={busy}>{busy ? "Signing in…" : "Sign in"}</Submit></div>
+      <div><Submit busy={busy || !ready}>{busy ? "Signing in…" : "Sign in"}</Submit></div>
       <p role="alert" className={`${s.result} ${s.resultError}`}>{error ?? ""}</p>
-      <p className={s.small}><a href="/control/sign-in/forgot">Forgot your password?</a></p>
     </form>
   );
 }

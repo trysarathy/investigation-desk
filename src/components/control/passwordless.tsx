@@ -53,7 +53,7 @@ export function PasswordlessSignIn({ google, emailCode, googleError }: { google:
           Email me a sign-in code
         </button>
       )) : null}
-      <p className={p.divider}><span>or sign in with your password</span></p>
+      <p className={p.divider}><span>or</span></p>
     </section>
   );
 }

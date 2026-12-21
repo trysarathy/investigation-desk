@@ -338,7 +338,7 @@ test("blind: a month in a never-seen provider format, through the generic upload
   const admin = await person(browser, info, ADMIN);
   const setFlag = async (on: boolean) => {
     for (const e of world.entitySpecs) {
-      await admin.goto("/control/merchant/settings");
+      await admin.goto("/control/merchant/settings?tab=rules");
       const panel = admin.getByRole("article").filter({ has: admin.getByRole("heading", { name: new RegExp(e.id) }) });
       const box = panel.getByLabel("Allow imported (not bank-authenticated) bank lines to verify settlement");
       if (on) await box.check(); else await box.uncheck();

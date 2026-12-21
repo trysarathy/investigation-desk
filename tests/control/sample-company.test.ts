@@ -29,6 +29,7 @@ import { createUser } from "../../src/server/admin";
 import { grantPlatformOperator } from "../../src/server/onboarding/operator";
 import { platformOrgs } from "../../src/server/onboarding/platform";
 import { resolveTenant, withTenant, type Principal, type TenantContext } from "../../src/server/tenant";
+import { walletsView } from "../../src/server/wallets";
 import { batchBridge, decideWriteoff, proposeWriteoff } from "../../src/server/merchant";
 import { entityMatchRecords, evidencePack, merchantShell } from "../../src/server/merchant-ui";
 import { monthEndPack, monthEndSignedPack } from "../../src/server/exports";
@@ -116,37 +117,50 @@ const ctxOf = async (orgId: string, role: string) => {
 describe("the sample company's world", () => {
   it("is a fictional, provider-less merchant in data mode 'sample_company', labelled on every read model", async () => {
     const [o] = await rows(sql`select kind, data_mode, fictional, provider_org_id, name, slug from organizations where id = ${first}`);
-    expect(o).toMatchObject({ kind: "merchant", data_mode: "sample_company", fictional: true, provider_org_id: null, name: "Sample company (fictional)" });
+    expect(o).toMatchObject({ kind: "merchant", data_mode: "sample_company", fictional: true, provider_org_id: null, name: "Kestrelbay Pte. Ltd. (fictional)" });
     expect(String(o.slug)).toMatch(/^sample-fictional-[a-z0-9]{8}$/);
     const shell = await merchantShell(await ctxOf(first, "finance"));
     expect(shell.label).toBe(SAMPLE_COMPANY_LABEL);
     expect((await merchantShell(live.fin)).label).not.toBe(SAMPLE_COMPANY_LABEL);
   });
 
-  it("holds the demo's 30-day outcomes: 90 runs, the three documented cases, 24 write-offs prepared (10 approved, 14 waiting), every exception owned", async () => {
-    expect(await num(sql`select count(*) n from reconciliation_runs where org_id = ${first}`)).toBe(90);
-    expect(await num(sql`select count(*) n from match_records where org_id = ${first}`)).toBeGreaterThan(1_400);
+  it("holds the 60-day outcomes on four chains: 120 runs, 205 invoices, 24 write-offs prepared (10 approved, 14 waiting), every exception owned", async () => {
+    expect(await num(sql`select count(*) n from reconciliation_runs where org_id = ${first}`)).toBe(120);
+    expect(await num(sql`select count(*) n from match_records where org_id = ${first}`)).toBe(195); // every invoice but the 10 nobody has paid yet
+    expect(await num(sql`select count(*) n from invoices where org_id = ${first}`)).toBe(205);
     expect(await num(sql`select count(*) n from approval_requests where org_id = ${first} and status = 'pending'`)).toBe(14);
     expect(await num(sql`select count(*) n from approval_requests where org_id = ${first} and status = 'approved'`)).toBe(10);
     expect(await num(sql`select count(*) n from recon_exceptions where org_id = ${first} and status = 'open' and (owner_user_id is null or reason = '' or next_step = '')`)).toBe(0);
     expect(await num(sql`select count(*) n from recon_exceptions where org_id = ${first} and status = 'open'`)).toBeGreaterThan(0);
+    // exceptions open and close on the sample calendar (the run's day), not at the minute the company was built
+    const [ages] = await rows(sql`select min(opened_at) < '2026-11-05' as early, max(opened_at) > '2026-12-10' as late, bool_and(opened_at >= '2026-10-22' and opened_at < '2026-12-23') as inside,
+      bool_and(closed_at is null or closed_at >= opened_at) as ordered, count(distinct opened_at::date)::int as days from recon_exceptions where org_id = ${first}`);
+    expect(ages).toMatchObject({ early: true, late: true, inside: true, ordered: true });
+    expect(Number(ages.days)).toBeGreaterThan(10);
     expect(await num(sql`select count(*) n from bank_lines where org_id = ${first} and source <> 'seed_fictional'`)).toBe(0);
     expect(await num(sql`select count(*) n from merchant_policy where org_id = ${first} and allow_imported_bank_lines_as_verified`)).toBe(0);
     const fin = await ctxOf(first, "finance");
-    const c1 = await batchBridge(fin, "B-1124-001");
-    expect([c1.lines.find((l) => l.kind === "net")!.amountMinor, c1.tied]).toEqual(["596124", true]);
-    const c2 = await batchBridge(fin, "B-1125-SGD");
-    expect(c2.lines.find((l) => l.kind === "net")!.amountMinor).toBe("4022868");
-    const [held] = await rows(sql`select rule_id from match_records where org_id = ${first} and order_id = 'BK-24871'`);
-    expect(held.rule_id).toBe("M3.batch.held_by_provider");
+    // every chain of the demo gives matched payments, and each kind of exception is there for a reason the engine gave
+    const chains = await rows(sql`select t.network, count(distinct m.order_id)::int n from match_records m, jsonb_array_elements(m.chain->'transfers') x, chain_transfers t
+      where m.org_id = ${first} and m.decision in ('matched', 'matched_with_difference') and t.org_id = m.org_id and t.tx_hash = x->>'txHash' group by 1 order by 1`);
+    expect(chains.map((c) => c.network)).toEqual(["base", "ethereum", "solana", "tron"]);
+    for (const c of chains) expect(Number(c.n), String(c.network)).toBeGreaterThan(10);
+    const rules = (await rows(sql`select distinct rule_id from match_records where org_id = ${first} and decision = 'exception'`)).map((x) => String(x.rule_id));
+    for (const r of ["M3.batch.held_by_provider", "M4.tolerance.underpayment_beyond_band", "M4.tolerance.overpayment_beyond_band", "M1.identity.lookalike_token"]) expect(rules, r).toContain(r);
+    // both entities hold their own USD rates, so Transactions can show a USD line for each payment
+    expect((await rows(sql`select distinct entity_id from fx_rates where org_id = ${first} and pair = 'USDC/USD' order by 1`)).map((x) => x.entity_id)).toEqual(["KB-SG", "KB-SG-USD"]);
+    // the screens agree with the engine: Base needs 6,000 confirmations here
+    expect((await walletsView(fin, Date.now())).depths.find((d) => d.network === "base")).toMatchObject({ enabled: true, floor: "6,000 blocks" });
+    const [b1] = await rows(sql`select batch_id from settlement_batches where org_id = ${first} order by batch_id limit 1`);
+    expect((await batchBridge(fin, String(b1.batch_id))).tied).toBe(true);
     // the chain evidence says what it is: the sample chain source, never "chain-verified"
     expect(await num(sql`select count(*) n from chain_reads where org_id = ${first} and host = 'Sample chain data (fictional)'`)).toBeGreaterThan(0);
     expect(await num(sql`select count(*) n from chain_reads where org_id = ${first} and host <> 'Sample chain data (fictional)'`)).toBe(0);
   });
 
   it("has each entity's month-end and evidence packs exported (audited), and two trade cases: the planted one with exactly its three findings", async () => {
-    expect(await num(sql`select count(*) n from audit_events where org_id = ${first} and action = 'merchant_month_end_pack_exported'`)).toBe(3);
-    expect(await num(sql`select count(*) n from audit_events where org_id = ${first} and action = 'merchant_evidence_pack_exported'`)).toBe(6);
+    expect(await num(sql`select count(*) n from audit_events where org_id = ${first} and action = 'merchant_month_end_pack_exported'`)).toBe(2);
+    expect(await num(sql`select count(*) n from audit_events where org_id = ${first} and action = 'merchant_evidence_pack_exported'`)).toBe(4);
     const fin = await ctxOf(first, "finance");
     const cases = await listTradeCases(fin);
     expect(cases.map((c) => c.reference).sort()).toEqual(["WW-2026-0471", "WW-2026-0471-C"]);
@@ -231,14 +245,14 @@ describe("integrity: never mixed into live roots, never signed", () => {
     process.env.CLEARLINE_PACK_SIGNING_KEY = String(generateKeyPairSync("ed25519").privateKey.export({ format: "pem", type: "pkcs8" })); // generated for this test only
     try {
       const fin = await ctxOf(first, "finance");
-      const me = await monthEndSignedPack(fin, "NW-SG", "2026-11");
+      const me = await monthEndSignedPack(fin, "KB-SG", "2026-11");
       expect(me.signed).toBe(false);
-      expect(me.fileName).toMatch(/^clearline-month-end-sample-fictional-[a-z0-9]+-NW-SG-2026-11-unsigned\.zip$/);
+      expect(me.fileName).toMatch(/^clearline-month-end-sample-fictional-[a-z0-9]+-KB-SG-2026-11-unsigned\.zip$/);
       const sig = JSON.parse(new TextDecoder().decode(readStoreZip(me.body).get("signature.json")!));
       expect(sig.signature).toEqual({ status: "UNSIGNED", reason: expect.stringContaining(SAMPLE_NOT_SIGNED) });
       const integ = JSON.parse(new TextDecoder().decode(readStoreZip(me.body).get("integrity.json")!));
       expect([integ.roots.length, integ.records.length]).toEqual([0, 0]);
-      const ev = await signedEvidencePack(fin, { kind: "month", entityId: "NW-SG", month: "2026-11" });
+      const ev = await signedEvidencePack(fin, { kind: "month", entityId: "KB-SG", month: "2026-11" });
       expect([ev.signed, /-unsigned\.zip$/.test(ev.fileName)]).toEqual([false, true]);
       // the live organisation's pack IS signed with the same key (nothing changed for live)
       const lv = await monthEndSignedPack(live.fin, live.entityId, "2026-11");
@@ -255,12 +269,12 @@ describe("live organisations never see the sample company", () => {
   it("a live month-end pack holds no sample rows; the sample's own exports say what they are", async () => {
     const lv = await monthEndPack(live.fin, live.entityId, "2026-11");
     const text = Buffer.from(lv.body).toString("latin1");
-    for (const needle of ["-SMPL-", "Sample company", "(fictional sample)", "sample-fictional-", "WW-2026-0471"]) expect(text.includes(needle), needle).toBe(false);
+    for (const needle of ["-SAMPLE-", "Kestrelbay", "(fictional sample)", "sample-fictional-", "WW-2026-0471"]) expect(text.includes(needle), needle).toBe(false);
     const fin = await ctxOf(first, "finance");
-    const sp = await monthEndPack(fin, "NW-SG", "2026-11");
+    const sp = await monthEndPack(fin, "KB-SG", "2026-11");
     expect(sp.fileName).toMatch(/sample-fictional-/);
     expect((sp.manifest as { label: string }).label).toBe(SAMPLE_COMPANY_LABEL);
-    const csv = await evidencePack(fin, { kind: "month", entityId: "NW-SG", month: "2026-11" }, "csv");
+    const csv = await evidencePack(fin, { kind: "month", entityId: "KB-SG", month: "2026-11" }, "csv");
     expect(csv.fileName).toMatch(/^clearline-evidence-sample-fictional-/);
     expect(Buffer.from(csv.body).toString("utf8")).toContain(SAMPLE_COMPANY_LABEL);
   });
@@ -333,17 +347,17 @@ describe("an entity's match records before the planner has statistics for the or
       await copy("organizations", `jsonb_build_object('id', '${fresh}'::text, 'slug', r.slug || '-stats')`);
       for (const table of ["merchant_entities", "invoices", "match_records"]) await copy(table, `jsonb_build_object('org_id', '${fresh}'::text)`);
       await c.query("insert into organization_memberships (org_id, user_id, role) values ($1, $2, 'admin')", [fresh, operator.userId]);
-      const expected = Number((await c.query("select count(*) n from match_records m join invoices i using (org_id, order_id) where m.org_id = $1 and i.entity_id = 'NW-SG'", [fresh])).rows[0].n);
-      expect(expected).toBeGreaterThan(500);
+      const expected = Number((await c.query("select count(*) n from match_records m join invoices i using (org_id, order_id) where m.org_id = $1 and i.entity_id = 'KB-SG'", [fresh])).rows[0].n);
+      expect(expected).toBe(118);
       await c.query("set local session_replication_role = origin");
       await c.query("set local role clearline_runtime");
       await c.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [operator.userId, fresh]);
       await c.query("set local statement_timeout = '15s'");
       const started = Date.now();
-      const got = await entityMatchRecords(drizzle(c) as never, fresh, "NW-SG");
+      const got = await entityMatchRecords(drizzle(c) as never, fresh, "KB-SG");
       const ms = Date.now() - started;
       expect(got.length).toBe(expected);
-      expect(got.every(({ m, inv }) => m.orderId === inv.orderId && inv.entityId === "NW-SG")).toBe(true);
+      expect(got.every(({ m, inv }) => m.orderId === inv.orderId && inv.entityId === "KB-SG")).toBe(true);
       expect(ms).toBeLessThan(5_000);
     } finally {
       await c.query("rollback").catch(() => undefined);
@@ -354,11 +368,11 @@ describe("an entity's match records before the planner has statistics for the or
 
 describe("reset", () => {
   it("builds a fresh company with the same content, moves the real people's memberships with their roles, and retires the old one", async () => {
-    // a real person in the sample company (as an invitation would add them), entity-scoped to NW-SG
+    // a real person in the sample company (as an invitation would add them), entity-scoped to KB-SG
     const db = ownerDb();
     const guestId = await createUser(db, { email: "guest@sample-visit.example", name: "Guest (fictional)", password: PASSWORD });
     await db.execute(sql`insert into organization_memberships (org_id, user_id, role, entity_scoped) values (${first}, ${guestId}, 'viewer', true)`);
-    await db.execute(sql`insert into membership_entity_scopes (org_id, user_id, entity_id, granted_by) values (${first}, ${guestId}, 'NW-SG', ${operator.userId})`);
+    await db.execute(sql`insert into membership_entity_scopes (org_id, user_id, entity_id, granted_by) values (${first}, ${guestId}, 'KB-SG', ${operator.userId})`);
     // refused while the first is being reset already, and for a company that is not a sample company
     await refused(resetSampleCompany(operator, { orgId: s.orgs.a }), /only a finished, current sample company/);
     // v1/email-access (Parts B + C, drizzle/0099): a person invited to the sample company who has not accepted yet
@@ -377,7 +391,7 @@ describe("reset", () => {
     // moved, same roles and scopes; the old memberships ended; the old company retired; nothing deleted
     const moved = await rows(sql`select user_id, role, entity_scoped from organization_memberships where org_id = ${second} and revoked_at is null and user_id in (${guestId}, ${operator.userId}) order by role`);
     expect(moved.map((m) => [m.user_id, m.role, m.entity_scoped])).toEqual([[operator.userId, "admin", false], [guestId, "viewer", true]]);
-    expect((await rows(sql`select entity_id from membership_entity_scopes where org_id = ${second} and user_id = ${guestId}`)).map((x) => x.entity_id)).toEqual(["NW-SG"]);
+    expect((await rows(sql`select entity_id from membership_entity_scopes where org_id = ${second} and user_id = ${guestId}`)).map((x) => x.entity_id)).toEqual(["KB-SG"]);
     expect(await num(sql`select count(*) n from organization_memberships where org_id = ${first} and revoked_at is null and user_id in (${guestId}, ${operator.userId})`)).toBe(0);
     expect(await num(sql`select count(*) n from organization_memberships where org_id = ${first} and revoked_at is null`)).toBe(4); // the fictional people stay with their company
     const [old] = await rows(sql`select retired_at, retired_by, replaced_by from sample_companies where org_id = ${first}`);
@@ -393,7 +407,7 @@ describe("reset", () => {
     await expect(invitePerson(operator, { email: "late-guest@sample-visit.example", organisations: [{ orgId: first, role: "viewer" }] })).rejects.toThrow(/reset|no such|not valid/i);
     expect(await num(sql`select count(*) n from audit_events where org_id = ${first} and action = 'sample_company_retired'`)).toBe(1);
     expect(await num(sql`select count(*) n from audit_events where org_id = ${second} and action = 'sample_company_members_moved'`)).toBe(1);
-    expect(await num(sql`select count(*) n from match_records where org_id = ${first}`)).toBeGreaterThan(1_400); // nothing deleted
+    expect(await num(sql`select count(*) n from match_records where org_id = ${first}`)).toBe(195); // nothing deleted
     // the guest lands in the new company; the retired one is no longer theirs
     const ctx = await resolveTenant({ userId: guestId, name: "Guest (fictional)", email: "guest@sample-visit.example" }, undefined);
     expect(ctx.orgId).toBe(second);

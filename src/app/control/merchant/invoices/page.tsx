@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { can } from "@/server/authz";
+import { pageNow } from "@/server/demo-build";
+import { invoicesList } from "@/server/invoices";
+import { merchantMember } from "@/server/merchant-page";
+import { INVOICE_STATE_LABEL, filterInvoices, inInvoiceTab, invoiceTab, invoiceTabs, openTotals, type InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
+import s from "@/components/control/control.module.css";
+import m from "@/components/merchant/merchant.module.css";
+import o from "@/components/merchant/overview.module.css";
+import x from "@/components/merchant/exceptions-queue.module.css";
+import { ChainBadge, networkName } from "@/components/merchant/chain-token";
+import { INVOICE_TONE } from "@/components/merchant/invoice-tone";
+import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
+import { Empty, age, fiat, one, q, token } from "@/components/merchant/ui";
+
+export const metadata: Metadata = { title: "Invoices" };
+const PATH = "/control/merchant/invoices";
+
+const COLUMNS: StaticColumn[] = [
+  { id: "invoice", header: "Invoice", sortable: true, hideable: false, rowHeader: true },
+  { id: "entity", header: "Entity", sortable: true },
+  { id: "issued", header: "Issued", sortable: true },
+  { id: "chain", header: "Chain", sortable: true },
+  { id: "amount", header: "Amount", numeric: true, sortable: true },
+  { id: "open", header: "Still open", numeric: true, sortable: true },
+  { id: "status", header: "Status", sortable: true },
+  { id: "age", header: "Age", sortable: true },
+  { id: "next", header: "Next", hideable: false },
+];
+const settled = (r: InvoiceRow) => inInvoiceTab("paid", r.state) || r.state === "void";
+const none = <span className={s.muted}>–</span>;
+
+function Money({ minor, currency }: { minor: string; currency: string }) {
+  return <span className={x.amount}>{fiat(minor, currency).replace(currency, "").trim()} <span className={x.unit}>{currency}</span></span>;
+}
+
+function row(r: InvoiceRow, now: number, offsetMinutes: number): StaticRow {
+  const id = encodeURIComponent(r.orderId), sr = <span className={o.sr}> {r.orderId}</span>;
+  const next: ReactNode = r.exceptionId && !settled(r) ? <a href={`/control/merchant/exceptions/${encodeURIComponent(r.exceptionId)}`}>Open exception{sr}</a>
+    : r.state === "review" ? <a href={`/control/merchant/payments/${id}`}>Review{sr}</a>
+      : r.state === "open" || r.state === "part_paid" ? <Link href="/control/merchant/reconciliation">Find payment{sr}</Link> : none;
+  return {
+    key: r.orderId, testId: "invoice-row",
+    cells: {
+      invoice: r.hasPayment ? <a className={s.mono} href={`/control/merchant/payments/${id}`}>{r.orderId}</a> : <span className={s.mono}>{r.orderId}</span>,
+      entity: r.entityId,
+      issued: <span className={`${s.mono} ${s.muted}`}>{new Date(Date.parse(r.issuedAt) + offsetMinutes * 60_000).toISOString().slice(0, 10)}</span>,
+      chain: r.network ? <ChainBadge network={r.network} /> : none,
+      amount: r.token ? <span className={x.amount}>{token(r.token.base, r.token.decimals, "").trim()} <span className={x.unit}>{r.token.symbol}</span></span> : r.amountMinor ? <Money minor={r.amountMinor} currency={r.currency} /> : none,
+      open: r.state === "void" ? none : r.openMinor !== null ? <Money minor={r.openMinor} currency={r.currency} /> : settled(r) ? none : <span className={s.muted}>{r.token ? "Priced in token" : "Not stated"}</span>,
+      status: <span className={`${x.pill} ${INVOICE_TONE[r.state]}`} data-testid="invoice-status"><span className={x.dot} aria-hidden="true" />{INVOICE_STATE_LABEL[r.state]}</span>,
+      age: settled(r) ? none : <span className={x.age}>{age(r.issuedAt, now)}</span>,
+      next,
+    },
+    sort: { invoice: r.orderId, entity: r.entityId, issued: r.issuedAt, chain: r.network ? networkName(r.network) : "", amount: r.amountMinor, open: r.openMinor, status: INVOICE_STATE_LABEL[r.state], age: settled(r) ? null : now - Date.parse(r.issuedAt) },
+  };
+}
+
+/** v4 M3b: every imported invoice, what is still open on it and where to go next. In the style of 02-transactions-dark (there is no Invoices mockup). */
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { ctx, shell } = await merchantMember();
+  const sp = await searchParams;
+  const all = await invoicesList(ctx);
+  const f = { entity: one(sp.entity) ?? null, currency: one(sp.currency) ?? null }, tab = invoiceTab(one(sp.status));
+  const filtered = filterInvoices(all, f), rows = filtered.filter((r) => inInvoiceTab(tab, r.state)), open = openTotals(filtered);
+  const status = tab === "all" ? null : tab, active = !!(f.entity || f.currency), now = pageNow(shell.dataMode);
+  const offset = new Map(shell.entities.map((e) => [e.id, e.utcOffsetMinutes]));
+  return (
+    <>
+      <div className={m.titleRow}>
+        <h1 className={s.title}>Invoices <span className={m.titleCount} data-testid="invoices-count">{all.length.toLocaleString("en-US")}</span></h1>
+        {can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/invoices${q({ status, ...f })}`} download data-testid="export-invoices-csv">Export CSV</a> : null}
+      </div>
+      <nav aria-label="Invoices by status" data-testid="invoice-tabs">
+        <ul className={m.statusTabs}>
+          {invoiceTabs(filtered, tab).map((t) => <li key={t.id}><a href={`${PATH}${q({ status: t.id === "all" ? null : t.id, ...f })}`} aria-current={t.current ? "page" : undefined} data-testid={`invoice-tab-${t.id}`}>{t.label} <span className={m.statusTabCount}>{t.count.toLocaleString("en-US")}</span></a></li>)}
+        </ul>
+      </nav>
+      {/* a plain GET form, so it works without JavaScript; the tabs keep these filters */}
+      <form className={m.txToolbar} method="get" action={PATH} role="search" aria-label="Filter invoices">
+        <div className={m.txChip}><label htmlFor="f-entity">Entity</label>
+          <select id="f-entity" name="entity" defaultValue={f.entity ?? ""}><option value="">All</option>{shell.entities.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}</select></div>
+        <div className={m.txChip}><label htmlFor="f-currency">Currency</label>
+          <select id="f-currency" name="currency" defaultValue={f.currency ?? ""}><option value="">Any</option>{[...new Set(all.map((r) => r.currency))].sort().map((c) => <option key={c}>{c}</option>)}</select></div>
+        {status ? <input type="hidden" name="status" value={status} /> : null}
+        <button type="submit" className={`${s.button} ${m.txApply}`}>Apply filters</button>
+        {active ? <a href={`${PATH}${q({ status })}`} className={s.small}>Clear all</a> : null}
+      </form>
+      {rows.length === 0 ? <Empty>{all.length === 0 ? <>No invoices yet. {can(ctx.role, "merchant_upload") ? <Link href="/control/merchant/uploads">Upload an invoice file</Link> : "They appear once an invoice file is uploaded."}</> : active ? "No invoice matches these filters." : "Nothing here."}</Empty> : (
+        <StaticTable columns={COLUMNS} rows={rows.map((r) => row(r, now, offset.get(r.entityId) ?? 0))} label="Invoices" filterLabel="Search invoices" pageSize={50} />
+      )}
+      <p className={x.foot} data-testid="invoices-open-total">
+        <span>Still open: {open.totals.length ? open.totals.map((t) => fiat(t.minor, t.currency)).join(" · ") : "nothing"}.{open.unstated ? ` ${open.unstated} unpaid without an amount in your currency (not in the total).` : ""} A payment that sits in an exception or a review is not deducted until a person closes it.</span>
+      </p>
+    </>
+  );
+}

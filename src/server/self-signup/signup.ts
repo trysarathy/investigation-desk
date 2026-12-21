@@ -151,7 +151,7 @@ export function signUpCodeEmail(to: string, code: string) {
     text: [
       `Your Clearline sign-up code is ${code}.`,
       "",
-      `Enter it on the "Create your account" page within ${SIGN_IN_CODE_MINUTES} minutes. It works once.`,
+      `Enter it on the "Create your workspace" page within ${SIGN_IN_CODE_MINUTES} minutes. It works once.`,
       "",
       "If you did not ask to create a Clearline account, ignore this e-mail: nothing is created without this code. Clearline never asks you for this code by phone or chat.",
     ].join("\n"),

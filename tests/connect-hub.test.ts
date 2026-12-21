@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectCards, type Permission } from "@/lib/clearline/merchant/connect-hub";
 import { deploymentGate } from "../src/middleware";
-import { SETUP_STEPS } from "../src/server/db/onboarding-schema";
 
 const PERMS: Record<string, readonly Permission[]> = {
   admin: ["read", "manage_members"], finance: ["read"], payment_ops: ["read"], approver: ["read"], viewer: ["read"],
@@ -12,14 +11,10 @@ describe("Connect hub", () => {
   it("an unscoped Admin on a deployment with Setup sees every source", () => {
     expect(ids("admin")).toEqual(["wallets", "files", "xero", "posting-rules", "policy"]);
   });
-  // Step 12 finding (B38): the wallets card said "Add or change wallets in Setup", but Setup has no wallet step; the
-  // receiving addresses come in with the provider report (each order's deposit address). It now says so and opens
-  // Uploads, for every role that can read, on every deployment.
-  it("the wallets card opens Uploads, where the deposit addresses come in, never a Setup step that does not exist", () => {
+  // B38 sent people to Uploads because there was no wallet list; the v4 Wallets screen is that list (B79)
+  it("the wallets card opens the Wallets screen and says where addresses come from", () => {
     const w = connectCards(() => true, { unscoped: true, setup: true }).find((c) => c.id === "wallets")!;
-    expect(SETUP_STEPS as readonly string[]).not.toContain("wallets");
-    expect(w.href).toBe("/control/merchant/uploads");
-    expect(w.action).not.toMatch(/setup/i);
+    expect(w.href).toBe("/control/merchant/wallets");
     expect(w.what).toMatch(/provider report/);
     expect(w.what).toMatch(/deposit address/);
   });

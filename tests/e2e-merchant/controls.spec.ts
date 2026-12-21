@@ -26,7 +26,7 @@ test("every visible control on every merchant page is styled (§8)", async ({ pa
   if (shots) {
     for (const theme of ["light", "dark"] as const) {
       await page.context().addCookies([{ name: "clearline_theme", value: theme, url: new URL(page.url()).origin }]);
-      await page.goto("/control/merchant/settings");
+      await page.goto("/control/merchant/settings?tab=rules");
       await settled(page);
       await page.screenshot({ path: `${shots}/controls-${info.project.name === "mobile" ? 390 : 1440}-${theme}.png` });
     }

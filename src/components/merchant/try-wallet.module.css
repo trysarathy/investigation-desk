@@ -1,0 +1,16 @@
+/* v4 M4 "Try a real wallet": the Wallets screen's look (approved mockup 06-wallets). Tokens only. */
+.form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 14px 0 18px; padding: 14px; background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 8px; }
+.form input, .form select, .form button { height: 40px; }
+.address { flex: 1 1 420px; min-width: 0; }
+.mono { width: 100%; font-family: var(--cl-font-mono, ui-monospace, monospace); }
+.hint { flex-basis: 100%; margin: 0; font-size: 12.5px; color: var(--cl-muted); }
+.error, .warn { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--cl-border); border-left: 3px solid var(--cl-st-review-line); border-radius: 6px; background: var(--cl-surface); font-size: 13px; color: var(--cl-text); }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.head > button { margin-left: auto; }
+.h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.totals { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 0 0 12px; padding: 0; background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 8px; }
+.totals li { display: grid; gap: 2px; padding: 12px 14px; min-width: 0; }
+.k { font-size: 12px; color: var(--cl-muted); }
+.v { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.notes { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 12.5px; color: var(--cl-muted); }
+.empty, .next { margin: 12px 0 0; font-size: 13px; color: var(--cl-muted); }
