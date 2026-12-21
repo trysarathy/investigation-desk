@@ -17,6 +17,7 @@ import * as t from "../../src/server/db/schema";
 import { AccessDenied, withTenant, type TenantContext } from "../../src/server/tenant";
 import { RequestRefused } from "../../src/server/errors";
 import { createUpload, decideUpload, purgeExpiredUploads, setRetentionDays, setUploadMapping, validateUpload } from "../../src/server/uploads";
+import { saveAllocationDraft, submitAllocations } from "../../src/server/allocations";
 import { normaliseUpload } from "../../src/server/normalise";
 import { ingestAdapterOutput, runReconciliation, updateMerchantPolicy } from "../../src/server/merchant";
 import { loadReconcileInput } from "../../src/server/merchant-store";
@@ -221,7 +222,16 @@ describe("SECURITY: retention", () => {
     expect(after.map((x) => x.id).sort()).toEqual(["SG-1001", "SG-1002", "SG-1003", "SG-1004", "SG-1005"]);
   });
   it("purging everything leaves nothing derived from any upload: no file, no validation row, no normalised row, no outputs of their orders", async () => {
+    // people matched a payment of the file by hand: that match refuses deletes to everyone, yet must not stop retention
+    const live = await liveCtx(s, "finance@live-a.example", "a");
+    const [pay] = (await ownerDb().execute(sql`select p.provider_payment_id id, q.order_id o, p.credited_minor m from provider_payment_records p join merchant_quotes q on q.org_id = p.org_id and q.quote_id = p.quote_id
+      join invoices i on i.org_id = q.org_id and i.order_id = q.order_id where p.org_id = ${live.orgId} and p.upload_id is not null and i.upload_id is not null and i.entity_id = 'ENT-LIVE-SG' and i.currency = p.credited_currency and p.credited_minor > 0 order by 1 limit 1`)).rows as { id: string; o: string; m: string }[];
+    await saveAllocationDraft(live, pay.id, { allocations: [{ orderId: pay.o, amount: "0.01" }] }, key());
+    const { requestId } = (await submitAllocations(live, pay.id, key())).body;
     await purgeExpiredUploads(ownerDb(), new Date(Date.now() + 400 * 86_400_000));
+    expect(await ownerDb().select().from(t.paymentAllocations).where(eq(t.paymentAllocations.orgId, live.orgId))).toEqual([]);
+    expect((await ownerDb().select({ s: t.approvalRequests.status }).from(t.approvalRequests).where(eq(t.approvalRequests.id, requestId)))).toEqual([{ s: "superseded" }]);
+    expect((await ownerDb().execute(sql`select tgname from pg_trigger where tgname = 'payment_allocations_guard' and tgenabled = 'O'`)).rows).toHaveLength(1); // the guard is back
     for (const table of ["invoices", "merchant_quotes", "payment_links", "provider_payment_records", "chain_transfers", "settlement_batches", "settlement_batch_lines", "bank_lines"]) {
       const left = await ownerDb().execute(sql.raw(`select count(*)::int as n from ${table} where upload_id is not null or source_row is not null`));
       expect(left.rows[0].n, table).toBe(0);
