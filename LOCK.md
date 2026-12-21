@@ -1,1 +1,1 @@
-status: running 2026-12-21T16:36:30Z scheduled-run
+status: free 2026-12-21T16:40:19Z (scheduled-run: #417-#419 merged. Opened #420 P1 public demo (B94, migration 0122), #421 P2 demo wallet limits (B95, stacked on #420), #422 P4 go-live list + PROGRESS. CHECK FIRST: CI on all three; on #420 only merchant-e2e was still running. If #420 merges first and #421 conflicts, merge v1/integrated into it. Next: P3 Getting started: walk sign-up as a new company; the checklist has no wallet step. Run notes in docs/PROGRESS.md. Next free: migration 0123, decision B96)
