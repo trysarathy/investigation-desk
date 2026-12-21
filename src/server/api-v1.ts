@@ -1,16 +1,23 @@
 import "server-only";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { API_KEY_RE, type ApiScope } from "@/lib/clearline/api-keys";
 import { apiTransfer, decodeCursor, encodeCursor, type ApiTransfer } from "@/lib/clearline/api-v1/transfers";
+import { apiException, apiMatch, decodeKey, encodeKey, type ApiException, type ApiMatch } from "@/lib/clearline/api-v1/records";
+import { EXCEPTION_TYPES } from "@/lib/clearline/merchant/close-cockpit";
+import type { MatchRecord } from "@/lib/clearline/merchant";
+import { explainMatch } from "@/lib/clearline/merchant/explain";
+import { differenceNeedsRate, minorOrNull, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 import { hashApiKey } from "./api-keys";
 import { clientIp } from "./client-ip";
 import { openRows } from "./crypto/fields";
 import { database } from "./db/client";
 import * as t from "./db/schema";
+import { exceptionQueue } from "./exception-queue";
 import { json } from "./http";
+import { partsOf } from "./merchant-ui";
 import { count, LIMITS, underLimit } from "./rate-limit";
-import { resolveTenant, withTenant, type TenantContext } from "./tenant";
+import { inEntityScope, resolveTenant, withTenant, type TenantContext } from "./tenant";
 
 /**
  * v4 M5 part 2: the /v1 API's one door. A request proves itself with `Authorization: Bearer <key>` only: a session cookie
@@ -66,4 +73,55 @@ export async function apiTransfers(ctx: TenantContext, params: URLSearchParams):
       next_cursor: found.length > limit && last ? encodeCursor({ at: last.blockTime.toISOString(), network: last.network, tx: last.txHash.toLowerCase(), log: last.logIndex }) : null,
     };
   }, { read: true });
+}
+
+const Paged = z.object({ limit: Query.shape.limit, cursor: Query.shape.cursor });
+const MatchQuery = Paged.extend({ status: z.enum(["matched", "matched_with_difference", "suggested_for_review", "exception"]).optional(), entity_id: z.string().min(1).max(64).optional() }).strict();
+const ExceptionQuery = Paged.extend({ status: z.enum(["open", "investigating", "resolved", "written_off"]).optional(), type: z.string().refine((v) => EXCEPTION_TYPES.includes(v)).optional(), entity_id: z.string().min(1).max(64).optional() }).strict();
+/** The checked query, and the last key of the page before (null on the first page). */
+function pageQuery<T extends z.ZodType<{ cursor?: string }>>(schema: T, params: URLSearchParams, names: string, keys: number): { q: z.output<T>; after: string[] | null } {
+  const q = schema.safeParse(Object.fromEntries(params));
+  if (!q.success) throw new ApiRefused(400, "INVALID_PARAMETER", `Parameters: ${names}, limit (1 to 200) and cursor.`);
+  const after = q.data.cursor ? decodeKey(q.data.cursor, keys) : null;
+  if (q.data.cursor && !after) throw new ApiRefused(400, "INVALID_CURSOR", "The cursor is not one this API returned.");
+  return { q: q.data, after };
+}
+
+type MatchRow = typeof t.matchRecords.$inferSelect;
+/** The stored decision as the public match. The reason is the engine's own sentence; an amount with no recorded rate is null. */
+function matchOf(m: MatchRow, entityId: string): ApiMatch {
+  const p = partsOf(m), l = p.ledger, unknown = unknownFiat(l), diffs = p.explanation.differences;
+  const unvalued = diffs.filter((d) => differenceNeedsRate(d.type, l));
+  const sentence = explainMatch({ orderId: m.orderId, chain: p.chain, ledger: { ...l, invoice: { ...l.invoice, amountMinor: BigInt(l.invoice.amountMinor) } },
+    explanation: { ...p.explanation, differences: diffs.map((d) => ({ ...d, amountMinor: BigInt(d.amountMinor) })) } } as unknown as MatchRecord).sentence;
+  return apiMatch({
+    orderId: m.orderId, entityId, decision: m.decision, ruleId: m.ruleId, settled: m.settled, decidedAt: m.computedAt, currency: l.invoice.currency,
+    // a difference that has no value must not be written as "0.00": its stored reason says what it is
+    reason: m.decision === "matched_with_difference" && unvalued.length ? `Matched to ${m.orderId} with a difference within your policy: ${diffs.map((d) => d.reason).join("; ")}` : sentence,
+    invoiceMinor: minorOrNull(unknown.invoice, l.invoice.amountMinor), creditedMinor: minorOrNull(unknown.invoice, l.creditedMinor), openMinor: minorOrNull(unknown.open, l.openBalanceMinor),
+    differences: diffs.map((d) => ({ type: d.type, amountMinor: minorOrNull(differenceNeedsRate(d.type, l), d.amountMinor), currency: d.currency })), transfers: p.chain.transfers,
+  });
+}
+
+/** One page of match decisions, by invoice id, so a new decision never moves a row to another page. */
+export async function apiMatches(ctx: TenantContext, params: URLSearchParams): Promise<{ data: ApiMatch[]; next_cursor: string | null }> {
+  const { q, after } = pageQuery(MatchQuery, params, "status, entity_id", 1);
+  const m = t.matchRecords, i = t.invoices, id = sql`${m.orderId} collate "C"`;
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const rows = await tx.select({ m, entityId: i.entityId }).from(m).innerJoin(i, and(eq(i.orgId, m.orgId), eq(i.orderId, m.orderId)))
+      .where(and(eq(m.orgId, ctx.orgId), q.status ? eq(m.decision, q.status) : undefined, q.entity_id ? eq(i.entityId, q.entity_id) : undefined, after ? gt(id, after[0]) : undefined))
+      .orderBy(asc(id)).limit(q.limit + 1);
+    const page = rows.slice(0, q.limit);
+    return { data: page.filter((r) => inEntityScope(ctx, r.entityId)).map((r) => matchOf(r.m, r.entityId)), next_cursor: rows.length > q.limit ? encodeKey([page.at(-1)!.m.orderId]) : null };
+  }, { read: true });
+}
+
+/** One page of exceptions, oldest first: the same rows, status words and suggestions as the Exceptions screen. */
+export async function apiExceptions(ctx: TenantContext, params: URLSearchParams): Promise<{ data: ApiException[]; next_cursor: string | null }> {
+  const { q, after } = pageQuery(ExceptionQuery, params, "status, type, entity_id", 2);
+  const { exceptions } = await exceptionQueue(ctx); // sorted by opened time, then id
+  const rows = exceptions.filter((e) => (!q.status || e.queueStatus === q.status) && (!q.type || e.type === q.type) && (!q.entity_id || e.entityId === q.entity_id)
+    && (!after || (e.openedAt.localeCompare(after[0]) || e.id.localeCompare(after[1])) > 0));
+  const page = rows.slice(0, q.limit), last = page.at(-1);
+  return { data: page.map(apiException), next_cursor: rows.length > q.limit && last ? encodeKey([last.openedAt, last.id]) : null };
 }
