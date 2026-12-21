@@ -17,6 +17,7 @@ import { createUpload, decideUpload, purgeExpiredUploads, setUploadMapping, vali
 import { normaliseUpload } from "../../src/server/normalise";
 import { saveMappingTemplate } from "../../src/server/mapping-templates";
 import { listLedgerInvoices, pullLedgerInvoices } from "../../src/server/ledger";
+import { addLedgerInvoices, ledgerInvoicesToMatch } from "../../src/server/ledger-matching";
 import type { Mapping } from "../../src/lib/clearline/mapping";
 import type { Fetch } from "../../src/lib/accounting/providers/xero";
 
@@ -200,12 +201,48 @@ describe("ledger invoices: read-only pull (recorded Xero demo company)", () => {
   });
 });
 
+describe("adding ledger invoices to matching (v4 P3, B101)", () => {
+  const known = () => withTenant({ userId: fin.userId, orgId: fin.orgId }, (tx) => tx.select().from(t.invoices).where(eq(t.invoices.orgId, fin.orgId)).orderBy(t.invoices.orderId), { read: true });
+  it("nothing joins by itself, and only whole, open, unknown invoices are offered", async () => {
+    expect(await known()).toEqual([]);
+    const o = await ledgerInvoicesToMatch(fin);
+    expect(o.find((x) => x.entityId === "ENT-LIVE-US")).toEqual({ entityId: "ENT-LIVE-US", ready: 1, left: { not_open: 1 } });
+  });
+  it("Payment Operations or Finance adds them once, exactly, with their source; nobody else, and not for another merchant", async () => {
+    await refused(addLedgerInvoices(viewer, "ENT-LIVE-SG", key()), "ACCESS_403");
+    await refused(addLedgerInvoices(finB, "ENT-LIVE-SG", key()), "ACCESS_404");
+    // an order already in matching under the ledger invoice's reference: the same receivable is not listed twice
+    await ownerDb().insert(t.invoices).values({ orgId: fin.orgId, orderId: "SG-1002", entityId: "ENT-LIVE-SG", amountMinor: 10n, currency: "SGD", status: "open", issuedAt: new Date("2026-11-02T00:00:00Z") });
+    const ready = (await ledgerInvoicesToMatch(fin)).find((x) => x.entityId === "ENT-LIVE-SG")!;
+    const r = (await addLedgerInvoices(fin, "ENT-LIVE-SG", key())).body;
+    expect(r.added).toBe(ready.ready);
+    expect(r.left.known).toBe(1);
+    const inv3 = (await known()).find((i) => i.orderId === "INV-0003")!;
+    expect([inv3.amountMinor, inv3.currency, inv3.issuedAt.toISOString()]).toEqual([900719925474099327n, "SGD", "2026-11-02T16:00:00.000Z"]); // 3 Nov, midnight in Singapore
+    expect((await rowsOf(fin, "ENT-LIVE-SG")).find((x) => x.invoiceNumber === "INV-0003")!.uploadId).toBe(inv3.uploadId);
+    expect((await known()).some((i) => i.orderId === "INV-0002" || i.orderId === "INV-0001")).toBe(false);
+    await refused(addLedgerInvoices(fin, "ENT-LIVE-SG", key()), "NOTHING_TO_ADD");
+  });
+  it("the database accepts only an exact copy of a whole, open invoice read from that file", async () => {
+    const [l] = (await rowsOf(fin, "ENT-LIVE-US")).filter((x) => x.invoiceNumber === "XD-0001");
+    const [paid] = (await rowsOf(fin, "ENT-LIVE-US")).filter((x) => x.invoiceNumber === "XD-0002");
+    const copy = (x: typeof l, o: object = {}) => withTenant({ userId: fin.userId, orgId: fin.orgId }, (tx) => tx.insert(t.invoices).values({ orgId: fin.orgId, orderId: x.invoiceNumber, entityId: x.entityId, amountMinor: x.totalMinor,
+      currency: x.currency, status: "open", issuedAt: new Date("2026-11-02T00:00:00Z"), uploadId: x.uploadId, sourceRow: x.sourceRow, uploadedBy: x.uploadedBy, ...o }));
+    const why = async (p: Promise<unknown>) => { try { await p; } catch (e) { return String((e as Error & { cause?: Error }).cause?.message); } return "allowed"; };
+    // one at a time: a refusal nobody waits for yet would count as an unhandled error
+    for (const [x, o] of [[l, { amountMinor: l.totalMinor + 1n }], [l, { orderId: "XD-9999" }], [l, { sourceRow: 99 }], [paid, {}]] as const) expect(await why(copy(x, o))).toMatch(/exact copy|is a copy of a whole, open, unpaid invoice/);
+    expect((await known()).some((i) => i.orderId.startsWith("XD-"))).toBe(false);
+  });
+});
+
 describe("retention and logs", () => {
   it("retention deletes ledger invoices with their upload", async () => {
     const before = (await ownerDb().select().from(t.ledgerInvoices).where(eq(t.ledgerInvoices.orgId, fin.orgId))).length;
     expect(before).toBe(7);
     await purgeExpiredUploads(ownerDb(), new Date(Date.now() + 400 * 86_400_000));
     expect(await ownerDb().select().from(t.ledgerInvoices).where(eq(t.ledgerInvoices.orgId, fin.orgId))).toEqual([]);
+    // an invoice added from them goes with the upload; one that came another way stays
+    expect((await ownerDb().select({ id: t.invoices.orderId }).from(t.invoices).where(eq(t.invoices.orgId, fin.orgId))).map((x) => x.id)).toEqual(["SG-1002"]);
   });
 
   it("the distinctive marker in the files appears in no console output, audit row or idempotency record", async () => {

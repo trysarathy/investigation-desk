@@ -82,7 +82,7 @@ export default async function GettingStartedPage() {
       </section>
       <section className={s.section} aria-labelledby="xero">
         <h2 className={s.h2} id="xero">Using Xero or QuickBooks?</h2>
-        <p className={s.small}>An Admin can connect either one on <Link href="/control/merchant/ledger">Ledger connection</Link>, where this deployment offers it. Invoices read from there are used in the month-end comparison only. They are not matched to payments yet, so upload your invoices as a file as well.</p>
+        <p className={s.small}>An Admin can connect either one on <Link href="/control/merchant/ledger">Ledger connection</Link>, where this deployment offers it. Bring its invoices in on <Link href="/control/merchant/uploads">Uploads</Link>, then add the open ones to matching with one button on <Link href="/control/merchant/invoices">Invoices</Link>. Clearline adds none by itself, so an invoice you also uploaded is not listed twice.</p>
       </section>
       <section className={s.section} aria-labelledby="samples">
         <h2 className={s.h2} id="samples">Download sample files</h2>
