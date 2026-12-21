@@ -6,7 +6,8 @@
 .amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .head > h1 { margin-bottom: 0; }
-.add { margin-left: auto; }
+.try { margin-left: auto; font-size: 13px; color: var(--cl-accent); }
+.add { margin-left: 0; }
 .add[open] { flex-basis: 100%; margin-left: 0; }
 .add[open] > summary { margin-left: auto; }
 .add > summary { width: fit-content; list-style: none; cursor: pointer; }

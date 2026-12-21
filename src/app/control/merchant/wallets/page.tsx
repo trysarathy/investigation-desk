@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { merchantMember } from "@/server/merchant-page";
 import { pageNow } from "@/server/demo-build";
@@ -79,6 +80,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       <FlashMessage flashKey={FLASH} />
       <div className={w.head}>
         <h1 className={s.title}>Wallets <span className={m.titleCount} data-testid="wallets-count">{n(v.rows.listed.length)}</span></h1>
+        <Link className={w.try} href={`${PATH}/try`} data-testid="try-wallet-link">Try a real wallet</Link>
         {admin === "open" && shell.entities.length ? (
           <details className={w.add} data-testid="add-wallet">
             <summary className={s.button}>+ Add wallet</summary>
