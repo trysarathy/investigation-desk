@@ -13,32 +13,46 @@ import m from "@/components/merchant/merchant.module.css";
 import x from "@/components/control/screens.module.css";
 import g from "@/components/merchant/screens-g2.module.css";
 import { GrantForm, PolicyForm } from "@/components/merchant/forms";
-import { Chip, Empty, fiat, whenIn } from "@/components/merchant/ui";
+import { Chip, Empty, fiat, one, whenIn } from "@/components/merchant/ui";
+import o from "@/components/merchant/overview.module.css";
+import w from "@/components/merchant/wallets.module.css";
+import { AuditTable } from "@/components/merchant/admin-tables";
+import { DepthTable } from "@/components/merchant/DepthTable";
+import { StaticTable } from "@/components/merchant/StaticTable";
+import { Mono } from "@/components/ui";
+import { auditBadge } from "@/lib/clearline/integrity/audit-badge";
+import { integrityStatus } from "@/server/integrity/status";
+import { auditLogPage, listOrgUsers } from "@/server/org-admin";
+import { depthsView } from "@/server/wallets";
+import { auditActor, dutyRows, gmtOffset, LEDGER_LABEL, MERCHANT_ROLES, SETTINGS_TAB_LABEL, settingsTab, settingsTabsFor, type SettingsTab } from "@/server/settings-view";
 import { UsageMeters } from "@/components/self-serve/Workspace";
 import { selfServeWorkspace, supportContact } from "@/server/self-serve/workspace";
 import { longDate } from "@/lib/clearline/self-serve/limits";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default async function MerchantSettingsPage() {
-  const { ctx, shell } = await merchantMember();
+type Member = Awaited<ReturnType<typeof merchantMember>>;
+const PATH = "/control/merchant/settings";
+const href = (t: SettingsTab) => (t === "org" ? PATH : `${PATH}?tab=${t}`);
+
+async function Organisation({ ctx, shell }: Member) {
   const th = shell.theme;
-  const v = await merchantSettings(ctx);
-  const up = await uploadsOverview(ctx);
-  const isAdmin = can(ctx.role, "manage_policy");
-  const prop = v.proposal?.policyDefaults ?? null;
   // v1/self-serve part B: a self-serve workspace's limits and usage (null for every other organisation: nothing shown)
-  const ws = await selfServeWorkspace(ctx);
-  // feat/retention-cron: the deletion proof (recent retention passes, this organisation's counts), Admin only
-  const proof = can(ctx.role, "manage_retention") ? await retentionProof(ctx) : null;
+  const [v, ws] = await Promise.all([merchantSettings(ctx), selfServeWorkspace(ctx)]);
   return (
     <>
-      <div className={x.head}>
-        <div className={x.headText}>
-          <h1 className={s.title}>Settings</h1>
-          <p>Matching policy per entity and what your provider may see. Only your organisation&rsquo;s Admin changes them; you are {ROLE_LABELS[ctx.role]}.</p>
+      <section className={x.section} aria-labelledby="org-h">
+        <div className={x.sectionHead}><h2 id="org-h">Organisation</h2></div>
+        <div className={x.card}>
+          <dl className={x.kv} data-testid="settings-org">
+            <dt>Name</dt><dd>{ctx.orgName}</dd>
+            <dt>Data</dt><dd>{shell.label}</dd>
+            <dt>Entities you can see</dt><dd><a href={href("entities")}>{shell.entities.length}</a></dd>
+            <dt>Your role</dt><dd>{ROLE_LABELS[ctx.role]}</dd>
+            <dt>What Clearline can do</dt><dd>Read only. It never holds keys, signs transactions or moves funds. <a href="/control/security">Security</a></dd>
+          </dl>
         </div>
-      </div>
+      </section>
 
       {ws ? (
         <section className={x.section} aria-labelledby="limits" data-testid="workspace-limits">
@@ -54,6 +68,83 @@ export default async function MerchantSettingsPage() {
         </section>
       ) : null}
 
+      <section className={x.section} aria-labelledby="access">
+        <div className={x.sectionHead}><h2 id="access">Provider access</h2></div>
+        {!v.hasProvider ? <p className={x.note}>This organisation is not served by a provider.</p> : (
+          <div className={x.card}>
+            <p data-testid="grant-scope">{v.grantScope === "full" ? <><Chip tone="info">Full access</Chip> Your provider can read this merchant&rsquo;s payments, exceptions and evidence (read-only).</> : <><Chip>Aggregates only</Chip> Your provider sees totals (payments, auto-match rate, exceptions, last ingestion), never your records.</>}</p>
+            {can(ctx.role, "manage_members") ? <GrantForm scope={v.grantScope} /> : <p className={x.note}>Your Admin decides this.</p>}
+          </div>
+        )}
+      </section>
+
+      <section className={x.section} aria-labelledby="theme">
+        <div className={x.sectionHead}><h2 id="theme">Your provider&rsquo;s theme</h2></div>
+        <p className={x.note}>These screens carry {shell.providerName ?? "your provider"}&rsquo;s name, logo placeholder and colours; Clearline appears only in small print. The provider sets them; this is a preview.</p>
+        <div className={m.themeCard} data-testid="theme-preview" style={themeVars(th) as CSSProperties}>
+          <div className={`${m.themeBar} ${m.brandBar}`}>
+            <span className={m.logo} role="img" aria-label={th.logoAlt}>{th.logoText}</span>
+            <div><p className={m.brandName}>{th.name}</p><p className={m.brandSub}>Merchant reconciliation · {ctx.orgName}</p></div>
+          </div>
+          <ul className={m.swatches}>
+            <li><span className={m.swatch} style={{ background: th.primary }} aria-hidden="true" />Primary <span className={x.mono}>{th.primary}</span></li>
+            <li><span className={m.swatch} style={{ background: th.accent }} aria-hidden="true" />Accent <span className={x.mono}>{th.accent}</span></li>
+            <li>Text on primary <span className={x.mono}>{th.onPrimary}</span>: contrast <span className={x.mono}>{contrast(th.primary, th.onPrimary).toFixed(2)}:1</span> (AA needs 4.5:1)</li>
+          </ul>
+          <p className={`${s.small} ${m.themeBar}`}><span className={m.demoChip}>{shell.label}</span><span className={m.powered}>powered by Clearline</span></p>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Members({ ctx }: Pick<Member, "ctx">) {
+  const admin = can(ctx.role, "manage_members");
+  return (
+    <section className={x.section} aria-labelledby="roles-h">
+      <div className={x.sectionHead}>
+        <h2 id="roles-h">What each role may do</h2>
+        <p>The server checks these on every request. Nobody approves their own request, whatever their role.</p>
+      </div>
+      <div className={o.card}>
+        <div className={o.scroll} tabIndex={0} role="region" aria-label="Roles table, scrolls sideways">
+          <table className={`${o.table} ${w.depth}`} data-testid="roles-table">
+            <thead><tr><th scope="col">Duty</th>{MERCHANT_ROLES.map((r) => <th scope="col" key={r}>{ROLE_LABELS[r]}{r === ctx.role ? " (you)" : ""}</th>)}</tr></thead>
+            <tbody>{dutyRows().map((d) => <tr key={d.duty}><th scope="row" className={w.duty}>{d.duty}</th>{d.roles.map((r) => <td key={r.role}>{r.allowed ? <span className={o.stOk}>Yes</span> : <span className={o.muted}>No</span>}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+      <p className={x.note} data-testid="members-link">{admin ? <>Invite people, change who has access and sign someone out on <a href="/control/merchant/admin">Roles &amp; access</a>.</> : "An Admin of your organisation invites people and changes roles."}</p>
+    </section>
+  );
+}
+
+function Entities({ shell }: Pick<Member, "shell">) {
+  const columns = [
+    { id: "name", header: "Entity", sortable: true, hideable: false, rowHeader: true }, { id: "id", header: "ID", sortable: true },
+    { id: "currency", header: "Books in", sortable: true }, { id: "ledger", header: "Accounting system", sortable: true },
+    { id: "day", header: "Day starts at" }, { id: "months", header: "Months with payments", numeric: true, sortable: true },
+  ];
+  return (
+    <section className={x.section} aria-labelledby="entities-h">
+      <div className={x.sectionHead}><h2 id="entities-h">Entities</h2><p>Each entity keeps its own books, currency and matching rules.</p></div>
+      {shell.entities.length === 0 ? <Empty>No entities yet.</Empty> : (
+        <StaticTable columns={columns} label="Entities" filterLabel="Search entities" rows={shell.entities.map((e) => ({
+          key: e.id, testId: "entity-row", filter: e.timezone,
+          cells: { name: e.name, id: <Mono>{e.id}</Mono>, currency: e.currency, ledger: LEDGER_LABEL[e.ledger] ?? e.ledger, day: <>00:00 <Mono>{gmtOffset(e.utcOffsetMinutes)}</Mono> <span className={s.muted}>{e.timezone}</span></>, months: <Mono>{e.months.length}</Mono> },
+          sort: { name: e.name, id: e.id, currency: e.currency, ledger: LEDGER_LABEL[e.ledger] ?? e.ledger, months: e.months.length },
+        }))} />
+      )}
+    </section>
+  );
+}
+
+async function Rules({ ctx, shell }: Member) {
+  const v = await merchantSettings(ctx);
+  const isAdmin = can(ctx.role, "manage_policy");
+  const prop = v.proposal?.policyDefaults ?? null;
+  return (
+    <>
       <section className={x.section} aria-labelledby="policy">
         <div className={x.sectionHead}>
           <h2 id="policy">Matching policy</h2>
@@ -83,57 +174,85 @@ export default async function MerchantSettingsPage() {
           ))}</div>
         )}
       </section>
+    </>
+  );
+}
 
-      <section className={x.section} aria-labelledby="theme">
-        <div className={x.sectionHead}><h2 id="theme">Your provider&rsquo;s theme</h2></div>
-        <p className={x.note}>These screens carry {shell.providerName ?? "your provider"}&rsquo;s name, logo placeholder and colours; Clearline appears only in small print. The provider sets them; this is a preview.</p>
-        <div className={m.themeCard} data-testid="theme-preview" style={themeVars(th) as CSSProperties}>
-          <div className={`${m.themeBar} ${m.brandBar}`}>
-            <span className={m.logo} role="img" aria-label={th.logoAlt}>{th.logoText}</span>
-            <div><p className={m.brandName}>{th.name}</p><p className={m.brandSub}>Merchant reconciliation · {ctx.orgName}</p></div>
-          </div>
-          <ul className={m.swatches}>
-            <li><span className={m.swatch} style={{ background: th.primary }} aria-hidden="true" />Primary <span className={x.mono}>{th.primary}</span></li>
-            <li><span className={m.swatch} style={{ background: th.accent }} aria-hidden="true" />Accent <span className={x.mono}>{th.accent}</span></li>
-            <li>Text on primary <span className={x.mono}>{th.onPrimary}</span>: contrast <span className={x.mono}>{contrast(th.primary, th.onPrimary).toFixed(2)}:1</span> (AA needs 4.5:1)</li>
-          </ul>
-          <p className={`${s.small} ${m.themeBar}`}><span className={m.demoChip}>{shell.label}</span><span className={m.powered}>powered by Clearline</span></p>
+async function Retention({ ctx }: Pick<Member, "ctx">) {
+  const up = await uploadsOverview(ctx);
+  // feat/retention-cron: the deletion proof (recent retention passes, this organisation's counts), Admin only
+  const proof = can(ctx.role, "manage_retention") ? await retentionProof(ctx) : null;
+  return (
+    <>
+      <section className={x.section} aria-labelledby="retention">
+        <div className={x.sectionHead}><h2 id="retention">Uploads and retention</h2></div>
+        <div className={x.card}>
+          <p data-testid="retention-days">Uploaded files, and the data derived only from them, are deleted after <strong>{up.retentionDays} days</strong>. Each upload shows its delete-after date on the <Link href="/control/merchant/uploads">Uploads</Link> page.</p>
+          {can(ctx.role, "manage_retention") ? <RetentionForm days={up.retentionDays} /> : <p className={x.note}>Your Admin decides this.</p>}
+          {proof ? (
+            <div data-testid="retention-proof">
+              <p className={x.note}>Uploaded files older than {up.retentionDays} days are deleted daily. Last run: {proof.runs[0] ? `${whenIn(proof.runs[0].finishedAt)} (${proof.runs[0].status === "done" ? "completed" : "failed"})` : "none yet"}.</p>
+              {proof.overdue ? <p><Chip tone="warn">No successful deletion run in the last 48 hours</Chip></p> : null}
+              {proof.runs.length === 0 ? <p className={x.note}>No deletion run has been recorded yet.</p> : (
+                <table className={g.dense}>
+                  <thead><tr><th scope="col">Ran</th><th scope="col">Status</th><th scope="col">Uploads deleted</th><th scope="col">Files removed</th><th scope="col">Rows removed</th></tr></thead>
+                  <tbody>{proof.runs.map((r) => (
+                    <tr key={r.finishedAt.toISOString()}><td>{whenIn(r.finishedAt)}</td><td>{r.status === "done" ? "Completed" : <Chip tone="warn">Failed</Chip>}</td><td>{r.uploads}</td><td>{r.files}</td><td>{r.rows}</td></tr>
+                  ))}</tbody>
+                </table>
+              )}
+            </div>
+          ) : null}
         </div>
       </section>
+    </>
+  );
+}
 
-      <div className={x.grid2}>
-        <section className={x.section} aria-labelledby="retention">
-          <div className={x.sectionHead}><h2 id="retention">Uploads and retention</h2></div>
-          <div className={x.card}>
-            <p data-testid="retention-days">Uploaded files, and the data derived only from them, are deleted after <strong>{up.retentionDays} days</strong>. Each upload shows its delete-after date on the <Link href="/control/merchant/uploads">Uploads</Link> page.</p>
-            {can(ctx.role, "manage_retention") ? <RetentionForm days={up.retentionDays} /> : <p className={x.note}>Your Admin decides this.</p>}
-            {proof ? (
-              <div data-testid="retention-proof">
-                <p className={x.note}>Uploaded files older than {up.retentionDays} days are deleted daily. Last run: {proof.runs[0] ? `${whenIn(proof.runs[0].finishedAt)} (${proof.runs[0].status === "done" ? "completed" : "failed"})` : "none yet"}.</p>
-                {proof.overdue ? <p><Chip tone="warn">No successful deletion run in the last 48 hours</Chip></p> : null}
-                {proof.runs.length === 0 ? <p className={x.note}>No deletion run has been recorded yet.</p> : (
-                  <table className={g.dense}>
-                    <thead><tr><th scope="col">Ran</th><th scope="col">Status</th><th scope="col">Uploads deleted</th><th scope="col">Files removed</th><th scope="col">Rows removed</th></tr></thead>
-                    <tbody>{proof.runs.map((r) => (
-                      <tr key={r.finishedAt.toISOString()}><td>{whenIn(r.finishedAt)}</td><td>{r.status === "done" ? "Completed" : <Chip tone="warn">Failed</Chip>}</td><td>{r.uploads}</td><td>{r.files}</td><td>{r.rows}</td></tr>
-                    ))}</tbody>
-                  </table>
-                )}
-              </div>
-            ) : null}
-          </div>
-        </section>
-
-        <section className={x.section} aria-labelledby="access">
-          <div className={x.sectionHead}><h2 id="access">Provider access</h2></div>
-          {!v.hasProvider ? <p className={x.note}>This organisation is not served by a provider.</p> : (
-            <div className={x.card}>
-              <p data-testid="grant-scope">{v.grantScope === "full" ? <><Chip tone="info">Full access</Chip> Your provider can read this merchant&rsquo;s payments, exceptions and evidence (read-only).</> : <><Chip>Aggregates only</Chip> Your provider sees totals (payments, auto-match rate, exceptions, last ingestion), never your records.</>}</p>
-              {can(ctx.role, "manage_members") ? <GrantForm scope={v.grantScope} /> : <p className={x.note}>Your Admin decides this.</p>}
-            </div>
-          )}
-        </section>
+async function AuditLog({ ctx, before }: Pick<Member, "ctx"> & { before: number | null }) {
+  const [log, users, integ] = await Promise.all([auditLogPage(ctx, before ? { before } : {}), listOrgUsers(ctx), integrityStatus(ctx)]);
+  const names = new Map(users.map((u) => [u.userId, u.name]));
+  const badge = auditBadge(integ.chain);
+  return (
+    <section className={x.section} aria-labelledby="audit-h">
+      <div className={x.sectionHead}>
+        <h2 id="audit-h">Audit log</h2>
+        <p>Newest first, 50 per page. Entries are only ever added, and each one carries the hash of the one before it.</p>
       </div>
+      <p className={s.small} data-testid="audit-check"><span className={badge.tone === "ok" ? o.stOk : o.stBreak}><span aria-hidden="true">{badge.tone === "ok" ? "✓" : "!"}</span>&nbsp;{badge.text}</span> {badge.detail}</p>
+      {log.events.length === 0 ? <Empty>No audit events.</Empty> : (
+        <AuditTable rows={log.events.map((e) => ({ seq: e.seq, at: whenIn(e.at), action: e.action, subject: e.entityType ? `${e.entityType}:${e.entityId ?? ""}` : "—", actor: auditActor(e, names) }))} />
+      )}
+      <p className={x.links}>
+        {before ? <a className={x.linkButton} href={href("audit")}>Newest</a> : null}
+        {log.nextBefore ? <a className={x.linkButton} href={`${href("audit")}&before=${log.nextBefore}`}>Older events</a> : null}
+      </p>
+    </section>
+  );
+}
+
+/** v4 M3b: Settings in tabs (?tab=). Each tab loads only what it shows; saving uses the same calls and checks as before. */
+export default async function MerchantSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { ctx, shell } = await merchantMember();
+  const sp = await searchParams;
+  const tab = settingsTab(one(sp.tab), ctx.role);
+  const before = Number(one(sp.before) ?? "");
+  return (
+    <>
+      <p className={o.crumb}>Setup</p>
+      <h1 className={s.title}>Settings</h1>
+      <nav aria-label="Settings sections" data-testid="settings-tabs">
+        <ul className={`${m.statusTabs} ${w.wrapTabs}`}>
+          {settingsTabsFor(ctx.role).map((t) => <li key={t}><a href={href(t)} aria-current={t === tab ? "page" : undefined}>{SETTINGS_TAB_LABEL[t]}</a></li>)}
+        </ul>
+      </nav>
+      {tab === "org" ? <Organisation ctx={ctx} shell={shell} /> : null}
+      {tab === "members" ? <Members ctx={ctx} /> : null}
+      {tab === "entities" ? <Entities shell={shell} /> : null}
+      {tab === "rules" ? <Rules ctx={ctx} shell={shell} /> : null}
+      {tab === "depths" ? <DepthTable rows={await depthsView(ctx)} /> : null}
+      {tab === "data" ? <Retention ctx={ctx} /> : null}
+      {tab === "audit" ? <AuditLog ctx={ctx} before={Number.isInteger(before) && before > 0 ? before : null} /> : null}
     </>
   );
 }

@@ -14,7 +14,7 @@ import type {
   ProviderPaymentRecord, ProviderStatusClaim, Quote, SettlementBatch, SettlementBatchLine, TimeZoneRef, TokenConfig, TokenRef, TransferRef,
 } from "../merchant/types";
 import {
-  FICTIONAL_EMAIL_DOMAIN, SYNTHETIC_LABEL, USDC_ETH_CONTRACT, USDT_ETH_CONTRACT, USDT_TRON_CONTRACT, fictionalAddress, fictionalTxHash,
+  FICTIONAL_EMAIL_DOMAIN, SYNTHETIC_LABEL, USDC_BASE_CONTRACT, USDC_ETH_CONTRACT, USDC_SOLANA_CONTRACT, USDT_ETH_CONTRACT, USDT_TRON_CONTRACT, fictionalAddress, fictionalTxHash,
 } from "./fictional";
 import { TARGET_POLICY, type SyntheticPolicy } from "./policy";
 import { createRng } from "./prng";
@@ -63,7 +63,11 @@ export interface WorldParams {
   paymentCount: number;
   entities?: readonly WorldEntitySpec[];
   bankAccounts?: readonly BankAccountSpec[];
-  chains?: readonly ("tron" | "ethereum")[];
+  chains?: readonly ("tron" | "ethereum" | "base" | "solana")[];
+  /** v4 demo: relative weight of each chain when a payment picks its token. Default: the weights the presets were made with. */
+  chainWeights?: Partial<Record<NetworkId, number>>;
+  /** v4 demo: invented company names for the customers, used in order; the rest keep "Fictional Customer <n>". */
+  customerNames?: readonly string[];
   /** Share of orders per situation (exact takes the rest). */
   mix?: Partial<Record<Exclude<Scenario, "exact">, number>>;
   extras?: Partial<Record<Extra, number>>;
@@ -227,9 +231,12 @@ const TOKENS_ALL: readonly TokenConfig[] = [
   { network: "tron", contract: USDT_TRON_CONTRACT, symbol: "USDT", decimals: 6 },
   { network: "ethereum", contract: USDC_ETH_CONTRACT, symbol: "USDC", decimals: 6 },
   { network: "ethereum", contract: USDT_ETH_CONTRACT, symbol: "USDT", decimals: 6 },
+  // v4 demo, only when a world asks for the chain: Circle's own USDC contracts (developers.circle.com/stablecoins/usdc-contract-addresses, read 21 Dec 2026)
+  { network: "base", contract: USDC_BASE_CONTRACT, symbol: "USDC", decimals: 6 },
+  { network: "solana", contract: USDC_SOLANA_CONTRACT, symbol: "USDC", decimals: 6 },
 ];
-const BLOCK_MS: Readonly<Partial<Record<NetworkId, number>>> = { tron: 3_000, ethereum: 12_000, polygon: 2_000 };
-const BLOCK_BASE: Readonly<Partial<Record<NetworkId, number>>> = { tron: 70_400_000, ethereum: 23_850_000, polygon: 79_100_000 };
+const BLOCK_MS: Readonly<Partial<Record<NetworkId, number>>> = { tron: 3_000, ethereum: 12_000, polygon: 2_000, base: 200, solana: 400 }; // Base: 200 ms since 5 Nov 2026 (docs.base.org/upgrades/denim/200ms-blocks); Solana 400 ms [ASSUMPTION]
+const BLOCK_BASE: Readonly<Partial<Record<NetworkId, number>>> = { tron: 70_400_000, ethereum: 23_850_000, polygon: 79_100_000, base: 61_000_000, solana: 380_000_000 }; // fictional starting points
 
 export const transferKey = (r: TransferRef): string => `${r.network}|${r.txHash}|${r.logIndex}`;
 const U = 1_000_000n; // 6-decimal token base units
@@ -260,7 +267,9 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
   const chains = new Set<NetworkId>(params.chains ?? ["tron", "ethereum"]);
   const tokens = TOKENS_ALL.filter((t) => chains.has(t.network));
   if (tokens.length === 0) throw new RangeError("at least one chain is required");
-  const networks = NETWORKS.map((n) => ({ ...n }));
+  // Base is final about 20 minutes after inclusion (docs.base.org/base-chain/network-information/transaction-finality): 6,000
+  // blocks at 200 ms. config.ts still says 12, now 2.4 seconds: it must be raised before Base is enabled for matching (M1).
+  const networks = NETWORKS.map((n) => (chains.has(n.network) && !n.enabled ? { ...n, enabled: true, ...(n.network === "base" ? { confirmationsRequired: 6_000 } : {}) } : { ...n }));
   const entities: MerchantEntity[] = entitySpecs.map((e) => ({ id: e.id, name: e.name, functionalCurrency: e.currency, ledger: e.ledger, timeZone: e.timeZone }));
   const acctOf = (e: WorldEntitySpec) => {
     const a = bankAccounts.find((b) => b.accountId === e.bankAccountId);
@@ -273,10 +282,10 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
   const addresses = new Set<string>();
   const hashes = new Set<string>();
   const newAddress = (network: NetworkId): string => {
-    for (;;) { const a = fictionalAddress(network === "tron" ? "tron" : "ethereum", r.addr); if (!addresses.has(a)) { addresses.add(a); return a; } }
+    for (;;) { const a = fictionalAddress(network, r.addr); if (!addresses.has(a)) { addresses.add(a); return a; } }
   };
   const newHash = (network: NetworkId): string => {
-    for (;;) { const h = fictionalTxHash(network === "tron" ? "tron" : "ethereum", r.addr); if (!hashes.has(h)) { hashes.add(h); return h; } }
+    for (;;) { const h = fictionalTxHash(network, r.addr); if (!hashes.has(h)) { hashes.add(h); return h; } }
   };
 
   // ---- customers and well-known (fictional) exchange wallets
@@ -286,7 +295,7 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
     const id = String(i).padStart(4, "0");
     const wallets: Customer["wallets"] = {};
     for (const n of chains) wallets[n] = Array.from({ length: r.cust.int(1, 2) }, () => newAddress(n));
-    customers.push({ customerId: `C-${id}`, name: `Fictional Customer ${id}`, email: `buyer${id}@${FICTIONAL_EMAIL_DOMAIN}`, wallets });
+    customers.push({ customerId: `C-${id}`, name: params.customerNames?.[i - 1] ?? `Fictional Customer ${id}`, email: `buyer${id}@${FICTIONAL_EMAIL_DOMAIN}`, wallets });
   }
   const exchangeWallets: Partial<Record<NetworkId, string[]>> = {};
   for (const n of chains) exchangeWallets[n] = [newAddress(n), newAddress(n), newAddress(n)];
@@ -402,7 +411,7 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
   let paySeq = 0;
   const batchIdFor = (e: WorldEntitySpec, utcDate: string) => `B-${e.currency}-${utcDate.replace(/-/g, "")}`;
   const pickToken = (): TokenConfig => {
-    const opts = tokens.map((t) => [t, t.network === "tron" ? 55 : t.symbol === "USDC" ? 30 : 15] as const);
+    const opts = tokens.map((t) => [t, params.chainWeights?.[t.network] ?? (t.network === "tron" ? 55 : t.symbol === "USDC" ? 30 : 15)] as const);
     return r.plan.weighted(opts);
   };
   const tron = tokens.find((t) => t.network === "tron");
@@ -719,8 +728,10 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
       }
       case "partial_open": case "partial_completed": {
         const completed = plan.scenario === "partial_completed";
-        const t1 = tron ?? tokens[0];
-        const otherChain = eth.length ? r.plan.pick(eth) : t1;
+        const wide = chains.has("base") || chains.has("solana"); // the older worlds keep their exact draws
+        const t1 = wide ? pickToken() : tron ?? tokens[0];
+        const others = wide ? tokens.filter((t) => t.network !== t1.network) : eth;
+        const otherChain = others.length ? r.plan.pick(others) : t1;
         const qCreated = plan.tsMs - r.time.int(2, 20) * MIN_MS;
         const rate = fx(t1.symbol, cur, qCreated);
         const customer = r.plan.pick(customers);

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { merchantMember } from "@/server/merchant-page";
 import { pageNow } from "@/server/demo-build";
@@ -12,6 +13,7 @@ import w from "@/components/merchant/wallets.module.css";
 import { FlashMessage } from "@/components/control/forms";
 import { ActionButton, JsonForm } from "@/components/onboarding/forms";
 import { ChainBadge, networkName } from "@/components/merchant/chain-token";
+import { DepthTable } from "@/components/merchant/DepthTable";
 import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
 import { Empty, one } from "@/components/merchant/ui";
 import { HashLink, Mono } from "@/components/ui";
@@ -82,6 +84,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       <FlashMessage flashKey={FLASH} />
       <div className={w.head}>
         <h1 className={s.title}>Wallets <span className={m.titleCount} data-testid="wallets-count">{n(v.rows.listed.length)}</span></h1>
+        <Link className={w.try} href={`${PATH}/try`} data-testid="try-wallet-link">Try a real wallet</Link>
         {admin === "open" && shell.entities.length ? (
           <details className={w.add} data-testid="add-wallet">
             <summary className={s.button}>+ Add wallet</summary>
@@ -108,16 +111,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
         </div>
       )}
       <div className={w.cards}>
-        <section className={o.card} aria-labelledby="depth-h">
-          <h2 className={o.hd} id="depth-h">Confirmation depth</h2>
-          <div className={o.scroll} tabIndex={0} role="region" aria-label="Confirmation depth table, scrolls sideways">
-            <table className={`${o.table} ${w.depth}`} data-testid="depth-table">
-              <thead><tr><th scope="col">Chain</th><th scope="col">Minimum depth</th><th scope="col">Final at</th><th scope="col">Used for matching</th></tr></thead>
-              <tbody>{v.depths.map((d) => <tr key={d.network}><td><ChainBadge network={d.network} /></td><td><Mono>{d.floor}</Mono></td><td>{d.final}</td><td>{d.enabled ? "Yes" : <span className={o.muted}>Not yet</span>}</td></tr>)}</tbody>
-            </table>
-          </div>
-          <p className={w.note}>A transfer counts as final only when both hold. If a later read finds its block changed, the match is reopened for a person and the change is written to the audit log.</p>
-        </section>
+        <DepthTable rows={v.depths} />
         <section className={o.card} aria-labelledby="ro-h">
           <h2 className={o.hd} id="ro-h">Read-only access</h2>
           <p className={w.note}>Clearline only reads public addresses and transfer events. It never asks for private keys or seed phrases, never signs transactions and cannot move funds. Removing a wallet stops reading it and keeps its history in the audit log.</p>

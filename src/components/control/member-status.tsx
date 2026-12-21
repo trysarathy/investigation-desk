@@ -31,8 +31,8 @@ export function MemberStatus({ state, label, testId, wrap }: { state: MemberStat
 export function ProductMark({ className }: { className?: string }) {
   return (
     <span className={className} aria-hidden="true">
-      <svg width={14} height={14} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false">
-        <path d="M2.5 11.5h11" /><path d="M4 7.2l2.2 2.2L12 3.8" />
+      <svg width={24} height={24} viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" focusable="false">
+        <line x1="7.5" y1="12" x2="16.5" y2="12" strokeWidth="2" strokeLinecap="round" /><circle cx="7" cy="12" r="2.6" strokeWidth="0" /><circle cx="17" cy="12" r="2.6" strokeWidth="0" />
       </svg>
     </span>
   );

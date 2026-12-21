@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FIAT_DECIMALS, fmtFiat, fmtToken, type FiatCurrency } from "@/lib/clearline/merchant";
+import { FIAT_DECIMALS, NETWORKS, fmtFiat, fmtToken, type FiatCurrency } from "@/lib/clearline/merchant";
 import { Amount } from "@/components/ui";
 import type { PartsSummary } from "@/server/merchant-ui";
 import s from "@/components/control/control.module.css";
@@ -25,8 +25,8 @@ export function whenIn(v: string | Date | null | undefined, z?: { timezone: stri
   const l = new Date(d.getTime() + tz.utcOffsetMinutes * 60_000).toISOString();
   return `${l.slice(0, 10)} ${l.slice(11, 16)} ${tz.timezone === "UTC" ? "UTC" : TZ_ABBR[tz.timezone] ?? utcOffset(tz.utcOffsetMinutes)}`;
 }
-const NETWORK_LABELS: Record<string, string> = { tron: "TRON", ethereum: "Ethereum" };
-export const networkLabel = (n: string) => NETWORK_LABELS[n] ?? n;
+/** A chain's name as people know it ("Base", "Solana"); the database writes "arbitrum-one", the engine "arbitrum_one". */
+export const networkLabel = (n: string) => NETWORKS.find((x) => x.network === n.replaceAll("-", "_"))?.name ?? n;
 
 export const fiat = (minor: string | bigint | number | null | undefined, cur: string) => (minor === null || minor === undefined ? "—" : fmtFiat(BigInt(minor), cur as FiatCurrency));
 /** A fiat amount from its minor units, exact (as fiat(), digit for digit), right-aligned with tabular figures and its currency. */

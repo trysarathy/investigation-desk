@@ -84,7 +84,7 @@ test("onboarding: column mapping, proposed defaults adopted by the merchant's Ad
   await signOut(page);
 
   await signIn(page, "admin@straits-demo.example", info);
-  await nav(page, "Settings");
+  await page.goto("/control/merchant/settings?tab=rules");
   await expect(page.getByTestId("provider-proposal")).toContainText("capped at 4.00");
   const sg01 = page.getByRole("article").filter({ hasText: "ENT-SG-01" });
   await sg01.getByLabel("Tolerance cap (entity currency)").fill("4.00");
@@ -92,7 +92,8 @@ test("onboarding: column mapping, proposed defaults adopted by the merchant's Ad
   await expectNoAxeViolations(page, `merchant settings (${info.project.name})`);
   await signOut(page);
   await signIn(page, "finance@straits-demo.example", info);
-  await nav(page, "Settings");
+  await page.goto("/control/merchant/settings?tab=rules");
+  await expect(page.getByText("Read-only for Finance").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Save policy/ })).toHaveCount(0);
 });
 

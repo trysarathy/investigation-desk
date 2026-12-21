@@ -128,6 +128,14 @@ describe("Clearline's own header colours and the provider themes", () => {
     expect(DARK_INK).toBe(token("text"));
   });
 
+  it("a provider's green, teal, brown or purple falls back to Clearline's blue; its name, mark and other colours stay", () => {
+    for (const c of ["#15803D", "#0E7C7B", "#8A5300", "#7C3AED", "#D63384"]) {
+      const t = safeTheme({ name: "X Pay", colours: { primary: c, accent: c }, logo: { text: "XP" } });
+      expect(t, c).toMatchObject({ name: "X Pay", logoText: "XP", primary: CLEARLINE_THEME.primary, accent: CLEARLINE_THEME.accent, fromProvider: true });
+    }
+    expect(safeTheme({ name: "X Pay", colours: { primary: "#1F4E79", accent: "#7C3AED" } })).toMatchObject({ primary: "#1F4E79", accent: CLEARLINE_THEME.accent });
+  });
+
   it("the test world's provider themes keep header text at 4.5:1 or more", () => {
     // Read as text: the seeds are server-only modules. Northwind (merchant seed), Provider P (demo world), Kestrel (live e2e seed).
     const seeds = ["src/server/merchant-seed.ts", "src/lib/clearline/demo/world.ts", "tests/e2e-merchant/live-seed.ts"].map((f) => readFileSync(path.join(ROOT, f), "utf8"));

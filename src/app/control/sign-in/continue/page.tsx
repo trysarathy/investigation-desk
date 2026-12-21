@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Signing you in" };
 export default function ContinuePage() {
   if (!signInMethods().google) notFound();
   return (
-    <AuthFrame title="Signing you in" eyebrow="Sign in" lede="One moment: taking you to Clearline Control.">
+    <AuthFrame title="Signing you in" lede="One moment: taking you to Clearline Control.">
       <ContinueToControl />
     </AuthFrame>
   );

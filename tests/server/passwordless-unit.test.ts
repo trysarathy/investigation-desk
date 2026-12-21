@@ -155,7 +155,15 @@ describe("the sign-in page", () => {
     expect(html).not.toMatch(/Google|sign-in code|data-testid="passwordless"/);
     expect(html).toContain('id="email"');
     expect(html).toContain('id="password"');
-    expect(html).toContain("Sign in with the account your administrator created for you.");
+    expect(html).toContain("Use the account your administrator created for you.");
+  });
+
+  it("v4 08-login: the panel promises only what works today, and offers no SSO or demo button that leads nowhere (B75)", async () => {
+    const html = await render({});
+    expect(html).toContain("Read-only by design. Clearline never holds keys or moves funds.");
+    expect(html).toContain("Reads USDC and USDT on Ethereum, and USDT on Tron.");
+    expect(html).not.toMatch(/Solana|Base\b|SSO|Open demo|Create a workspace/);
+    expect(html.match(/<h1/g)).toHaveLength(1);
   });
 
   it("with them on: Google and the e-mail code above the unchanged password form; ?error= shows one neutral message", async () => {
@@ -166,7 +174,7 @@ describe("the sign-in page", () => {
     expect(html).not.toContain("account_not_linked");
     expect(html.indexOf("Sign in with Google")).toBeLessThan(html.indexOf('id="password"'));
     // the password form keeps its labels; the code form is closed until asked for (no second "Email" field)
-    expect(html.match(/<label[^>]*>Email<\/label>/g)).toHaveLength(1);
+    expect(html.match(/<label[^>]*>Work email<\/label>/g)).toHaveLength(1);
     for (const k of KEYS) delete process.env[k];
     const codeOnly = await render({ CLEARLINE_EMAIL_SENDER: "outbox" });
     expect(codeOnly).toContain("Email me a sign-in code");

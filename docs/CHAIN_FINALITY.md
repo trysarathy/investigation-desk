@@ -80,3 +80,7 @@ TRON (TronGrid-compatible HTTP API: `wallet/*`, `walletsolidity/*`, `v1/accounts
   `walletsolidity` endpoints must be checked before relying on it; TRON's own public full nodes serve `wallet/*` and
   `walletsolidity/*` but not the `v1` listing.
 - **TronScan API**: free key, but a different API shape; not usable as a source without an adapter.
+
+## Before Base is enabled for matching (found 21 Dec 2026)
+
+Base has made a block every 200 ms since 5 Nov 2026 (it was every 2 s; [Base docs](https://docs.base.org/upgrades/denim/200ms-blocks)), and is final about 20 minutes after a payment is included ([Base docs](https://docs.base.org/base-chain/network-information/transaction-finality)). The matching engine counts blocks, and `confirmationsRequired` for Base in `config.ts` is still 12, which is now 2.4 seconds. Nothing is wrong today: Base is off for matching, and the live reader also needs the node's finalized block. Raise the number there and in `network_config` (6,000 blocks is about 20 minutes) before turning Base on. The reader's 2,000-block log steps now cover under 7 minutes of Base each, so M1 needs time-sized steps and a saved cursor.
