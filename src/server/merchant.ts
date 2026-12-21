@@ -38,6 +38,7 @@ import type { RunTrigger } from "./db/ops-schema";
 import { MERCHANT_ENGINE_VERSION, RULE_SET_VERSION, closedOrders, errorCodeOf, newOutcome, outcomeKey, runCounts, runState, storedOutcome, type RunCounts } from "./runs";
 import { stampAt, stampNow } from "./live-clock";
 import { heldForRun, writeEvidencePlan } from "./evidence-ledger";
+import { RECEIPT_EXCEPTION_PREFIX, explainedReceipts, receiptExceptionId, receiptRules } from "./receipts";
 import { sampleChainClientFor } from "./sample-company/chain";
 import { queueChainChecks, type QueuedChainChecks } from "./chain-check-queue";
 import { countPaymentTabs } from "@/lib/clearline/merchant/payment-tabs";
@@ -226,6 +227,16 @@ export type RunBody = {
   chainChecks?: QueuedChainChecks;
 };
 
+/** Open "unidentified receipt" exceptions of this entity whose transfer a provider record now claims: the question is answered. */
+async function claimedReceiptExceptions(tx: Tx, orgId: string, entityId: string, input: ReconcileInput, current: ReadonlySet<string>): Promise<{ id: string }[]> {
+  const rows = (await tx.select({ id: t.reconExceptions.id }).from(t.reconExceptions).where(and(eq(t.reconExceptions.orgId, orgId), eq(t.reconExceptions.entityId, entityId),
+    sql`${t.reconExceptions.id} like ${`${RECEIPT_EXCEPTION_PREFIX}%`} and ${t.reconExceptions.status} <> 'resolved'`))).filter((x) => !current.has(x.id));
+  if (!rows.length) return [];
+  const rules = await receiptRules(tx, orgId), byId = new Map(input.transfers.map((x) => [receiptExceptionId(x), x]));
+  // only a claim closes it: a transfer the chain took back, or one that could not be read this time, stays for a person
+  return rows.filter(({ id }) => { const x = byId.get(id); return x && rules.claimed({ ...x, fromAddress: x.from, toAddress: x.to }); });
+}
+
 async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: { trigger: RunTrigger; version: string; startedAt: Date; jobId: string | null; exceptionsAt?: Date }, opts: Pick<RunOptions, "timings" | "onStage"> = {}): Promise<{ status: number; body: RunBody }> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${ctx.orgId}|merchant_reconcile|${entityId}`}))`);
   const input = await staged(opts, "load", () => load(tx, ctx, entityId));
@@ -303,7 +314,9 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
     await tx.update(t.differences).set({ supersededAt: now, supersededByRunId: runId })
       .where(and(eq(t.differences.orgId, ctx.orgId), inArray(t.differences.id, supersede.slice(i, i + 1000)), isNull(t.differences.supersededAt)));
   }
-  const exceptions = result.exceptions.filter((e) => !isKept(e.orderId));
+  // v4 P3: a payment two people matched in full is no longer unidentified, so the run does not raise it again
+  const answered = result.exceptions.some((e) => e.id.startsWith(RECEIPT_EXCEPTION_PREFIX)) ? await explainedReceipts(tx, ctx.orgId) : new Set<string>();
+  const exceptions = result.exceptions.filter((e) => !isKept(e.orderId) && !answered.has(e.id));
   // v4 M5: signed webhooks, queued in this transaction: payments this run matched, and exceptions seen for the first time
   const isMatch = (d: string | undefined) => d === "matched" || d === "matched_with_difference";
   await queueWebhooks(tx, async (wants) => {
@@ -322,6 +335,7 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
     .where(and(eq(t.reconExceptions.orgId, ctx.orgId), anyOf(t.reconExceptions.orderId, openIds), sql`${t.reconExceptions.status} <> 'resolved'`)))
     // ledger-grade: a chain-reorg exception (chain-verify.ts) is not the engine's to close: a person resolves it
     .filter((x) => !exIds.has(x.id) && !x.id.startsWith(REORG_EXCEPTION_PREFIX)) : [];
+  stale.push(...await claimedReceiptExceptions(tx, ctx.orgId, entityId, input, exIds));
   for (let i = 0; i < stale.length; i += 1000) await tx.update(t.reconExceptions).set({ status: "resolved", closedAt: exceptionsAt }).where(and(eq(t.reconExceptions.orgId, ctx.orgId), inArray(t.reconExceptions.id, stale.slice(i, i + 1000).map((x) => x.id))));
   const woRows = writeOffs.map((w) => ({
     orgId: ctx.orgId, id: woIdOf.get(w.id)!, orderId: w.orderId, amountMinor: w.amountMinor, currency: w.currency,

@@ -1,8 +1,13 @@
 import "server-only";
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
+import { toFiatMinor } from "@/lib/clearline/merchant/amounts";
+import type { FiatCurrency } from "@/lib/clearline/merchant/types";
+import { fullyAllocated } from "@/lib/clearline/merchant/workbench";
 import type { Tx } from "./db/client";
 import { openRows } from "./crypto/fields";
 import * as t from "./db/schema";
+import { normRate } from "./merchant-store";
 
 /**
  * v4 P3: which stored transfers are "receipts": money that reached one of the company's own addresses and that no
@@ -37,22 +42,32 @@ export async function receiptRules(tx: Tx, orgId: string) {
   for (const q of [...quotes, ...links]) { const k = addr(q.network, q.depositAddress); issued.set(k, (issued.get(k) ?? new Set()).add(q.orderId)); }
   const ours = new Set([...quotes.map((q) => q.depositAddress), ...links.map((l) => l.depositAddress), ...wallets.map((w) => w.address)].map((a) => a.toLowerCase()));
 
-  // the orders a provider record names, and the transactions a provider's file names
-  const orderOf = new Map<string, string>([...quotes.map((q) => [`q|${q.quoteId}`, q.orderId] as const), ...links.map((l) => [`l|${l.linkId}`, l.orderId] as const)]);
-  const recorded = new Set((await tx.selectDistinct({ q: t.providerPaymentRecords.quoteId, l: t.providerPaymentRecords.linkId }).from(t.providerPaymentRecords).where(eq(t.providerPaymentRecords.orgId, o)))
-    .flatMap((r) => [r.q ? orderOf.get(`q|${r.q}`) : undefined, r.l ? orderOf.get(`l|${r.l}`) : undefined]));
+  // Which transfers a provider record claims, by the engine's own rule (recordFor in match.ts), read from the records as
+  // they are now and not from the last run: a record that names a transaction claims that one; a record that names none
+  // claims whatever reached the address of its link, or of its quote.
+  const lk = (n: string, h: string) => `${n}|${h.toLowerCase()}`;
   const named = new Set((await tx.selectDistinct({ n: t.chainTransfers.network, h: t.chainTransfers.txHash }).from(t.chainTransfers)
-    .where(and(eq(t.chainTransfers.orgId, o), eq(t.chainTransfers.source, "provider_export")))).map((r) => `${r.n}|${r.h.toLowerCase()}`));
-  // the engine's own finding that no provider record claims a transfer to an order's address
-  const unidentified = new Set((await tx.select({ id: t.reconExceptions.id }).from(t.reconExceptions).where(and(eq(t.reconExceptions.orgId, o), sql`${t.reconExceptions.id} like 'EX-UR-%'`))).map((r) => r.id));
+    .where(and(eq(t.chainTransfers.orgId, o), eq(t.chainTransfers.source, "provider_export")))).map((r) => lk(r.n, r.h)));
+  const open = new Set<string>();
+  for (const r of await tx.select({ q: t.providerPaymentRecords.quoteId, l: t.providerPaymentRecords.linkId, record: t.providerPaymentRecords.record }).from(t.providerPaymentRecords).where(eq(t.providerPaymentRecords.orgId, o))) {
+    const ref = (r.record as { transferRef?: { network: string; txHash: string } } | null)?.transferRef;
+    if (ref?.txHash) named.add(lk(ref.network, ref.txHash));
+    else if (r.l || r.q) open.add(r.l ? `l|${r.l}` : `q|${r.q}`);
+  }
+  const refsAt = new Map<string, string[]>();
+  for (const [x, refs] of [...quotes.map((q) => [q, [`q|${q.quoteId}`]] as const), ...links.map((l) => [l, [`l|${l.linkId}`, `q|${l.quoteId}`]] as const)]) {
+    const k = addr(x.network, x.depositAddress); refsAt.set(k, [...(refsAt.get(k) ?? []), ...refs]);
+  }
 
   const ordersAt = (x: Transfer) => [...(issued.get(addr(x.network, x.toAddress)) ?? [])];
+  const claimed = (x: Transfer) => named.has(lk(x.network, x.txHash)) || (refsAt.get(addr(x.network, x.toAddress)) ?? []).some((r) => open.has(r));
   return {
     quotes, links, ordersAt,
+    /** A provider record names this transaction, or names none and belongs to the address it reached. */
+    claimed,
     /** Money the company itself moved: a refund or a sweep, never a payment in. */
     sentByUs: (x: Transfer) => ours.has(x.fromAddress.toLowerCase()),
-    unclaimed: (x: Transfer) => ours.has(x.toAddress.toLowerCase()) && !ours.has(x.fromAddress.toLowerCase()) && !named.has(`${x.network}|${x.txHash.toLowerCase()}`)
-      && (!ordersAt(x).some((id) => recorded.has(id)) || unidentified.has(`EX-UR-${x.network}-${x.txHash}-${x.logIndex}`)),
+    unclaimed: (x: Transfer) => ours.has(x.toAddress.toLowerCase()) && !ours.has(x.fromAddress.toLowerCase()) && !claimed(x),
   };
 }
 
@@ -64,5 +79,30 @@ export async function invoiceCurrencies(tx: Tx, orgId: string, entityIds: string
     .innerJoin(t.merchantEntities, and(eq(t.merchantEntities.orgId, t.invoices.orgId), eq(t.merchantEntities.id, t.invoices.entityId)))
     .where(and(eq(t.invoices.orgId, orgId), inArray(t.invoices.entityId, entityIds), isNotNull(t.invoices.amountMinor)));
   for (const r of rows.sort((a, b) => Number(b.c === b.own) - Number(a.c === a.own) || a.c.localeCompare(b.c))) out.set(r.e, [...(out.get(r.e) ?? []), r.c]);
+  return out;
+}
+
+/** The engine's "unidentified receipt" exception for a transfer (match.ts, M2.reference.unidentified_receipt). */
+export const RECEIPT_EXCEPTION_PREFIX = "EX-UR-";
+export const receiptExceptionId = (x: { network: string; txHash: string; logIndex: number }) => `${RECEIPT_EXCEPTION_PREFIX}${x.network}-${x.txHash}-${x.logIndex}`;
+
+/**
+ * The unidentified-receipt exceptions that approved matches answer in full: what two people matched covers the whole
+ * payment, within the entity's tolerance. A payment matched in part keeps its exception, so the rest is not forgotten.
+ */
+export async function explainedReceipts(tx: Tx, orgId: string): Promise<Set<string>> {
+  const a = t.paymentAllocations, out = new Set<string>();
+  const rows = await tx.select().from(a).where(and(eq(a.orgId, orgId), eq(a.status, "approved"), isNotNull(a.receiptNetwork), allocationCounts(orgId)));
+  if (!rows.length) return out;
+  const policies = new Map((await tx.select().from(t.merchantPolicy).where(eq(t.merchantPolicy.orgId, orgId))).map((p) => [p.entityId, p]));
+  const moved = await openRows(tx, orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.finalised, true),
+    sql`${t.chainTransfers.source} <> 'provider_export'`, inArray(t.chainTransfers.txHash, [...new Set(rows.map((r) => r.receiptTxHash!))]))));
+  for (const x of moved) {
+    const mine = rows.filter((r) => r.receiptNetwork === x.network && r.receiptTxHash === x.txHash && r.receiptLogIndex === x.logIndex);
+    const p = mine.length ? policies.get(mine[0].entityId) : undefined, cur = mine[0]?.currency as FiatCurrency;
+    if (!p || !(cur in FIAT_DECIMALS)) continue;
+    const value = toFiatMinor(BigInt(x.amountBaseUnits), x.decimals, normRate(mine[0].valueRate!), cur);
+    if (fullyAllocated(value, cur, mine.map((r) => r.amountMinor), { tolerancePct: p.toleranceBps, toleranceAbsMinor: p.toleranceAbsMinor, toleranceCombine: p.toleranceCombine as "larger" | "smaller" })) out.add(receiptExceptionId(x));
+  }
   return out;
 }
