@@ -60,7 +60,7 @@ const ICON_PATHS: Record<string, string> = {
 /** Which mockup icon each existing page uses (the nearest v4 screen); anything unlisted gets the reconciliation icon. */
 const ICON_FOR: Record<string, keyof typeof ICON_PATHS> = {
   "/control/merchant/overview": "overview", "/control/merchant": "overview", "/control/merchant/month-end": "rep",
-  "/control/merchant/payments": "tx", "/control/merchant/exceptions": "exc", "/control/merchant/trade": "inv",
+  "/control/merchant/payments": "tx", "/control/merchant/invoices": "inv", "/control/merchant/exceptions": "exc", "/control/merchant/trade": "inv",
   "/control/merchant/reconciliation": "rec", "/control/merchant/batches": "rec", "/control/merchant/approvals": "rec", "/control/merchant/runs": "rec",
   "/control/merchant/ledger": "jrn", "/control/merchant/posting-rules": "jrn", "/control/merchant/evidence": "rep",
   "/control/merchant/accounting": "rep", "/control/merchant/pilot": "rep", "/control/merchant/audit": "rep",

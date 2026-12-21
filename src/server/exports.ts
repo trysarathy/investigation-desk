@@ -18,6 +18,8 @@ import { pageNow } from "./demo-build";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { exceptionQueue } from "./exception-queue";
+import { invoicesList } from "./invoices";
+import { INVOICE_STATE_LABEL, filterInvoices, inInvoiceTab, type InvoiceFilter, type InvoiceTab } from "@/lib/clearline/merchant/invoices-view";
 import { RULE_SET_VERSION, runState } from "./runs";
 import { packIntegrity, sealPack } from "./integrity/pack";
 import { monthEndPackModel } from "./month-end-pack";
@@ -332,6 +334,20 @@ export async function exceptionsListCsv(ctx: TenantContext, tab: QueueTabId, f: 
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Exceptions list CSV (${tab}): ${list.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
     { format: "csv", scope: `exceptions_list:${tab}`, counts: { rows: list.length }, sha256: digest }));
   return { body, sha256: digest, fileName: `clearline-exceptions-${tab.replace("_", "-")}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/** v4 M3b: the Invoices list for the page's own tab and filters. Exact decimals; an open amount the records do not state is empty. Same role rule, entity scope and audit entry as the other exports. */
+export async function invoicesListCsv(ctx: TenantContext, tab: InvoiceTab, f: InvoiceFilter) {
+  requireExport(ctx);
+  const list = filterInvoices(await invoicesList(ctx), f).filter((r) => inInvoiceTab(tab, r.state));
+  const money = (minor: string | null, currency: string) => (minor === null ? "" : baseUnitsToDecimal(minor, FIAT_DECIMALS[currency as FiatCurrency] ?? 2));
+  const body = csv([["invoice", "entity", "issued_at", "status", "amount", "amount_unit", "still_open", "currency", "network", "exception_id"],
+    ...list.map((r) => [r.orderId, r.entityId, r.issuedAt, INVOICE_STATE_LABEL[r.state], r.token ? baseUnitsToDecimal(r.token.base, r.token.decimals) : money(r.amountMinor, r.currency), r.token?.symbol ?? r.currency,
+      money(r.openMinor, r.currency), r.currency, r.network ?? "", r.exceptionId ?? ""])]);
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Invoices list CSV (${tab}): ${list.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: `invoices_list:${tab}`, counts: { rows: list.length }, sha256: digest }));
+  return { body, sha256: digest, fileName: `clearline-invoices-${tab.replace("_", "-")}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
 /**

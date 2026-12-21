@@ -9,6 +9,7 @@ const MERCHANT_NAV: NavItem[] = [
   { href: "/control/merchant/overview", label: "Overview" },
   { href: "/control/merchant", label: "Daily report" },
   { href: "/control/merchant/payments", label: "Payments" },
+  { href: "/control/merchant/invoices", label: "Invoices" },
   { href: "/control/merchant/reconciliation", label: "Reconciliation" },
   { href: "/control/merchant/exceptions", label: "Exceptions" },
   { href: "/control/merchant/batches", label: "Batches" },
@@ -93,7 +94,7 @@ export interface NavSection { title: string | null; items: NavItem[] }
  * unreachable and no link promises a screen that is not built yet.
  */
 const SIDEBAR: { title: string; items: { href: string; label?: string }[] }[] = [
-  { title: "Workspace", items: [{ href: "/control/merchant/overview" }, { href: "/control/merchant/payments", label: "Transactions" }, { href: "/control/merchant/reconciliation" }, { href: "/control/merchant/exceptions" }, { href: "/control/merchant/month-end" }, { href: "/control/merchant/batches" }, { href: "/control/merchant/approvals" }, { href: "/control/merchant/trade" }, { href: "/control/merchant/runs" }, { href: "/control/merchant", label: "Daily report" }] },
+  { title: "Workspace", items: [{ href: "/control/merchant/overview" }, { href: "/control/merchant/payments", label: "Transactions" }, { href: "/control/merchant/invoices" }, { href: "/control/merchant/reconciliation" }, { href: "/control/merchant/exceptions" }, { href: "/control/merchant/month-end" }, { href: "/control/merchant/batches" }, { href: "/control/merchant/approvals" }, { href: "/control/merchant/trade" }, { href: "/control/merchant/runs" }, { href: "/control/merchant", label: "Daily report" }] },
   { title: "Accounting", items: [{ href: "/control/merchant/ledger", label: "Journal" }, { href: "/control/merchant/posting-rules" }, { href: "/control/merchant/evidence" }, { href: "/control/merchant/accounting" }, { href: "/control/merchant/pilot" }, { href: "/control/merchant/connect", label: "Integrations" }, { href: "/control/merchant/uploads", label: "Uploads & mapping" }] },
   { title: "Setup", items: [{ href: "/control/merchant/setup" }, { href: "/control/merchant/wallets" }, { href: "/control/merchant/settings" }, { href: "/control/merchant/admin", label: "Roles & access" }, { href: "/control/merchant/access-review" }, { href: "/control/merchant/audit" }, { href: "/control/security", label: "Security" }, { href: "/control/merchant/notifications" }, { href: "/control/merchant/getting-started" }] },
 ];
