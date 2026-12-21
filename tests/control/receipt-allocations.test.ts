@@ -11,12 +11,13 @@ import { AccessDenied, resolveTenant, withTenant, type TenantContext } from "../
 import { RequestRefused } from "../../src/server/errors";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { writeIngested } from "../../src/server/merchant-store";
+import { runReconciliation, updateMerchantPolicy } from "../../src/server/merchant";
 import { decideMerchantApproval } from "../../src/server/merchant-ui";
 import { invoiceAllocations, paymentAllocations, saveAllocationDraft, submitAllocations } from "../../src/server/allocations";
 import { invoicesList } from "../../src/server/invoices";
 import { reconciliationWorkbench } from "../../src/server/workbench";
 import { receiptId } from "../../src/lib/clearline/merchant/receipt";
-import { USDT, transfer, walletAddress } from "../../src/lib/clearline/merchant/fixtures/common";
+import { USDT, depositAddress, transfer, walletAddress } from "../../src/lib/clearline/merchant/fixtures/common";
 
 const ENT = "ENT-SG-01", WALLET = "TFictionaLTreasuryNotARea111111111", AT = "2026-11-24T02:05:00.000Z";
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>, ops: TenantContext, approver: TenantContext, n = 0;
@@ -110,7 +111,7 @@ describe("a payment to the company's own wallet with no provider record", () => 
     expect(await code(withTenant({ userId: ops.userId, orgId: ops.orgId }, (t) => t.execute(sql`insert into payment_allocations (org_id, entity_id, provider_payment_id, order_id, amount_minor, currency, rule_id, explanation, created_by, receipt_network, receipt_tx_hash, receipt_log_index, value_rate, value_rate_source, value_rate_at)
       values (${ops.orgId}, ${ENT}, ${id}, 'INV-RC-2', 1, 'SGD', 'M4.split.manual', 'direct write', ${ops.userId}, 'tron', ${tx}, 0, 1.34, 'nobody', now())`)))).toMatch(/RECEIPT_NOT_FINAL/);
     await final(id, true);
-    await own(sql`insert into provider_payment_records (org_id, provider_payment_id, quote_id, status_claim, credited_minor, credited_currency, record) values (${seed.orgs.sg}, 'PP-RC-3', 'Q-RC-3', 'paid', 1350, 'SGD', '{"fictional": true}'::jsonb)`);
+    await own(sql`insert into provider_payment_records (org_id, provider_payment_id, quote_id, status_claim, credited_minor, credited_currency, record) values (${seed.orgs.sg}, 'PP-RC-3', 'Q-RC-3', 'paid', 1350, 'SGD', '{"ref": {"quoteId": "Q-RC-3"}, "executedRate": "1.35"}'::jsonb)`);
     expect(await code(decide(r))).toBe("RECEIPT_BLOCKED");
     expect(await code(decide(r, approver, "reject"))).toBe("allowed"); // a blocked proposal can still be turned down
     expect(await pick("RCPT-C")()).toMatchObject({ receipt: false, paymentId: null });
@@ -127,5 +128,61 @@ describe("a payment to the company's own wallet with no provider record", () => 
     const fake = await receive("RCPT-FAKE", "7", AT, WALLET, "TFictionalLookAlike");
     expect(await code(saveAllocationDraft(ops, fake, { allocations: [{ orderId: "INV-RC-4", amount: "9.45" }] }, key()))).toBe("ACCESS_404");
     expect(await pick("RCPT-FAKE")()).toMatchObject({ receipt: false, paymentId: null, symbol: "Unlisted token" });
+  });
+
+  describe("and its \"unidentified receipt\" exception", () => {
+    const DEPOSIT = depositAddress(USDT, "BK-24817");
+    const exId = (id: string) => `EX-UR-${id.split(":").slice(1).join("-")}`;
+    const status = async (id: string) => ((await own(sql`select status, closed_at is not null closed from recon_exceptions where org_id = ${seed.orgs.sg} and id = ${exId(id)}`)).rows[0] as { status: string; closed: boolean } | undefined);
+    /** A new policy revision makes the next run decide everything again. */
+    const rerun = async () => {
+      const admin = await ctx("admin@straits-demo.example");
+      const { revision, bps } = (await own(sql`select revision, tolerance_bps bps from merchant_policy where org_id = ${seed.orgs.sg} and entity_id = ${ENT}`)).rows[0] as { revision: number; bps: number };
+      await updateMerchantPolicy(admin, ENT, { toleranceBps: Number(bps) === 50 ? 51 : 50 }, Number(revision), key());
+      expect((await runReconciliation(ops, ENT, key())).body.status).toBe("changed");
+    };
+
+    it("closes when a match of the whole payment is approved, and the next run does not reopen it", async () => {
+      const id = await receive("RCPT-EX", "100", AT, DEPOSIT); await invoice("INV-RC-EX", 13_500n);
+      await runReconciliation(ops, ENT, key());
+      expect(await status(id)).toEqual({ status: "open", closed: false });
+      const r = await submit(id, "INV-RC-EX", "135.00");
+      expect(await status(id)).toEqual({ status: "open", closed: false }); // a proposal answers nothing yet
+      await decide(r);
+      expect(await status(id)).toEqual({ status: "resolved", closed: true });
+      expect((await own(sql`select actor_user_id u from audit_events where org_id = ${seed.orgs.sg} and action = 'merchant_exception_closed_by_match' and entity_id = ${exId(id)}`)).rows).toEqual([{ u: approver.userId }]);
+      await rerun();
+      expect(await status(id)).toEqual({ status: "resolved", closed: true });
+    });
+
+    it("stays open while part of the payment is unexplained, and opens again when a newer match covers less", async () => {
+      const id = await receive("RCPT-PART", "200", AT, DEPOSIT); await invoice("INV-RC-P1", 13_500n); await invoice("INV-RC-P2", 27_000n);
+      await rerun();
+      await decide(await submit(id, "INV-RC-P1", "135.00"));
+      expect(await status(id)).toEqual({ status: "open", closed: false });
+      await decide(await submit(id, "INV-RC-P2", "270.00"));
+      expect(await status(id)).toEqual({ status: "resolved", closed: true });
+      await decide(await submit(id, "INV-RC-P1", "135.00"));
+      expect(await status(id)).toEqual({ status: "open", closed: false });
+      await rerun();
+      expect(await status(id)).toEqual({ status: "open", closed: false });
+    });
+
+    it("a provider record that arrives after the run claims the transfer at once, and the next run closes the exception", async () => {
+      await invoice("INV-RC-LATE", 1_350n);
+      await own(sql`insert into merchant_quotes (org_id, quote_id, order_id, network, token_contract, deposit_address, quoted_base_units, rate, rate_source, rate_at, created_at, expires_at)
+        values (${seed.orgs.sg}, 'Q-RC-LATE', 'INV-RC-LATE', 'tron', ${USDT.contract}, 'TRcLateFictional', 10000000, '1.35', 'fictional', ${AT}, '2026-11-24T02:00:00Z', '2026-11-25T03:30:00Z')`);
+      const id = await receive("RCPT-LATE", "10", AT, "TRcLateFictional");
+      await rerun();
+      expect(await status(id)).toEqual({ status: "open", closed: false });
+      expect(await pick("RCPT-LATE")()).toMatchObject({ receipt: true });
+      await own(sql`insert into provider_payment_records (org_id, provider_payment_id, quote_id, status_claim, received_base_units, credited_minor, credited_currency, record)
+        values (${seed.orgs.sg}, 'PP-RC-LATE', 'Q-RC-LATE', 'paid', 10000000, 1350, 'SGD', '{"ref": {"quoteId": "Q-RC-LATE"}, "executedRate": "1.35"}'::jsonb)`);
+      // the old exception is still open, yet the same money can no longer be matched a second time as a receipt
+      expect(await pick("RCPT-LATE")()).toMatchObject({ receipt: false });
+      expect(await code(saveAllocationDraft(ops, id, { allocations: [{ orderId: "INV-RC-LATE", amount: "13.50" }] }, key()))).toBe("RECEIPT_BLOCKED");
+      await rerun();
+      expect(await status(id)).toEqual({ status: "resolved", closed: true });
+    });
   });
 });

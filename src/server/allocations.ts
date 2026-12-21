@@ -21,7 +21,7 @@ import { recordApprovalStatement } from "./integrity/approval-statement";
 import { stampNow } from "./live-clock";
 import { dataModeOf } from "./mapping-templates";
 import { normRate } from "./merchant-store";
-import { allocationCounts, closedTransfers, invoiceCurrencies, listedToken, receiptRules } from "./receipts";
+import { allocationCounts, closedTransfers, explainedReceipts, invoiceCurrencies, listedToken, receiptExceptionId, receiptRules } from "./receipts";
 import { AccessDenied, requireEntity, withTenant, type TenantContext } from "./tenant";
 
 /**
@@ -351,6 +351,21 @@ export async function submitAllocations(ctx: TenantContext, paymentId: string, i
   }));
 }
 
+/**
+ * The approval of a receipt's match is also the answer to its "unidentified receipt" exception: closed when the match
+ * covers the whole payment, open (again) when a newer match leaves part of it unexplained. Runs keep it that way.
+ */
+async function settleReceiptException(tx: Tx, ctx: TenantContext, r: ReceiptRef, requestId: string, now: Date) {
+  const id = receiptExceptionId(r), where = and(eq(t.reconExceptions.orgId, ctx.orgId), eq(t.reconExceptions.id, id));
+  const [e] = await tx.select({ status: t.reconExceptions.status }).from(t.reconExceptions).where(where).for("update");
+  if (!e) return;
+  const explained = (await explainedReceipts(tx, ctx.orgId)).has(id);
+  if (explained === (e.status === "resolved")) return;
+  await tx.update(t.reconExceptions).set(explained ? { status: "resolved", closedAt: now } : { status: "open", closedAt: null }).where(where);
+  await serverAudit(tx, ctx, explained ? "merchant_exception_closed_by_match" : "merchant_exception_reopened_by_match", "exception", id,
+    explained ? `Closed ${id}: the payment is matched in full, approved by a second person.` : `Reopened ${id}: the newly approved match leaves part of the payment unexplained.`, { requestId, before: e.status, after: explained ? "resolved" : "open" });
+}
+
 /** A different Approver approves or rejects the exact version (payloadSha256) of a payment's allocation set, with a reason. */
 export async function decideAllocation(ctx: TenantContext, requestId: string, input: z.infer<typeof Decision>, idempotencyKey: string) {
   require(ctx, "decide_approval");
@@ -384,6 +399,7 @@ export async function decideAllocation(ctx: TenantContext, requestId: string, in
       if (old.length) await tx.update(t.paymentAllocations).set({ status: "removed" }).where(and(eq(t.paymentAllocations.orgId, ctx.orgId), inArray(t.paymentAllocations.id, old.map((r) => r.id))));
       await tx.update(t.paymentAllocations).set({ status: "approved", approvedBy: ctx.userId, approvedAt: now, decisionReason: d.reason })
         .where(and(eq(t.paymentAllocations.orgId, ctx.orgId), eq(t.paymentAllocations.approvalRequestId, requestId)));
+      if (p.receipt) await settleReceiptException(tx, ctx, p.receipt, requestId, now);
     } else {
       await tx.update(t.paymentAllocations).set({ status: "rejected", decisionReason: d.reason }).where(and(eq(t.paymentAllocations.orgId, ctx.orgId), eq(t.paymentAllocations.approvalRequestId, requestId)));
     }
