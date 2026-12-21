@@ -16,6 +16,7 @@ import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMo
 import { INVOICE_TONE } from "@/components/merchant/invoice-tone";
 import { StaticTable, type StaticColumn } from "@/components/merchant/StaticTable";
 import { Empty, fiat, one, q } from "@/components/merchant/ui";
+import { NoEntity } from "@/components/merchant/no-entity";
 
 export const metadata: Metadata = { title: "Reports" };
 const PATH = "/control/merchant/reports";
@@ -133,7 +134,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <nav aria-label="Reports" data-testid="report-tabs">
         <ul className={m.statusTabs}>{REPORT_TABS.map(([id, label]) => <li key={id}><a href={`${PATH}${q({ tab: id === "reconciliation" ? null : id, ...scope })}`} aria-current={id === tab ? "page" : undefined} data-testid={`report-tab-${id}`}>{label}</a></li>)}</ul>
       </nav>
-      {!pick ? <Empty>No entities are set up yet.</Empty> : tab === "aging" ? <>
+      {!pick ? <NoEntity role={ctx.role} /> : tab === "aging" ? <>
         <form className={m.txToolbar} method="get" action={PATH} role="search" aria-label="Filter the aging report">
           <input type="hidden" name="tab" value="aging" />
           <div className={m.txChip}><label htmlFor="f-entity">Entity</label>

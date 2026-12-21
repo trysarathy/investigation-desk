@@ -8,6 +8,7 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
 import { Chip, Empty, PendingSignOff, one } from "@/components/merchant/ui";
+import { NoEntity } from "@/components/merchant/no-entity";
 import { FiatAmount } from "@/components/merchant/FiatAmount";
 import { Mono, StatusBadge } from "@/components/ui";
 import g from "@/components/merchant/screens-g2.module.css";
@@ -22,7 +23,7 @@ export default async function AccountingPage({ searchParams }: { searchParams: P
   const { ctx, shell } = await merchantMember();
   const sp = await searchParams;
   const pick = pickEntityMonth(shell.entities, one(sp.entity), one(sp.month));
-  if (!pick) return (<><h1 className={s.title}>Accounting export</h1><Empty>No entities are set up yet.</Empty></>);
+  if (!pick) return (<><h1 className={s.title}>Accounting export</h1><NoEntity role={ctx.role} /></>);
   const { entity, month } = pick;
   const me = await monthEnd(ctx, entity.id, month);
   const js = me.journals.filter((j) => j.status === "proposed");

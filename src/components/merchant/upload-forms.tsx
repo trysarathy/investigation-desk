@@ -205,7 +205,7 @@ const isAmount = (d: FieldDef) => d.kind === "fiat_amount" || d.kind === "token_
 const isDate = (d: FieldDef) => d.kind === "date" || d.kind === "datetime";
 /** A date-time column whose times may lack an offset: the person says which time zone they are in (never assumed). */
 const needsZone = (d: FieldDef, det: ReturnType<typeof detectDateFormat> | null) =>
-  d.kind === "datetime" && !!det && det.status !== "empty" && (det.status !== "decided" || (det.hasTime && det.offsets !== "all"));
+  d.kind === "datetime" && !!det && det.status !== "empty" && (det.status !== "decided" || (det.hasTime ? det.offsets !== "all" : d.key === "issued_at"));
 const distinct = (values: string[]) => [...new Set(values.map((x) => x.trim()).filter((x) => x))].slice(0, 30);
 interface FieldState { source: string; constant: string; dateFormat: string; offset: string; decimal: string; words: Record<string, string>; deduction: string }
 export interface TemplateRef { id: string; name: string; version: number; mapping: Mapping }
@@ -289,7 +289,7 @@ export function MappingForm({ uploadId, fileType, headers, rows, columnWords, su
         else if (p.date && p.date.status !== "empty") problems.push(`${d.label}: choose the date order.`);
         const needsOffset = needsZone(d, p.date);
         if (v.offset !== "") c.defaultUtcOffsetMinutes = Number(v.offset);
-        else if (needsOffset) problems.push(`${d.label}: choose the time zone of times written without one.`);
+        else if (needsOffset) problems.push(`${d.label}: choose the time zone of ${p.date?.status === "decided" && !p.date.hasTime ? "these dates" : "times written without one"}.`);
       }
       const targets = STATUS_TARGETS[fileType]?.[d.key];
       if (targets && v.source !== CONSTANT) c.statusValueMap = proposeWordMap(targets, wordsOf(v.source, p.values), v.words);
@@ -395,11 +395,12 @@ export function MappingForm({ uploadId, fileType, headers, rows, columnWords, su
               ) : null}
               {needsZone(d, p.date) ? (
                 <div className={s.field}>
-                  <label className={s.label} htmlFor={`${fid}-tz`}>Time zone of times in {v.source} written without one</label>
+                  <label className={s.label} htmlFor={`${fid}-tz`}>{p.date?.status === "decided" && !p.date.hasTime ? `Time zone of the dates in ${v.source}` : `Time zone of times in ${v.source} written without one`}</label>
                   <select className={s.select} id={`${fid}-tz`} value={v.offset} onChange={(ev) => set(d.key, { offset: ev.currentTarget.value })}>
                     <option value="">Choose a UTC offset</option>
                     {OFFSETS.map((o) => <option key={o} value={String(o)}>{utc(o)}</option>)}
                   </select>
+                  {p.date?.status === "decided" && !p.date.hasTime ? <p className={s.hint}>These dates have no time of day, so each invoice counts from the start of its day.</p> : null}
                 </div>
               ) : null}
               {words.length ? (

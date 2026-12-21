@@ -186,7 +186,14 @@ export function applyMapping(table: TableLike, mappingInput: unknown, opts: Appl
           const res = parseDate(text, p.dateFormat ?? "iso", { utcOffsetMinutes: c.defaultUtcOffsetMinutes ?? 0 });
           if (!res.ok) throw new Bad("invalid_date");
           if (def.kind === "date") return res.value.date;
-          if (!res.value.instant) throw new Bad("missing_time");
+          if (!res.value.instant) {
+            // B96: an invoice file often gives a day only. An invoice's issue date then counts from the start of that
+            // day, in the time zone the person chose. It only bounds how far back payments are looked for; it never
+            // decides a match. Every other date-time (a payment, a transfer) still needs its time.
+            if (mapping.fileType !== "orders_invoices" || key !== "issued_at") throw new Bad("missing_time");
+            if (c.defaultUtcOffsetMinutes === undefined) throw new Bad("utc_offset_unknown");
+            return new Date(Date.parse(`${res.value.date}T00:00:00.000Z`) - c.defaultUtcOffsetMinutes * 60_000).toISOString();
+          }
           if (res.value.offsetSource === "default" && c.defaultUtcOffsetMinutes === undefined) throw new Bad("utc_offset_unknown");
           return res.value.instant;
         }

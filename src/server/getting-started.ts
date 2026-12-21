@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "drizzle-orm";
+import { can, type AppRole, type Permission } from "./authz";
 import { type TenantContext, withTenant } from "./tenant";
 
 /**
@@ -9,6 +10,8 @@ import { type TenantContext, withTenant } from "./tenant";
  */
 export interface StartFacts {
   entities: number | null;
+  /** Receiving wallets on the list (active ones). */
+  wallets: number | null;
   /** Members who have joined and can prepare (Finance or Payment Operations). */
   preparers: number | null;
   /** Approvers who have joined. */
@@ -41,8 +44,9 @@ export async function gettingStartedFacts(ctx: TenantContext): Promise<StartFact
   const members = (roles: string[]) => sql`select count(*)::int as n from organization_memberships m
     where m.org_id = ${org} and m.revoked_at is null and m.role in (${sql.join(roles.map((r) => sql`${r}`), sql`, `)})`;
   const files = (type: string) => sql`select count(*)::int as n from uploads where org_id = ${org} and file_type = ${type} and status = 'normalised' and deleted_at is null`;
-  const [entities, preparers, approvers, orderFiles, providerFiles, runs, decisions] = await Promise.all([
+  const [entities, wallets, preparers, approvers, orderFiles, providerFiles, runs, decisions] = await Promise.all([
     one(ctx, sql`select count(*)::int as n from merchant_entities where org_id = ${org}`),
+    one(ctx, sql`select count(*)::int as n from entity_wallets where org_id = ${org} and status = 'active'`),
     one(ctx, members(["finance", "payment_ops"])),
     one(ctx, members(["approver"])),
     one(ctx, files("orders_invoices")),
@@ -50,29 +54,41 @@ export async function gettingStartedFacts(ctx: TenantContext): Promise<StartFact
     one(ctx, sql`select count(*)::int as n from reconciliation_runs where org_id = ${org} and finished_at is not null and status <> 'failed'`),
     one(ctx, sql`select count(*)::int as n from approval_decisions where org_id = ${org}`),
   ]);
-  return { entities, preparers, approvers, orderFiles, providerFiles, runs, decisions };
+  return { entities, wallets, preparers, approvers, orderFiles, providerFiles, runs, decisions };
 }
 
 export type StepState = "done" | "next" | "todo" | "unknown";
-export interface StartStep { key: string; title: string; who: string; state: StepState }
+export type StepKey = "entity" | "wallets" | "team" | "mfa" | "invoices" | "run" | "review";
+export interface StartStep { key: StepKey; title: string; who: string; state: StepState; /** This member's role may do the step. */ mine: boolean }
 
-/** The checklist, in order: the first step not done is "next"; a step whose fact is unknown says so. */
-export function gettingStartedSteps(f: StartFacts, mfaPending: boolean): StartStep[] {
-  const done = (n: number | null, min = 1): boolean | null => (n == null ? null : n >= min);
-  const raw: { key: string; title: string; who: string; ok: boolean | null }[] = [
-    { key: "entity", title: "Create your entity", who: "Admin", ok: done(f.entities) },
-    { key: "team", title: "Invite a Finance person and an Approver", who: "Admin", ok: f.preparers == null || f.approvers == null ? null : f.preparers > 0 && f.approvers > 0 },
-    { key: "mfa", title: "Set up two-factor sign-in", who: "Admins and Approvers", ok: !mfaPending },
-    { key: "files", title: "Upload your orders and a provider export", who: "Finance", ok: f.orderFiles == null || f.providerFiles == null ? null : f.orderFiles > 0 && f.providerFiles > 0 },
-    { key: "run", title: "Run reconciliation", who: "Finance", ok: done(f.runs) },
-    { key: "approve", title: "Review exceptions and approve", who: "Approver", ok: done(f.decisions) },
-  ];
-  let nextGiven = false;
-  return raw.map((s) => {
-    if (s.ok === true) return { key: s.key, title: s.title, who: s.who, state: "done" as const };
-    if (s.ok === null) return { key: s.key, title: s.title, who: s.who, state: "unknown" as const };
-    const state: StepState = nextGiven ? "todo" : "next";
-    nextGiven = true;
-    return { key: s.key, title: s.title, who: s.who, state };
-  });
+const STEPS: readonly { key: StepKey; title: string; who: string; needs: Permission | null }[] = [
+  { key: "entity", title: "Add your company", who: "Admin", needs: "manage_members" },
+  { key: "wallets", title: "Paste the wallets your customers pay into", who: "Admin", needs: "manage_members" },
+  { key: "team", title: "Invite a Finance person and an Approver", who: "Admin", needs: "manage_members" },
+  { key: "mfa", title: "Set up two-factor sign-in", who: "Admins and Approvers", needs: null },
+  { key: "invoices", title: "Upload your invoices", who: "Finance", needs: "merchant_upload" },
+  { key: "run", title: "Run reconciliation", who: "Finance", needs: "merchant_reconcile" },
+  { key: "review", title: "Review matches and exceptions, then approve", who: "Finance, then an Approver", needs: "read" },
+];
+
+/**
+ * The checklist, in order: the first step not done is "next"; a step whose fact is unknown says so. A wallet list is
+ * not needed when a provider's report is already in: each order's deposit address came with it.
+ */
+export function gettingStartedSteps(f: StartFacts, mfaPending: boolean, role: AppRole): StartStep[] {
+  const done = (n: number | null): boolean | null => (n == null ? null : n > 0);
+  const ok: Record<StepKey, boolean | null> = {
+    entity: done(f.entities),
+    wallets: done(f.providerFiles) === true ? true : done(f.wallets),
+    team: f.preparers == null || f.approvers == null ? null : f.preparers > 0 && f.approvers > 0,
+    mfa: !mfaPending,
+    invoices: done(f.orderFiles),
+    run: done(f.runs),
+    review: done(f.decisions),
+  };
+  const next = STEPS.find((s) => ok[s.key] === false)?.key;
+  return STEPS.map(({ needs, ...s }) => ({
+    ...s, mine: needs === null || can(role, needs),
+    state: ok[s.key] === true ? "done" : ok[s.key] === null ? "unknown" : s.key === next ? "next" : "todo",
+  }));
 }

@@ -26,6 +26,8 @@ Optional, later:
 | Name | Value | What it turns on |
 |---|---|---|
 | `CLEARLINE_SELF_SIGNUP` | `1` | "Create a workspace" on the sign-in page. It also needs an e-mail sender (`RESEND_API_KEY`, `CLEARLINE_EMAIL_FROM`) or Google sign-in (`CLEARLINE_GOOGLE_CLIENT_ID`, `CLEARLINE_GOOGLE_CLIENT_SECRET`). Read `docs/self-serve/SIGN_UP.md` first |
+| `CLEARLINE_UPLOAD_KEY` | 32 random bytes in base64 (Sensitive). On a Mac, open Terminal and run `openssl rand -base64 32`. Keep a copy in your password manager: files stored with it cannot be read without it | File uploads for real companies. Without it every upload is refused. Leave it alone if it is already set |
+| `CLEARLINE_UPLOAD_STORE` | `postgres` | Keeps uploaded files, encrypted, in the database. Vercel has no lasting disk. Set it together with the key |
 | `CLEARLINE_PUBLIC_DEMO` | `0` | Switches the public demo **off**. Leave it out to keep the demo on |
 | `CLEARLINE_CHAIN_BASE` and `BASE_RPC_URL` | `1`, and your Base provider's address (Sensitive) | Base USDC syncing for real workspaces. Not needed for the demo |
 

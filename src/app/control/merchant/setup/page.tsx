@@ -193,7 +193,7 @@ function Step({ step, v, signedUp }: { step: SetupStep; v: SetupView; signedUp?:
             ))}
           </ul>
           {v.finished ? null : <ActionButton flashKey="setup:finish" url={`${API}/step`} body={{ step: "finish" }} label="Finish setup" success="Setup finished." />}
-          {v.finished ? null : <p className={x.note}>Finishing makes this page read-only. Entities, ledger and tolerance must be done first.</p>}
+          {v.finished ? null : <p className={x.note}>Finishing makes this page read-only. Entities, ledger and tolerance must be done first. Add every wallet before you finish: afterwards your operator adds or removes them.</p>}
         </>
       );
     }
