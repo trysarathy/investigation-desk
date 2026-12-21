@@ -80,3 +80,20 @@ TRON (TronGrid-compatible HTTP API: `wallet/*`, `walletsolidity/*`, `v1/accounts
   `walletsolidity` endpoints must be checked before relying on it; TRON's own public full nodes serve `wallet/*` and
   `walletsolidity/*` but not the `v1` listing.
 - **TronScan API**: free key, but a different API shape; not usable as a source without an adapter.
+
+## Continuous reading (v4 M1)
+
+`src/lib/clearline/chain-ingest/` follows a wallet from a saved position instead of asking for a time window. One stream
+is one address on one network. Read-only: four RPC methods, all reads.
+
+| Step of a run | What happens |
+|---|---|
+| Same chain? | The block at the saved position must still have the hash we saved. If not, go back to the newest saved block that still holds, mark every transfer after it as rolled back (never deleted), write it down, and read on from there. |
+| Second read | Blocks that are deep enough **and** at or below the network's own finalised block are read again. Only a transfer that comes back in the same block becomes final. If the source cannot say what is finalised, nothing becomes final. |
+| New blocks | Read in spans. A provider that refuses a span gets a smaller one: limits run from 5 blocks to none (sources in `evm-source.ts`). |
+
+- A transfer is known by (chain id, transaction hash, log index): reading the same blocks twice adds nothing.
+- Amounts are whole base units (bigint) with the token's decimals; the raw log is kept beside them.
+- A source that has fewer blocks than we already read is **behind**, not changed: nothing is rolled back.
+- Base, checked 21 Dec 2026: a block about every 200 ms, posted to Ethereum after about 2 minutes, final there after
+  about 20 (https://docs.base.org/base-chain/network-information/transaction-finality).
