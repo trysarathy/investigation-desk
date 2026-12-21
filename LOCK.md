@@ -1,1 +1,1 @@
-status: free 2026-12-21T19:38:28Z (scheduled-run: #424, #425 merged. Opened #426 (B98), #427 (B99, 0124), #428 (B100, 0125), #429 (B101, 0126), stacked in that order, and #430 (B102, independent retention fix). #426 to #428 were green and marked ready. CHECK FIRST: CI of #429 and #430; if they are still drafts and green, mark them ready. NEXT: the rest of M3b, then M2; see Run notes 22 Dec in docs/PROGRESS.md on v4/p3-ledger-invoices. Next free: migration 0127, decision B103)
+status: running 2026-12-21T19:52:59Z scheduled-run
