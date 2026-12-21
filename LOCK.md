@@ -1,1 +1,1 @@
-status: running 2026-12-21T23:12:51Z scheduled-run
+status: free 2026-12-21T23:39:08Z (scheduled-run: opened #437 [v4 M2] age targets per entity (migration 0127, B108), #438 /v1/matches reason_facts, #439 "1 row"; all checks green except merchant-e2e still running at free time. NEXT: bulk status on Exceptions, then M1 Base step size/depth by time. Next free: migration 0128, decision B109)
