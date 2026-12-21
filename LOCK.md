@@ -1,1 +1,1 @@
-status: free 2026-12-21T20:42:23Z (scheduled-run: opened #431 (B103), #432 (B104), #433 (B105 + PROGRESS), #434, all independent on v1/integrated, no migration. #431 and #434 green and ready. CHECK FIRST: CI of #432 and #433; if green and still drafts, mark them ready. NEXT: Duplicate payment type (plan in PROGRESS run notes 22 Dec 03:52), then age targets in Settings. Next free: migration 0127, decision B106)
+status: running 2026-12-21T20:52:49Z scheduled-run
