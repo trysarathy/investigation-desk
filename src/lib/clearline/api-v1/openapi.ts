@@ -17,7 +17,9 @@ const MATCH_STATUS = ["matched", "matched_with_difference", "suggested_for_revie
 const MATCH = {
   id: { ...str, description: "The invoice id: an invoice has one current decision" }, invoice_id: str, entity_id: str, status: { ...str, enum: MATCH_STATUS },
   confidence: { ...str, enum: ["high", "medium", "low"], description: "A stated rule, not a probability: high = matched with no difference, medium = matched with a difference inside your policy, low = a person decides" },
-  reason: { ...str, description: "Why, in plain English" }, rule_id: str, currency: str, invoice_amount: amount, credited_amount: amount, open_amount: amount,
+  reason: { ...str, description: "Why, in plain English" },
+  reason_facts: { type: "array", items: str, description: "The facts behind a match, as the screens show them, e.g. \"Amount equal\", \"paid to the address issued for this invoice\". Each is read from the stored record; empty when the payment is not matched" },
+  rule_id: str, currency: str, invoice_amount: amount, credited_amount: amount, open_amount: amount,
   differences: { type: "array", items: { type: "object", required: ["type", "amount", "currency"], properties: { type: str, amount, currency: str } } },
   transfer_ids: { type: "array", items: str, description: "The ids GET /transfers returns" }, settled: { type: "boolean", description: "The money was also seen on a confirmed bank line" }, decided_at: { ...str, format: "date-time" },
 };

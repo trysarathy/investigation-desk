@@ -58,9 +58,13 @@ describe("GET /v1/matches", () => {
       expect(m.reason.length).toBeGreaterThan(10);
       expect(m.reason).toContain(m.id);
       expect(m.confidence).toBe(m.status === "matched" ? "high" : m.status === "matched_with_difference" ? "medium" : "low");
+      // v4 M2: the same facts as the screens; a payment that is not matched gives none
+      if (m.status === "matched" || m.status === "matched_with_difference") expect(["Amount equal", "Amount within your tolerance"]).toContain(m.reason_facts[0]);
+      else expect(m.reason_facts).toEqual([]);
       if (m.invoice_amount !== null) expect(BigInt(m.invoice_amount.replace(".", ""))).toBe(BigInt(stored[k].minor as string));
     }
     expect(Object.keys(got[0]).sort()).toEqual([...OPENAPI_V1.components.schemas.Match.required].sort());
+    expect(got.some((m) => m.reason_facts.length > 1), "at least one match names more than the amount").toBe(true);
   });
 
   it("names its transfers by the ids GET /v1/transfers returns", async () => {

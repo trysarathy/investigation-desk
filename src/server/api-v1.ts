@@ -7,6 +7,7 @@ import { apiException, apiMatch, decodeKey, encodeKey, type ApiException, type A
 import { EXCEPTION_TYPES } from "@/lib/clearline/merchant/close-cockpit";
 import type { MatchRecord } from "@/lib/clearline/merchant";
 import { explainMatch } from "@/lib/clearline/merchant/explain";
+import { matchReasons } from "@/lib/clearline/merchant/match-reason";
 import { differenceNeedsRate, minorOrNull, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 import { hashApiKey } from "./api-keys";
 import { clientIp } from "./client-ip";
@@ -89,13 +90,14 @@ function pageQuery<T extends z.ZodType<{ cursor?: string }>>(schema: T, params: 
 
 type MatchRow = typeof t.matchRecords.$inferSelect;
 /** The stored decision as the public match. The reason is the engine's own sentence; an amount with no recorded rate is null. */
-function matchOf(m: MatchRow, entityId: string): ApiMatch {
+function matchOf(m: MatchRow, entityId: string, issuedAt: Date, utcOffsetMinutes: number): ApiMatch {
   const p = partsOf(m), l = p.ledger, unknown = unknownFiat(l), diffs = p.explanation.differences;
   const unvalued = diffs.filter((d) => differenceNeedsRate(d.type, l));
   const sentence = explainMatch({ orderId: m.orderId, chain: p.chain, ledger: { ...l, invoice: { ...l.invoice, amountMinor: BigInt(l.invoice.amountMinor) } },
     explanation: { ...p.explanation, differences: diffs.map((d) => ({ ...d, amountMinor: BigInt(d.amountMinor) })) } } as unknown as MatchRecord).sentence;
   return apiMatch({
     orderId: m.orderId, entityId, decision: m.decision, ruleId: m.ruleId, settled: m.settled, decidedAt: m.computedAt, currency: l.invoice.currency,
+    facts: matchReasons({ decision: m.decision, differences: diffs.length, transfers: p.chain.transfers, records: p.provider.records as unknown as { transferRef?: { network: string; txHash: string } }[], issuedAt: issuedAt.toISOString(), utcOffsetMinutes }),
     // a difference that has no value must not be written as "0.00": its stored reason says what it is
     reason: m.decision === "matched_with_difference" && unvalued.length ? `Matched to ${m.orderId} with a difference within your policy: ${diffs.map((d) => d.reason).join("; ")}` : sentence,
     invoiceMinor: minorOrNull(unknown.invoice, l.invoice.amountMinor), creditedMinor: minorOrNull(unknown.invoice, l.creditedMinor), openMinor: minorOrNull(unknown.open, l.openBalanceMinor),
@@ -108,11 +110,13 @@ export async function apiMatches(ctx: TenantContext, params: URLSearchParams): P
   const { q, after } = pageQuery(MatchQuery, params, "status, entity_id", 1);
   const m = t.matchRecords, i = t.invoices, id = sql`${m.orderId} collate "C"`;
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
-    const rows = await tx.select({ m, entityId: i.entityId }).from(m).innerJoin(i, and(eq(i.orgId, m.orgId), eq(i.orderId, m.orderId)))
+    const e = t.merchantEntities;
+    const rows = await tx.select({ m, entityId: i.entityId, issuedAt: i.issuedAt, offset: e.utcOffsetMinutes }).from(m).innerJoin(i, and(eq(i.orgId, m.orgId), eq(i.orderId, m.orderId)))
+      .innerJoin(e, and(eq(e.orgId, i.orgId), eq(e.id, i.entityId)))
       .where(and(eq(m.orgId, ctx.orgId), q.status ? eq(m.decision, q.status) : undefined, q.entity_id ? eq(i.entityId, q.entity_id) : undefined, after ? gt(id, after[0]) : undefined))
       .orderBy(asc(id)).limit(q.limit + 1);
     const page = rows.slice(0, q.limit);
-    return { data: page.filter((r) => inEntityScope(ctx, r.entityId)).map((r) => matchOf(r.m, r.entityId)), next_cursor: rows.length > q.limit ? encodeKey([page.at(-1)!.m.orderId]) : null };
+    return { data: page.filter((r) => inEntityScope(ctx, r.entityId)).map((r) => matchOf(r.m, r.entityId, r.issuedAt, r.offset)), next_cursor: rows.length > q.limit ? encodeKey([page.at(-1)!.m.orderId]) : null };
   }, { read: true });
 }
 
