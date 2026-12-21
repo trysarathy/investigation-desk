@@ -53,6 +53,11 @@ export const ENCRYPTED_TABLES = {
     rowId: (r) => `${r.network}|${r.fact}|${r.addressBidx}`, columns: [col("address", "address", "address")],
   },
   chain_reads: { table: "chain_reads", key: [k("id", "id"), k("at", "at")], rowId: (r) => String(r.id), columns: [col("address", "address", "address")] },
+  // v4 M1: a transfer read continuously; its raw log holds the addresses too
+  chain_events: {
+    table: "chain_events", key: [k("walletId", "wallet_id"), k("chainId", "chain_id"), k("txHash", "tx_hash"), k("logIndex", "log_index"), k("blockHash", "block_hash")],
+    rowId: (r) => `${r.walletId}|${r.chainId}|${r.txHash}|${r.logIndex}|${r.blockHash}`, columns: [col("fromAddress", "from_address", "address"), json("raw", "raw")],
+  },
   ledger_invoices: {
     table: "ledger_invoices", key: [k("entityId", "entity_id"), k("invoiceNumber", "invoice_number")], rowId: (r) => `${r.entityId}|${r.invoiceNumber}`,
     columns: [col("orderRef", "order_ref", "order_ref"), col("contact", "contact")],
