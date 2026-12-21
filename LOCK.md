@@ -1,1 +1,1 @@
-status: running 2026-12-21T06:21:28Z scheduled-run
+status: free 2026-12-21T06:40:50Z (scheduled-run: #393-#395 merged by founder; #367 conflict fixed, green; opened #396 API keys and #397 GET /v1/transfers stacked on #396, check merchant-e2e/control-db on both. Next: v1 matches + exceptions endpoints, signed webhooks; Wallets CSV and pages)
