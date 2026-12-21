@@ -8,9 +8,14 @@
 .actions { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-start; }
 .keys { margin-top: 18px; }
 .danger.danger > summary { color: var(--cl-st-exception-fg); }
-.hooks { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; margin-top: 18px; align-items: start; }
+.hooks { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 14px; margin-top: 18px; align-items: start; }
 @media (max-width: 1100px) { .hooks { grid-template-columns: minmax(0, 1fr); } }
 .cardHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--cl-border); }
 .cardTitle { margin: 0; font-size: 13.5px; font-weight: 600; }
-.url { display: inline-block; max-width: 340px; overflow-wrap: anywhere; font-size: 12.5px; }
+/* words stay whole: a narrow card scrolls sideways inside its own region instead of breaking them letter by letter */
+.hooks table th, .hooks table td { position: relative; padding: 6px 8px; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.hooks table th:first-child, .hooks table td:first-child { padding-left: 14px; }
+.hooks table td details { white-space: normal; }
+.url { display: inline-block; min-width: 230px; white-space: normal; overflow-wrap: anywhere; font-size: 12.5px; }
+.event { display: block; }
 .tries { max-height: 420px; overflow-y: auto; }

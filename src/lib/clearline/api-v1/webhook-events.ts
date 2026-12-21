@@ -20,8 +20,8 @@ export function successRate(ok: number, tries: number): string | null {
   const tenths = Math.floor((ok * 1000) / tries);
   return `${tenths % 10 ? (tenths / 10).toFixed(1) : tenths / 10}%`;
 }
-/** "ops.example.com/…/clearline": the host and the last part of the address. */
+/** "ops…/clearline", as in the mockup: the first part of the host and the last part of the address. */
 export function shortEndpoint(url: string): string {
-  const u = new URL(url), parts = u.pathname.split("/").filter(Boolean);
-  return parts.length > 1 ? `${u.hostname}/…/${parts.at(-1)}` : `${u.hostname}${parts.length ? `/${parts[0]}` : ""}`;
+  const u = new URL(url), last = u.pathname.split("/").filter(Boolean).at(-1), cut = (x: string, n: number) => (x.length > n ? `${x.slice(0, n - 1)}…` : x);
+  return `${cut(u.hostname.split(".")[0], 12)}…${last ? `/${cut(last, 12)}` : ""}`;
 }

@@ -56,7 +56,7 @@ function row(k: ApiKeyRow): StaticRow {
 }
 
 type Webhooks = Awaited<ReturnType<typeof webhooksView>>;
-const clock = (iso: string) => iso.slice(5, 19).replace("T", " ");
+const clock = (iso: string) => iso.slice(11, 19);
 
 function Endpoints({ hooks }: { hooks: Webhooks }) {
   return (
@@ -71,7 +71,7 @@ function Endpoints({ hooks }: { hooks: Webhooks }) {
           <tbody>{hooks.endpoints.map((e) => (
             <tr key={e.id} data-testid="webhook-row">
               <td><span className={d.url}><Mono>{e.url}</Mono></span></td>
-              <td className={o.muted}>{e.events.join(", ")}</td>
+              <td className={o.muted}>{e.events.map((v) => <span key={v} className={d.event}>{v}</span>)}</td>
               <td className={o.num}>{successRate(e.ok24h, e.tries24h) ?? <span className={o.muted}>Nothing sent</span>}</td>
               <td><details className={`${w.remove} ${d.danger}`}><summary>Remove<span className={o.sr}> {e.url}</span></summary>
                 <p>Nothing more is sent here, including what is waiting.</p>
@@ -92,10 +92,10 @@ function Deliveries({ hooks }: { hooks: Webhooks }) {
           <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Endpoint</th><th scope="col">Response</th><th scope="col" className={o.num}>Attempt</th></tr></thead>
           <tbody>{hooks.tries.map((x) => (
             <tr key={x.id} data-testid="webhook-try">
-              <td className={w.amount}><Mono>{clock(x.at)}</Mono></td>
+              <td><Mono>{clock(x.at)}</Mono><span className={w.sub}>{day(x.at)}</span></td>
               <td><Mono>{x.event}</Mono></td>
-              <td className={o.muted} title={x.url}>{shortEndpoint(x.url)}</td>
-              <td><span className={tryOk(x) ? o.stOk : o.stBreak}>{tryResult(x)}</span>{x.nextAt ? <span className={w.sub}>again {clock(x.nextAt).slice(0, 11)}</span> : null}</td>
+              <td className={o.muted} title={x.url}><span aria-hidden="true">{shortEndpoint(x.url)}</span><span className={o.sr}>{x.url}</span></td>
+              <td><span className={tryOk(x) ? o.stOk : o.stBreak}>{tryResult(x)}</span>{x.nextAt ? <span className={w.sub}>again {clock(x.nextAt).slice(0, 5)}</span> : null}</td>
               <td className={o.num}>{x.attempt}</td>
             </tr>))}</tbody>
         </table></div>)}
