@@ -1,0 +1,58 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { WORKSPACE_DAYS, workspaceData } from "@/lib/clearline/demo/workspace";
+import { reconcile } from "@/lib/clearline/merchant";
+import { ALLOWED_REAL_CONTRACTS, USDC_BASE_CONTRACT, USDC_SOLANA_CONTRACT, computeTruth, eip55Valid, monthWorld, scoreRun, solanaAddressValid, tronChecksumValid } from "@/lib/clearline/synthetic";
+import { plainJson } from "./plain";
+
+/** v4 M4: the sales demo workspace's data. Sample data, fictional company. */
+const FIRST = "2026-10-22", d = workspaceData(FIRST), runs = d.inputs.map((i) => reconcile(i)), records = runs.flatMap((r) => r.records);
+const real = new Set([...ALLOWED_REAL_CONTRACTS, USDC_BASE_CONTRACT, USDC_SOLANA_CONTRACT]);
+const hash = (v: unknown) => createHash("sha256").update(plainJson(v)).digest("hex");
+
+describe("the demo workspace's data", () => {
+  it("is the size the brief asks for: about 300 transfers and 200 invoices over 60 days", () => {
+    expect(d.world.transfers.length).toBeGreaterThanOrEqual(270);
+    expect(d.world.transfers.length).toBeLessThanOrEqual(330);
+    expect(d.inputs.reduce((n, i) => n + i.invoices.length, 0)).toBe(205);
+    const days = d.world.transfers.map((t) => t.timestamp.slice(0, 10)).sort();
+    expect(days[0] >= FIRST).toBe(true);
+    expect(Date.parse(days.at(-1)!) - Date.parse(FIRST)).toBeLessThan(WORKSPACE_DAYS * 86_400_000);
+  });
+  it("uses all four chains, each in earnest", () => {
+    for (const n of ["ethereum", "base", "tron", "solana"]) expect(d.world.transfers.filter((t) => t.network === n && real.has(t.tokenContract)).length, n).toBeGreaterThan(30);
+  });
+  it("holds no address, transaction or company that could be real", () => {
+    for (const t of d.world.transfers) for (const a of [t.from, t.to]) expect(t.network === "tron" ? tronChecksumValid(a) : t.network === "solana" ? solanaAddressValid(a) : eip55Valid(a), a).toBe(false);
+    expect(solanaAddressValid(USDC_SOLANA_CONTRACT)).toBe(true); // the check does know a real one
+    for (const c of d.world.customers) { expect(c.name).toMatch(/\(sample\)$/); expect(c.email).toMatch(/@example\.test$/); }
+  });
+  it("is the same every time, and moves with its first day", () => {
+    expect(hash(workspaceData(FIRST).inputs)).toBe(hash(d.inputs));
+    expect(workspaceData("2026-12-01").world.transfers.every((t) => t.timestamp >= "2026-12-01")).toBe(true);
+  });
+});
+
+describe("the matching engine on it", () => {
+  it("agrees with how every invoice was built: nothing wrongly attached, nothing wrongly closed", () => {
+    expect(scoreRun(computeTruth(d.world), records)).toMatchObject({ falseAttachments: 0, falseAutoCloses: 0, disagreements: [] });
+  });
+  it("closes most invoices and leaves a believable set for a person", () => {
+    const rules = new Set(records.filter((r) => !r.explanation.decision.startsWith("matched")).map((r) => r.explanation.ruleId));
+    const open = records.filter((r) => !r.explanation.decision.startsWith("matched")).length;
+    expect(open / records.length).toBeGreaterThan(0.05);
+    expect(open / records.length).toBeLessThan(0.2);
+    for (const rule of ["M4.tolerance.underpayment_beyond_band", "M4.tolerance.overpayment_beyond_band", "M1.identity.lookalike_token", "M2.reference.no_chain_transfer", "M1.finality.pending"]) expect(rules, rule).toContain(rule);
+    expect(runs.reduce((n, r) => n + r.transferFindings.length, 0)).toBeGreaterThanOrEqual(10); // payments nobody has identified
+  });
+  it("does not call a two-minute-old Base payment final", () => {
+    const base = d.inputs[0].networks.find((n) => n.network === "base")!;
+    expect(base).toMatchObject({ enabled: true, confirmationsRequired: 6_000 });
+  });
+});
+
+it("the older synthetic month still has only its own two networks", () => {
+  const w = monthWorld();
+  expect(w.networks.filter((n) => n.enabled).map((n) => n.network).sort()).toEqual(["ethereum", "tron"]);
+  expect(new Set(w.tokens.map((t) => t.network))).toEqual(new Set(["tron", "ethereum"]));
+});

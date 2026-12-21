@@ -15,6 +15,9 @@ export const SYNTHETIC_LABEL = "Synthetic · fictional data" as const;
 export const USDT_TRON_CONTRACT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
 export const USDC_ETH_CONTRACT = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
 export const USDT_ETH_CONTRACT = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
+/** v4 demo workspace only: Circle's USDC on Base and Solana (developers.circle.com/stablecoins/usdc-contract-addresses, read 21 Dec 2026). */
+export const USDC_BASE_CONTRACT = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+export const USDC_SOLANA_CONTRACT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const ALLOWED_REAL_CONTRACTS: readonly string[] = [USDT_TRON_CONTRACT, USDC_ETH_CONTRACT, USDT_ETH_CONTRACT];
 
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -93,12 +96,26 @@ export function fictionalEthAddress(rng: Rng): string {
   }
 }
 
+/**
+ * A fictional Solana address. Solana addresses carry no checksum, so a wrong one cannot mark it as fictional; the length
+ * does: a real address is exactly 32 bytes (solana.com/docs/core/accounts), these are 31, so none can ever be an account.
+ */
+export function fictionalSolanaAddress(rng: Rng): string {
+  const b = rng.bytes(31);
+  b[0] |= 0x80; // no leading zero, so the text always has the usual length
+  return base58Encode(b);
+}
+/** True when the text decodes to the 32 bytes every real Solana address has. */
+export const solanaAddressValid = (address: string): boolean => base58Decode(address)?.length === 32;
+
 export function fictionalAddress(network: NetworkId, rng: Rng): string {
+  if (network === "solana") return fictionalSolanaAddress(rng);
   return network === "tron" ? fictionalTronAddress(rng) : fictionalEthAddress(rng);
 }
 
 /** A fictional transaction hash: TRON 64 hex digits, EVM chains 0x + 64 hex digits. */
 export function fictionalTxHash(network: NetworkId, rng: Rng): string {
+  if (network === "solana") return base58Encode(rng.bytes(63)); // a real signature is 64 bytes, so this is never one
   const h = toHex(rng.bytes(32));
   return network === "tron" ? h : `0x${h}`;
 }
