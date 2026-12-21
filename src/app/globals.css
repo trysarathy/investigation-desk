@@ -33,8 +33,6 @@
   --cl-st-diff-bg: #e1f1f6;
   --cl-st-review-fg: #0e1525;
   --cl-st-review-bg: #fff1e6;
-  /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
-  --cl-st-review-line: #f26b0f;
   --cl-st-exception-fg: #9a1b1b;
   --cl-st-exception-bg: #fae8e8;
   --cl-st-approved-fg: #5b21b6;
@@ -51,6 +49,8 @@
   --cl-ev-bank-bg: #f0e9fc;
   --cl-shadow: 0 8px 28px rgba(11, 31, 58, 0.14);
   --cl-scrim: rgba(11, 31, 58, 0.45);
+  /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
+  --cl-st-review-line: #f26b0f;
 }
 /* cl-tokens:dark */
 :root[data-theme="dark"] {
@@ -81,8 +81,6 @@
   --cl-st-diff-bg: #0c2630;
   --cl-st-review-fg: #ffb27a;
   --cl-st-review-bg: #1a2347;
-  /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
-  --cl-st-review-line: #ffb27a;
   --cl-st-exception-fg: #ff958c;
   --cl-st-exception-bg: #33161a;
   --cl-st-approved-fg: #c4b5fd;
@@ -99,6 +97,8 @@
   --cl-ev-bank-bg: #241a40;
   --cl-shadow: 0 8px 28px rgba(2, 6, 14, 0.6);
   --cl-scrim: rgba(2, 6, 14, 0.6);
+  /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
+  --cl-st-review-line: #ffb27a;
 }
 /* cl-tokens:dark-media (no stored choice: follow the system) */
 @media (prefers-color-scheme: dark) {
@@ -130,8 +130,6 @@
     --cl-st-diff-bg: #0c2630;
     --cl-st-review-fg: #ffb27a;
     --cl-st-review-bg: #1a2347;
-    /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
-    --cl-st-review-line: #ffb27a;
     --cl-st-exception-fg: #ff958c;
     --cl-st-exception-bg: #33161a;
     --cl-st-approved-fg: #c4b5fd;
@@ -148,6 +146,8 @@
     --cl-ev-bank-bg: #241a40;
     --cl-shadow: 0 8px 28px rgba(2, 6, 14, 0.6);
     --cl-scrim: rgba(2, 6, 14, 0.6);
+    /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
+    --cl-st-review-line: #ffb27a;
   }
 }
 /* cl-tokens:end */
