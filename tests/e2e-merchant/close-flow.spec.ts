@@ -145,6 +145,17 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // W3: a MiniRail in every row of the payments and exceptions tables, named by its own summary
     await page.goto("/control/merchant/payments");
     const rows = page.getByTestId("payment-row");
+    const table = page.getByRole("region", { name: "Payments table" });
+    // v4 (mockup 02): the mockup's columns first; at 1440 px every one of them, Status and Amount included, is on screen
+    await rows.first().waitFor(); // past the loading skeleton
+    const heads = (await table.getByRole("columnheader").allInnerTexts()).map((x) => x.trim().toLowerCase().replace(/ \(.*$/, ""));
+    expect(heads).toEqual(["invoice", "time", "chain", "token", "tx hash", "from", "to", "amount", "finality", "status"]);
+    if (info.project.name !== "mobile") await expect(table.getByRole("columnheader", { name: "Status" })).toBeInViewport({ ratio: 1 });
+    // a payment that is not closed names its cause; the engine's decision stays beside it for a screen reader
+    await expect(rows.filter({ hasText: "BK-24823" }).getByTestId("payment-cause")).toHaveText("Underpaid");
+    await table.getByRole("button", { name: "Columns" }).click();
+    await table.getByRole("checkbox", { name: "Clear line" }).check();
+    await page.keyboard.press("Escape");
     await expect(page.getByTestId("payment-minirail")).toHaveCount(await rows.count());
     await expect(page.getByTestId("payment-minirail").first().getByRole("img")).toHaveAttribute("aria-label", /.+/);
     // v4: the transaction column: a truncated hash with its copy button (the full hash is the accessible name)
