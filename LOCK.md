@@ -1,1 +1,1 @@
-status: free 2026-12-21T18:34:03Z (scheduled-run: #423 merged. Opened #424 P3 part 2, match a wallet payment with no provider record (B97, 0123), and #425 invitation wording. CHECK FIRST: their CI (control-db and merchant-e2e of #424 were still running; both suites' relevant tests passed locally). NEXT: approving such a match should close its EX-UR exception and write its journal; then a screen to record a daily rate; see Run notes 22 Dec in docs/PROGRESS.md. Next free: migration 0124, decision B98)
+status: running 2026-12-21T18:53:00Z scheduled-run
