@@ -85,6 +85,11 @@ BEGIN
   END LOOP;
 END $$;
 --> statement-breakpoint
+-- Only an Admin with every entity reads these rows, so this changes nothing today; it is the same second wall as every table with an entity.
+CREATE POLICY entity_scope ON webhook_deliveries AS RESTRICTIVE FOR ALL TO clearline_app
+  USING ((SELECT app_entity_scope()) IS NULL OR entity_id = ANY ((SELECT app_entity_scope())::text[]))
+  WITH CHECK ((SELECT app_entity_scope()) IS NULL OR entity_id = ANY ((SELECT app_entity_scope())::text[]));
+--> statement-breakpoint
 CREATE TRIGGER webhook_attempts_no_change BEFORE UPDATE ON webhook_attempts FOR EACH ROW EXECUTE FUNCTION refuse_change();
 --> statement-breakpoint
 CREATE FUNCTION keep_webhook() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
