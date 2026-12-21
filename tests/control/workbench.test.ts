@@ -35,9 +35,10 @@ describe("reconciliation workbench", () => {
     expect(v.payments.length).toBeGreaterThan(0);
     expect(v.payments.filter((p) => closed.has(p.txHash))).toEqual([]);
     const ur = v.payments.find((p) => p.txHash.includes("UR-WB"))!;
-    expect(ur).toMatchObject({ claimOrderId: "BK-24817", paymentId: null, creditedMinor: null, symbol: "USDT", baseUnits: "12340000" });
+    expect(ur).toMatchObject({ claimOrderId: "BK-24817", receipt: true, symbol: "USDT", baseUnits: "12340000" });
+    expect(ur).toMatchObject({ creditedMinor: "1666", currency: "SGD" }); // 12.34 at the recorded 1.35, never 12.34 from a peg
     expect(ur.exceptionId).toMatch(/^EX-UR-/); // a person can open whose it is
-    expect(v.suggestions.some((s) => s.key === ur.key)).toBe(false); // no value recorded: nothing is guessed from a peg
+    expect(v.suggestions.find((s) => s.key === ur.key)).toMatchObject({ orderId: "BK-24817", type: "underpaid", reason: expect.stringContaining("Amount far from the open balance") });
   });
 
   it("lists exactly the open invoices whose match is not closed", async () => {

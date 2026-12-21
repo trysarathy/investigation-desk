@@ -50,7 +50,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
     { id: "chain", header: "Chain", sortValue: (x) => x.network, cell: (x) => <ChainBadge network={x.network} /> },
     { id: "from", header: "Sender", rowHeader: true, sortValue: (x) => x.from, filterValue: (x) => `${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
     { id: "amount", header: "Amount", numeric: true, sortValue: (x) => Number(x.baseUnits) / 10 ** x.decimals, filterValue: amount, cell: (x) => <span className={s.mono}>{amount(x)}</span> },
-    { id: "credited", header: "Credited", numeric: true, defaultHidden: true, sortValue: (x) => (x.creditedMinor ? Number(x.creditedMinor) : null), cell: (x) => (x.creditedMinor ? <FiatAmount minor={x.creditedMinor} currency={x.currency!} /> : <span className={s.muted}>Not recorded</span>) },
+    { id: "credited", header: "Value", numeric: true, defaultHidden: true, sortValue: (x) => (x.creditedMinor ? Number(x.creditedMinor) : null), cell: (x) => (x.creditedMinor ? <FiatAmount minor={x.creditedMinor} currency={x.currency!} /> : <span className={s.muted}>Not recorded</span>) },
     { id: "tx", header: "Transaction", defaultHidden: true, sortValue: (x) => x.txHash, cell: (x) => <span className={s.mono} title={x.txHash}>{shortenMiddle(x.txHash, 6, 4)}</span> },
   ];
   const invCols: Column<WbInvoice>[] = [
@@ -94,7 +94,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
 
       <section className={w.bar} aria-label="Selection" ref={bar} tabIndex={-1} data-testid="selection-bar">
         <div className={w.cell}><span>Selected payment</span><strong>{p ? <span className={s.mono}>{amount(p)}</span> : "None"}</strong>
-          {p?.creditedMinor ? <small>credited <FiatAmount minor={p.creditedMinor} currency={p.currency!} /></small> : null}</div>
+          {p?.creditedMinor ? <small>{p.receipt ? "valued at" : "credited"} <FiatAmount minor={p.creditedMinor} currency={p.currency!} /></small> : null}</div>
         <div className={w.cell}><span>{picked.length > 1 ? "Selected invoices" : "Selected invoice"}</span><strong className={s.mono}>{picked.length ? picked.map((x) => x.orderId).join(", ") : "None"}</strong>
           {cmp.ok ? <small>open <FiatAmount minor={cmp.openMinor} currency={cmp.currency} /></small> : null}</div>
         {cmp.ok ? <div className={w.cell}><span>Difference</span><strong data-testid="difference"><FiatAmount minor={cmp.differenceMinor} currency={cmp.currency} tone={cmp.type !== "one_to_one"} /></strong></div> : null}
@@ -103,14 +103,14 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
           {pay || inv.length ? <button type="button" className="btn btn-sm" onClick={() => { setPay(null); setInv([]); }}>Clear</button> : null}
           {p && !p.paymentId && p.exceptionId ? <a className={`${s.button} ${w.go}`} href={`/control/merchant/exceptions/${encodeURIComponent(p.exceptionId)}`}>Open exception</a> : null}
           {p?.paymentId && p.proposal ? <a className={`${s.button} ${w.go}`} href={`/control/merchant/allocations/${encodeURIComponent(p.paymentId)}`}>Open the proposal</a> : null}
-          {cmp.ok ? canPropose ? <a className={`${s.button} ${w.go}`} href={cmp.href} data-testid="propose-match">Propose match</a> : <small>Payment Operations or Finance can propose this.</small> : null}
+          {cmp.href ? canPropose ? <a className={`${s.button} ${w.go}`} href={cmp.href} data-testid="propose-match">Propose match</a> : <small>Payment Operations or Finance can propose this.</small> : null}
         </div>
       </section>
 
       <section className={w.card} aria-labelledby="wb-sug" data-testid="suggested-matches">
         <header className={w.head}><h2 id="wb-sug">Suggested matches</h2><span>ranked by reference, amount, date and network</span></header>
         <DataTable rows={suggestions} columns={sugCols} rowKey={(x) => x.key} label="Suggested matches" filterLabel="Filter suggestions" virtualizeAbove={Infinity} rowTestId={() => "wb-suggestion"}
-          emptyText="No suggestion. A payment is suggested only when its provider record states a credited amount and an open invoice fits it." />
+          emptyText="No suggestion: no payment of known value fits an open invoice. You can still pick both above." />
       </section>
     </div>
   );

@@ -1,20 +1,25 @@
 import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { toFiatMinor } from "@/lib/clearline/merchant/amounts";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { fullyAllocated, openAmount, policiesFromWire, suggestMatches, type WbInvoice, type WbPayment, type WbPolicyWire } from "@/lib/clearline/merchant/workbench";
 import { can } from "./authz";
+import { receivedBySymbol, recordedValueOf } from "@/lib/clearline/merchant/received-amount";
+import { receiptId } from "@/lib/clearline/merchant/receipt";
 import { openRows } from "./crypto/fields";
 import * as t from "./db/schema";
+import { normRate } from "./merchant-store";
 import { partsOf } from "./merchant-ui";
+import { allocationCounts, closedTransfers, invoiceCurrencies, listedToken, receiptRules } from "./receipts";
 import { AccessDenied, inEntityScope, withTenant, type TenantContext } from "./tenant";
 
 /**
  * v4 M3b: what the Reconciliation workbench shows. Read-only, one RLS-scoped transaction, entity scope on every row.
  * Unmatched payments = stored chain transfers into the company that no closed match (matched, or matched with a
  * difference) uses and no approved allocation uses up. Chain facts only: a transfer that is merely a provider's claim
- * (source provider_export) is not a payment. Open invoices = invoices whose match is not closed, with what approved
- * allocations leave open. Suggestions are ranked by workbench.ts and never close anything.
+ * (source provider_export) is not a payment. A final transfer no provider record claims can be matched too (receipts.ts).
+ * Open invoices = invoices whose match is not closed, with what approved allocations leave open. Suggestions are ranked by workbench.ts and never close anything.
  */
 const CLOSED = ["matched", "matched_with_difference"];
 const isFiat = (c: string | null): c is FiatCurrency => !!c && c in FIAT_DECIMALS;
@@ -23,13 +28,13 @@ export async function reconciliationWorkbench(ctx: TenantContext) {
   if (!can(ctx.role, "read")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
     const o = ctx.orgId;
-    const [ents, pols, tokens, wallets, allocs, exceptions] = [
+    const [ents, pols, tokens, allocs, exceptions, rates] = [
       await tx.select().from(t.merchantEntities).where(eq(t.merchantEntities.orgId, o)).orderBy(asc(t.merchantEntities.id)),
       await tx.select().from(t.merchantPolicy).where(eq(t.merchantPolicy.orgId, o)),
       await tx.select().from(t.tokenConfig),
-      await tx.select({ address: t.entityWallets.address }).from(t.entityWallets).where(eq(t.entityWallets.orgId, o)),
-      await tx.select().from(t.paymentAllocations).where(and(eq(t.paymentAllocations.orgId, o), inArray(t.paymentAllocations.status, ["draft", "awaiting_approval", "approved"]))),
+      await tx.select().from(t.paymentAllocations).where(and(eq(t.paymentAllocations.orgId, o), inArray(t.paymentAllocations.status, ["draft", "awaiting_approval", "approved"]), allocationCounts(o))),
       await tx.select({ id: t.reconExceptions.id, orderId: t.reconExceptions.orderId }).from(t.reconExceptions).where(and(eq(t.reconExceptions.orgId, o), sql`${t.reconExceptions.status} <> 'resolved'`)),
+      await tx.select().from(t.fxRates).where(eq(t.fxRates.orgId, o)),
     ];
     const wire: WbPolicyWire = Object.fromEntries(pols.map((p) => [p.entityId, { bps: p.toleranceBps, absMinor: p.toleranceAbsMinor.toString(), combine: p.toleranceCombine as "larger" | "smaller" }]));
     const policies = policiesFromWire(wire);
@@ -42,19 +47,14 @@ export async function reconciliationWorkbench(ctx: TenantContext) {
 
     // transfers no closed match uses
     const xfers = (await openRows(tx, o, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, o), sql`${t.chainTransfers.source} <> 'provider_export'`,
-      sql`(${t.chainTransfers.txHash}, ${t.chainTransfers.logIndex}) not in (select x->>'txHash', (x->>'logIndex')::int from match_records m cross join lateral jsonb_array_elements(m.chain->'transfers') x where m.org_id = ${o} and m.decision in ('matched', 'matched_with_difference') and x->>'txHash' is not null and x->>'logIndex' is not null)`))));
+      sql`(${t.chainTransfers.txHash}, ${t.chainTransfers.logIndex}) not in ${closedTransfers(o)}`))));
 
     // the addresses issued for orders, and the order each one names
-    const quotes = await openRows(tx, o, "merchant_quotes", await tx.select().from(t.merchantQuotes).where(eq(t.merchantQuotes.orgId, o)));
-    const links = await openRows(tx, o, "payment_links", await tx.select().from(t.paymentLinks).where(eq(t.paymentLinks.orgId, o)));
-    const key = (network: string, a: string) => `${network}|${network === "tron" || network === "solana" ? a : a.toLowerCase()}`;
-    const issued = new Map<string, Set<string>>();
-    for (const q of [...quotes, ...links]) { const k = key(q.network, q.depositAddress); issued.set(k, (issued.get(k) ?? new Set()).add(q.orderId)); }
-    const networkOf = new Map([...links, ...quotes].map((q) => [q.orderId, q.network]));
-    const own = new Set([...quotes.map((q) => q.depositAddress), ...links.map((l) => l.depositAddress), ...wallets.map((w) => w.address)].map((a) => a.toLowerCase()));
+    const rules = await receiptRules(tx, o);
+    const networkOf = new Map([...rules.links, ...rules.quotes].map((q) => [q.orderId, q.network]));
 
     // which provider record a transfer belongs to, from the order's own stored match (never by amount)
-    const orders = [...new Set(xfers.flatMap((x) => [...(issued.get(key(x.network, x.toAddress)) ?? [])]))];
+    const orders = [...new Set(xfers.flatMap(rules.ordersAt))];
     const recs = orders.length ? await tx.select().from(t.matchRecords).where(and(eq(t.matchRecords.orgId, o), inArray(t.matchRecords.orderId, orders))) : [];
     const claim = new Map<string, { paymentId: string; creditedMinor: string | null }>();
     for (const r of recs) {
@@ -69,25 +69,41 @@ export async function reconciliationWorkbench(ctx: TenantContext) {
     const invoiceOf = new Map((await tx.select({ orderId: t.invoices.orderId, currency: t.invoices.currency, entityId: t.invoices.entityId }).from(t.invoices).where(eq(t.invoices.orgId, o))).map((i) => [i.orderId, i]));
     const approvedBy = (f: (a: typeof allocs[number]) => boolean) => allocs.filter((a) => a.status === "approved" && f(a)).map((a) => a.amountMinor);
 
+    const currencies = await invoiceCurrencies(tx, o, ents.map((e) => e.id));
+    const fx = rates.map((r) => ({ entityId: r.entityId, pair: r.pair, rate: normRate(r.rate), source: r.source, timestamp: r.observedAt.toISOString() }));
+
     const payments: WbPayment[] = xfers.flatMap((x) => {
-      const named = [...(issued.get(key(x.network, x.toAddress)) ?? [])];
+      const named = rules.ordersAt(x);
       const orderId = named.length === 1 ? named[0] : null;
       const inv = orderId ? invoiceOf.get(orderId) : undefined;
       const entityId = inv?.entityId ?? x.entityId;
       // money the company itself moved out (a refund or a sweep) is not a payment waiting for an invoice
-      if (!inEntityScope(ctx, entityId) || own.has(x.fromAddress.toLowerCase())) return [];
+      if (!inEntityScope(ctx, entityId) || rules.sentByUs(x)) return [];
       const c = claim.get(`${x.txHash}|${x.logIndex}`);
-      const credited = c?.creditedMinor && BigInt(c.creditedMinor) > 0n ? BigInt(c.creditedMinor) : null;
-      const cur = inv?.currency ?? null;
-      const policy = entityId ? policies[entityId] : undefined;
-      if (c && credited !== null && isFiat(cur) && policy && fullyAllocated(credited, cur, approvedBy((a) => a.providerPaymentId === c.paymentId), policy)) return [];
-      const proposal = c ? allocs.find((a) => a.providerPaymentId === c.paymentId && a.status !== "approved")?.status ?? null : null;
       const tok = tokens.find((k) => k.network === x.network && k.contract.toLowerCase() === x.tokenContract.toLowerCase());
+      const base = { key: `${x.network}|${x.txHash}|${x.logIndex}`, network: x.network, txHash: x.txHash, at: x.blockTime.toISOString() };
+      // v4 P3: a final transfer of a listed token that no provider record claims is matched on its own, at a recorded rate
+      const receipt = !c && !!listedToken(tokens, x) && !!tok && x.finalised && !!entityId && rules.unclaimed(x);
+      const paymentId = c?.paymentId ?? (receipt ? receiptId(x) : null);
+      let credited = c?.creditedMinor && BigInt(c.creditedMinor) > 0n ? BigInt(c.creditedMinor) : null;
+      let cur = inv?.currency ?? null;
+      const mine = paymentId ? allocs.filter((a) => a.providerPaymentId === paymentId) : [];
+      if (receipt) {
+        const [line] = receivedBySymbol([{ symbol: tok.symbol, amountBaseUnits: x.amountBaseUnits, decimals: x.decimals, timestamp: base.at }]);
+        const used = mine.find((a) => a.valueRate !== null); // a proposal keeps the rate it was made at
+        const own = fx.filter((r) => r.entityId === null || r.entityId === entityId);
+        const valued = (currencies.get(entityId) ?? []).filter(isFiat).map((k) => ({ k, v: recordedValueOf(line, own, k) })).find((y) => y.v.status === "rated");
+        if (used && isFiat(used.currency)) { cur = used.currency; credited = toFiatMinor(BigInt(x.amountBaseUnits), x.decimals, normRate(used.valueRate!), used.currency); }
+        else if (valued?.v.status === "rated") { cur = valued.k; credited = valued.v.minor; }
+      }
+      const policy = entityId ? policies[entityId] : undefined;
+      if (credited !== null && isFiat(cur) && policy && fullyAllocated(credited, cur, mine.filter((a) => a.status === "approved").map((a) => a.amountMinor), policy)) return [];
+      const proposal = mine.find((a) => a.status !== "approved")?.status ?? null;
       const ex = exceptions.find((e) => e.id === `EX-UR-${x.network}-${x.txHash}-${x.logIndex}`) ?? (orderId ? exceptions.find((e) => e.orderId === orderId) : undefined);
       return [{
-        key: `${x.network}|${x.txHash}|${x.logIndex}`, entityId, network: x.network, txHash: x.txHash, at: x.blockTime.toISOString(), from: x.fromAddress,
+        ...base, entityId, from: x.fromAddress,
         symbol: tok?.symbol ?? "Unlisted token", decimals: x.decimals, baseUnits: x.amountBaseUnits.toString(), finalised: x.finalised,
-        claimOrderId: orderId, paymentId: c?.paymentId ?? null, creditedMinor: credited?.toString() ?? null, currency: credited !== null ? cur : null,
+        claimOrderId: orderId, paymentId, receipt, creditedMinor: credited?.toString() ?? null, currency: credited !== null ? cur : null,
         exceptionId: ex?.id ?? null, proposal: proposal as WbPayment["proposal"],
       }];
     }).sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseReceiptId, paymentName, receiptId } from "@/lib/clearline/merchant/receipt";
 import { compareSelection, fullyAllocated, openAmount, policiesFromWire, spreadPayment, suggestMatches, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
 
 // v4 M3b Reconciliation workbench: suggest and compare only, exact amounts, a stated reason whenever it refuses.
@@ -52,6 +53,32 @@ describe("the selection bar", () => {
     expect(no(pay(), [inv({ openMinor: null })])).toMatch(/priced in a token/);
     expect(no(pay({ proposal: "awaiting_approval" }), [inv()])).toMatch(/second person/);
   });
+});
+
+describe("a payment no provider record claims (a receipt)", () => {
+  const r = (o: Partial<WbPayment> = {}) => pay({ receipt: true, paymentId: "onchain:tron:TX1:0", claimOrderId: null, creditedMinor: null, currency: null, ...o });
+  it("without a recorded rate shows no difference, says why, and still opens the proposal", () => {
+    expect(compareSelection(r(), [inv()], policies)).toEqual({ ok: false, href: "/control/merchant/allocations/onchain%3Atron%3ATX1%3A0?invoice=INV-1", reason: "No USDT/SGD rate is recorded for this payment, so there is no difference to show. Propose the match and state the rate you use; the approver sees it." });
+    expect(suggestMatches([r()], [inv()], policies)).toEqual([]);
+  });
+  it("at a recorded rate is compared like any payment; in another currency the maker states the rate", () => {
+    expect(compareSelection(r({ creditedMinor: "100000", currency: "SGD" }), [inv()], policies)).toMatchObject({ ok: true, differenceMinor: "0" });
+    expect(compareSelection(r({ creditedMinor: "100000", currency: "SGD" }), [inv({ currency: "USD" })], policies)).toMatchObject({ ok: false, href: expect.stringContaining("onchain") });
+  });
+  it("cannot be proposed across currencies or entities, or before it is final", () => {
+    for (const [p, i] of [[r(), [inv(), inv({ orderId: "B", currency: "USD" })]], [r(), [inv({ entityId: "E2" })]], [r({ paymentId: null, finalised: false }), [inv()]]] as [WbPayment, WbInvoice[]][]) {
+      const c = compareSelection(p, i, policies);
+      expect(c.ok).toBe(false);
+      expect(c.href).toBeUndefined();
+    }
+  });
+});
+
+it("names a receipt by its transaction and round-trips its ID", () => {
+  const ref = { network: "base", txHash: "0x" + "ab".repeat(32), logIndex: 7 };
+  expect(parseReceiptId(receiptId(ref))).toEqual(ref);
+  expect(paymentName(receiptId(ref))).toBe("transaction 0xabab…abab");
+  expect([parseReceiptId("PP-1"), paymentName("PP-1")]).toEqual([null, "PP-1"]);
 });
 
 it("a proposal never allocates more than the payment or an invoice's open amount", () => {

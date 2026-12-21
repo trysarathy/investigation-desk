@@ -9,7 +9,7 @@
  */
 import { fmtToken, instantMs, parseRate, toFiatMinor } from "./amounts";
 import { TOKEN_PRICE_RATE_MAX_AGE_MS as RATE_MAX_AGE_MS } from "./match";
-import type { FxRate } from "./types";
+import type { FiatCurrency, FxRate } from "./types";
 
 export interface ReceivedTransfer { symbol: string; amountBaseUnits: string | bigint | number; decimals: number; timestamp: string }
 
@@ -49,15 +49,25 @@ export function receivedBySymbol(transfers: readonly ReceivedTransfer[]): Receiv
 
 const sameRate = (a: string, b: string): boolean => { const x = parseRate(a), y = parseRate(b); return x.num * y.den === y.num * x.den; };
 
-/** The USD value of one received line, from a recorded "<SYMBOL>/USD" rate only. */
-export function usdValueOf(line: ReceivedLine, rates: readonly FxRate[]): UsdValue {
-  const pair = `${line.symbol}/USD`;
+export type FiatValue =
+  | { status: "rated"; minor: bigint; rate: string; source: string; rateAt: string }
+  | { status: "needs_rate"; reason: string };
+
+/** The value of one received line in a currency, from a recorded "<SYMBOL>/<CURRENCY>" rate only. */
+export function recordedValueOf(line: ReceivedLine, rates: readonly FxRate[], currency: FiatCurrency): FiatValue {
+  const pair = `${line.symbol}/${currency}`;
   const at = instantMs(line.at);
   const usable = rates.filter((r) => r.pair === pair && instantMs(r.timestamp) <= at && at - instantMs(r.timestamp) <= RATE_MAX_AGE_MS);
-  if (usable.length === 0) return { status: "needs_rate", reason: `No ${pair} rate is recorded in the 24 hours up to this payment, so no USD value is shown.` };
+  if (usable.length === 0) return { status: "needs_rate", reason: `No ${pair} rate is recorded in the 24 hours up to this payment, so no ${currency} value is shown.` };
   const latest = Math.max(...usable.map((r) => instantMs(r.timestamp)));
   const tied = usable.filter((r) => instantMs(r.timestamp) === latest);
   if (tied.some((r) => !sameRate(r.rate, tied[0].rate))) return { status: "needs_rate", reason: `Two recorded ${pair} rates at the same time disagree; Clearline does not choose.` };
   const r = [...tied].sort((a, b) => (a.source < b.source ? -1 : a.source > b.source ? 1 : 0))[0];
-  return { status: "rated", usdMinor: toFiatMinor(line.baseUnits, line.decimals, r.rate, "USD"), rate: r.rate, source: r.source, rateAt: r.timestamp };
+  return { status: "rated", minor: toFiatMinor(line.baseUnits, line.decimals, r.rate, currency), rate: r.rate, source: r.source, rateAt: r.timestamp };
+}
+
+/** The USD value of one received line, from a recorded "<SYMBOL>/USD" rate only. */
+export function usdValueOf(line: ReceivedLine, rates: readonly FxRate[]): UsdValue {
+  const v = recordedValueOf(line, rates, "USD");
+  return v.status === "rated" ? { status: "rated", usdMinor: v.minor, rate: v.rate, source: v.source, rateAt: v.rateAt } : v;
 }
