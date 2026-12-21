@@ -167,6 +167,28 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page.getByTestId("payment-to").first()).toBeVisible();
     await expect(page.getByTestId("payment-amount").first().locator('[data-testid="payment-usd"], [data-testid="payment-usd-none"]').first()).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/transactions-${info.project.name === "mobile" ? 390 : 1440}.png` });
+    await page.goto("/control/merchant/exceptions");
+    await expect(page.getByTestId("exception-minirail").first()).toBeVisible();
+    if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["light", "dark"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.goto("/control/merchant/payments");
+        await shot(page, info, `payments-minirail-${theme}`);
+        await page.goto("/control/merchant/exceptions");
+        await shot(page, info, `exceptions-minirail-${theme}`);
+        await page.goto("/control/merchant/payments/BK-24823");
+        await shot(page, info, `payment-lineage-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=tx-lineage]" } : { scrollTo: "#lineage-h" });
+        await shot(page, info, `payment-rail-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-rail]" } : { scrollTo: "#rail-h" });
+        await shot(page, info, `payment-waterfall-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-waterfall]" } : { scrollTo: "#payment-waterfall-h" });
+        await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
+        await shot(page, info, `exception-waterfall-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=exception-waterfall]" } : { scrollTo: "#exception-waterfall-h" });
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+    }
+  });
+
+  await test.step("the exceptions queue: tabs, amount, selection bar, columns and filters", async () => {
     // v4 M3b (mockup 05-exceptions): status tabs, type pill, signed amount, owner, age and the suggested resolution
     await page.goto("/control/merchant/exceptions");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Exceptions \d+ open/);
@@ -196,23 +218,6 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // filters keep the tab; nothing unassigned to "Me" shows everything by mistake
     await page.goto("/control/merchant/exceptions?status=all&type=none-such");
     await expect(page.getByText("No exception matches these filters.")).toBeVisible();
-    if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark
-      const origin = new URL(page.url()).origin;
-      for (const theme of ["light", "dark"] as const) {
-        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
-        await page.goto("/control/merchant/payments");
-        await shot(page, info, `payments-minirail-${theme}`);
-        await page.goto("/control/merchant/exceptions");
-        await shot(page, info, `exceptions-minirail-${theme}`);
-        await page.goto("/control/merchant/payments/BK-24823");
-        await shot(page, info, `payment-lineage-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=tx-lineage]" } : { scrollTo: "#lineage-h" });
-        await shot(page, info, `payment-rail-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-rail]" } : { scrollTo: "#rail-h" });
-        await shot(page, info, `payment-waterfall-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-waterfall]" } : { scrollTo: "#payment-waterfall-h" });
-        await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
-        await shot(page, info, `exception-waterfall-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=exception-waterfall]" } : { scrollTo: "#exception-waterfall-h" });
-      }
-      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
-    }
   });
 
   let hash = "";
