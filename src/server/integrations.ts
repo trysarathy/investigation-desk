@@ -4,11 +4,14 @@ import { ledgerEnv } from "@/lib/accounting/connect/providers";
 import { ledgerRows, syncLog } from "@/lib/clearline/merchant/integrations-view";
 import { connectorRows } from "@/lib/clearline/merchant/overview";
 import { FILE_TYPE_LABELS, statusLabel } from "@/lib/clearline/upload-words";
+import { networkSync } from "@/lib/clearline/merchant/sync-view";
 import { can } from "./authz";
+import { syncRecords } from "./chain-sync-status";
 import * as t from "./db/schema";
 import { listLedgerConnections, listLedgerDrafts } from "./ledger-connect";
 import { listLedgerPostings, xeroPostingEnabled } from "./ledger-posting";
 import { sourceFreshness } from "./merchant-ui";
+import { networkConfigOf } from "./network-config";
 import { AccessDenied, inEntityScope, withTenant, type TenantContext } from "./tenant";
 import { listUploads } from "./uploads";
 
@@ -26,14 +29,14 @@ export async function integrationsView(ctx: TenantContext) {
         .where(and(eq(c.orgId, ctx.orgId), ne(c.source, "provider_export")))).filter((f) => inEntityScope(ctx, f.entityId));
       const wallets = (await tx.select({ network: t.entityWallets.network, entityId: t.entityWallets.entityId }).from(t.entityWallets)
         .where(and(eq(t.entityWallets.orgId, ctx.orgId), eq(t.entityWallets.status, "active")))).filter((w) => inEntityScope(ctx, w.entityId));
-      const depth = Object.fromEntries((await tx.select().from(t.networkConfig)).map((n) => [n.network, n.confirmationsRequired]));
-      return { depth, wallets: wallets.map((w) => w.network), facts: facts.map((f) => ({ network: f.network, block: f.block, source: f.source, blockTime: f.blockTime.toISOString(), readAt: (f.fetchedAt ?? f.observedAt)?.toISOString() ?? null })) };
+      const depth = Object.fromEntries((await networkConfigOf(tx, ctx.orgId)).map((n) => [n.network, n.confirmationsRequired]));
+      return { depth, sync: networkSync(await syncRecords(tx, ctx), Date.now()), wallets: wallets.map((w) => w.network), facts: facts.map((f) => ({ network: f.network, block: f.block, source: f.source, blockTime: f.blockTime.toISOString(), readAt: (f.fetchedAt ?? f.observedAt)?.toISOString() ?? null })) };
     }, { read: true }),
   ]);
   const scoped = <T extends { entityId: string | null }>(rows: readonly T[]) => rows.filter((r) => inEntityScope(ctx, r.entityId));
   return {
     // the month only feeds the per-month event count, which this screen does not show
-    sources: connectorRows({ facts: chain.facts, walletNetworks: chain.wallets, depth: chain.depth, month: "", utcOffsetMinutes: 0, provider: fresh.provider, bank: fresh.bank }),
+    sources: connectorRows({ facts: chain.facts, walletNetworks: chain.wallets, depth: chain.depth, month: "", utcOffsetMinutes: 0, provider: fresh.provider, bank: fresh.bank, sync: chain.sync }),
     ledgers: ledgerRows(conns, !!ledgerEnv(), xeroPostingEnabled()),
     log: syncLog({
       uploads: uploads.map((u) => ({ id: u.id, at: u.createdAt, type: FILE_TYPE_LABELS[u.fileType], name: u.originalName, status: u.status, statusLabel: statusLabel(u.status), accepted: u.counts.accepted + u.counts.warning, rejected: u.counts.rejected, entityId: u.entityId })),

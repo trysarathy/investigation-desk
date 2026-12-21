@@ -127,15 +127,16 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             <h2 className={o.hd} id="con-h">Connectors <span className={o.r}>Read-only · Clearline never holds keys or moves funds</span></h2>
             <div className={o.scroll} tabIndex={0} role="region" aria-label="Connectors table, scrolls sideways">
               <table className={o.table} data-testid="overview-connectors">
-                <thead><tr><th scope="col">Source</th><th scope="col">Type</th><th scope="col" className={o.num}>Wallets</th><th scope="col" className={o.num}>Last block / file</th><th scope="col">Confirmation depth</th><th scope="col" className={o.num}>Events in {picked.month}</th><th scope="col">Status</th></tr></thead>
+                <thead><tr><th scope="col">Source</th><th scope="col">Type</th><th scope="col" className={o.num}>Wallets</th><th scope="col" className={o.num}>Last block / file</th><th scope="col" className={o.num}>Lag</th><th scope="col">Confirmation depth</th><th scope="col" className={o.num}>Events in {picked.month}</th><th scope="col">Status</th></tr></thead>
                 <tbody>{ov.connectors.map((r) => (
                   <tr key={r.key} data-testid={`connector-${r.key}`}>
                     <td>{r.source}</td><td className={o.muted}>{r.type}</td>
                     <td className={o.num}><Mono>{r.wallets ?? "–"}</Mono></td>
                     <td className={o.num}><Mono>{r.lastBlock}</Mono></td>
+                    <td className={o.num}><Mono>{r.lag}</Mono></td>
                     <td className={o.muted}>{r.depth}</td>
                     <td className={o.num}><Mono>{r.events ?? "–"}</Mono></td>
-                    <td><span className={r.tone === "ok" ? o.stOk : o.stN}>{r.status}</span></td>
+                    <td><span className={r.tone === "ok" ? o.stOk : r.tone === "warn" ? o.stW : o.stN}>{r.status}</span></td>
                   </tr>
                 ))}</tbody>
               </table>

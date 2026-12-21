@@ -53,8 +53,8 @@ export default async function IntegrationsPage() {
         <h2 className={o.hd} id="src-h">Data sources</h2>
         <div className={o.scroll} tabIndex={0} role="region" aria-label="Data sources, scrolls sideways">
           <table className={o.table} data-testid="integration-sources">
-            <thead><tr><th scope="col">Source</th><th scope="col">Type</th><th scope="col" className={o.num}>Wallets</th><th scope="col" className={o.num}>Last block or file</th><th scope="col">Final after</th><th scope="col">Status</th></tr></thead>
-            <tbody>{v.sources.map((r) => <tr key={r.key} data-testid={`source-${r.key}`}><th scope="row">{r.source}</th><td className={o.muted}>{r.type}</td><td className={o.num}><Mono>{r.wallets ?? "–"}</Mono></td><td className={o.num}><Mono>{r.lastBlock}</Mono></td><td className={o.muted}>{r.depth}</td><td><Pill tone={r.tone}>{r.status}</Pill></td></tr>)}</tbody>
+            <thead><tr><th scope="col">Source</th><th scope="col">Type</th><th scope="col" className={o.num}>Wallets</th><th scope="col" className={o.num}>Last block or file</th><th scope="col" className={o.num}>Lag</th><th scope="col">Final after</th><th scope="col">Status</th></tr></thead>
+            <tbody>{v.sources.map((r) => <tr key={r.key} data-testid={`source-${r.key}`}><th scope="row">{r.source}</th><td className={o.muted}>{r.type}</td><td className={o.num}><Mono>{r.wallets ?? "–"}</Mono></td><td className={o.num}><Mono>{r.lastBlock}</Mono></td><td className={o.num}><Mono>{r.lag}</Mono></td><td className={o.muted}>{r.depth}</td><td><Pill tone={r.tone}>{r.status}</Pill></td></tr>)}</tbody>
           </table>
         </div>
       </section>

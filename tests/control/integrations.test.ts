@@ -33,6 +33,19 @@ describe("integrationsView", () => {
     expect(v.sources.every((s) => s.lastBlock === "–")).toBe(true);
     expect(v.log).toEqual([]);
   });
+  it("shows how far the continuous reader is, to members who may see the wallet's entity", async () => {
+    const db = ownerDb(), org = finance.orgId;
+    const [e] = (await db.execute(sql`select id from merchant_entities where org_id = ${org} order by id limit 1`)).rows as { id: string }[];
+    const [w] = (await db.execute(sql`insert into entity_wallets (org_id, entity_id, network, address, label) values (${org}, ${e.id}, 'base', ${"0x" + "ab".repeat(20)}, 'Receipts, Base (fictional)') returning id`)).rows as { id: string }[];
+    const base = async (ctx = finance) => (await integrationsView(ctx)).sources.find((x) => x.key === "base");
+    expect(await base()).toMatchObject({ lastBlock: "–", lag: "–", status: "No transfers read yet" });
+    await db.execute(sql`insert into chain_streams (org_id, entity_id, wallet_id, chain_id, version, start_block, cursor_block, final_block, head_block, checkpoints) values (${org}, ${e.id}, ${w.id}, 8453, 1, 1000, 1975, 999, 2000, '[]')`);
+    await db.execute(sql`insert into chain_stream_tries (org_id, entity_id, wallet_id, chain_id, tried_at, next_try_at) values (${org}, ${e.id}, ${w.id}, 8453, now(), now() + interval '50 seconds')`);
+    expect(await base()).toMatchObject({ lastBlock: "1,975", lag: "25 blocks", status: "Synced", tone: "ok" });
+    await db.execute(sql`update chain_stream_tries set failures = 1, error = 'rate_limited'`);
+    expect(await base()).toMatchObject({ lastBlock: "1,975", tone: "warn", status: expect.stringMatching(/^Rate-limited · retrying at/) });
+    expect(await base({ ...finance, entityScope: ["ENT-NONE"] })).toBeUndefined();
+  });
   it("refuses a role that may not read", async () => {
     await expect(integrationsView({ ...finance, role: "auditor" })).rejects.toMatchObject({ status: 403 });
   });
