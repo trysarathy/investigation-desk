@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { can } from "@/server/authz";
 import { pageNow } from "@/server/demo-build";
@@ -39,7 +40,7 @@ function row(r: InvoiceRow, now: number, offsetMinutes: number): StaticRow {
   const id = encodeURIComponent(r.orderId), sr = <span className={o.sr}> {r.orderId}</span>;
   const next: ReactNode = r.exceptionId && !settled(r) ? <a href={`/control/merchant/exceptions/${encodeURIComponent(r.exceptionId)}`}>Open exception{sr}</a>
     : r.state === "review" ? <a href={`/control/merchant/payments/${id}`}>Review{sr}</a>
-      : r.state === "open" || r.state === "part_paid" ? <a href="/control/merchant/reconciliation">Find payment{sr}</a> : none;
+      : r.state === "open" || r.state === "part_paid" ? <Link href="/control/merchant/reconciliation">Find payment{sr}</Link> : none;
   return {
     key: r.orderId, testId: "invoice-row",
     cells: {
@@ -87,7 +88,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <button type="submit" className={`${s.button} ${m.txApply}`}>Apply filters</button>
         {active ? <a href={`${PATH}${q({ status })}`} className={s.small}>Clear all</a> : null}
       </form>
-      {rows.length === 0 ? <Empty>{all.length === 0 ? <>No invoices yet. {can(ctx.role, "merchant_upload") ? <a href="/control/merchant/uploads">Upload an invoice file</a> : "They appear once an invoice file is uploaded."}</> : active ? "No invoice matches these filters." : "Nothing here."}</Empty> : (
+      {rows.length === 0 ? <Empty>{all.length === 0 ? <>No invoices yet. {can(ctx.role, "merchant_upload") ? <Link href="/control/merchant/uploads">Upload an invoice file</Link> : "They appear once an invoice file is uploaded."}</> : active ? "No invoice matches these filters." : "Nothing here."}</Empty> : (
         <StaticTable columns={COLUMNS} rows={rows.map((r) => row(r, now, offset.get(r.entityId) ?? 0))} label="Invoices" filterLabel="Search invoices" pageSize={50} />
       )}
       <p className={x.foot} data-testid="invoices-open-total">
