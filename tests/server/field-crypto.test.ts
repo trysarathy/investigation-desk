@@ -87,7 +87,9 @@ describe("envelope cipher", () => {
       expect(() => c.open(tb, col, row, s)).toThrow(FieldCryptoError);
     }
     expect(() => cipher(OTHER, new Map([[1, dk]])).open("merchant_quotes", "deposit_address", "Q-1", s)).toThrow(FieldCryptoError); // same key, another organisation
-    const tampered = s.slice(0, -2) + (s.endsWith("A") ? "BB" : "AA");
+    // change a character inside the sealed bytes: the last base64url character carries unused bits, so "BA" -> "BB" is no change at all
+    const at = s.length - 10;
+    const tampered = s.slice(0, at) + (s[at] === "A" ? "B" : "A") + s.slice(at + 1);
     expect(() => c.open("merchant_quotes", "deposit_address", "Q-1", tampered)).toThrow(FieldCryptoError);
   });
 
