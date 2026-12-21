@@ -6,7 +6,7 @@
 export interface LedgerInvoiceFacts { invoiceNumber: string; orderRef: string | null; totalMinor: bigint; amountDueMinor: bigint | null; amountPaidMinor: bigint | null; status: string; month: string | null }
 export type LeftOut = "known" | "not_open" | "part_paid" | "closed_month";
 export const LEFT_OUT_TEXT: Record<LeftOut, string> = {
-  known: "already here, by its number or its reference", not_open: "a draft, paid, void or for nothing", part_paid: "already part paid", closed_month: "in a closed month",
+  known: "already here, by its number or its reference", not_open: "draft, paid, void or zero", part_paid: "already part paid", closed_month: "in a closed month",
 };
 
 export function sortLedgerInvoices<T extends LedgerInvoiceFacts>(rows: readonly T[], known: ReadonlySet<string>, closedMonths: ReadonlySet<string>): { ready: T[]; left: Partial<Record<LeftOut, number>> } {

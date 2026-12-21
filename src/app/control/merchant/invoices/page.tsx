@@ -80,7 +80,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       {shell.entities.map((e) => <FlashMessage key={e.id} flashKey={`ledger-invoices:${e.id}`} />)}
       {fromLedger.map((l) => (
         <section key={l.entityId} className={s.panel} aria-label={`Invoices from your accounting system, ${l.entityId}`} data-testid="ledger-invoices">
-          <p><strong>{l.ready} open invoice{l.ready === 1 ? "" : "s"} from your accounting system {l.ready === 1 ? "is" : "are"} not matched to payments yet</strong> ({shell.entities.find((e) => e.id === l.entityId)?.name ?? l.entityId}).</p>
+          <p>{shell.entities.find((e) => e.id === l.entityId)?.name ?? l.entityId}: <strong>{l.ready} open invoice{l.ready === 1 ? "" : "s"} from your accounting system {l.ready === 1 ? "is" : "are"} not matched to payments yet</strong>.</p>
           {Object.keys(l.left).length ? <p className={s.small}>Left out: {(Object.entries(l.left) as [LeftOut, number][]).map(([k, n]) => `${n} ${LEFT_OUT_TEXT[k]}`).join("; ")}.</p> : null}
           <p className={s.small}>If you also upload an orders file, upload it first, so no invoice is listed twice. Nothing is written to your accounting system.</p>
           {can(ctx.role, "merchant_upload") ? <AddLedgerInvoices entityId={l.entityId} count={l.ready} /> : <p className={s.small}>Payment Operations or Finance can add them.</p>}
