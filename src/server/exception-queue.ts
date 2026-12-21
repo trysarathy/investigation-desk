@@ -1,0 +1,52 @@
+import "server-only";
+import { and, eq, inArray } from "drizzle-orm";
+import { exceptionType } from "@/lib/clearline/merchant/close-cockpit";
+import { ledgerAmount, queueStatus, receiptOf, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
+import { unknownFiat } from "@/lib/clearline/merchant/fiat-value";
+import { fixAmountMinor, suggestFix } from "@/lib/clearline/merchant/suggest-fix";
+import { openRows } from "./crypto/fields";
+import * as t from "./db/schema";
+import { exceptionsView } from "./merchant-ui";
+import { inEntityScope, withTenant, type TenantContext } from "./tenant";
+
+type Ledger = Parameters<typeof unknownFiat>[0] & Parameters<typeof ledgerAmount>[0];
+
+/**
+ * v4 M3b (mockup 05-exceptions): every exception, closed ones included, with its queue status, the amount still to
+ * explain and the engine's suggested resolution. Read-only and RLS-scoped, entity scope on every row. The open rows,
+ * the review list and the owners come from exceptionsView, so both read models agree on what is open.
+ */
+export async function exceptionQueue(ctx: TenantContext) {
+  const view = await exceptionsView(ctx); // refuses a role that may not read
+  const extra = await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const o = ctx.orgId, e = t.reconExceptions, r = t.matchRecords;
+    const rows = (await tx.select({ e, ruleId: r.ruleId, ledger: r.ledger, invoiceEntity: t.invoices.entityId, ownerName: t.users.name }).from(e)
+      .leftJoin(r, and(eq(r.orgId, e.orgId), eq(r.orderId, e.orderId)))
+      .leftJoin(t.invoices, and(eq(t.invoices.orgId, e.orgId), eq(t.invoices.orderId, e.orderId)))
+      .leftJoin(t.users, eq(t.users.id, e.ownerUserId)).where(eq(e.orgId, o))).filter((x) => inEntityScope(ctx, x.e.entityId));
+    const writtenOff = new Set((await tx.select({ orderId: t.writeoffProposals.orderId }).from(t.writeoffProposals)
+      .where(and(eq(t.writeoffProposals.orgId, o), eq(t.writeoffProposals.status, "approved")))).map((w) => w.orderId));
+    const hashes = [...new Set(rows.map((x) => receiptOf(x.e.id)?.txHash).filter((h): h is string => !!h))];
+    const xfers = hashes.length ? await openRows(tx, o, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, o), inArray(t.chainTransfers.txHash, hashes)))) : [];
+    // the symbol comes from the issuer-contract list, never from what a token calls itself (a counterfeit can say USDT)
+    const symbol = new Map((await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract, symbol: t.tokenConfig.symbol }).from(t.tokenConfig)).map((k) => [`${k.network}|${k.contract.toLowerCase()}`, k.symbol]));
+    return { rows, writtenOff, xfers, symbol };
+  });
+  const open = new Map(view.exceptions.map((x) => [x.id, x]));
+  const exceptions = extra.rows.map(({ e, ruleId, ledger, invoiceEntity, ownerName }) => {
+    const v = open.get(e.id), l = ledger as Ledger;
+    const type = exceptionType({ id: e.id, orderId: e.orderId, ruleId, ownerRole: e.ownerRole });
+    const at = receiptOf(e.id), x = at ? extra.xfers.find((y) => y.network === at.network && y.txHash === at.txHash && y.logIndex === at.logIndex) : undefined;
+    const amount: QueueAmount = x ? { kind: "token", base: x.amountBaseUnits.toString(), decimals: x.decimals, symbol: extra.symbol.get(`${x.network}|${x.tokenContract.toLowerCase()}`) ?? "unknown token" } : at ? null : ledgerAmount(l, unknownFiat(l).open);
+    const fix = suggestFix({ type, amountMinor: fixAmountMinor(type, l, unknownFiat(l).open), currency: l?.invoice.currency ?? "" }).options.find((f) => f.recommended);
+    return {
+      id: e.id, orderId: e.orderId, entityId: invoiceEntity ?? e.entityId, type, amount, receipt: at,
+      ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: e.ownerUserId ? v?.ownerName ?? ownerName ?? "A former member" : null,
+      openedAt: e.openedAt.toISOString(), closedAt: e.closedAt?.toISOString() ?? null, reason: e.reason, nextStep: e.nextStep,
+      queueStatus: queueStatus({ status: e.status, noteCount: v?.noteCount ?? 0, evidenceCount: v?.evidenceCount ?? 0, pendingResolution: !!v?.pendingResolutionVersion, writtenOff: !!e.orderId && extra.writtenOff.has(e.orderId) }),
+      pendingResolutionVersion: v?.pendingResolutionVersion ?? null, evidenceCount: v?.evidenceCount ?? 0, noteCount: v?.noteCount ?? 0, rail: v?.rail ?? null,
+      suggestion: fix ? { label: fix.label, sentence: fix.sentence } : null,
+    };
+  }).sort((a, b) => a.openedAt.localeCompare(b.openedAt) || a.id.localeCompare(b.id));
+  return { exceptions, needsReview: view.needsReview, owners: view.owners };
+}

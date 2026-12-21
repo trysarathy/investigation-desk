@@ -4,7 +4,7 @@ import { ROLE_LABELS } from "@/server/authz";
 import { merchantPage } from "@/server/merchant-page";
 import { unreadCount } from "@/server/notifications";
 import { SignOutButton } from "@/components/control/forms";
-import { AvatarMenu, ClearLineMark, MenuToggle, Sidebar } from "@/components/merchant/Sidebar";
+import { AvatarMenu, LogoA, MenuToggle, Sidebar } from "@/components/merchant/Sidebar";
 import { merchantActionsFor, merchantNavFor, sidebarSections } from "@/server/merchant-nav";
 import { dataAsOf, openExceptionCount } from "@/server/merchant-ui";
 import { CommandPalette, LiveRefresh, ShortcutSheet, ThemeToggle } from "@/components/ui";
@@ -55,16 +55,17 @@ export default async function MerchantLayout({ children }: { children: ReactNode
   const label = shell.kind === "provider" ? "Provider console" : "Merchant reconciliation";
   const brand = t.fromProvider
     ? <><span className={sh.logoChip} role="img" aria-label={t.logoAlt} data-testid="brand-logo">{t.logoText}</span><p className={sh.wordmark} data-testid="brand-name">{t.name}</p></>
-    : <><span role="img" aria-label={t.logoAlt} data-testid="brand-logo"><ClearLineMark className={sh.mark} /></span><p className={sh.wordmark} data-testid="brand-name">{t.name}</p></>;
+    : <><span role="img" aria-label={t.logoAlt} data-testid="brand-logo"><LogoA className={sh.mark} /></span><p className={sh.wordmark} data-testid="brand-name">{t.name}</p></>;
   return (
     <div className={`${m.mroot} ${sh.shell}`} style={vars}>
       <a className={m.skip} href="#main">Skip to content</a>
-      <Sidebar sections={sections} label={label} brand={brand} badges={openEx ? { "/control/merchant/exceptions": openEx } : undefined} />
-      <div className={sh.column}>
       <header className={`${m.brandBar} ${sh.topbar}`}>
+        <div className={sh.brand}>{brand}</div>
         <div className={sh.topLeft}>
           <MenuToggle />
           <HeaderOrgSwitcher who={ctx} currentSlug={ctx.orgSlug} />
+          {/* v4: every workspace that is not the merchant's own data says so next to its name (the strip below says what it is) */}
+          {shell.dataMode !== "live" ? <span className={sh.wsTag} data-testid="workspace-sample-tag">Sample data</span> : null}
           <p className={sh.orgName} data-testid="org-name">{shell.kind === "provider" ? "Provider console" : `Merchant reconciliation · ${ctx.orgName}`}</p>
           {shell.kind === "merchant" ? <CommandPalette pages={nav} actions={merchantActionsFor(ctx, nav)} searchUrl="/api/control/merchant/search" buttonClassName={m.brandButton} /> : <CommandPalette pages={nav} buttonClassName={m.brandButton} />}
         </div>
@@ -80,6 +81,8 @@ export default async function MerchantLayout({ children }: { children: ReactNode
           </AvatarMenu>
         </div>
       </header>
+      <Sidebar sections={sections} label={label} badges={openEx ? { "/control/merchant/exceptions": openEx } : undefined} />
+      <div className={sh.column}>
       <aside className={m.demo} aria-label="Data notice"><DataChip label={shell.label} />{sample ? <SampleNotice status={sample} /> : null}<DemoBar dataMode={shell.dataMode} who={{ userId: ctx.userId, name: ctx.name, email: ctx.email }} /></aside>
       {grace ? (
         <aside className={m.grace} aria-label="Two-factor sign-in" data-testid="mfa-grace">

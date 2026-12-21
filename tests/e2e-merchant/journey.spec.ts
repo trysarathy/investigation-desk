@@ -82,7 +82,7 @@ test("Case 1 (SGD, B-1124-001): reconcile, report, the underpayment exception re
   await shot(page, info, "01-daily-report-summary");
 
   await nav(page, "Exceptions");
-  await expect(page.getByRole("region", { name: "Open exceptions table" })).toContainText("SGD 324.00");
+  await expect(page.getByRole("region", { name: "Open exceptions table" })).toContainText("-324.00 SGD");
   await page.getByRole("link", { name: "EX-BK-24823" }).click();
   await expect(page.getByTestId("exception-reason")).toContainText("1,760.00 USDT of 2,000.00 USDT");
   await page.getByLabel("Owner", { exact: true }).selectOption({ label: "Ravi Pillai (fictional) (Payment Operations)" });
@@ -184,8 +184,10 @@ test("Case 3 (AED, two chains, two links): the 14.16 write-off proposed by Finan
 
   await signIn(page, "finance@dunehaven-demo.example", info);
   await expect(page.getByTestId("daily-summary")).toContainText("write-off awaiting approval");
-  await nav(page, "Payments");
+  await nav(page, "Transactions");
   await page.getByRole("link", { name: "BK-25102" }).click();
+  // v4 M3b: the row opens the detail panel; the full payment page is one click further
+  await page.getByTestId("tx-panel").getByRole("link", { name: "Open full payment" }).click();
   await expect(page.getByTestId("part-chain")).toContainText("TRON");
   await expect(page.getByTestId("part-chain")).toContainText("Ethereum");
   await expect(page.getByRole("region", { name: "Differences table" })).toContainText("Underpayment");

@@ -57,14 +57,17 @@ export async function runJourney(page: Page, info: TestInfo, o: JourneyOptions =
   });
 
   await test.step("3. Payments: filters and search", async () => {
-    await nav(page, "Payments");
+    await nav(page, "Transactions");
     await expect(page.getByTestId("payments-count")).toContainText("1471 of 1471 payments");
     await expect(page.getByTestId("payments-pager")).toContainText("Showing 1–100 of 1471");
     await check("payments");
     const filter = async (f: Record<string, string>) => {
-      await page.goto("/control/merchant/payments");
-      for (const [label, v] of Object.entries(f)) {
+      // v4 M3b: status is a tab (?result=), Chain/Token/Search sit in the toolbar, the rest behind "+ Filter"
+      const { Result: result, ...rest } = f;
+      await page.goto(`/control/merchant/payments${result ? `?result=${result}` : ""}`);
+      for (const [label, v] of Object.entries(rest)) {
         const el = page.getByLabel(label, { exact: true });
+        if (!(await el.isVisible())) await page.getByTestId("tx-more-filters").locator("summary").click();
         if ((await el.evaluate((e) => e.tagName)) === "SELECT") await el.selectOption(v); else await el.fill(v);
       }
       await page.getByRole("button", { name: "Apply filters" }).click();
@@ -72,7 +75,7 @@ export async function runJourney(page: Page, info: TestInfo, o: JourneyOptions =
       return page.getByTestId("payments-count").textContent();
     };
     const n = async (f: Record<string, string>) => { const t = (await filter(f)) ?? ""; const m = /^(\d+) of (\d+) payments/.exec(t); expect(m, t).not.toBeNull(); return Number(m![1]); };
-    const sets: Record<string, string>[] = [{ Result: "exception", Network: "tron", Token: "USDT" }, { "Difference type": "underpayment", Entity: "NW-SG" }, { "Age at least (days)": "20", "Age at most (days)": "30" }];
+    const sets: Record<string, string>[] = [{ Result: "exception", Chain: "tron", Token: "USDT" }, { "Difference type": "underpayment", Entity: "NW-SG" }, { "Age at least (days)": "20", "Age at most (days)": "30" }];
     for (const f of sets) {
       const k = await n(f);
       expect(k, JSON.stringify(f)).toBeGreaterThan(0);

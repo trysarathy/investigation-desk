@@ -1,0 +1,24 @@
+/* v4 M3b (mockup 05-exceptions): type and status pills, owner initials, mono amounts and ages */
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.exception { color: var(--cl-st-exception-fg); background: var(--cl-st-exception-bg); }
+.review { color: var(--cl-st-review-fg); background: var(--cl-st-review-bg); }
+.review .dot { background: var(--cl-st-review-line); }
+.matched { color: var(--cl-st-matched-fg); background: var(--cl-st-matched-bg); }
+.neutral { color: var(--cl-st-awaiting-fg); background: var(--cl-st-awaiting-bg); }
+/* an unidentified receipt's id carries its whole transaction hash: cut on screen, whole in the title and for search */
+.id { display: inline-block; max-width: 168px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-family: var(--mono); font-size: 12.5px; }
+.amount { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.unit { color: var(--cl-muted); font-size: 12px; }
+.avatar { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 10.5px; font-weight: 700; color: var(--cl-st-approved-fg); background: var(--cl-st-approved-bg); }
+.age, .late { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.age { color: var(--cl-muted); }
+.late { color: var(--cl-st-exception-fg); font-weight: 600; }
+.sub { display: block; font-family: var(--sans, inherit); font-size: 11.5px; font-weight: 400; color: var(--cl-muted); white-space: nowrap; }
+.suggestion { color: var(--cl-muted); white-space: nowrap; }
+.keys { margin: 8px 0 0; color: var(--cl-muted); font-size: 13px; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 4px 0 28px; color: var(--cl-muted); font-size: 13px; }
+/* the selection bar above the table */
+.bulk { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-tint); color: var(--cl-text); font-size: 13px; }
+.bulkRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bulkSelect { min-height: 36px; max-width: 100%; padding: 0 8px; border: 1px solid var(--cl-border-strong); border-radius: var(--cl-radius); background: var(--cl-surface); color: var(--cl-text); font: inherit; }

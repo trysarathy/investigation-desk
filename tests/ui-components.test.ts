@@ -8,7 +8,7 @@ import {
 } from "../src/components/ui/logic";
 import { Amount } from "../src/components/ui/Amount";
 import { EvidenceBadge, StatusBadge, STATUS_WORDS, EVIDENCE_WORDS } from "../src/components/ui/StatusBadge";
-import { THEME_BOOT_SCRIPT, parseTheme, themeCookie } from "../src/lib/theme";
+import { DEFAULT_THEME, THEME_BOOT_SCRIPT, parseTheme, themeCookie } from "../src/lib/theme";
 
 describe("amounts: the exact decimal string, never rounded", () => {
   it("formats every digit, grouping only on request", () => {
@@ -137,11 +137,24 @@ describe("live refresh and theme", () => {
     expect(updatedAgo(14_200)).toBe("Updated 14s ago");
     expect(updatedAgo(185_000)).toBe("Updated 3 min ago");
   });
-  it("accepts only light or dark; the boot script follows a stored choice, then the system", () => {
+  it("accepts only light or dark; the boot script follows a stored choice, else dark (v4 default, even on a light system)", () => {
     expect(parseTheme("dark")).toBe("dark");
     expect(parseTheme("blue")).toBeNull();
     expect(themeCookie("dark", true)).toBe("clearline_theme=dark; Path=/; Max-Age=31536000; SameSite=Lax; Secure");
-    expect(THEME_BOOT_SCRIPT).toContain("prefers-color-scheme: dark");
-    expect(THEME_BOOT_SCRIPT).toContain("clearline.theme");
+    expect(DEFAULT_THEME).toBe("dark");
+    const boot = (stored: string | null, opts: { throws?: boolean; preset?: string } = {}) => {
+      const attrs: Record<string, string> = opts.preset ? { "data-theme": opts.preset } : {};
+      const document = { documentElement: { hasAttribute: (k: string) => k in attrs, setAttribute: (k: string, v: string) => { attrs[k] = v; } } };
+      const localStorage = { getItem: (k: string) => { if (opts.throws) throw new Error("blocked"); return k === "clearline.theme" ? stored : null; } };
+      const window = { matchMedia: () => ({ matches: false }) }; // a light system preference must not win
+      new Function("document", "localStorage", "window", THEME_BOOT_SCRIPT)(document, localStorage, window);
+      return attrs["data-theme"];
+    };
+    expect(boot(null)).toBe("dark");
+    expect(boot("light")).toBe("light");
+    expect(boot("dark")).toBe("dark");
+    expect(boot("blue")).toBe("dark");
+    expect(boot(null, { throws: true })).toBe("dark");
+    expect(boot(null, { preset: "light" })).toBe("light"); // a cookie choice set on the server is kept
   });
 });

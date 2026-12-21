@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Result, Submit, useMutation } from "@/components/control/forms";
 import s from "@/components/control/control.module.css";
+import w from "./workbench.module.css";
 
 /**
  * feat/split-payments: a simple editor for a payment's allocation set. Add, remove or change rows, then save the set as
@@ -32,7 +33,7 @@ export function AllocationEditor({ paymentId, currency, initial, initialRule, in
         () => (allocations.length ? `Saved a draft allocating payment ${paymentId} to ${allocations.length} invoice(s). Submit it for approval when ready.` : `Cleared the draft allocation of payment ${paymentId}.`));
     }}>
       <datalist id={`${id}-invoices`}>{invoices.map((i) => <option key={i.orderId} value={i.orderId}>{`${i.orderId} · open ${i.open}`}</option>)}</datalist>
-      <table className={s.table}>
+      <table className={`${s.table} ${w.editor}`}>
         <caption className={s.small}>Invoices this payment covers (amounts in {currency})</caption>
         <thead><tr><th scope="col">Invoice</th><th scope="col">Amount ({currency})</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
         <tbody>{rows.map((r, i) => (

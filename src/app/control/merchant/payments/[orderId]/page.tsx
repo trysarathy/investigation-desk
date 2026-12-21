@@ -18,6 +18,7 @@ import { EvidenceBadge, EvidenceRail, HashLink, Mono, StatusBadge } from "@/comp
 import { railFromMatch } from "@/lib/clearline/merchant/rail";
 import { SafetyAlert } from "@/components/ui/SafetyAlert";
 import { safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
+import { PaymentLineage } from "@/components/merchant/payment-lineage";
 import { Chip, DecisionChip, STEP_NAMES, bankStatusLabel, differenceLabel, fiat, networkLabel, token, whenIn } from "@/components/merchant/ui";
 import { NEEDS_A_RATE, differenceNeedsRate, fiatOrNeedsRate, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 
@@ -81,6 +82,10 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
       <p className={s.lede}>Invoice {invoiceText} · entity {c.entityId} · issued {when(c.issuedAt)} · {checking ? <Chip tone="info">Checking chain…</Chip> : <DecisionChip decision={d.decision} />}</p>
 
       {safety ? <div className={s.section} data-testid="payment-safety"><SafetyAlert {...safety} /></div> : null}
+      <section className={s.section} aria-labelledby="lineage-h">
+        <h2 className={s.h2} id="lineage-h">Lineage</h2>
+        <PaymentLineage ctx={ctx} orderId={orderId} d={d} c={c} />
+      </section>
 
       <section className={s.section} aria-labelledby="rail-h" data-testid="payment-rail">
         <h2 className={s.h2} id="rail-h">The clear line</h2>

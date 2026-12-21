@@ -13,7 +13,11 @@ import { openRows } from "./crypto/fields";
 import { can } from "./authz";
 import { serverAudit } from "./control";
 import { MissingEntity, loadReconcileInput } from "./merchant-store";
-import { memberNames, orgLabel, packData } from "./merchant-ui";
+import { memberNames, merchantShell, orgLabel, packData } from "./merchant-ui";
+import { pageNow } from "./demo-build";
+import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
+import type { FiatCurrency } from "@/lib/clearline/merchant/types";
+import { exceptionQueue } from "./exception-queue";
 import { RULE_SET_VERSION, runState } from "./runs";
 import { packIntegrity, sealPack } from "./integrity/pack";
 import { monthEndPackModel } from "./month-end-pack";
@@ -21,6 +25,10 @@ import { certificateFiles } from "@/lib/clearline/exports/certificate";
 import { monthEndChecks } from "@/lib/clearline/exports/month-end-pack";
 import { isSampleOrg, SAMPLE_NOT_SIGNED, SAMPLE_NOT_SIGNED_REASON, sampleIntegrity } from "./integrity/sample";
 import { AccessDenied, requireEntity, type TenantContext, withTenant } from "./tenant";
+import { listMerchantPayments, type PaymentFilters } from "./merchant";
+import { baseUnitsToDecimal, transactionsCsv } from "@/lib/clearline/merchant/transactions-csv";
+import { exceptionTypeLabel } from "@/lib/clearline/merchant/close-cockpit";
+import { QUEUE_STATUS_WORD, filterQueue, inTab, isClosed, overSla, type QueueAmount, type QueueFilter, type QueueTabId } from "@/lib/clearline/merchant/exception-queue";
 
 /** The result digest as listed in manifest.json: the hash, which files it covers and which it leaves out and why. */
 const digestSummary = (d: ResultDigest) => ({ alg: d.alg, sha256: d.sha256, files: d.files.map((f) => f.name), excluded: d.excluded,
@@ -304,4 +312,40 @@ export async function resultsCsv(ctx: TenantContext, kind: z.infer<typeof Result
       { format: "csv", scope: k, counts: { rows: rows.length - 1 }, sha256: digest });
     return { body, sha256: digest, fileName: `clearline-${k}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
   });
+}
+
+/**
+ * v4 M3b (mockup 05-exceptions, "Export CSV"): the Exceptions list for the page's own tab and filters, closed rows
+ * included. The amount is an exact signed decimal; an amount without a recorded rate is empty and says so. Same role
+ * rule, entity scope, formula-safe cells and audit entry as the other exports.
+ */
+export async function exceptionsListCsv(ctx: TenantContext, tab: QueueTabId, f: QueueFilter) {
+  requireExport(ctx);
+  const now = pageNow((await merchantShell(ctx)).dataMode);
+  const list = filterQueue((await exceptionQueue(ctx)).exceptions, f, ctx.userId, now).filter((e) => inTab(tab, e.queueStatus));
+  const amount = (a: QueueAmount) => (!a ? ["", "", ""] : a.kind === "needs_rate" ? ["", "", "needs a recorded rate"]
+    : a.kind === "token" ? [baseUnitsToDecimal(a.base, a.decimals), a.symbol, "token units"] : [baseUnitsToDecimal(a.minor, FIAT_DECIMALS[a.currency as FiatCurrency] ?? 2), a.currency, "still to explain"]);
+  const body = csv([["exception_id", "order_id", "entity", "status", "type", "amount", "unit", "amount_note", "team", "owner", "opened_at", "closed_at", "over_age_target", "reason", "next_step", "suggested_resolution"],
+    ...list.map((e) => [e.id, e.orderId ?? "", e.entityId ?? "", QUEUE_STATUS_WORD[e.queueStatus], exceptionTypeLabel(e.type), ...amount(e.amount), e.ownerRole, e.ownerName ?? "", e.openedAt, e.closedAt ?? "",
+      isClosed(e.queueStatus) ? "" : overSla(e, now) ? "yes" : "no", e.reason, e.nextStep, isClosed(e.queueStatus) ? "" : e.suggestion?.label ?? ""])]);
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Exceptions list CSV (${tab}): ${list.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: `exceptions_list:${tab}`, counts: { rows: list.length }, sha256: digest }));
+  return { body, sha256: digest, fileName: `clearline-exceptions-${tab.replace("_", "-")}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/**
+ * v4 M3b (mockup 02-transactions, "Export CSV"): the Transactions list for the same filters as the page (every row
+ * that passes them, not only the page shown), one row per payment (transactions-csv.ts). Finance, an Approver or an
+ * Admin (merchant_export), entity scope applied by listMerchantPayments. Audited with the row count and SHA-256 only.
+ */
+export async function transactionsListCsv(ctx: TenantContext, filters: z.input<typeof PaymentFilters>, orders: readonly string[] = []) {
+  requireExport(ctx);
+  const all = await listMerchantPayments(ctx, filters);
+  const rows = orders.length ? all.filter((r) => orders.includes(r.orderId)) : all;
+  const body = transactionsCsv(rows);
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_transactions_exported", "organization", ctx.orgId,
+    `Transactions CSV: ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`, { format: "csv", scope: "transactions", counts: { rows: rows.length }, sha256: digest }));
+  return { body, sha256: digest, fileName: `clearline-transactions-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }

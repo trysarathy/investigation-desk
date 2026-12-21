@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { compareSelection, fullyAllocated, openAmount, policiesFromWire, spreadPayment, suggestMatches, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
+
+// v4 M3b Reconciliation workbench: suggest and compare only, exact amounts, a stated reason whenever it refuses.
+const policies = policiesFromWire({ E1: { bps: 0, absMinor: "500", combine: "larger" } });
+const pay = (o: Partial<WbPayment> = {}): WbPayment => ({
+  key: "tron|TX1|0", entityId: "E1", network: "tron", txHash: "TX1", at: "2026-11-05T03:00:00.000Z", from: "TSender", symbol: "USDT", decimals: 6, baseUnits: "1000000000", finalised: true,
+  claimOrderId: "INV-1", paymentId: "PP-1", creditedMinor: "100000", currency: "SGD", exceptionId: null, proposal: null, ...o,
+});
+const inv = (o: Partial<WbInvoice> = {}): WbInvoice => ({ orderId: "INV-1", entityId: "E1", currency: "SGD", issuedAt: "2026-11-01T00:00:00.000Z", network: "tron", openMinor: "100000", amountMinor: "100000", ...o });
+
+describe("suggested matches", () => {
+  it("suggests the invoice whose address was paid, with its band, type and plain reasons", () => {
+    const [x] = suggestMatches([pay()], [inv({ orderId: "INV-2" }), inv()], policies);
+    expect(x).toMatchObject({ orderId: "INV-1", type: "one_to_one", differenceMinor: "0", band: "High", closeCall: false });
+    expect(x.reason).toMatch(/^Paid to the address issued for INV-1\./);
+    expect(x.reason).not.toMatch(/%.*match|\d\.\d\d/); // a band, never a made-up score
+  });
+  it("names an underpayment and an overpayment beyond tolerance", () => {
+    expect(suggestMatches([pay({ creditedMinor: "98000" })], [inv()], policies)[0]).toMatchObject({ type: "underpaid", differenceMinor: "-2000" });
+    expect(suggestMatches([pay({ creditedMinor: "104000" })], [inv()], policies)[0]).toMatchObject({ type: "overpaid", differenceMinor: "4000" });
+    expect(suggestMatches([pay({ creditedMinor: "99500" })], [inv()], policies)[0].type).toBe("one_to_one"); // exactly on the band
+  });
+  it("says two equal candidates are too close to call", () => {
+    const [x] = suggestMatches([pay({ claimOrderId: null })], [inv(), inv({ orderId: "INV-2" })], policies);
+    expect(x.closeCall).toBe(true);
+    expect(x.reason).toMatch(/too close to call/);
+  });
+  it("suggests nothing without a recorded credited amount, a policy, a claim, or in another currency or entity", () => {
+    for (const p of [pay({ creditedMinor: null }), pay({ entityId: "E9" }), pay({ paymentId: null }), pay({ currency: "USD" }), pay({ proposal: "draft" })]) expect(suggestMatches([p], [inv()], policies)).toEqual([]);
+    expect(suggestMatches([pay()], [inv({ entityId: "E2" })], policies)).toEqual([]);
+  });
+});
+
+describe("the selection bar", () => {
+  it("compares one payment with several invoices exactly and links to the two-person proposal", () => {
+    const c = compareSelection(pay({ creditedMinor: "9007199254740993" }), [inv({ openMinor: "9007199254740000" }), inv({ orderId: "INV 2", openMinor: "993" })], policies);
+    expect(c).toMatchObject({ ok: true, differenceMinor: "0", href: "/control/merchant/allocations/PP-1?invoice=INV-1&invoice=INV+2" });
+  });
+  it("says what stays open, and whether it is inside the tolerance", () => {
+    expect(compareSelection(pay({ creditedMinor: "98760" }), [inv()], policies)).toMatchObject({ ok: true, type: "underpaid", note: "Outside your tolerance of SGD 5.00: SGD 12.40 stays open." });
+    expect(compareSelection(pay({ creditedMinor: "99900" }), [inv()], policies)).toMatchObject({ ok: true, note: "Within your tolerance of SGD 5.00." });
+  });
+  it("refuses with a reason", () => {
+    const no = (p: WbPayment | undefined, i: WbInvoice[]) => { const c = compareSelection(p, i, policies); if (c.ok) throw new Error("expected a refusal"); return c.reason; };
+    expect(no(undefined, [])).toMatch(/Pick a payment/);
+    expect(no(pay(), [])).toMatch(/pick the invoice/);
+    expect(no(pay({ paymentId: null }), [inv()])).toMatch(/exception/);
+    expect(no(pay({ creditedMinor: null, currency: null }), [inv()])).toMatch(/no credited amount/);
+    expect(no(pay(), [inv({ currency: "USD" })])).toMatch(/credited in SGD/);
+    expect(no(pay(), [inv({ entityId: "E2" })])).toMatch(/different entities/);
+    expect(no(pay(), [inv({ openMinor: null })])).toMatch(/priced in a token/);
+    expect(no(pay({ proposal: "awaiting_approval" }), [inv()])).toMatch(/second person/);
+  });
+});
+
+it("a proposal never allocates more than the payment or an invoice's open amount", () => {
+  expect(spreadPayment(1500n, [{ orderId: "A", openMinor: 1000n }, { orderId: "B", openMinor: 1000n }, { orderId: "C", openMinor: 5n }])).toEqual([{ orderId: "A", amountMinor: 1000n }, { orderId: "B", amountMinor: 500n }]);
+  expect(spreadPayment(5000n, [{ orderId: "A", openMinor: 1000n }])).toEqual([{ orderId: "A", amountMinor: 1000n }]);
+});
+
+it("approved allocations close an invoice or use up a payment only within tolerance", () => {
+  const p = policies.E1!;
+  expect(openAmount(100_000n, "SGD", [], p)).toBe(100_000n);
+  expect(openAmount(100_000n, "SGD", [40_000n], p)).toBe(60_000n);
+  expect(openAmount(100_000n, "SGD", [99_500n], p)).toBeNull();
+  expect(fullyAllocated(100_000n, "SGD", [], p)).toBe(false);
+  expect(fullyAllocated(100_000n, "SGD", [60_000n], p)).toBe(false);
+  expect(fullyAllocated(100_000n, "SGD", [60_000n, 40_000n], p)).toBe(true);
+});

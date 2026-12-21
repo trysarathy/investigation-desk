@@ -1,6 +1,8 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { resetMerchantDatabase } from "./db";
 import { api, download, expectNoAxeViolations, expectNoOverflow, nav, shot, signIn, signOut, submitAndConfirm } from "./helpers";
+/** CLEARLINE_SHELL_SHOTS=<dir> saves the v4 PR screenshots. */
+const shots = process.env.CLEARLINE_SHELL_SHOTS;
 
 /*
  * Step 12/12: the whole close, end to end, on the v3 screens, on the real stack (Better Auth sign-in, PostgreSQL with
@@ -128,6 +130,11 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await page.goto("/control/merchant/payments/BK-24823");
     await expect(page.getByTestId("deciding-step")).toBeVisible();
     await expect(page.getByTestId("part-chain")).toBeVisible();
+    // v4 M3b: the lineage Chain event → Normalized transfer → Match → Journal entry → Xero sync, nothing written to Xero
+    const lineage = page.getByTestId("tx-lineage");
+    await expect(lineage.getByRole("listitem")).toHaveCount(5);
+    await expect(page.getByTestId("lineage-normalized")).toContainText("decimals");
+    await expect(page.getByTestId("lineage-sync")).toContainText("Xero");
     // W3: the same five stages on the payment page; the chain stage is proven (a final on-chain transfer is linked)
     const rail = page.getByTestId("payment-rail").getByRole("list", { name: "Clear line" });
     await expect(rail.getByRole("listitem")).toHaveCount(5);
@@ -140,6 +147,48 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const rows = page.getByTestId("payment-row");
     await expect(page.getByTestId("payment-minirail")).toHaveCount(await rows.count());
     await expect(page.getByTestId("payment-minirail").first().getByRole("img")).toHaveAttribute("aria-label", /.+/);
+    // v4: the transaction column: a truncated hash with its copy button (the full hash is the accessible name)
+    const tx = page.getByTestId("payment-tx").first();
+    await expect(tx.getByRole("button", { name: /^Copy transaction hash / })).toBeVisible();
+    // v4: status tabs with counts (All = the list without a status) and a finality cell on every row with a transfer
+    // v4 M3b: the page is called Transactions, with the count of payments beside it (mockup 02)
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Transactions \d[\d,]*$/);
+    const tabs = page.getByTestId("payment-tabs");
+    await expect(tabs.getByRole("link", { name: /^All \d/ })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("link", { name: /^Exceptions \d/ })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: /^Pending finality \d/ })).toBeVisible();
+    await expect(page.getByTestId("payment-finality").first()).toBeVisible();
+    await expect(page.getByTestId("chain-badge").first()).toHaveText(/TRON|Ethereum/);
+    await expect(page.getByTestId("token-badge").first()).toHaveText(/USD[CT]/);
+    // v4 M3b: the amount in token units, with a USD line that is either from a recorded rate or says there is none
+    await expect(page.getByTestId("payment-amount").first()).toHaveText(/\d[\d,]*(\.\d+)? USD[CT]/);
+    // v4 M3b: the sender address and the receiving wallet (its name when the entity gave it one)
+    await expect(page.getByTestId("payment-from").first()).toBeVisible();
+    await expect(page.getByTestId("payment-to").first()).toBeVisible();
+    await expect(page.getByTestId("payment-amount").first().locator('[data-testid="payment-usd"], [data-testid="payment-usd-none"]').first()).toBeVisible();
+    if (shots) await page.screenshot({ path: `${shots}/transactions-${info.project.name === "mobile" ? 390 : 1440}.png` });
+    await page.goto("/control/merchant/payments?result=exception");
+    // v4 M3b part 2 (mockup 03): the row opens the detail panel beside the list; tabs, then Escape back to the row
+    await page.getByTestId("payment-open").filter({ hasText: "BK-24823" }).click();
+    const panel = page.getByTestId("tx-panel");
+    await expect(panel).toBeFocused();
+    await expect(page).toHaveURL(/result=exception&open=BK-24823/);
+    await expect(panel.getByTestId("tx-lineage").getByRole("listitem")).toHaveCount(5);
+    // axe cannot judge text painted in exactly its background colour, so the filled button is checked here
+    const [ink, fill] = await panel.getByRole("link", { name: "Open exception" }).evaluate((el) => { const c = getComputedStyle(el); return [c.color, c.backgroundColor]; });
+    expect(ink).not.toBe(fill);
+    await screen(page, info, "transaction panel: lineage");
+    for (const [tab, text] of [["Details", /Tx hash/], ["Match", /Decided at step/], ["Activity", /Reconciled by Clearline/], ["Raw", /"amountBaseUnits": "\d+"/]] as const) {
+      await panel.getByRole("link", { name: tab, exact: true }).click();
+      await expect(panel.getByRole("link", { name: tab, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(panel).toContainText(text);
+      await screen(page, info, `transaction panel: ${tab}`);
+    }
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(page).toHaveURL(/payments\?result=exception#tx-BK-24823$/);
+    await page.goto("/control/merchant/payments?open=NO-SUCH-ORDER");
+    await expect(panel).toContainText("Payment not found");
     await page.goto("/control/merchant/exceptions");
     await expect(page.getByTestId("exception-minirail").first()).toBeVisible();
     if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark
@@ -148,9 +197,14 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
         await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
         await page.goto("/control/merchant/payments");
         await shot(page, info, `payments-minirail-${theme}`);
+        for (const tab of ["lineage", "details", "match", "raw"]) {
+          await page.goto(`/control/merchant/payments?open=BK-24823&tab=${tab}`);
+          await shot(page, info, `tx-panel-${tab}-${theme}`);
+        }
         await page.goto("/control/merchant/exceptions");
         await shot(page, info, `exceptions-minirail-${theme}`);
         await page.goto("/control/merchant/payments/BK-24823");
+        await shot(page, info, `payment-lineage-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=tx-lineage]" } : { scrollTo: "#lineage-h" });
         await shot(page, info, `payment-rail-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-rail]" } : { scrollTo: "#rail-h" });
         await shot(page, info, `payment-waterfall-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-waterfall]" } : { scrollTo: "#payment-waterfall-h" });
         await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
@@ -158,6 +212,42 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       }
       await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
     }
+  });
+
+  await test.step("the exceptions queue: tabs, amount, selection bar, columns and filters", async () => {
+    // v4 M3b (mockup 05-exceptions): status tabs, type pill, signed amount, owner, age and the suggested resolution
+    await page.goto("/control/merchant/exceptions");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Exceptions \d+ open/);
+    const exTabs = page.getByTestId("exception-tabs");
+    await expect(exTabs.getByRole("link", { name: /^Open \d/ })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("exception-row")).toHaveCount(Number((await exTabs.getByRole("link", { name: /^Open \d/ }).innerText()).replace(/\D/g, "")));
+    const exRow = page.getByTestId("exception-row").filter({ hasText: EXCEPTION });
+    await expect(exRow.getByTestId("exception-amount")).toHaveText(/^-\d[\d,]*\.\d\d SGD$/);
+    await expect(exRow).toContainText("Ask the customer");
+    await screen(page, info, "exceptions queue");
+    // the selection bar appears with a selection; Preview says what would change, and nothing is sent
+    await expect(page.getByTestId("bulk-assign")).toHaveCount(0);
+    await exRow.getByTestId("exception-select").check();
+    const bar = page.getByTestId("bulk-assign");
+    await expect(bar).toContainText("1 selected");
+    await bar.getByLabel("Assign to").selectOption({ index: 1 });
+    await bar.getByRole("button", { name: "Preview" }).click();
+    await expect(page.getByTestId("bulk-preview")).toContainText(EXCEPTION);
+    await screen(page, info, "exceptions queue, selected");
+    if (shots) await page.screenshot({ path: `${shots}/exceptions-selected-${info.project.name === "mobile" ? 390 : 1440}.png` });
+    await bar.getByRole("button", { name: "Clear selection" }).click();
+    await expect(bar).toHaveCount(0);
+    // the clear line is one of the hidden columns: the Columns menu shows it, on screen even when the button wraps (320 px)
+    const size = page.viewportSize()!;
+    if (info.project.name === "mobile") await page.setViewportSize({ width: 320, height: size.height });
+    const queue = page.getByRole("region", { name: "Open exceptions table" });
+    await queue.getByRole("button", { name: "Columns" }).click();
+    await queue.getByRole("checkbox", { name: "Clear line" }).check({ timeout: 15_000 });
+    await page.setViewportSize(size);
+    await expect(page.getByRole("region", { name: "Open exceptions table" }).getByTestId("exception-minirail").first()).toBeVisible();
+    // filters keep the tab; nothing unassigned to "Me" shows everything by mistake
+    await page.goto("/control/merchant/exceptions?status=all&type=none-such");
+    await expect(page.getByText("No exception matches these filters.")).toBeVisible();
   });
 
   let hash = "";
@@ -191,6 +281,8 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await decide(page, info, hash, "approve", 2);
     await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
     await expect(page.getByTestId("exception-status")).toHaveText("Resolved");
+    await page.goto("/control/merchant/exceptions?status=resolved");
+    await expect(page.getByTestId("exception-row").filter({ hasText: EXCEPTION }).getByTestId("exception-queue-status")).toHaveText("Resolved");
   });
 
   await test.step("certificate (PDF) and the signed month-end pack from the Close cockpit", async () => {
@@ -208,5 +300,113 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const csv = await download(page, () => page.getByTestId("export-matched-csv").click());
     expect(csv.name).toMatch(/\.csv$/);
     expect(csv.bytes.toString("utf8").split("\n")[0]).toContain(",");
+  });
+
+  await test.step("v4 M3b: Export CSV on Exceptions gives the tab on screen", async () => {
+    await page.goto("/control/merchant/exceptions?status=resolved");
+    const shown = await page.getByTestId("exception-row").count();
+    const file = await download(page, () => page.getByTestId("export-exceptions-csv").click());
+    expect(file.name).toMatch(/^clearline-exceptions-resolved-.*\.csv$/);
+    const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(lines.length - 1).toBe(shown);
+    for (const l of lines.slice(1)) expect(l).toContain(",Resolved,");
+  });
+
+  await test.step("v4 M3b: Export CSV on Transactions gives the filtered list (approver may export)", async () => {
+    await page.goto("/control/merchant/payments?result=exception");
+    const shown = await page.getByTestId("payment-row").count();
+    const file = await download(page, () => page.getByTestId("transactions-export-csv").click());
+    expect(file.name).toMatch(/^clearline-transactions-.*\.csv$/);
+    const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(lines[0]).toMatch(/^order_id,entity,status,finality,networks,tx_hashes,/);
+    expect(lines.length - 1).toBe(shown); // fewer than one page of exceptions in the seed, so every row is on screen
+    for (const l of lines.slice(1)) expect(l).toContain(",Exception,");
+    // v4 M3b toolbar: Chain + Token in one row, the rest behind "+ Filter", active filters as removable chips; the tab stays
+    await page.goto("/control/merchant/payments?result=exception");
+    const bar = page.getByRole("search", { name: "Filter payments" });
+    await bar.getByLabel("Chain", { exact: true }).selectOption("tron");
+    await bar.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page).toHaveURL(/network=tron/);
+    await expect(page).toHaveURL(/result=exception/);
+    const chips = page.getByTestId("tx-filter-chips");
+    await expect(chips).toContainText("Chain: TRON");
+    await screen(page, info, "transactions toolbar with a chip");
+    if (shots) {
+      const origin = new URL(page.url()).origin;
+      const w = info.project.name === "mobile" ? 390 : 1440;
+      await page.getByTestId("tx-more-filters").locator("summary").click();
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await page.getByTestId("tx-more-filters").locator("summary").click();
+        await page.screenshot({ path: `${shots}/transactions-toolbar-${w}-${theme}.png` });
+      }
+      await page.context().clearCookies({ name: "clearline_theme" });
+      await page.reload(); // closes the "+ Filter" popover, which sits over the chip row while open
+    }
+    await chips.getByRole("link", { name: "Remove filter Chain: TRON" }).click();
+    await expect(page).not.toHaveURL(/network=/);
+    await expect(page).toHaveURL(/result=exception/);
+    await expect(page.getByTestId("tx-filter-chips")).toHaveCount(0);
+    // v4 M3b Time column: received time in the entity's local time, the offset in the header when the rows share one
+    await page.goto("/control/merchant/payments");
+    await expect(page.getByRole("columnheader", { name: /^Time/ })).toBeVisible();
+    const firstTime = page.getByTestId("payment-time").first();
+    await expect(firstTime).toHaveText(/^\d{1,2} [A-Z][a-z]{2} \d{2}:\d{2}:\d{2}$/);
+    await expect(firstTime).toHaveAttribute("title", /UTC/);
+    if (shots) {
+      const w = info.project.name === "mobile" ? 390 : 1440;
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await page.getByTestId("payment-time").first().waitFor(); // past the loading skeleton
+        await page.screenshot({ path: `${shots}/transactions-time-${w}-${theme}.png` });
+      }
+      await page.context().clearCookies({ name: "clearline_theme" });
+    }
+    await page.goto("/control/merchant/payments?result=exception");
+    // v4 M3b Wallet and date pills: a range before any payment leaves nothing; the chip names the range and removes both ends
+    await page.getByTestId("tx-dates").locator("summary").click();
+    await bar.getByLabel("Received from").fill("2001-01-01");
+    await bar.getByLabel("Received to").fill("2001-01-31");
+    await bar.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page).toHaveURL(/dateFrom=2001-01-01/);
+    await expect(page.getByTestId("tx-filter-chips")).toContainText("Dates: 1 Jan – 31 Jan");
+    await expect(page.getByTestId("tx-dates").locator("summary")).toHaveText("1 Jan – 31 Jan");
+    await expect(page.getByTestId("transactions-count")).toHaveText("0");
+    if (shots) { // the v4 PR screenshots: the date pill open over its chip, dark (default) and light
+      const w = info.project.name === "mobile" ? 390 : 1440;
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await page.getByTestId("tx-dates").locator("summary").click();
+        await page.screenshot({ path: `${shots}/transactions-wallet-dates-${w}-${theme}.png` });
+      }
+      await page.context().clearCookies({ name: "clearline_theme" });
+      await page.reload();
+    }
+    await page.getByTestId("tx-filter-chips").getByRole("link", { name: "Remove filter Dates: 1 Jan – 31 Jan" }).click();
+    await expect(page).not.toHaveURL(/date(From|To)=/);
+    await expect(page).toHaveURL(/result=exception/);
+    const walletOpts = await bar.getByTestId("tx-wallet").locator("option").allTextContents();
+    if (walletOpts.length > 1) { // the seed's receiving wallets, by name
+      await bar.getByTestId("tx-wallet").selectOption({ index: 1 });
+      await bar.getByRole("button", { name: "Apply filters" }).click();
+      await expect(page).toHaveURL(/wallet=/);
+      await expect(page.getByTestId("tx-filter-chips")).toContainText(`Wallet: ${walletOpts[1]}`);
+      await page.goto("/control/merchant/payments?result=exception");
+    }
+    if (shots) { // the v4 PR screenshots of the title row with Export CSV, dark (default) and light
+      const origin = new URL(page.url()).origin;
+      const w = info.project.name === "mobile" ? 390 : 1440;
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.goto("/control/merchant/payments");
+        await expect(page.getByTestId("transactions-export-csv")).toBeVisible();
+        await page.screenshot({ path: `${shots}/transactions-export-${w}-${theme}.png` });
+      }
+    }
   });
 });

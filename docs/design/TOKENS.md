@@ -65,6 +65,7 @@ server) or, when nothing is stored, through `prefers-color-scheme`.
 | `--cl-st-diff-bg` | #e1f1f6 | #0c2630 | status badge |
 | `--cl-st-review-fg` | #0e1525 | #ffb27a | status badge |
 | `--cl-st-review-bg` | #fff1e6 | #1a2347 | status badge |
+| `--cl-st-review-line` | #f26b0f | #ffb27a | amber ring or rule (lineage "waiting"; 3.3:1 on white, >= 3:1 non-text) |
 | `--cl-st-exception-fg` | #9a1b1b | #ff958c | status badge |
 | `--cl-st-exception-bg` | #fae8e8 | #33161a | status badge |
 | `--cl-st-approved-fg` | #5b21b6 | #c4b5fd | status badge |
@@ -119,170 +120,170 @@ the focus ring is `--cl-on-brand` (white); inside a provider's header it is the 
 
 | Theme | Foreground | Background | Ratio | Minimum | Use |
 |---|---|---|---|---|---|
-| light | `--cl-text` #0e1525 | `--cl-bg` #f7f8fb | 17.16:1 | 4.5:1 | body text |
-| light | `--cl-muted` #5b6578 | `--cl-bg` #f7f8fb | 5.53:1 | 4.5:1 | secondary text |
-| light | `--cl-accent` #0858b0 | `--cl-bg` #f7f8fb | 6.52:1 | 4.5:1 | links and accent text |
-| light | `--cl-border-strong` #7a869c | `--cl-bg` #f7f8fb | 3.46:1 | 3:1 | input and control borders (UI) |
-| light | `--cl-focus` #0a6cd6 | `--cl-bg` #f7f8fb | 4.79:1 | 3:1 | focus outline (UI) |
-| light | `--cl-text` #0e1525 | `--cl-surface` #ffffff | 18.22:1 | 4.5:1 | body text |
-| light | `--cl-muted` #5b6578 | `--cl-surface` #ffffff | 5.87:1 | 4.5:1 | secondary text |
-| light | `--cl-accent` #0858b0 | `--cl-surface` #ffffff | 6.92:1 | 4.5:1 | links and accent text |
+| light | `--cl-text` #0b1a33 | `--cl-bg` #f4f7fc | 16.17:1 | 4.5:1 | body text |
+| light | `--cl-muted` #55657f | `--cl-bg` #f4f7fc | 5.50:1 | 4.5:1 | secondary text |
+| light | `--cl-accent` #0756d1 | `--cl-bg` #f4f7fc | 6.00:1 | 4.5:1 | links and accent text |
+| light | `--cl-border-strong` #7a869c | `--cl-bg` #f4f7fc | 3.42:1 | 3:1 | input and control borders (UI) |
+| light | `--cl-focus` #0b6bff | `--cl-bg` #f4f7fc | 4.29:1 | 3:1 | focus outline (UI) |
+| light | `--cl-text` #0b1a33 | `--cl-surface` #ffffff | 17.36:1 | 4.5:1 | body text |
+| light | `--cl-muted` #55657f | `--cl-surface` #ffffff | 5.91:1 | 4.5:1 | secondary text |
+| light | `--cl-accent` #0756d1 | `--cl-surface` #ffffff | 6.44:1 | 4.5:1 | links and accent text |
 | light | `--cl-border-strong` #7a869c | `--cl-surface` #ffffff | 3.67:1 | 3:1 | input and control borders (UI) |
-| light | `--cl-focus` #0a6cd6 | `--cl-surface` #ffffff | 5.09:1 | 3:1 | focus outline (UI) |
-| light | `--cl-text` #0e1525 | `--cl-sunk` #eef1f6 | 16.09:1 | 4.5:1 | body text |
-| light | `--cl-muted` #5b6578 | `--cl-sunk` #eef1f6 | 5.18:1 | 4.5:1 | secondary text |
-| light | `--cl-accent` #0858b0 | `--cl-sunk` #eef1f6 | 6.12:1 | 4.5:1 | links and accent text |
-| light | `--cl-border-strong` #7a869c | `--cl-sunk` #eef1f6 | 3.24:1 | 3:1 | input and control borders (UI) |
-| light | `--cl-focus` #0a6cd6 | `--cl-sunk` #eef1f6 | 4.49:1 | 3:1 | focus outline (UI) |
-| light | `--cl-text` #0e1525 | `--cl-tint` #e8f2fd | 16.09:1 | 4.5:1 | body text |
-| light | `--cl-muted` #5b6578 | `--cl-tint` #e8f2fd | 5.19:1 | 4.5:1 | secondary text |
-| light | `--cl-accent` #0858b0 | `--cl-tint` #e8f2fd | 6.12:1 | 4.5:1 | links and accent text |
-| light | `--cl-border-strong` #7a869c | `--cl-tint` #e8f2fd | 3.24:1 | 3:1 | input and control borders (UI) |
-| light | `--cl-focus` #0a6cd6 | `--cl-tint` #e8f2fd | 4.49:1 | 3:1 | focus outline (UI) |
-| light | `--cl-on-accent` #ffffff | `--cl-accent` #0858b0 | 6.92:1 | 4.5:1 | text on an accent button |
-| light | `--cl-on-accent` #ffffff | `--cl-accent-hover` #064a94 | 8.70:1 | 4.5:1 | text on a hovered primary button |
-| light | `--cl-on-strong` #ffffff | `--cl-strong` #0858b0 | 6.92:1 | 4.5:1 | text on a primary button |
-| light | `--cl-strong` #0858b0 | `--cl-bg` #f7f8fb | 6.52:1 | 3:1 | primary button against the page (UI) |
-| light | `--cl-strong` #0858b0 | `--cl-surface` #ffffff | 6.92:1 | 3:1 | primary button in a panel (UI) |
-| light | `--cl-on-strong` #ffffff | `--cl-st-exception-fg` #9a1b1b | 8.25:1 | 4.5:1 | text on a reject (danger) button |
-| light | `--cl-on-brand` #ffffff | `--cl-brand` #0b1020 | 18.93:1 | 4.5:1 | header text, links and focus ring on the navy |
-| light | `--cl-on-brand-muted` #c7d0e6 | `--cl-brand` #0b1020 | 12.26:1 | 4.5:1 | secondary header text and menu tabs on the navy |
-| light | `--cl-brand-accent` #5aa2ff | `--cl-brand` #0b1020 | 7.25:1 | 3:1 | active menu tab marker and stripe on the navy (UI) |
-| light | `--cl-notice-fg` #5b21b6 | `--cl-notice-bg` #f3eefe | 7.90:1 | 4.5:1 | pilot banner and test-mode chip |
-| light | `--cl-notice-fg` #5b21b6 | `--cl-surface` #ffffff | 8.98:1 | 3:1 | test-mode chip border against a panel (UI) |
-| light | `--cl-accent` #0858b0 | `--cl-notice-bg` #f3eefe | 6.09:1 | 4.5:1 | a link inside a notice |
-| light | `--cl-st-matched-fg` #0858b0 | `--cl-st-matched-bg` #e8f2fd | 6.12:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-st-matched-fg` #0858b0 | `--cl-surface` #ffffff | 6.92:1 | 4.5:1 | status text in a panel |
-| light | `--cl-st-matched-fg` #0858b0 | `--cl-bg` #f7f8fb | 6.52:1 | 4.5:1 | status text on the page |
-| light | `--cl-st-matched-fg` #0858b0 | `--cl-tint` #e8f2fd | 6.12:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #0858b0 | `--cl-st-matched-bg` #e8f2fd | 6.12:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-st-diff-fg` #0c5c70 | `--cl-st-diff-bg` #e1f1f6 | 6.51:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-st-diff-fg` #0c5c70 | `--cl-surface` #ffffff | 7.55:1 | 4.5:1 | status text in a panel |
-| light | `--cl-st-diff-fg` #0c5c70 | `--cl-bg` #f7f8fb | 7.11:1 | 4.5:1 | status text on the page |
-| light | `--cl-st-diff-fg` #0c5c70 | `--cl-tint` #e8f2fd | 6.67:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #0858b0 | `--cl-st-diff-bg` #e1f1f6 | 5.97:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-st-review-fg` #0e1525 | `--cl-st-review-bg` #fff1e6 | 16.46:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-st-review-fg` #0e1525 | `--cl-surface` #ffffff | 18.22:1 | 4.5:1 | status text in a panel |
-| light | `--cl-st-review-fg` #0e1525 | `--cl-bg` #f7f8fb | 17.16:1 | 4.5:1 | status text on the page |
-| light | `--cl-st-review-fg` #0e1525 | `--cl-tint` #e8f2fd | 16.09:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #0858b0 | `--cl-st-review-bg` #fff1e6 | 6.26:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-st-exception-fg` #9a1b1b | `--cl-st-exception-bg` #fae8e8 | 6.98:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-st-exception-fg` #9a1b1b | `--cl-surface` #ffffff | 8.25:1 | 4.5:1 | status text in a panel |
-| light | `--cl-st-exception-fg` #9a1b1b | `--cl-bg` #f7f8fb | 7.77:1 | 4.5:1 | status text on the page |
-| light | `--cl-st-exception-fg` #9a1b1b | `--cl-tint` #e8f2fd | 7.28:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #0858b0 | `--cl-st-exception-bg` #fae8e8 | 5.86:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-st-approved-fg` #5b21b6 | `--cl-st-approved-bg` #f0e9fc | 7.60:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-st-approved-fg` #5b21b6 | `--cl-surface` #ffffff | 8.98:1 | 4.5:1 | status text in a panel |
-| light | `--cl-st-approved-fg` #5b21b6 | `--cl-bg` #f7f8fb | 8.46:1 | 4.5:1 | status text on the page |
-| light | `--cl-st-approved-fg` #5b21b6 | `--cl-tint` #e8f2fd | 7.93:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #0858b0 | `--cl-st-approved-bg` #f0e9fc | 5.86:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-st-awaiting-fg` #4a5466 | `--cl-st-awaiting-bg` #eceff3 | 6.62:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-st-awaiting-fg` #4a5466 | `--cl-surface` #ffffff | 7.63:1 | 4.5:1 | status text in a panel |
-| light | `--cl-st-awaiting-fg` #4a5466 | `--cl-bg` #f7f8fb | 7.19:1 | 4.5:1 | status text on the page |
-| light | `--cl-st-awaiting-fg` #4a5466 | `--cl-tint` #e8f2fd | 6.74:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #0858b0 | `--cl-st-awaiting-bg` #eceff3 | 6.00:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-ev-none-fg` #4a5466 | `--cl-ev-none-bg` #eceff3 | 6.62:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-ev-none-fg` #4a5466 | `--cl-surface` #ffffff | 7.63:1 | 4.5:1 | status text in a panel |
-| light | `--cl-ev-none-fg` #4a5466 | `--cl-bg` #f7f8fb | 7.19:1 | 4.5:1 | status text on the page |
-| light | `--cl-ev-none-fg` #4a5466 | `--cl-tint` #e8f2fd | 6.74:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #0858b0 | `--cl-ev-none-bg` #eceff3 | 6.00:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-ev-imported-fg` #155e75 | `--cl-ev-imported-bg` #e0f2f7 | 6.30:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-ev-imported-fg` #155e75 | `--cl-surface` #ffffff | 7.27:1 | 4.5:1 | status text in a panel |
-| light | `--cl-ev-imported-fg` #155e75 | `--cl-bg` #f7f8fb | 6.84:1 | 4.5:1 | status text on the page |
-| light | `--cl-ev-imported-fg` #155e75 | `--cl-tint` #e8f2fd | 6.42:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #0858b0 | `--cl-ev-imported-bg` #e0f2f7 | 6.00:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-ev-two-person-fg` #3730a3 | `--cl-ev-two-person-bg` #eef0fd | 8.76:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-ev-two-person-fg` #3730a3 | `--cl-surface` #ffffff | 9.93:1 | 4.5:1 | status text in a panel |
-| light | `--cl-ev-two-person-fg` #3730a3 | `--cl-bg` #f7f8fb | 9.35:1 | 4.5:1 | status text on the page |
-| light | `--cl-ev-two-person-fg` #3730a3 | `--cl-tint` #e8f2fd | 8.77:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #0858b0 | `--cl-ev-two-person-bg` #eef0fd | 6.11:1 | 4.5:1 | a link inside a status callout |
-| light | `--cl-ev-bank-fg` #5b21b6 | `--cl-ev-bank-bg` #f0e9fc | 7.60:1 | 4.5:1 | badge word and icon on its tint |
-| light | `--cl-ev-bank-fg` #5b21b6 | `--cl-surface` #ffffff | 8.98:1 | 4.5:1 | status text in a panel |
-| light | `--cl-ev-bank-fg` #5b21b6 | `--cl-bg` #f7f8fb | 8.46:1 | 4.5:1 | status text on the page |
-| light | `--cl-ev-bank-fg` #5b21b6 | `--cl-tint` #e8f2fd | 7.93:1 | 4.5:1 | status text in a selected row |
-| light | `--cl-accent` #0858b0 | `--cl-ev-bank-bg` #f0e9fc | 5.86:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-text` #e8ecf8 | `--cl-bg` #0b1020 | 16.03:1 | 4.5:1 | body text |
-| dark | `--cl-muted` #9aa6c4 | `--cl-bg` #0b1020 | 7.78:1 | 4.5:1 | secondary text |
-| dark | `--cl-accent` #5aa2ff | `--cl-bg` #0b1020 | 7.25:1 | 4.5:1 | links and accent text |
-| dark | `--cl-border-strong` #6a7ab6 | `--cl-bg` #0b1020 | 4.57:1 | 3:1 | input and control borders (UI) |
-| dark | `--cl-focus` #5aa2ff | `--cl-bg` #0b1020 | 7.25:1 | 3:1 | focus outline (UI) |
-| dark | `--cl-text` #e8ecf8 | `--cl-surface` #121935 | 14.62:1 | 4.5:1 | body text |
-| dark | `--cl-muted` #9aa6c4 | `--cl-surface` #121935 | 7.09:1 | 4.5:1 | secondary text |
-| dark | `--cl-accent` #5aa2ff | `--cl-surface` #121935 | 6.62:1 | 4.5:1 | links and accent text |
-| dark | `--cl-border-strong` #6a7ab6 | `--cl-surface` #121935 | 4.17:1 | 3:1 | input and control borders (UI) |
-| dark | `--cl-focus` #5aa2ff | `--cl-surface` #121935 | 6.62:1 | 3:1 | focus outline (UI) |
-| dark | `--cl-text` #e8ecf8 | `--cl-sunk` #1a2347 | 12.93:1 | 4.5:1 | body text |
-| dark | `--cl-muted` #9aa6c4 | `--cl-sunk` #1a2347 | 6.27:1 | 4.5:1 | secondary text |
-| dark | `--cl-accent` #5aa2ff | `--cl-sunk` #1a2347 | 5.85:1 | 4.5:1 | links and accent text |
-| dark | `--cl-border-strong` #6a7ab6 | `--cl-sunk` #1a2347 | 3.69:1 | 3:1 | input and control borders (UI) |
-| dark | `--cl-focus` #5aa2ff | `--cl-sunk` #1a2347 | 5.85:1 | 3:1 | focus outline (UI) |
-| dark | `--cl-text` #e8ecf8 | `--cl-tint` #1b2e5a | 11.22:1 | 4.5:1 | body text |
-| dark | `--cl-muted` #9aa6c4 | `--cl-tint` #1b2e5a | 5.44:1 | 4.5:1 | secondary text |
-| dark | `--cl-accent` #5aa2ff | `--cl-tint` #1b2e5a | 5.08:1 | 4.5:1 | links and accent text |
-| dark | `--cl-border-strong` #6a7ab6 | `--cl-tint` #1b2e5a | 3.20:1 | 3:1 | input and control borders (UI) |
-| dark | `--cl-focus` #5aa2ff | `--cl-tint` #1b2e5a | 5.08:1 | 3:1 | focus outline (UI) |
-| dark | `--cl-on-accent` #0b1020 | `--cl-accent` #5aa2ff | 7.25:1 | 4.5:1 | text on an accent button |
-| dark | `--cl-on-accent` #0b1020 | `--cl-accent-hover` #8cc0ff | 10.01:1 | 4.5:1 | text on a hovered primary button |
-| dark | `--cl-on-strong` #0b1020 | `--cl-strong` #5aa2ff | 7.25:1 | 4.5:1 | text on a primary button |
-| dark | `--cl-strong` #5aa2ff | `--cl-bg` #0b1020 | 7.25:1 | 3:1 | primary button against the page (UI) |
-| dark | `--cl-strong` #5aa2ff | `--cl-surface` #121935 | 6.62:1 | 3:1 | primary button in a panel (UI) |
-| dark | `--cl-on-strong` #0b1020 | `--cl-st-exception-fg` #ff958c | 8.95:1 | 4.5:1 | text on a reject (danger) button |
-| dark | `--cl-on-brand` #ffffff | `--cl-brand` #070b16 | 19.65:1 | 4.5:1 | header text, links and focus ring on the navy |
-| dark | `--cl-on-brand-muted` #c7d0e6 | `--cl-brand` #070b16 | 12.72:1 | 4.5:1 | secondary header text and menu tabs on the navy |
-| dark | `--cl-brand-accent` #5aa2ff | `--cl-brand` #070b16 | 7.53:1 | 3:1 | active menu tab marker and stripe on the navy (UI) |
-| dark | `--cl-notice-fg` #c4b5fd | `--cl-notice-bg` #231d45 | 8.53:1 | 4.5:1 | pilot banner and test-mode chip |
-| dark | `--cl-notice-fg` #c4b5fd | `--cl-surface` #121935 | 9.35:1 | 3:1 | test-mode chip border against a panel (UI) |
-| dark | `--cl-accent` #5aa2ff | `--cl-notice-bg` #231d45 | 6.04:1 | 4.5:1 | a link inside a notice |
-| dark | `--cl-st-matched-fg` #8cc0ff | `--cl-st-matched-bg` #1b2e5a | 7.00:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-st-matched-fg` #8cc0ff | `--cl-surface` #121935 | 9.13:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-st-matched-fg` #8cc0ff | `--cl-bg` #0b1020 | 10.01:1 | 4.5:1 | status text on the page |
-| dark | `--cl-st-matched-fg` #8cc0ff | `--cl-tint` #1b2e5a | 7.00:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #5aa2ff | `--cl-st-matched-bg` #1b2e5a | 5.08:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-st-diff-fg` #6cc8de | `--cl-st-diff-bg` #0c2630 | 8.20:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-st-diff-fg` #6cc8de | `--cl-surface` #121935 | 9.01:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-st-diff-fg` #6cc8de | `--cl-bg` #0b1020 | 9.88:1 | 4.5:1 | status text on the page |
-| dark | `--cl-st-diff-fg` #6cc8de | `--cl-tint` #1b2e5a | 6.91:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #5aa2ff | `--cl-st-diff-bg` #0c2630 | 6.03:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-st-review-fg` #ffb27a | `--cl-st-review-bg` #1a2347 | 8.65:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-st-review-fg` #ffb27a | `--cl-surface` #121935 | 9.79:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-st-review-fg` #ffb27a | `--cl-bg` #0b1020 | 10.73:1 | 4.5:1 | status text on the page |
-| dark | `--cl-st-review-fg` #ffb27a | `--cl-tint` #1b2e5a | 7.51:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #5aa2ff | `--cl-st-review-bg` #1a2347 | 5.85:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-st-exception-fg` #ff958c | `--cl-st-exception-bg` #33161a | 7.82:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-st-exception-fg` #ff958c | `--cl-surface` #121935 | 8.16:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-st-exception-fg` #ff958c | `--cl-bg` #0b1020 | 8.95:1 | 4.5:1 | status text on the page |
-| dark | `--cl-st-exception-fg` #ff958c | `--cl-tint` #1b2e5a | 6.26:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #5aa2ff | `--cl-st-exception-bg` #33161a | 6.33:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-st-approved-fg` #c4b5fd | `--cl-st-approved-bg` #241a40 | 8.77:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-st-approved-fg` #c4b5fd | `--cl-surface` #121935 | 9.35:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-st-approved-fg` #c4b5fd | `--cl-bg` #0b1020 | 10.26:1 | 4.5:1 | status text on the page |
-| dark | `--cl-st-approved-fg` #c4b5fd | `--cl-tint` #1b2e5a | 7.18:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #5aa2ff | `--cl-st-approved-bg` #241a40 | 6.21:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-st-awaiting-fg` #b6bdc9 | `--cl-st-awaiting-bg` #1e2636 | 8.02:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-st-awaiting-fg` #b6bdc9 | `--cl-surface` #121935 | 9.14:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-st-awaiting-fg` #b6bdc9 | `--cl-bg` #0b1020 | 10.02:1 | 4.5:1 | status text on the page |
-| dark | `--cl-st-awaiting-fg` #b6bdc9 | `--cl-tint` #1b2e5a | 7.01:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #5aa2ff | `--cl-st-awaiting-bg` #1e2636 | 5.81:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-ev-none-fg` #b6bdc9 | `--cl-ev-none-bg` #1e2636 | 8.02:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-ev-none-fg` #b6bdc9 | `--cl-surface` #121935 | 9.14:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-ev-none-fg` #b6bdc9 | `--cl-bg` #0b1020 | 10.02:1 | 4.5:1 | status text on the page |
-| dark | `--cl-ev-none-fg` #b6bdc9 | `--cl-tint` #1b2e5a | 7.01:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #5aa2ff | `--cl-ev-none-bg` #1e2636 | 5.81:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-ev-imported-fg` #67cfe6 | `--cl-ev-imported-bg` #0b2833 | 8.53:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-ev-imported-fg` #67cfe6 | `--cl-surface` #121935 | 9.57:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-ev-imported-fg` #67cfe6 | `--cl-bg` #0b1020 | 10.50:1 | 4.5:1 | status text on the page |
-| dark | `--cl-ev-imported-fg` #67cfe6 | `--cl-tint` #1b2e5a | 7.35:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #5aa2ff | `--cl-ev-imported-bg` #0b2833 | 5.89:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-ev-two-person-fg` #a5b4fc | `--cl-ev-two-person-bg` #1e1f4a | 7.80:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-ev-two-person-fg` #a5b4fc | `--cl-surface` #121935 | 8.66:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-ev-two-person-fg` #a5b4fc | `--cl-bg` #0b1020 | 9.50:1 | 4.5:1 | status text on the page |
-| dark | `--cl-ev-two-person-fg` #a5b4fc | `--cl-tint` #1b2e5a | 6.65:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #5aa2ff | `--cl-ev-two-person-bg` #1e1f4a | 5.96:1 | 4.5:1 | a link inside a status callout |
-| dark | `--cl-ev-bank-fg` #c4b5fd | `--cl-ev-bank-bg` #241a40 | 8.77:1 | 4.5:1 | badge word and icon on its tint |
-| dark | `--cl-ev-bank-fg` #c4b5fd | `--cl-surface` #121935 | 9.35:1 | 4.5:1 | status text in a panel |
-| dark | `--cl-ev-bank-fg` #c4b5fd | `--cl-bg` #0b1020 | 10.26:1 | 4.5:1 | status text on the page |
-| dark | `--cl-ev-bank-fg` #c4b5fd | `--cl-tint` #1b2e5a | 7.18:1 | 4.5:1 | status text in a selected row |
-| dark | `--cl-accent` #5aa2ff | `--cl-ev-bank-bg` #241a40 | 6.21:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-focus` #0b6bff | `--cl-surface` #ffffff | 4.60:1 | 3:1 | focus outline (UI) |
+| light | `--cl-text` #0b1a33 | `--cl-sunk` #e9eef6 | 14.90:1 | 4.5:1 | body text |
+| light | `--cl-muted` #55657f | `--cl-sunk` #e9eef6 | 5.07:1 | 4.5:1 | secondary text |
+| light | `--cl-accent` #0756d1 | `--cl-sunk` #e9eef6 | 5.53:1 | 4.5:1 | links and accent text |
+| light | `--cl-border-strong` #7a869c | `--cl-sunk` #e9eef6 | 3.15:1 | 3:1 | input and control borders (UI) |
+| light | `--cl-focus` #0b6bff | `--cl-sunk` #e9eef6 | 3.95:1 | 3:1 | focus outline (UI) |
+| light | `--cl-text` #0b1a33 | `--cl-tint` #eef5ff | 15.82:1 | 4.5:1 | body text |
+| light | `--cl-muted` #55657f | `--cl-tint` #eef5ff | 5.39:1 | 4.5:1 | secondary text |
+| light | `--cl-accent` #0756d1 | `--cl-tint` #eef5ff | 5.87:1 | 4.5:1 | links and accent text |
+| light | `--cl-border-strong` #7a869c | `--cl-tint` #eef5ff | 3.35:1 | 3:1 | input and control borders (UI) |
+| light | `--cl-focus` #0b6bff | `--cl-tint` #eef5ff | 4.20:1 | 3:1 | focus outline (UI) |
+| light | `--cl-on-accent` #ffffff | `--cl-accent` #0756d1 | 6.44:1 | 4.5:1 | text on an accent button |
+| light | `--cl-on-accent` #ffffff | `--cl-accent-hover` #0647ad | 8.36:1 | 4.5:1 | text on a hovered primary button |
+| light | `--cl-on-strong` #ffffff | `--cl-strong` #0756d1 | 6.44:1 | 4.5:1 | text on a primary button |
+| light | `--cl-strong` #0756d1 | `--cl-bg` #f4f7fc | 6.00:1 | 3:1 | primary button against the page (UI) |
+| light | `--cl-strong` #0756d1 | `--cl-surface` #ffffff | 6.44:1 | 3:1 | primary button in a panel (UI) |
+| light | `--cl-on-strong` #ffffff | `--cl-st-exception-fg` #a8182f | 7.40:1 | 4.5:1 | text on a reject (danger) button |
+| light | `--cl-on-brand` #ffffff | `--cl-brand` #0a1f44 | 16.25:1 | 4.5:1 | header text, links and focus ring on the navy |
+| light | `--cl-on-brand-muted` #afc0e0 | `--cl-brand` #0a1f44 | 8.85:1 | 4.5:1 | secondary header text and menu tabs on the navy |
+| light | `--cl-brand-accent` #3d8bff | `--cl-brand` #0a1f44 | 4.90:1 | 3:1 | active menu tab marker and stripe on the navy (UI) |
+| light | `--cl-notice-fg` #0756d1 | `--cl-notice-bg` #eef5ff | 5.87:1 | 4.5:1 | pilot banner and test-mode chip |
+| light | `--cl-notice-fg` #0756d1 | `--cl-surface` #ffffff | 6.44:1 | 3:1 | test-mode chip border against a panel (UI) |
+| light | `--cl-accent` #0756d1 | `--cl-notice-bg` #eef5ff | 5.87:1 | 4.5:1 | a link inside a notice |
+| light | `--cl-st-matched-fg` #0756d1 | `--cl-st-matched-bg` #eef5ff | 5.87:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-st-matched-fg` #0756d1 | `--cl-surface` #ffffff | 6.44:1 | 4.5:1 | status text in a panel |
+| light | `--cl-st-matched-fg` #0756d1 | `--cl-bg` #f4f7fc | 6.00:1 | 4.5:1 | status text on the page |
+| light | `--cl-st-matched-fg` #0756d1 | `--cl-tint` #eef5ff | 5.87:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #0756d1 | `--cl-st-matched-bg` #eef5ff | 5.87:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-st-diff-fg` #3b4c68 | `--cl-st-diff-bg` #e8eef7 | 7.44:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-st-diff-fg` #3b4c68 | `--cl-surface` #ffffff | 8.68:1 | 4.5:1 | status text in a panel |
+| light | `--cl-st-diff-fg` #3b4c68 | `--cl-bg` #f4f7fc | 8.08:1 | 4.5:1 | status text on the page |
+| light | `--cl-st-diff-fg` #3b4c68 | `--cl-tint` #eef5ff | 7.91:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #0756d1 | `--cl-st-diff-bg` #e8eef7 | 5.52:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-st-review-fg` #0b1a33 | `--cl-st-review-bg` #fff4dc | 15.89:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-st-review-fg` #0b1a33 | `--cl-surface` #ffffff | 17.36:1 | 4.5:1 | status text in a panel |
+| light | `--cl-st-review-fg` #0b1a33 | `--cl-bg` #f4f7fc | 16.17:1 | 4.5:1 | status text on the page |
+| light | `--cl-st-review-fg` #0b1a33 | `--cl-tint` #eef5ff | 15.82:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #0756d1 | `--cl-st-review-bg` #fff4dc | 5.90:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-st-exception-fg` #a8182f | `--cl-st-exception-bg` #fde8ec | 6.32:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-st-exception-fg` #a8182f | `--cl-surface` #ffffff | 7.40:1 | 4.5:1 | status text in a panel |
+| light | `--cl-st-exception-fg` #a8182f | `--cl-bg` #f4f7fc | 6.89:1 | 4.5:1 | status text on the page |
+| light | `--cl-st-exception-fg` #a8182f | `--cl-tint` #eef5ff | 6.75:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #0756d1 | `--cl-st-exception-bg` #fde8ec | 5.50:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-st-approved-fg` #0a1f44 | `--cl-st-approved-bg` #dceaff | 13.35:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-st-approved-fg` #0a1f44 | `--cl-surface` #ffffff | 16.25:1 | 4.5:1 | status text in a panel |
+| light | `--cl-st-approved-fg` #0a1f44 | `--cl-bg` #f4f7fc | 15.13:1 | 4.5:1 | status text on the page |
+| light | `--cl-st-approved-fg` #0a1f44 | `--cl-tint` #eef5ff | 14.81:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #0756d1 | `--cl-st-approved-bg` #dceaff | 5.29:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-st-awaiting-fg` #3b4c68 | `--cl-st-awaiting-bg` #e8eef7 | 7.44:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-st-awaiting-fg` #3b4c68 | `--cl-surface` #ffffff | 8.68:1 | 4.5:1 | status text in a panel |
+| light | `--cl-st-awaiting-fg` #3b4c68 | `--cl-bg` #f4f7fc | 8.08:1 | 4.5:1 | status text on the page |
+| light | `--cl-st-awaiting-fg` #3b4c68 | `--cl-tint` #eef5ff | 7.91:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #0756d1 | `--cl-st-awaiting-bg` #e8eef7 | 5.52:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-ev-none-fg` #3b4c68 | `--cl-ev-none-bg` #e8eef7 | 7.44:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-ev-none-fg` #3b4c68 | `--cl-surface` #ffffff | 8.68:1 | 4.5:1 | status text in a panel |
+| light | `--cl-ev-none-fg` #3b4c68 | `--cl-bg` #f4f7fc | 8.08:1 | 4.5:1 | status text on the page |
+| light | `--cl-ev-none-fg` #3b4c68 | `--cl-tint` #eef5ff | 7.91:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #0756d1 | `--cl-ev-none-bg` #e8eef7 | 5.52:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-ev-imported-fg` #0756d1 | `--cl-ev-imported-bg` #eef5ff | 5.87:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-ev-imported-fg` #0756d1 | `--cl-surface` #ffffff | 6.44:1 | 4.5:1 | status text in a panel |
+| light | `--cl-ev-imported-fg` #0756d1 | `--cl-bg` #f4f7fc | 6.00:1 | 4.5:1 | status text on the page |
+| light | `--cl-ev-imported-fg` #0756d1 | `--cl-tint` #eef5ff | 5.87:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #0756d1 | `--cl-ev-imported-bg` #eef5ff | 5.87:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-ev-two-person-fg` #0a1f44 | `--cl-ev-two-person-bg` #dceaff | 13.35:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-ev-two-person-fg` #0a1f44 | `--cl-surface` #ffffff | 16.25:1 | 4.5:1 | status text in a panel |
+| light | `--cl-ev-two-person-fg` #0a1f44 | `--cl-bg` #f4f7fc | 15.13:1 | 4.5:1 | status text on the page |
+| light | `--cl-ev-two-person-fg` #0a1f44 | `--cl-tint` #eef5ff | 14.81:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #0756d1 | `--cl-ev-two-person-bg` #dceaff | 5.29:1 | 4.5:1 | a link inside a status callout |
+| light | `--cl-ev-bank-fg` #0756d1 | `--cl-ev-bank-bg` #eef5ff | 5.87:1 | 4.5:1 | badge word and icon on its tint |
+| light | `--cl-ev-bank-fg` #0756d1 | `--cl-surface` #ffffff | 6.44:1 | 4.5:1 | status text in a panel |
+| light | `--cl-ev-bank-fg` #0756d1 | `--cl-bg` #f4f7fc | 6.00:1 | 4.5:1 | status text on the page |
+| light | `--cl-ev-bank-fg` #0756d1 | `--cl-tint` #eef5ff | 5.87:1 | 4.5:1 | status text in a selected row |
+| light | `--cl-accent` #0756d1 | `--cl-ev-bank-bg` #eef5ff | 5.87:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-text` #e6edfa | `--cl-bg` #081734 | 15.10:1 | 4.5:1 | body text |
+| dark | `--cl-muted` #9db0d3 | `--cl-bg` #081734 | 8.11:1 | 4.5:1 | secondary text |
+| dark | `--cl-accent` #7fb0ff | `--cl-bg` #081734 | 8.08:1 | 4.5:1 | links and accent text |
+| dark | `--cl-border-strong` #6f86b0 | `--cl-bg` #081734 | 4.83:1 | 3:1 | input and control borders (UI) |
+| dark | `--cl-focus` #7fb0ff | `--cl-bg` #081734 | 8.08:1 | 3:1 | focus outline (UI) |
+| dark | `--cl-text` #e6edfa | `--cl-surface` #0d2148 | 13.45:1 | 4.5:1 | body text |
+| dark | `--cl-muted` #9db0d3 | `--cl-surface` #0d2148 | 7.22:1 | 4.5:1 | secondary text |
+| dark | `--cl-accent` #7fb0ff | `--cl-surface` #0d2148 | 7.19:1 | 4.5:1 | links and accent text |
+| dark | `--cl-border-strong` #6f86b0 | `--cl-surface` #0d2148 | 4.30:1 | 3:1 | input and control borders (UI) |
+| dark | `--cl-focus` #7fb0ff | `--cl-surface` #0d2148 | 7.19:1 | 3:1 | focus outline (UI) |
+| dark | `--cl-text` #e6edfa | `--cl-sunk` #18315d | 10.91:1 | 4.5:1 | body text |
+| dark | `--cl-muted` #9db0d3 | `--cl-sunk` #18315d | 5.86:1 | 4.5:1 | secondary text |
+| dark | `--cl-accent` #7fb0ff | `--cl-sunk` #18315d | 5.84:1 | 4.5:1 | links and accent text |
+| dark | `--cl-border-strong` #6f86b0 | `--cl-sunk` #18315d | 3.49:1 | 3:1 | input and control borders (UI) |
+| dark | `--cl-focus` #7fb0ff | `--cl-sunk` #18315d | 5.84:1 | 3:1 | focus outline (UI) |
+| dark | `--cl-text` #e6edfa | `--cl-tint` #12305f | 11.07:1 | 4.5:1 | body text |
+| dark | `--cl-muted` #9db0d3 | `--cl-tint` #12305f | 5.94:1 | 4.5:1 | secondary text |
+| dark | `--cl-accent` #7fb0ff | `--cl-tint` #12305f | 5.92:1 | 4.5:1 | links and accent text |
+| dark | `--cl-border-strong` #6f86b0 | `--cl-tint` #12305f | 3.54:1 | 3:1 | input and control borders (UI) |
+| dark | `--cl-focus` #7fb0ff | `--cl-tint` #12305f | 5.92:1 | 3:1 | focus outline (UI) |
+| dark | `--cl-on-accent` #081734 | `--cl-accent` #7fb0ff | 8.08:1 | 4.5:1 | text on an accent button |
+| dark | `--cl-on-accent` #081734 | `--cl-accent-hover` #a9caff | 10.64:1 | 4.5:1 | text on a hovered primary button |
+| dark | `--cl-on-strong` #081734 | `--cl-strong` #3d8bff | 5.36:1 | 4.5:1 | text on a primary button |
+| dark | `--cl-strong` #3d8bff | `--cl-bg` #081734 | 5.36:1 | 3:1 | primary button against the page (UI) |
+| dark | `--cl-strong` #3d8bff | `--cl-surface` #0d2148 | 4.77:1 | 3:1 | primary button in a panel (UI) |
+| dark | `--cl-on-strong` #081734 | `--cl-st-exception-fg` #ff7b92 | 7.19:1 | 4.5:1 | text on a reject (danger) button |
+| dark | `--cl-on-brand` #ffffff | `--cl-brand` #0a1f44 | 16.25:1 | 4.5:1 | header text, links and focus ring on the navy |
+| dark | `--cl-on-brand-muted` #afc0e0 | `--cl-brand` #0a1f44 | 8.85:1 | 4.5:1 | secondary header text and menu tabs on the navy |
+| dark | `--cl-brand-accent` #3d8bff | `--cl-brand` #0a1f44 | 4.90:1 | 3:1 | active menu tab marker and stripe on the navy (UI) |
+| dark | `--cl-notice-fg` #9cc3ff | `--cl-notice-bg` #12305f | 7.23:1 | 4.5:1 | pilot banner and test-mode chip |
+| dark | `--cl-notice-fg` #9cc3ff | `--cl-surface` #0d2148 | 8.78:1 | 3:1 | test-mode chip border against a panel (UI) |
+| dark | `--cl-accent` #7fb0ff | `--cl-notice-bg` #12305f | 5.92:1 | 4.5:1 | a link inside a notice |
+| dark | `--cl-st-matched-fg` #9cc3ff | `--cl-st-matched-bg` #12305f | 7.23:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-st-matched-fg` #9cc3ff | `--cl-surface` #0d2148 | 8.78:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-st-matched-fg` #9cc3ff | `--cl-bg` #081734 | 9.86:1 | 4.5:1 | status text on the page |
+| dark | `--cl-st-matched-fg` #9cc3ff | `--cl-tint` #12305f | 7.23:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #7fb0ff | `--cl-st-matched-bg` #12305f | 5.92:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-st-diff-fg` #b5c6e6 | `--cl-st-diff-bg` #18315d | 7.45:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-st-diff-fg` #b5c6e6 | `--cl-surface` #0d2148 | 9.17:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-st-diff-fg` #b5c6e6 | `--cl-bg` #081734 | 10.30:1 | 4.5:1 | status text on the page |
+| dark | `--cl-st-diff-fg` #b5c6e6 | `--cl-tint` #12305f | 7.55:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #7fb0ff | `--cl-st-diff-bg` #18315d | 5.84:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-st-review-fg` #f2b45a | `--cl-st-review-bg` #18315d | 7.00:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-st-review-fg` #f2b45a | `--cl-surface` #0d2148 | 8.62:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-st-review-fg` #f2b45a | `--cl-bg` #081734 | 9.68:1 | 4.5:1 | status text on the page |
+| dark | `--cl-st-review-fg` #f2b45a | `--cl-tint` #12305f | 7.10:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #7fb0ff | `--cl-st-review-bg` #18315d | 5.84:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-st-exception-fg` #ff7b92 | `--cl-st-exception-bg` #3d1424 | 6.42:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-st-exception-fg` #ff7b92 | `--cl-surface` #0d2148 | 6.40:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-st-exception-fg` #ff7b92 | `--cl-bg` #081734 | 7.19:1 | 4.5:1 | status text on the page |
+| dark | `--cl-st-exception-fg` #ff7b92 | `--cl-tint` #12305f | 5.27:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #7fb0ff | `--cl-st-exception-bg` #3d1424 | 7.22:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-st-approved-fg` #cfe0ff | `--cl-st-approved-bg` #173b73 | 8.25:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-st-approved-fg` #cfe0ff | `--cl-surface` #0d2148 | 11.86:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-st-approved-fg` #cfe0ff | `--cl-bg` #081734 | 13.33:1 | 4.5:1 | status text on the page |
+| dark | `--cl-st-approved-fg` #cfe0ff | `--cl-tint` #12305f | 9.77:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #7fb0ff | `--cl-st-approved-bg` #173b73 | 5.00:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-st-awaiting-fg` #b5c6e6 | `--cl-st-awaiting-bg` #18315d | 7.45:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-st-awaiting-fg` #b5c6e6 | `--cl-surface` #0d2148 | 9.17:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-st-awaiting-fg` #b5c6e6 | `--cl-bg` #081734 | 10.30:1 | 4.5:1 | status text on the page |
+| dark | `--cl-st-awaiting-fg` #b5c6e6 | `--cl-tint` #12305f | 7.55:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #7fb0ff | `--cl-st-awaiting-bg` #18315d | 5.84:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-ev-none-fg` #b5c6e6 | `--cl-ev-none-bg` #18315d | 7.45:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-ev-none-fg` #b5c6e6 | `--cl-surface` #0d2148 | 9.17:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-ev-none-fg` #b5c6e6 | `--cl-bg` #081734 | 10.30:1 | 4.5:1 | status text on the page |
+| dark | `--cl-ev-none-fg` #b5c6e6 | `--cl-tint` #12305f | 7.55:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #7fb0ff | `--cl-ev-none-bg` #18315d | 5.84:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-ev-imported-fg` #9cc3ff | `--cl-ev-imported-bg` #12305f | 7.23:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-ev-imported-fg` #9cc3ff | `--cl-surface` #0d2148 | 8.78:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-ev-imported-fg` #9cc3ff | `--cl-bg` #081734 | 9.86:1 | 4.5:1 | status text on the page |
+| dark | `--cl-ev-imported-fg` #9cc3ff | `--cl-tint` #12305f | 7.23:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #7fb0ff | `--cl-ev-imported-bg` #12305f | 5.92:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-ev-two-person-fg` #cfe0ff | `--cl-ev-two-person-bg` #173b73 | 8.25:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-ev-two-person-fg` #cfe0ff | `--cl-surface` #0d2148 | 11.86:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-ev-two-person-fg` #cfe0ff | `--cl-bg` #081734 | 13.33:1 | 4.5:1 | status text on the page |
+| dark | `--cl-ev-two-person-fg` #cfe0ff | `--cl-tint` #12305f | 9.77:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #7fb0ff | `--cl-ev-two-person-bg` #173b73 | 5.00:1 | 4.5:1 | a link inside a status callout |
+| dark | `--cl-ev-bank-fg` #9cc3ff | `--cl-ev-bank-bg` #12305f | 7.23:1 | 4.5:1 | badge word and icon on its tint |
+| dark | `--cl-ev-bank-fg` #9cc3ff | `--cl-surface` #0d2148 | 8.78:1 | 4.5:1 | status text in a panel |
+| dark | `--cl-ev-bank-fg` #9cc3ff | `--cl-bg` #081734 | 9.86:1 | 4.5:1 | status text on the page |
+| dark | `--cl-ev-bank-fg` #9cc3ff | `--cl-tint` #12305f | 7.23:1 | 4.5:1 | status text in a selected row |
+| dark | `--cl-accent` #7fb0ff | `--cl-ev-bank-bg` #12305f | 5.92:1 | 4.5:1 | a link inside a status callout |
 
 ### Pairs adjusted while choosing the blue scheme
 
