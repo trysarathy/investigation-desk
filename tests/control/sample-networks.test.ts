@@ -90,3 +90,10 @@ it("a sample company made from an earlier sample is not read against today's rec
   await ownerDb().execute(sql`insert into merchant_entities (org_id, id, name, functional_currency, ledger, timezone) values (${org.sample}, 'KB-SG', 'Kestrelbay (fictional)', 'SGD', 'xero', 'Asia/Singapore')`);
   expect(await sampleChainClientFor(ctx)).toBeTruthy();
 });
+
+it("the owner's login, which row-level security does not bind, reads the same tokens as the app", async () => {
+  for (const k of ["sample", "live"] as const) {
+    const owner = await ownerDb().transaction((tx) => loadReconcileInput(tx, org[k], ENT));
+    expect(owner.tokens, k).toEqual((await as(k, (tx) => loadReconcileInput(tx, org[k], ENT))).tokens);
+  }
+});
