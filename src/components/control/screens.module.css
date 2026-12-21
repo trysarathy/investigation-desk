@@ -101,6 +101,11 @@ div:has(> .auth) { display: flex; flex-direction: column; }
 .authBody form { margin-top: 0; }
 .authBody input:not([type="checkbox"], [type="radio"]), .authBody select { min-height: 40px; border-radius: 6px; }
 .authBody button[type="submit"] { width: 100%; min-height: 40px; border-radius: 6px; margin-top: 6px; }
+.authDemo { margin: 24px 0 0; padding: 14px 16px; border: 1px solid var(--cl-border); border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.authDemo h2 { margin: 0; font-family: var(--cl-font-ui); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.authDemo p { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--cl-muted); }
+.authDemoOpen { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--cl-border); border-radius: 6px; color: var(--cl-ink); font-size: 13px; font-weight: 500; text-decoration: none; }
+.authDemoOpen:hover { background: var(--cl-tint); }
 .authFoot { margin: 18px 0 0; font-size: 12px; color: var(--cl-muted); display: grid; gap: 6px; }
 .authFoot p { margin: 0; }
 @media (max-width: 860px) {

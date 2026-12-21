@@ -8,6 +8,8 @@ import { RequestRefused } from "./errors";
 import { errorResponse, sameOriginOrNull } from "./http";
 import { AccessDenied, resolveTenant, type Principal, type TenantContext } from "./tenant";
 import { noteActivity } from "./self-serve/workspace";
+import { DEMO_READ_ONLY } from "@/lib/clearline/public-demo";
+import { demoContext, demoSessionOf } from "./public-demo";
 
 /**
  * Request plumbing shared by every /api/control route handler.
@@ -38,7 +40,7 @@ export function readCookie(h: Headers, name: string): string | undefined {
 
 export async function sessionFrom(req: Request): Promise<SessionInfo> {
   const s = await currentSession(req.headers);
-  if (!s) throw new AccessDenied(401, "Sign in to continue.");
+  if (!s) throw demoSessionOf(req.headers) ? new AccessDenied(403, DEMO_READ_ONLY) : new AccessDenied(401, "Sign in to continue.");
   return s;
 }
 
@@ -48,6 +50,12 @@ export async function principalFrom(req: Request): Promise<Principal> {
 
 /** The organisation context, after the MFA gate (src/server/mfa-gate.ts): no tenant route runs without it. */
 export async function tenantFrom(req: Request): Promise<TenantContext> {
+  // v4 P1: a public demo visitor (no account) may only read, and only the sample company; every other method is refused
+  if ((req.method === "GET" || req.method === "HEAD") && demoSessionOf(req.headers)) {
+    const demo = await demoContext();
+    if (!demo) throw new AccessDenied(401, "The demo has ended. Open it again.");
+    return demo;
+  }
   const s = await sessionFrom(req);
   const ctx = await resolveTenant(s.principal, readCookie(req.headers, ORG_COOKIE) || undefined);
   await assertMfaGate(s, ctx);
