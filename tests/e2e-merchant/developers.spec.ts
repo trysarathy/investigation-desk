@@ -1,0 +1,85 @@
+import { expect, test } from "@playwright/test";
+import { resetMerchantDatabase } from "./db";
+import { expectNoAxeViolations, expectNoOverflow, nav, settled, signIn, submitAndConfirm } from "./helpers";
+
+/*
+ * v4 M5 part 1 (mockup 07-developers-dark): an Admin creates an API key (shown once), rotates it and revokes it.
+ * Nobody else sees the page in the menu. Fictional data only. MERCHANT_SCREENSHOT_DIR=<dir> saves the PR screenshots.
+ */
+const dir = process.env.MERCHANT_SCREENSHOT_DIR;
+
+test("Developers: create a key, see it once, rotate it, revoke it", async ({ page, context }, info) => {
+  test.setTimeout(150_000);
+  const where = (x: string) => `${x} (${info.project.name})`;
+  const row = (status: string) => page.getByTestId("api-key-row").filter({ hasText: status });
+  await resetMerchantDatabase();
+  await signIn(page, "admin@straits-demo.example", info);
+  await nav(page, "Developers");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Developers");
+  await expect(page.getByText("No API key yet.")).toBeVisible();
+  await expectNoAxeViolations(page, where("developers, empty"));
+  await expectNoOverflow(page, where("developers, empty"));
+
+  const create = async (name: string) => {
+    await settled(page);
+    await page.getByTestId("create-key").locator("summary").click();
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByRole("checkbox", { name: /matches:read/ }).check();
+    await page.getByRole("button", { name: "Create key", exact: true }).click();
+    const key = await page.getByTestId("one-time-key-value").inputValue();
+    expect(key).toMatch(/^cl_test_[0-9a-f]{48}$/);
+    return key;
+  };
+  const key = await create("Data warehouse sync");
+  await expectNoAxeViolations(page, where("developers, the key shown once"));
+  await expectNoOverflow(page, where("developers, the key shown once"));
+  if (dir) await page.screenshot({ path: `${dir}/${info.project.name === "mobile" ? 390 : 1440}-developers-key-once-dark.jpg`, type: "jpeg", quality: 80, fullPage: true });
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(row("Active")).toContainText(key.slice(-4));
+  expect(await page.content()).not.toContain(key);
+
+  await test.step("the key reads transfers; no key, or a session alone, reads nothing", async () => {
+    const url = "/api/control/v1/transfers?limit=2", auth = { authorization: `Bearer ${key}` };
+    expect((await page.request.get(url)).status()).toBe(401); // signed in as an Admin, and still refused
+    const ok = await page.request.get(url, { headers: auth });
+    expect(ok.status()).toBe(200);
+    expect((await ok.json()).data).toHaveLength(2);
+    expect((await (await page.request.get("/api/control/v1/openapi.json")).json()).openapi).toBe("3.1.0");
+  });
+
+  await test.step("rotate: a new key, and the old one is stopping", async () => {
+    await settled(page);
+    // the actions are on screen without scrolling the table sideways on a desktop
+    if (info.project.name === "desktop") await expect(row("Active").getByText("Rotate")).toBeInViewport({ ratio: 1 });
+    await row("Active").getByText("Rotate").click();
+    await page.getByRole("button", { name: "Make the new key" }).click();
+    expect(await page.getByTestId("one-time-key-value").inputValue()).not.toBe(key);
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(row("Replaced, stopping")).toContainText(key.slice(-4));
+    await expect(page.getByTestId("api-keys-count")).toHaveText("2");
+  });
+  await test.step("revoke stops the old key at once", async () => {
+    await settled(page);
+    await row("Replaced, stopping").getByText("Revoke").first().click();
+    await submitAndConfirm(page, () => page.getByRole("button", { name: "Revoke key" }).filter({ visible: true }).click(), /the key was revoked/);
+    await expect(row("Revoked")).toContainText(key.slice(-4));
+    await expect(page.getByTestId("api-keys-count")).toHaveText("1");
+  });
+  await expectNoOverflow(page, where("developers, keys"));
+  for (const theme of ["dark", "light"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, where(`developers, ${theme}`));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    if (dir) await page.screenshot({ path: `${dir}/${info.project.name === "mobile" ? 390 : 1440}-developers-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: true });
+  }
+
+  await test.step("Payment Operations does not see the page listed, and cannot make a key", async () => {
+    await context.clearCookies();
+    await signIn(page, "ops@straits-demo.example", info);
+    await page.goto("/control/merchant/developers");
+    await expect(page.getByTestId("api-keys-note")).toBeVisible();
+    await expect(page.getByTestId("create-key")).toHaveCount(0);
+    await expect(page.locator('a[href="/control/merchant/developers"]')).toHaveCount(0);
+  });
+});
