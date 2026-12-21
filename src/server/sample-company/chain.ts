@@ -1,6 +1,8 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { RecordingChainClient, type VerifyChainClient } from "@/lib/clearline/merchant/chain";
+import { NETWORKS } from "@/lib/clearline/merchant/config";
+import { networksForMode } from "@/lib/clearline/merchant/sample-networks";
 import { SAMPLE_CHAIN_HOST } from "@/lib/clearline/sample/chain-label";
 import { decodePack } from "@/lib/clearline/sample/pack-codec";
 import { SAMPLE_PACK } from "@/lib/clearline/sample/pack";
@@ -37,5 +39,5 @@ export async function orgModeFromDb(ctx: Pick<TenantContext, "userId" | "orgId">
 /** The sample chain source for a sample company, reading at `now`; refused (not found) for every other organisation. */
 export async function sampleChainClientFor(ctx: Pick<TenantContext, "userId" | "orgId">, now: Date = new Date()): Promise<VerifyChainClient> {
   if ((await orgModeFromDb(ctx)) !== "sample_company") throw new SampleChainRefused();
-  return new RecordingChainClient(await packRecording(), { now: now.toISOString(), host: SAMPLE_CHAIN_HOST });
+  return new RecordingChainClient(await packRecording(), { now: now.toISOString(), host: SAMPLE_CHAIN_HOST, networks: networksForMode("sample_company", NETWORKS) });
 }

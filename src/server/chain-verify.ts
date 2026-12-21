@@ -13,6 +13,7 @@ import type { Env } from "@/lib/clearline/merchant/chain/guard";
 import type { FreezeResult } from "@/lib/clearline/merchant/chain/freeze";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
+import { networkConfigOf } from "./network-config";
 import { anyOf, bulkInsert, setExcluded } from "./db/bulk";
 import { can } from "./authz";
 import { serverAudit } from "./control";
@@ -331,7 +332,7 @@ export async function verifyChainForEntity(ctx: TenantContext, entityId: string,
   let reverted = 0;
   const checked: CheckedTransfer[] = [];
   await withTenant(tenant, async (tx) => {
-    const netRows = await tx.select().from(t.networkConfig);
+    const netRows = await networkConfigOf(tx, ctx.orgId);
     // ledger-grade: the policy's depth floor (network_config, raised by CLEARLINE_CHAIN_<NETWORK>_CONFIRMATIONS)
     const requiredOf = (n: string) => finalityPolicyFor(n, netRows.find((x) => dbNetwork(x.network) === n)?.confirmationsRequired ?? required(n), env).confirmations;
     const rows: (typeof t.chainTransfers.$inferInsert)[] = [];

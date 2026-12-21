@@ -8,6 +8,25 @@ const TRANSFER = {
   from: str, to: str, block: int, block_time: { ...str, format: "date-time" }, confirmations: { ...int, description: "As counted when the transfer was last read" }, final: { type: "boolean" },
   source: { ...str, enum: ["chain_client", "recorded_fixture", "seed_fictional"], description: "chain_client = read from the chain; the others are sample data" },
 };
+const nstr = { type: ["string", "null"] } as const, amount = { ...nstr, description: "Exact decimal amount; null when no recorded rate gives it a value" };
+const list = (item: string) => ({ "200": { description: "One page", content: { "application/json": { schema: { type: "object", required: ["data", "next_cursor"], properties: { data: { type: "array", items: { $ref: `#/components/schemas/${item}` } }, next_cursor: { ...nstr, description: "null on the last page" } } } } } },
+  "400": error("A parameter is not valid"), "401": error("No key, or one that is unknown, expired or revoked"), "403": error("The key does not have the scope"), "429": error("Too many requests; see Retry-After") });
+const paging = [{ name: "limit", in: "query", schema: { ...int, minimum: 1, maximum: 200, default: 50 } }, { name: "cursor", in: "query", schema: str, description: "next_cursor of the page before" }];
+const entity = { name: "entity_id", in: "query", schema: str, description: "Only this entity" };
+const MATCH_STATUS = ["matched", "matched_with_difference", "suggested_for_review", "exception"], EXCEPTION_STATUS = ["open", "investigating", "resolved", "written_off"];
+const MATCH = {
+  id: { ...str, description: "The invoice id: an invoice has one current decision" }, invoice_id: str, entity_id: str, status: { ...str, enum: MATCH_STATUS },
+  confidence: { ...str, enum: ["high", "medium", "low"], description: "A stated rule, not a probability: high = matched with no difference, medium = matched with a difference inside your policy, low = a person decides" },
+  reason: { ...str, description: "Why, in plain English" }, rule_id: str, currency: str, invoice_amount: amount, credited_amount: amount, open_amount: amount,
+  differences: { type: "array", items: { type: "object", required: ["type", "amount", "currency"], properties: { type: str, amount, currency: str } } },
+  transfer_ids: { type: "array", items: str, description: "The ids GET /transfers returns" }, settled: { type: "boolean", description: "The money was also seen on a confirmed bank line" }, decided_at: { ...str, format: "date-time" },
+};
+const EXCEPTION = {
+  id: str, invoice_id: { ...nstr, description: "null for a payment no invoice claims" }, entity_id: nstr, type: str, type_label: str, status: { ...str, enum: EXCEPTION_STATUS },
+  amount: { type: ["object", "null"], description: "Signed: negative is short of the invoice, positive is over it, or a payment no invoice claims", required: ["value", "currency"], properties: { value: str, currency: { ...str, description: "A currency code, or the token's symbol" } } },
+  transfer_id: nstr, owner_role: str, assigned: { type: "boolean" }, reason: str, next_step: str, suggested_resolution: nstr,
+  opened_at: { ...str, format: "date-time" }, due_at: { ...str, format: "date-time", description: "The age target for its type" }, closed_at: { ...nstr, format: "date-time" },
+};
 export const OPENAPI_V1 = {
   openapi: "3.1.0",
   info: { title: "Clearline API", version: "1.0.0", description: "Read-only. No endpoint moves funds, approves a match or changes the books." },
@@ -28,11 +47,17 @@ export const OPENAPI_V1 = {
         },
       },
     },
+    "/matches": { get: { operationId: "listMatches", summary: "The current decision for each invoice, by invoice id", description: "Needs the scope matches:read. A new reconciliation can change a decision: compare decided_at.",
+      parameters: [{ name: "status", in: "query", schema: { ...str, enum: MATCH_STATUS } }, entity, ...paging], responses: list("Match") } },
+    "/exceptions": { get: { operationId: "listExceptions", summary: "Exceptions, oldest first, closed ones included", description: "Needs the scope exceptions:read. Notes and people's names are not returned.",
+      parameters: [{ name: "status", in: "query", schema: { ...str, enum: EXCEPTION_STATUS } }, { name: "type", in: "query", schema: str, description: "A type as returned, e.g. M2.reference.unidentified_receipt" }, entity, ...paging], responses: list("Exception") } },
   },
   components: {
     securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "Authorization: Bearer cl_live_… (or cl_test_…)" } },
     schemas: {
       Transfer: { type: "object", required: Object.keys(TRANSFER), properties: TRANSFER },
+      Match: { type: "object", required: Object.keys(MATCH), properties: MATCH },
+      Exception: { type: "object", required: Object.keys(EXCEPTION), properties: EXCEPTION },
       Error: { type: "object", required: ["error"], properties: { error: { type: "object", required: ["code", "message"], properties: { code: str, message: str } } } },
     },
   },

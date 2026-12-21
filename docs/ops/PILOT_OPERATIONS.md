@@ -11,6 +11,7 @@ this page describes what actually runs today.
 | App | Vercel project `clearline-app`, https://app.clearlineconnect.org, Pro plan | Deploys when a PR is merged into `v1/integrated`. **[VERIFIED 2026-12-08]** |
 | Database | Neon project `neon-citrine-magnet`, database `clearline` | The build (`scripts/deploy/hosted-build.ts`) applies migrations as `clearline_owner` before the new version goes live. **[VERIFIED in code]** |
 | Chain checks | Vercel Cron, every minute, `/api/control/cron/chain-checks` | Needs `CRON_SECRET` (16+ characters) and `CLEARLINE_CHAIN_LIVE=1`; refuses anything without the secret (401). **[VERIFIED 2026-12-08: 401 without it]** |
+| Signed webhooks (v4 M5) | The same call as chain checks, after them, on its own 9 seconds | Also needs `CLEARLINE_KMS_KEYS` to add an endpoint. Up to 20 at a time for each organisation; what does not fit waits for the next minute. |
 | Tron reads | `TRONGRID_API_KEY` or `CLEARLINE_CHAIN_TRON_RPC_URL_1` | Without it, Tron payments say "not set up". |
 | Ethereum reads | `ETHEREUM_RPC_URL` (Alchemy) | A free key may time out on addresses with a long history; those checks fail with a clear message. |
 

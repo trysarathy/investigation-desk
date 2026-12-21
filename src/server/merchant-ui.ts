@@ -23,6 +23,7 @@ import { Decision, IdempotencyKey, canonical, idempotent, serverAudit } from "./
 import { decideWriteoff, entityOnly, monthEnd } from "./merchant";
 import { MissingEntity, loadReconcileInput } from "./merchant-store";
 import { dataModeOf } from "./mapping-templates";
+import { networkConfigOf } from "./network-config";
 import { SAMPLE_CHAIN_HOST, SAMPLE_CHAIN_VERIFICATION } from "@/lib/clearline/sample/chain-label";
 import { DEMO_DATA_LABEL, SAMPLE_COMPANY_LABEL, labelUsesUploadPipeline, type DataLabel, type DataMode } from "@/lib/clearline/data-mode";
 import { AccessDenied, inEntityScope, requireEntity, type TenantContext, withTenant } from "./tenant";
@@ -48,8 +49,8 @@ export function chainStatusOf(c: { network: string; finalised: boolean; confirma
   const verification = hosts.includes(SAMPLE_CHAIN_HOST) ? SAMPLE_CHAIN_VERIFICATION : verificationLabel(c);
   return { finality: finalityStateLabel(st), finalityState: st.state, rule, verification, sourceCount: c.source === "chain_client" ? (c.sourceCount === 2 ? 2 : 1) : null, sourceHosts: hosts };
 }
-async function requiredConfirmations(tx: Tx): Promise<(network: string) => number> {
-  const rows = await tx.select().from(t.networkConfig);
+async function requiredConfirmations(tx: Tx, orgId: string): Promise<(network: string) => number> {
+  const rows = await networkConfigOf(tx, orgId);
   return (n) => rows.find((x) => (x.network === "arbitrum-one" ? "arbitrum_one" : x.network) === n)?.confirmationsRequired ?? NETWORKS.find((x) => x.network === n)?.confirmationsRequired ?? 1;
 }
 
@@ -270,7 +271,7 @@ export async function paymentContext(ctx: TenantContext, orderId: string) {
     if (!inv) throw new AccessDenied(404, "Not found.");
     requireEntity(ctx, inv.entityId);
     const p = partsOf(m);
-    const req = await requiredConfirmations(tx);
+    const req = await requiredConfirmations(tx, ctx.orgId);
     // ledger-grade: the pending (not final) transfers too, so each shows its state (seen → confirmed (n) → final)
     const chainHashes = [...new Set([...p.chain.transfers.map((x) => x.txHash), ...(p.chain.pending ?? []).map((x) => x.txHash)])];
     const chainRows = chainHashes.length ? await openRows(tx, ctx.orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, ctx.orgId), inArray(t.chainTransfers.txHash, chainHashes)))) : [];
@@ -692,7 +693,7 @@ export async function packData(tx: Tx, ctx: TenantContext, scope: PackScope) {
   const recs = orderIds.length ? await tx.select().from(t.matchRecords).where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, orderIds))).orderBy(asc(t.matchRecords.orderId)) : [];
   const parts = recs.map((m) => ({ m, p: partsOf(m) }));
   const txHashes = parts.flatMap(({ p }) => p.chain.transfers.map((x) => x.txHash));
-  const req = await requiredConfirmations(tx);
+  const req = await requiredConfirmations(tx, ctx.orgId);
   const chain = txHashes.length ? await openRows(tx, ctx.orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, ctx.orgId), inArray(t.chainTransfers.txHash, txHashes))).orderBy(asc(t.chainTransfers.blockTime))) : [];
   const ppIds = parts.flatMap(({ p }) => p.provider.records.map((r) => r.providerPaymentId));
   const provider = ppIds.length ? await tx.select().from(t.providerPaymentRecords).where(and(eq(t.providerPaymentRecords.orgId, ctx.orgId), inArray(t.providerPaymentRecords.providerPaymentId, ppIds))).orderBy(asc(t.providerPaymentRecords.providerPaymentId)) : [];
