@@ -132,6 +132,11 @@ describe("the sample company's world", () => {
     expect(await num(sql`select count(*) n from approval_requests where org_id = ${first} and status = 'approved'`)).toBe(10);
     expect(await num(sql`select count(*) n from recon_exceptions where org_id = ${first} and status = 'open' and (owner_user_id is null or reason = '' or next_step = '')`)).toBe(0);
     expect(await num(sql`select count(*) n from recon_exceptions where org_id = ${first} and status = 'open'`)).toBeGreaterThan(0);
+    // exceptions open and close on the sample calendar (the run's day), not at the minute the company was built
+    const [ages] = await rows(sql`select min(opened_at) < '2026-11-05' as early, max(opened_at) > '2026-12-10' as late, bool_and(opened_at >= '2026-10-22' and opened_at < '2026-12-23') as inside,
+      bool_and(closed_at is null or closed_at >= opened_at) as ordered, count(distinct opened_at::date)::int as days from recon_exceptions where org_id = ${first}`);
+    expect(ages).toMatchObject({ early: true, late: true, inside: true, ordered: true });
+    expect(Number(ages.days)).toBeGreaterThan(10);
     expect(await num(sql`select count(*) n from bank_lines where org_id = ${first} and source <> 'seed_fictional'`)).toBe(0);
     expect(await num(sql`select count(*) n from merchant_policy where org_id = ${first} and allow_imported_bank_lines_as_verified`)).toBe(0);
     const fin = await ctxOf(first, "finance");
