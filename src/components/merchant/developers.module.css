@@ -1,0 +1,10 @@
+/* v4 Developers (approved mockup 07-developers). Tokens only; the card and table come from overview.module.css and wallets.module.css. */
+.scopeChip { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 7px; border-radius: 4px; font-family: var(--font-mono, monospace); font-size: 11.5px; background: var(--cl-st-awaiting-bg); color: var(--cl-st-awaiting-fg); white-space: nowrap; }
+.scopes { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; font-size: 13px; }
+.scopes label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 24px; }
+.once { max-width: 560px; padding: 14px; border: 1px solid var(--cl-accent); border-radius: 8px; background: var(--cl-tint); white-space: normal; }
+.secret { font-family: var(--font-mono, monospace); font-size: 12.5px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-start; }
+.keys { margin-top: 18px; }
+.danger > summary { color: var(--cl-st-exception-fg); }

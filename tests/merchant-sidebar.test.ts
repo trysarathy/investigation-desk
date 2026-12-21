@@ -10,7 +10,7 @@ describe("sidebar sections (v4)", () => {
     expect(s.map((x) => x.title)).toEqual(["Workspace", "Accounting", "Setup"]);
     expect(s[0].items.map((i) => i.label)).toEqual(["Overview", "Transactions", "Reconciliation", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report"]);
     expect(s[1].items.map((i) => i.label)).toEqual(["Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping"]);
-    expect(s[2].items.map((i) => i.label)).toEqual(["Wallets", "Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"]);
+    expect(s[2].items.map((i) => i.label)).toEqual(["Wallets", "Developers", "Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"]);
     expect(s[0].items[1].href).toBe("/control/merchant/payments");
     expect(s[1].items[0].href).toBe("/control/merchant/ledger");
     expect(s[1].items[5].href).toBe("/control/merchant/connect");
@@ -29,6 +29,7 @@ describe("sidebar sections (v4)", () => {
     const labels = sec("viewer").flatMap((x) => x.items.map((i) => i.label));
     expect(labels).not.toContain("Evidence");
     expect(labels).not.toContain("Roles & access");
+    expect(labels).not.toContain("Developers");
   });
 
   it("an Auditor still sees only its own page (plus Security)", () => {

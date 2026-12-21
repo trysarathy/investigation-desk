@@ -24,6 +24,7 @@ const MERCHANT_NAV: NavItem[] = [
   { href: "/control/merchant/posting-rules", label: "Posting rules" },
   { href: "/control/merchant/pilot", label: "Pilot metrics" },
   { href: "/control/merchant/wallets", label: "Wallets" },
+  { href: "/control/merchant/developers", label: "Developers" },
   { href: "/control/merchant/settings", label: "Settings" },
 ];
 
@@ -61,7 +62,9 @@ export function merchantNavFor(ctx: Pick<TenantContext, "role" | "entityScope">,
 
 function roleNav(ctx: Pick<TenantContext, "role" | "entityScope">, kind: "merchant" | "provider", opts: { sampleCompany?: boolean }): NavItem[] {
   // rc8 founder decision 3: the evidence packs page is listed only for the roles that may download them
-  const evidenceFiltered = MERCHANT_NAV.filter((i) => i.href !== "/control/merchant/evidence" || can(ctx.role, "merchant_export"));
+  const evidenceFiltered = MERCHANT_NAV.filter((i) => i.href !== "/control/merchant/evidence" || can(ctx.role, "merchant_export"))
+    // v4 M5: API keys are an Admin's (with access to every entity), so only that Admin sees the Developers page listed
+    .filter((i) => i.href !== "/control/merchant/developers" || (can(ctx.role, "manage_members") && ctx.entityScope === null));
   // v1/ledger-grade part 6: "Trade cases" only with CLEARLINE_TRADE_FINANCE=1, for members with access to every entity
   // (v1/email-access: or in a sample company, whose fictional trade cases show whatever the flag)
   const trade = (process.env.CLEARLINE_TRADE_FINANCE === "1" || opts.sampleCompany === true) && ctx.entityScope === null && can(ctx.role, "read");
@@ -95,7 +98,7 @@ export interface NavSection { title: string | null; items: NavItem[] }
 const SIDEBAR: { title: string; items: { href: string; label?: string }[] }[] = [
   { title: "Workspace", items: [{ href: "/control/merchant/overview" }, { href: "/control/merchant/payments", label: "Transactions" }, { href: "/control/merchant/reconciliation" }, { href: "/control/merchant/exceptions" }, { href: "/control/merchant/month-end" }, { href: "/control/merchant/batches" }, { href: "/control/merchant/approvals" }, { href: "/control/merchant/trade" }, { href: "/control/merchant/runs" }, { href: "/control/merchant", label: "Daily report" }] },
   { title: "Accounting", items: [{ href: "/control/merchant/ledger", label: "Journal" }, { href: "/control/merchant/posting-rules" }, { href: "/control/merchant/evidence" }, { href: "/control/merchant/accounting" }, { href: "/control/merchant/pilot" }, { href: "/control/merchant/connect", label: "Integrations" }, { href: "/control/merchant/uploads", label: "Uploads & mapping" }] },
-  { title: "Setup", items: [{ href: "/control/merchant/setup" }, { href: "/control/merchant/wallets" }, { href: "/control/merchant/settings" }, { href: "/control/merchant/admin", label: "Roles & access" }, { href: "/control/merchant/access-review" }, { href: "/control/merchant/audit" }, { href: "/control/security", label: "Security" }, { href: "/control/merchant/notifications" }, { href: "/control/merchant/getting-started" }] },
+  { title: "Setup", items: [{ href: "/control/merchant/setup" }, { href: "/control/merchant/wallets" }, { href: "/control/merchant/developers" }, { href: "/control/merchant/settings" }, { href: "/control/merchant/admin", label: "Roles & access" }, { href: "/control/merchant/access-review" }, { href: "/control/merchant/audit" }, { href: "/control/security", label: "Security" }, { href: "/control/merchant/notifications" }, { href: "/control/merchant/getting-started" }] },
 ];
 
 /**
