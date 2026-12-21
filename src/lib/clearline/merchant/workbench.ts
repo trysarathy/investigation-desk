@@ -1,0 +1,126 @@
+/**
+ * v4 M3b (mockup 04-reconciliation-dark): the Reconciliation workbench's pure rules. Payments no closed match explains
+ * on one side, open invoices on the other, and for each payment the best candidate with its band and reasons.
+ *
+ * SUGGEST AND COMPARE ONLY. Nothing here closes a payment: a pick becomes a draft allocation that a different person
+ * approves (src/server/allocations.ts). Candidates come from rankCandidates (rank.ts), so the band is High / Medium /
+ * Low, never a percentage (its weights are not calibrated on labelled data). Amounts are exact bigints in minor units.
+ */
+import { invoicePaidState, paymentRemainder, toleranceBand, type TolerancePolicy } from "./allocations";
+import { fmtFiat } from "./amounts";
+import { rankCandidates, type MatchBandLevel } from "./rank";
+import type { FiatCurrency, NetworkId } from "./types";
+
+export interface WbPayment {
+  key: string; entityId: string | null; network: string; txHash: string; at: string; from: string;
+  symbol: string; decimals: number; baseUnits: string; finalised: boolean;
+  /** The order the receiving address (or the provider's record) names, when there is one. */
+  claimOrderId: string | null;
+  /** The provider payment this transfer belongs to: only this can be allocated. Null: nobody has claimed the transfer. */
+  paymentId: string | null;
+  /** What the provider credited, in the invoice currency; null when no record states it (never derived from a peg). */
+  creditedMinor: string | null; currency: string | null;
+  exceptionId: string | null;
+  /** An allocation of this payment is drafted or waits for a second person. */
+  proposal: "draft" | "awaiting_approval" | null;
+}
+export interface WbInvoice {
+  orderId: string; entityId: string; currency: string; issuedAt: string; network: string | null;
+  /** Fiat amount still open after approved allocations; null for a token-priced invoice (compared by its own rule). */
+  openMinor: string | null; amountMinor: string | null;
+}
+export type WbPolicies = Record<string, TolerancePolicy | undefined>;
+/** A policy as it crosses to the browser (the absolute band as text). */
+export type WbPolicyWire = Record<string, { bps: number; absMinor: string; combine: "larger" | "smaller" }>;
+export const policiesFromWire = (w: WbPolicyWire): WbPolicies => Object.fromEntries(Object.entries(w).map(([k, p]) => [k, { tolerancePct: p.bps, toleranceAbsMinor: BigInt(p.absMinor), toleranceCombine: p.combine }]));
+
+export type WbType = "one_to_one" | "underpaid" | "overpaid";
+export const WB_TYPE_LABEL: Record<WbType, string> = { one_to_one: "1 : 1", underpaid: "Underpaid", overpaid: "Overpaid" };
+export interface WbSuggestion {
+  key: string; orderId: string; type: WbType; differenceMinor: string; currency: string; band: MatchBandLevel; closeCall: boolean; reason: string;
+}
+
+const abs = (n: bigint) => (n < 0n ? -n : n);
+const typeOf = (diff: bigint, band: bigint): WbType => (abs(diff) <= band ? "one_to_one" : diff < 0n ? "underpaid" : "overpaid");
+
+/** An invoice's open amount after approved allocations, or null when they already pay it within tolerance. */
+export function openAmount(amountMinor: bigint, currency: FiatCurrency, approved: readonly bigint[], policy: TolerancePolicy): bigint | null {
+  const st = invoicePaidState(amountMinor, currency, approved, policy);
+  return st.status === "paid" || st.status === "over_allocated" ? null : st.remainingMinor;
+}
+/** True when a payment's approved allocations use it up within tolerance: it is no longer unmatched. */
+export function fullyAllocated(creditedMinor: bigint, currency: FiatCurrency, approved: readonly bigint[], policy: TolerancePolicy): boolean {
+  return approved.length > 0 && paymentRemainder(creditedMinor, currency, approved, policy).difference === null;
+}
+
+/**
+ * The best candidate for each payment with a known credited amount, among its own entity's open invoices in the same
+ * currency. A Low candidate is not worth a person's time and is left out; a close call says so and names both.
+ */
+export function suggestMatches(payments: readonly WbPayment[], invoices: readonly WbInvoice[], policies: WbPolicies): WbSuggestion[] {
+  const out: WbSuggestion[] = [];
+  for (const p of payments) {
+    const policy = p.entityId ? policies[p.entityId] : undefined;
+    if (!policy || p.creditedMinor === null || !p.currency || !p.paymentId || p.proposal) continue;
+    const amount = BigInt(p.creditedMinor);
+    const band = toleranceBand(amount, policy);
+    const pool = invoices.filter((i) => i.entityId === p.entityId && i.currency === p.currency && i.openMinor !== null);
+    const r = rankCandidates({ amountMinor: amount, network: p.network as NetworkId, from: p.from, at: p.at, ...(p.claimOrderId ? { reference: p.claimOrderId } : {}) },
+      pool.map((i) => ({ orderId: i.orderId, customerId: "", openMinor: BigInt(i.openMinor!), issuedAt: i.issuedAt, reference: i.orderId, ...(i.network ? { expectedNetwork: i.network as NetworkId } : {}) })), new Map(), band, 2);
+    const top = r.candidates[0];
+    if (!top || top.band === "Low") continue;
+    const diff = amount - BigInt(pool.find((i) => i.orderId === top.orderId)!.openMinor!);
+    const against = top.fields.filter((f) => f.outcome === "disagree" || f.outcome === "near").map((f) => f.reason);
+    const why = top.fields.filter((f) => f.outcome === "agree").map((f) => (f.field === "reference" ? `Paid to the address issued for ${top.orderId}.` : f.reason));
+    out.push({
+      key: p.key, orderId: top.orderId, type: typeOf(diff, band), differenceMinor: diff.toString(), currency: p.currency, band: top.band, closeCall: r.closeCall,
+      reason: r.closeCall ? r.sentence : [...why, ...against].join(" "),
+    });
+  }
+  const rank = { High: 0, Medium: 1, Low: 2 } as const;
+  return out.sort((a, b) => rank[a.band] - rank[b.band] || (a.orderId < b.orderId ? -1 : a.orderId > b.orderId ? 1 : 0));
+}
+
+export type WbComparison =
+  | { ok: false; reason: string }
+  | { ok: true; currency: string; paidMinor: string; openMinor: string; differenceMinor: string; type: WbType; note: string; href: string };
+
+/** The selection bar: one payment against one or more invoices. Says why when the two cannot be compared or proposed. */
+export function compareSelection(p: WbPayment | undefined, picked: readonly WbInvoice[], policies: WbPolicies): WbComparison {
+  if (!p && !picked.length) return { ok: false, reason: "Pick a payment and one or more invoices to compare them." };
+  if (!p) return { ok: false, reason: "Now pick the payment that paid this." };
+  if (!p.paymentId) return { ok: false, reason: "This transfer is not tied to one provider payment, so it cannot be matched here. Work it from its exception." };
+  if (p.proposal) return { ok: false, reason: p.proposal === "draft" ? "A match for this payment is already drafted. Open it to change or submit it." : "A match for this payment is waiting for a second person." };
+  if (p.creditedMinor === null || !p.currency) return { ok: false, reason: "The provider's record states no credited amount, so there is nothing to compare with an invoice." };
+  if (!picked.length) return { ok: false, reason: "Now pick the invoice or invoices this payment settles." };
+  if (picked.some((i) => i.openMinor === null)) return { ok: false, reason: "An invoice priced in a token closes only on its exact token amount, not here." };
+  if (picked.some((i) => i.currency !== p.currency)) return { ok: false, reason: `The payment was credited in ${p.currency}. Pick invoices in ${p.currency}.` };
+  if (picked.some((i) => i.entityId !== p.entityId)) return { ok: false, reason: "The payment and the invoice belong to different entities." };
+  const policy = p.entityId ? policies[p.entityId] : undefined;
+  if (!policy) return { ok: false, reason: "This entity has no matching policy yet." };
+  const cur = p.currency as FiatCurrency;
+  const paid = BigInt(p.creditedMinor), open = picked.reduce((a, i) => a + BigInt(i.openMinor!), 0n);
+  const diff = paid - open, band = toleranceBand(paid, policy), type = typeOf(diff, band);
+  const note = diff === 0n ? "The amounts are equal."
+    : type === "one_to_one" ? `Within your tolerance of ${fmtFiat(band, cur)}.`
+      : type === "underpaid" ? `Outside your tolerance of ${fmtFiat(band, cur)}: ${fmtFiat(-diff, cur)} stays open.`
+        : `Outside your tolerance of ${fmtFiat(band, cur)}: ${fmtFiat(diff, cur)} of the payment is not matched.`;
+  return {
+    ok: true, currency: cur, paidMinor: paid.toString(), openMinor: open.toString(), differenceMinor: diff.toString(), type, note,
+    href: `/control/merchant/allocations/${encodeURIComponent(p.paymentId)}?${new URLSearchParams(picked.map((i) => ["invoice", i.orderId])).toString()}`,
+  };
+}
+
+/**
+ * The amounts a proposal starts from: the payment is laid over the picked invoices in order, each up to its open
+ * amount, never more than the payment. A person can change every line before saving.
+ */
+export function spreadPayment(paidMinor: bigint, picked: readonly { orderId: string; openMinor: bigint }[]): { orderId: string; amountMinor: bigint }[] {
+  let left = paidMinor;
+  return picked.flatMap((i) => {
+    const take = i.openMinor < left ? i.openMinor : left;
+    if (take <= 0n) return [];
+    left -= take;
+    return [{ orderId: i.orderId, amountMinor: take }];
+  });
+}

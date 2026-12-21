@@ -8,7 +8,7 @@ describe("sidebar sections (v4)", () => {
   it("an Admin sees WORKSPACE, ACCOUNTING and SETUP with the v4 names where the screen exists", () => {
     const s = sec("admin");
     expect(s.map((x) => x.title)).toEqual(["Workspace", "Accounting", "Setup"]);
-    expect(s[0].items.map((i) => i.label)).toEqual(["Overview", "Transactions", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report"]);
+    expect(s[0].items.map((i) => i.label)).toEqual(["Overview", "Transactions", "Reconciliation", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report"]);
     expect(s[1].items.map((i) => i.label)).toEqual(["Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping"]);
     expect(s[2].items.map((i) => i.label)).toEqual(["Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"]);
     expect(s[0].items[1].href).toBe("/control/merchant/payments");

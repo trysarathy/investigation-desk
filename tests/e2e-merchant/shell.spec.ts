@@ -33,7 +33,7 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
     } else {
       await expect(menu).toBeVisible();
       await expect(menu.getByRole("link", { name: "Close", exact: true })).toHaveAttribute("aria-current", "page");
-      for (const label of ["Overview", "Transactions", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report", "Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping", "Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"])
+      for (const label of ["Overview", "Transactions", "Reconciliation", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report", "Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping", "Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"])
         await expect(menu.getByRole("link", { name: label, exact: true })).toBeVisible();
       await expect(page.getByTestId("nav-badge-exceptions")).toHaveText(/^\d+$/);
       await expect(page.getByText("Read-only. Clearline never holds keys or moves funds.")).toBeVisible();

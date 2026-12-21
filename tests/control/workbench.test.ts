@@ -1,0 +1,58 @@
+/**
+ * v4 M3b: the Reconciliation workbench's read model against PostgreSQL 16. It lists a transfer only while no closed
+ * match uses it, never shows another organisation's or an out-of-scope entity's rows, and changes nothing.
+ * Test mode · illustrative data.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { PASSWORD, closeOwner, ownerDb, resetAndSeed } from "./harness";
+import { closeDatabase } from "../../src/server/db/client";
+import { resolveTenant, type TenantContext } from "../../src/server/tenant";
+import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
+import { writeIngested } from "../../src/server/merchant-store";
+import { runReconciliation } from "../../src/server/merchant";
+import { reconciliationWorkbench } from "../../src/server/workbench";
+import { USDT, depositAddress, transfer, walletAddress } from "../../src/lib/clearline/merchant/fixtures/common";
+
+let seed: Awaited<ReturnType<typeof seedMerchantCases>>, ops: TenantContext;
+const rows = async (q: ReturnType<typeof sql>) => (await ownerDb().execute(q)).rows as Record<string, unknown>[];
+
+beforeAll(async () => {
+  await resetAndSeed();
+  seed = await seedMerchantCases(ownerDb(), { password: PASSWORD });
+  const extra = transfer(USDT, "UR-WB", depositAddress(USDT, "BK-24817"), walletAddress("tron", "FICT_UR_WB_SENDER"), "12.34", "2026-11-24T02:05:00.000Z", 9_100_000);
+  await ownerDb().transaction((tx) => writeIngested(tx, seed.orgs.sg, "ENT-SG-01", { transfers: [extra] }, { chainSource: "seed_fictional" }));
+  ops = await resolveTenant({ userId: seed.users["ops@straits-demo.example"], name: "ops", email: "ops@straits-demo.example" }, MERCHANT_SEED_ORGS.sg.slug);
+  for (const e of ["ENT-SG-01", "ENT-SG-02", "ENT-US-02"]) await runReconciliation(ops, e, `wb-${e}-${Date.now()}`);
+});
+afterAll(async () => { await closeDatabase(); await closeOwner(); });
+
+describe("reconciliation workbench", () => {
+  it("lists every transfer no closed match uses, and no other", async () => {
+    const v = await reconciliationWorkbench(ops);
+    const closed = new Set((await rows(sql`select x->>'txHash' as h from match_records m cross join lateral jsonb_array_elements(m.chain->'transfers') x where m.org_id = ${seed.orgs.sg} and decision in ('matched','matched_with_difference')`)).map((r) => r.h));
+    expect(closed.size).toBeGreaterThan(0);
+    expect(v.payments.length).toBeGreaterThan(0);
+    expect(v.payments.filter((p) => closed.has(p.txHash))).toEqual([]);
+    const ur = v.payments.find((p) => p.txHash.includes("UR-WB"))!;
+    expect(ur).toMatchObject({ claimOrderId: "BK-24817", paymentId: null, creditedMinor: null, symbol: "USDT", baseUnits: "12340000" });
+    expect(ur.exceptionId).toMatch(/^EX-UR-/); // a person can open whose it is
+    expect(v.suggestions.some((s) => s.key === ur.key)).toBe(false); // no value recorded: nothing is guessed from a peg
+  });
+
+  it("lists exactly the open invoices whose match is not closed", async () => {
+    const v = await reconciliationWorkbench(ops);
+    const want = (await rows(sql`select i.order_id from invoices i left join match_records m on m.org_id = i.org_id and m.order_id = i.order_id where i.org_id = ${seed.orgs.sg} and i.status = 'open' and coalesce(m.decision,'') not in ('matched','matched_with_difference')`)).map((r) => r.order_id).sort();
+    expect(v.invoices.map((i) => i.orderId).sort()).toEqual(want);
+    for (const s of v.suggestions) expect(want).toContain(s.orderId);
+  });
+
+  it("keeps a scoped member to their entities, and changes nothing", async () => {
+    const count = () => rows(sql`select (select count(*) from audit_events) a, (select count(*) from payment_allocations) p, (select count(*) from match_records) m`);
+    const before = await count();
+    const v = await reconciliationWorkbench({ ...ops, entityScope: ["ENT-SG-02"] });
+    expect(v.entities.map((e) => e.id)).toEqual(["ENT-SG-02"]);
+    expect([...v.payments, ...v.invoices].filter((x) => x.entityId !== "ENT-SG-02")).toEqual([]);
+    expect(await count()).toEqual(before);
+  });
+});
