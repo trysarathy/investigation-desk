@@ -55,8 +55,8 @@ The rules are in `docs/CHAIN_INGEST.md`. Off for everyone until the founder turn
 - Part 3, in draft ([#416](https://github.com/trysarathy/investigation-desk/pull/416), migration 0121, B91, stacked on #415): the scheduled pass.
 - Part 4, in draft (branch `v4/m1-ingest-handover`, no migration, B92, stacked on #416): final transfers become facts for matching, and are taken back when the chain changes. Tested on Postgres 16 with Base switched on in the test only.
 - Next: the sync-status panel (last block, lag, errors) on Integrations and Wallets, after #403 and #404 merge or stacked on them. Next free: migration 0122, decision B93.
-- Part 6, in draft (branch `v4/m1-raw-log`, no migration, stacked on part 4, independent of part 5): the chain's own event log on a payment's Raw tab, where the continuous reader keeps one. The demo's hashes are words, not hex, so sample payments say that no chain log is available.
 - To turn Base on for real workspaces (the founder's call): `network_config` on with its depth, the USDC row in `token_config` no longer sample-only, Base allowed in Setup's wallet form, and the three settings in `docs/CHAIN_INGEST.md`.
+- Part 6, in draft (branch `v4/m1-raw-log`, no migration, stacked on part 4, independent of part 5): the chain's own event log on a payment's Raw tab, where the continuous reader keeps one. The demo's hashes are words, not hex, so sample payments say that no chain log is available.
 - 21 Dec 21:52 SGT run: #398 to #413 were all green and waiting for the founder. The stack was trial-merged in number order through part 3. Lesson: `clearline/ingest` is the FILE importer; chain ingestion lives in `clearline/chain-ingest`. Lesson: give each PR's progress note its own section, because the table rows conflict.
 
 ---
