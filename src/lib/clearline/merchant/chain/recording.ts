@@ -12,7 +12,7 @@ import { NETWORKS, normAddress } from "../config";
 import type { ChainTransfer, NetworkConfig, NetworkId, TokenConfig } from "../types";
 import { RecordedTransfer } from "../adapters/chain";
 import { type FreezeResult, freezeFunctionFor } from "./freeze";
-import { CHAIN_TOKENS, type ChainTransferFact, type Evidence, type IncomingOutcome, type NonMatchingTokenFact, type TransferOutcome } from "./model";
+import { CHAIN_TOKENS, type ChainNetwork, type ChainTransferFact, type Evidence, type IncomingOutcome, type NonMatchingTokenFact, type TransferOutcome } from "./model";
 
 /** What the verify step needs from a chain client (RealChainClient and RecordingChainClient both provide it). */
 export interface VerifyChainClient {
@@ -83,19 +83,21 @@ export class RecordingChainClient implements VerifyChainClient {
     for (const t of list) {
       const ev = [this.evidence(method, t)];
       const token = tokens.find((k) => k.network === t.network && normAddress(t.network, k.contract) === normAddress(t.network, t.tokenContract));
-      if (!token || token.decimals !== t.decimals || (t.network !== "tron" && t.network !== "ethereum")) {
+      // only networks switched on for this recording (by default TRON and Ethereum) give payments
+      const net = networks.find((n) => n.network === t.network && n.enabled);
+      const network = (net?.network ?? "ethereum") as ChainNetwork;
+      if (!token || token.decimals !== t.decimals || !net) {
         nonMatching.push({
-          network: t.network === "tron" ? "tron" : "ethereum", txHash: t.txHash, logIndex: t.logIndex, contract: t.tokenContract, from: t.from, to: t.to, rawAmount: BigInt(t.amountBaseUnits),
+          network, txHash: t.txHash, logIndex: t.logIndex, contract: t.tokenContract, from: t.from, to: t.to, rawAmount: BigInt(t.amountBaseUnits),
           ...(t.claimedSymbol ? { claimedSymbol: t.claimedSymbol } : {}), claimedDecimals: t.decimals,
           reason: "Transfer from a contract that is not a configured token (look-alike); a fact, never a payment", evidence: ev,
         });
         continue;
       }
-      const required = networks.find((n) => n.network === t.network)?.confirmationsRequired ?? Number.MAX_SAFE_INTEGER;
       transfers.push({
-        network: t.network, txHash: t.txHash, logIndex: t.logIndex, tokenContract: token.contract, symbol: token.symbol, from: t.from, to: t.to,
+        network, txHash: t.txHash, logIndex: t.logIndex, tokenContract: token.contract, symbol: token.symbol, from: t.from, to: t.to,
         amountBaseUnits: BigInt(t.amountBaseUnits), decimals: t.decimals, blockNumber: BigInt(t.block), timestamp: new Date(Date.parse(t.timestamp)).toISOString(),
-        confirmations: BigInt(t.confirmations), evidence: ev, ...this.finality(t, required),
+        confirmations: BigInt(t.confirmations), evidence: ev, ...this.finality(t, net.confirmationsRequired),
         ...(t.priorHops ? { priorHops: t.priorHops.map((h) => ({ ...h })) } : {}),
       });
     }
