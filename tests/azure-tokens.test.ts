@@ -20,17 +20,21 @@ const THEMES = { light: block("light"), dark: block("dark") } as const;
 const doc = readFileSync(path.join(__dirname, "../docs/design/AZURE.md"), "utf8");
 
 // The brief's own values (Part C.2–C.4), so a later edit cannot drift from them silently.
+// v4 approved mockups (founder, 21 Dec 2026; tokens from clearline-design-source.py.txt). Deviations, each for a
+// contrast or palette rule, are listed in docs/design/AZURE.md: light azure #0a66f5 (the mockup's #0B6BFF is 4.29:1 as
+// a link on the page), light review stays #f26b0f (the mockup's #B25E00 is in the palette lint's brown zone), dark
+// azure #3d8bff with navy ink (the mockup's #0B6BFF is 3.86:1 as a link on the dark page).
 const BRIEF_LIGHT: Record<string, string> = {
-  bg: "#f7f8fb", surface: "#ffffff", "surface-subtle": "#eef1f6", border: "#dde2eb", "border-control": "#7a869c",
-  text: "#0e1525", "text-2": "#5b6578", nav: "#0b1020", "nav-text": "#c7d0e6", "nav-active": "#5aa2ff",
-  azure: "#0a6cd6", "azure-hover": "#0858b0", "azure-text": "#0858b0", "azure-soft": "#e8f2fd",
-  review: "#f26b0f", "review-tint": "#fff1e6", exception: "#d6264f", "exception-tint": "#fde8ee",
-  claimed: "#64748b", sample: "#7c3aed", "approved-bg": "#0858b0",
+  bg: "#f4f7fc", surface: "#ffffff", "surface-subtle": "#e9eef6", border: "#dce3ef", "border-control": "#7a869c",
+  text: "#0b1a33", "text-2": "#55657f", nav: "#0a1f44", "nav-text": "#afc0e0", "nav-active": "#3d8bff",
+  azure: "#0a66f5", "azure-hover": "#0756d1", "azure-text": "#0756d1", "azure-soft": "#eef5ff",
+  review: "#f26b0f", "review-tint": "#fff4dc", exception: "#c21d3a", "exception-tint": "#fde8ec",
+  claimed: "#55657f", sample: "#0756d1", "approved-bg": "#0756d1",
 };
 const BRIEF_DARK: Record<string, string> = {
-  bg: "#0b1020", surface: "#121935", "surface-raised": "#1a2347", border: "#2a3563", text: "#e8ecf8",
-  "text-2": "#9aa6c4", azure: "#5aa2ff", "on-azure": "#0b1020", review: "#ff8a3d", exception: "#ff6b8a",
-  claimed: "#94a3b8", sample: "#a78bfa",
+  bg: "#081734", surface: "#0d2148", "surface-raised": "#12305f", border: "#1e3a6b", text: "#e6edfa",
+  "text-2": "#9db0d3", azure: "#3d8bff", "on-azure": "#081734", review: "#f2b45a", exception: "#ff7b92",
+  claimed: "#9db0d3", sample: "#9cc3ff",
 };
 
 describe("Clearline Azure tokens", () => {
@@ -66,14 +70,14 @@ describe("Clearline Azure tokens", () => {
     });
   }
 
-  it("the brief's azure fails as text on its tint and the subtle surface, which is why --az-azure-text exists", () => {
-    expect(contrastRatio(THEMES.light.azure, THEMES.light["azure-soft"])).toBeLessThan(4.5);
+  it("--az-azure-text (not the brighter azure) is the text colour on the tint and the subtle surface", () => {
+    expect(contrastRatio(THEMES.light["azure-text"], THEMES.light["azure-soft"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(THEMES.light["azure-text"], THEMES.light["surface-subtle"])).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(THEMES.light.azure, THEMES.light["surface-subtle"])).toBeLessThan(4.5);
   });
 
-  it("orange is never text on light, and crimson text is not used on its own tint", () => {
+  it("orange is never text on light, and crimson text is not paired with its own tint", () => {
     expect(contrastRatio(THEMES.light.review, THEMES.light.surface)).toBeLessThan(4.5);
-    expect(contrastRatio(THEMES.light.exception, THEMES.light["exception-tint"])).toBeLessThan(4.5);
     expect(AZURE_PAIRS.some((p) => p.fg === "review" && p.min === 4.5)).toBe(false);
     expect(AZURE_PAIRS.some((p) => p.fg === "exception" && p.bg === "exception-tint")).toBe(false);
   });
