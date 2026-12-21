@@ -1,1 +1,1 @@
-status: running 2026-12-21T21:11:55Z scheduled-run (opened #435)
+status: free 2026-12-21T21:35:45Z (scheduled-run: opened #435 [v4 M2] Duplicate payment, all checks green, ready, no migration. NEXT: add a double-paid invoice to the Kestrelbay demo (new scenario in src/lib/clearline/synthetic/world.ts + regenerate pack via scripts/sample/make-sample-pack.ts), then age targets in Settings. Next free: migration 0127, decision B107)
