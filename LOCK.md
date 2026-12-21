@@ -1,1 +1,1 @@
-status: free 2026-12-21T02:44:56Z (scheduled-run: Aashmiin merged #370-#388; #389 green; #390 Reconciliation workbench pushed on the merged base, CI running. Check #390 first: full vitest hung locally on the merged branch (idle machine, cause not found, no failing test seen))
+status: running 2026-12-21T02:52:53Z scheduled-run
