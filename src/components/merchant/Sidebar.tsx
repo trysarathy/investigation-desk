@@ -60,10 +60,10 @@ const ICON_PATHS: Record<string, string> = {
 /** Which mockup icon each existing page uses (the nearest v4 screen); anything unlisted gets the reconciliation icon. */
 const ICON_FOR: Record<string, keyof typeof ICON_PATHS> = {
   "/control/merchant/overview": "overview", "/control/merchant": "overview", "/control/merchant/month-end": "rep",
-  "/control/merchant/payments": "tx", "/control/merchant/exceptions": "exc", "/control/merchant/trade": "inv",
+  "/control/merchant/payments": "tx", "/control/merchant/invoices": "inv", "/control/merchant/exceptions": "exc", "/control/merchant/trade": "inv",
   "/control/merchant/reconciliation": "rec", "/control/merchant/batches": "rec", "/control/merchant/approvals": "rec", "/control/merchant/runs": "rec",
-  "/control/merchant/ledger": "jrn", "/control/merchant/posting-rules": "jrn", "/control/merchant/evidence": "rep",
-  "/control/merchant/accounting": "rep", "/control/merchant/pilot": "rep", "/control/merchant/audit": "rep",
+  "/control/merchant/journal": "jrn", "/control/merchant/ledger": "int", "/control/merchant/posting-rules": "jrn", "/control/merchant/evidence": "rep",
+  "/control/merchant/reports": "rep", "/control/merchant/accounting": "rep", "/control/merchant/pilot": "rep", "/control/merchant/audit": "rep",
   "/control/merchant/connect": "int", "/control/merchant/uploads": "int", "/control/merchant/setup": "set", "/control/merchant/wallets": "wal", "/control/merchant/developers": "dev",
   "/control/merchant/settings": "set", "/control/merchant/admin": "set", "/control/merchant/access-review": "set",
   "/control/merchant/notifications": "set", "/control/merchant/getting-started": "set", "/control/security": "lock",
