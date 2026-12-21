@@ -21,6 +21,7 @@ import { SafetyAlert } from "@/components/ui/SafetyAlert";
 import { safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
 import { PaymentLineage } from "@/components/merchant/payment-lineage";
 import { Chip, DecisionChip, STEP_NAMES, bankStatusLabel, differenceLabel, fiat, networkLabel, token, whenIn } from "@/components/merchant/ui";
+import { chainSourceNote } from "@/lib/clearline/merchant/chain-source-note";
 import { NEEDS_A_RATE, differenceNeedsRate, fiatOrNeedsRate, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 
 export const metadata: Metadata = { title: "Payment" };
@@ -142,9 +143,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
                   </dl>
                 );
               })}
-              <p className={s.muted}>{c.chainRows.some((r) => r.source === "chain_client")
-                ? "Read from the chain. Only a final transfer can close a payment as chain-verified; a transfer that is not final yet is shown and the payment stays open."
-                : "Recorded fixture (no live chain connection)."}</p>
+              <p className={s.muted}>{chainSourceNote(shell.dataMode, c.chainRows.some((r) => r.source === "chain_client"))}</p>
             </div>
           </article>
           <article className={m.part} aria-labelledby="p-provider" data-testid="part-provider">

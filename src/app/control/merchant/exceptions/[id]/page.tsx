@@ -26,6 +26,7 @@ import { fixAmountMinor, resolutionNote, suggestFix } from "@/lib/clearline/merc
 import { xeroPostingEnabled } from "@/server/ledger-connect";
 import { SuggestedFixPanel } from "@/components/merchant/suggested-fix";
 import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant/journal";
+import { chainSourceNote } from "@/lib/clearline/merchant/chain-source-note";
 import { NEEDS_A_RATE, differenceNeedsRate, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 
 export const metadata: Metadata = { title: "Exception" };
@@ -154,7 +155,7 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
                   </dl>
                 ))}
                 {chain.pending.length ? <p><StatusBadge kind="awaiting_evidence" label={`${chain.pending.length} pending (not final)`} /></p> : null}
-                <p className={s.muted}>Recorded fixture (no live chain connection).</p>
+                <p className={s.muted}>{chainSourceNote(shell.dataMode, null)}</p>
               </div>
             </article>
           </div>

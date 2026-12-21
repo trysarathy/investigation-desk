@@ -154,6 +154,8 @@ export function connectorRows(i: {
   bank: { at: string } | null;
   /** The continuous reader's state, per network it follows (sync-view.ts). It speaks for the chain when there is one. */
   sync?: Readonly<Record<string, SyncView>>;
+  /** A sample company: its transfers are fictional, so no row may say a chain was read. */
+  fictional?: boolean;
 }): ConnectorRow[] {
   const nets = new Set([...i.facts.filter((f) => f.source !== "provider_export").map((f) => f.network), ...i.walletNetworks]);
   const rank = (n: string) => { const k = (CHAIN_ORDER as readonly string[]).indexOf(n); return k < 0 ? CHAIN_ORDER.length : k; };
@@ -167,13 +169,14 @@ export function connectorRows(i: {
     const depth = [FINALITY_WORDS[network], d ? `${d.toLocaleString("en-US")} blocks` : null].filter(Boolean).join(" + ") || "–";
     return {
       key: network, source: chainLabel(network), type: READER_KIND[network] ?? "Onchain · ERC-20 logs",
-      wallets: i.walletNetworks.filter((n) => n === network).length,
+      // no listed wallet on a chain with transfers means they came to per-invoice deposit addresses: "–", not "0"
+      wallets: i.walletNetworks.filter((n) => n === network).length || null,
       lastBlock: last >= 0 ? (network === "solana" ? `slot ${last.toLocaleString("en-US")}` : last.toLocaleString("en-US")) : "–",
       lag: lagWords(sync?.lag),
       depth,
       events: fs.filter((f) => localDate(f.blockTime, i.utcOffsetMinutes).startsWith(`${i.month}-`)).length,
-      status: sync ? sync.status : fs.length === 0 ? "No transfers read yet" : seededOnly ? "Recorded data (not a live read)" : readAt ? `Read ${readAt.slice(0, 16).replace("T", " ")} UTC` : "Read",
-      tone: sync ? sync.tone : fs.length > 0 && !seededOnly ? "ok" : "neutral",
+      status: i.fictional && fs.length > 0 ? "Sample data" : sync ? sync.status : fs.length === 0 ? "No transfers read yet" : seededOnly ? "Recorded data (not a live read)" : readAt ? `Read ${readAt.slice(0, 16).replace("T", " ")} UTC` : "Read",
+      tone: i.fictional ? "neutral" : sync ? sync.tone : fs.length > 0 && !seededOnly ? "ok" : "neutral",
     };
   });
   const file = (key: string, source: string, type: string, f: { at: string } | null): ConnectorRow => ({
