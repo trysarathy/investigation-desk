@@ -203,7 +203,7 @@ export async function runReconciliation(ctx: TenantContext, entityId: string, id
       else await staged(opts, "chain_verify", () => verifyChainForEntity(ctx, entityId, opts.chain ?? verifyClientFromEnv(process.env, mode),
         { ...(mode === "demo" ? { now: opts.now ?? demoNow() } : opts.now ? { now: opts.now } : {}), ...(opts.chainBudget ? { budget: opts.chainBudget } : {}) }));
     }
-    const r = await tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "merchant_reconcile", entityId }, () => reconcileInTx(tx, ctx, entityId, { trigger, version, startedAt, jobId: opts.jobId ?? null }, opts)));
+    const r = await tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "merchant_reconcile", entityId }, () => reconcileInTx(tx, ctx, entityId, { trigger, version, startedAt, jobId: opts.jobId ?? null, exceptionsAt: mode === "sample_company" ? opts.now : undefined }, opts)));
     await opts.onStage?.("done");
     return chainChecks ? { ...r, body: { ...r.body, chainChecks } } : r;
   } catch (e) {
@@ -225,7 +225,7 @@ export type RunBody = {
   chainChecks?: QueuedChainChecks;
 };
 
-async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: { trigger: RunTrigger; version: string; startedAt: Date; jobId: string | null }, opts: Pick<RunOptions, "timings" | "onStage"> = {}): Promise<{ status: number; body: RunBody }> {
+async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: { trigger: RunTrigger; version: string; startedAt: Date; jobId: string | null; exceptionsAt?: Date }, opts: Pick<RunOptions, "timings" | "onStage"> = {}): Promise<{ status: number; body: RunBody }> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${ctx.orgId}|merchant_reconcile|${entityId}`}))`);
   const input = await staged(opts, "load", () => load(tx, ctx, entityId));
   const hash = inputSha256(input);
@@ -254,6 +254,8 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
   await opts.onStage?.("write");
   const writeStarted = performance.now();
   const now = stampNow();
+  // v4 M4 (B88): a sample company is built in seconds; its exceptions open and close on the sample calendar, so ages are believable
+  const exceptionsAt = run.exceptionsAt ?? now;
   const keptCount = result.records.filter((r) => isKept(r.orderId)).length;
   const open = result.records.filter((r) => !isKept(r.orderId));
   const differ = result.records.filter((r) => isKept(r.orderId) && !locked.orders.has(r.orderId) && outcomeKey(newOutcome(r)) !== outcomeKey(storedOutcome(stored.get(r.orderId)!)));
@@ -302,7 +304,7 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
   }
   const exceptions = result.exceptions.filter((e) => !isKept(e.orderId));
   const exIds = new Set(exceptions.map((e) => e.id));
-  await bulkInsert(tx, t.reconExceptions, exceptions.map((e) => ({ orgId: ctx.orgId, id: e.id, orderId: e.orderId ?? null, entityId, ownerRole: e.owner, reason: e.reason, nextStep: e.nextStep, status: "open", openedAt: now })), {
+  await bulkInsert(tx, t.reconExceptions, exceptions.map((e) => ({ orgId: ctx.orgId, id: e.id, orderId: e.orderId ?? null, entityId, ownerRole: e.owner, reason: e.reason, nextStep: e.nextStep, status: "open", openedAt: exceptionsAt })), {
     onConflict: { target: ["org_id", "id"], set: sql`entity_id = coalesce(recon_exceptions.entity_id, excluded.entity_id), owner_role = excluded.owner_role, reason = excluded.reason, next_step = excluded.next_step,
       status = case when recon_exceptions.status = 'resolved' then 'open' else recon_exceptions.status end, closed_at = null` },
   });
@@ -310,7 +312,7 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
     .where(and(eq(t.reconExceptions.orgId, ctx.orgId), anyOf(t.reconExceptions.orderId, openIds), sql`${t.reconExceptions.status} <> 'resolved'`)))
     // ledger-grade: a chain-reorg exception (chain-verify.ts) is not the engine's to close: a person resolves it
     .filter((x) => !exIds.has(x.id) && !x.id.startsWith(REORG_EXCEPTION_PREFIX)) : [];
-  for (let i = 0; i < stale.length; i += 1000) await tx.update(t.reconExceptions).set({ status: "resolved", closedAt: now }).where(and(eq(t.reconExceptions.orgId, ctx.orgId), inArray(t.reconExceptions.id, stale.slice(i, i + 1000).map((x) => x.id))));
+  for (let i = 0; i < stale.length; i += 1000) await tx.update(t.reconExceptions).set({ status: "resolved", closedAt: exceptionsAt }).where(and(eq(t.reconExceptions.orgId, ctx.orgId), inArray(t.reconExceptions.id, stale.slice(i, i + 1000).map((x) => x.id))));
   const woRows = writeOffs.map((w) => ({
     orgId: ctx.orgId, id: woIdOf.get(w.id)!, orderId: w.orderId, amountMinor: w.amountMinor, currency: w.currency,
     differenceIds: w.differenceIds.map((id) => diffIdOf.get(`${w.orderId}|${id}`)!), status: "proposed",
