@@ -353,4 +353,4 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 /* the generic link colour would paint a filled button's words in its own fill */
 .txPanel .txPanelActions > a.txPanelPrimary { color: var(--cl-on-strong); }
 .txList .statusTabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
-@media (max-width: 1099px) { .txSplit { grid-template-columns: minmax(0, 1fr); } .txSplit { gap: 12px; } .txSplit > .txList > *:not(.titleRow) { display: none; } .txSplit > .txList .exportLink { display: none; } .txPanel { position: static; height: auto; margin: 0; padding: 0; background: transparent; border-left: 0; } }
+@media (max-width: 1099px) { .txSplit { grid-template-columns: minmax(0, 1fr); } .txSplit { gap: 12px; } .txSplit > .txList > *:not(.titleRow) { display: none; } .txSplit > .txList .exportLink { display: none; } .txPanel { position: static; height: auto; margin: 0; padding: 0; background: transparent; border-left: 0; } .txPanel:focus-visible { box-shadow: none; } }
