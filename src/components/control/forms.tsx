@@ -56,7 +56,7 @@ function takeFlash(key: string): string | null {
     return f.message;
   } catch { return null; }
 }
-function putFlash(key: string, message: string) {
+export function putFlash(key: string, message: string) {
   try { sessionStorage.setItem(FLASH, JSON.stringify({ key, message, at: Date.now() })); } catch { /* the new state still shows */ }
 }
 

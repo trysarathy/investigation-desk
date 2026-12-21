@@ -21,4 +21,20 @@
 /* the selection bar above the table */
 .bulk { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-tint); color: var(--cl-text); font-size: 13px; }
 .bulkRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bulkComment { flex-basis: 100%; display: grid; gap: 6px; max-width: 640px; }
+.bulkComment p { margin: 0; }
 .bulkSelect { min-height: 36px; max-width: 100%; padding: 0 8px; border: 1px solid var(--cl-border-strong); border-radius: var(--cl-radius); background: var(--cl-surface); color: var(--cl-text); font: inherit; }
+/* "View: My queue": built-in and saved filter sets */
+.views { position: relative; width: fit-content; margin: 0 0 8px; font-size: 13px; }
+.views > summary { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--cl-border-strong); border-radius: 6px; background: var(--cl-surface); color: var(--cl-text); cursor: pointer; list-style: none; }
+.views > summary::-webkit-details-marker { display: none; }
+.views > summary::after { content: "▾"; margin-left: 8px; color: var(--cl-muted); }
+.viewsMenu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: min(300px, calc(100vw - 32px)); padding: 8px; border: 1px solid var(--cl-border-strong); border-radius: 8px; background: var(--cl-surface); }
+.viewsMenu ul { list-style: none; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid var(--cl-border); }
+.viewsMenu li { display: flex; align-items: center; gap: 8px; }
+.viewsMenu li a { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 4px; color: var(--cl-text); text-decoration: none; overflow-wrap: anywhere; }
+.viewsMenu li a:hover, .viewsMenu li a[aria-current] { background: var(--cl-tint); }
+.viewsMenu li a[aria-current] { font-weight: 600; }
+.viewsMenu li button { min-height: 24px; padding: 0 6px; border: 0; background: none; color: var(--cl-accent); font: inherit; cursor: pointer; }
+.viewsMenu form { display: grid; gap: 6px; }
+.viewsMenu form p { margin: 0; }

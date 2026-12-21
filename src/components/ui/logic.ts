@@ -193,3 +193,12 @@ export function matchItems(items: readonly PaletteItem[], query: string): Palett
 
 /** Escapes LIKE wildcards so a search for "50%" means the text "50%". */
 export const likeEscape = (q: string) => q.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+// ---- Pages ----
+
+/** The rows of page `page` (0-based, clamped to what exists) and the words beside the pager ("1–50 of 128"). */
+export function pageOf<T>(rows: readonly T[], page: number, size: number): { rows: T[]; page: number; pages: number; label: string } {
+  const pages = Math.max(1, Math.ceil(rows.length / size)), at = Math.min(Math.max(0, page), pages - 1), from = at * size;
+  const n = (x: number) => x.toLocaleString("en-US");
+  return { rows: rows.slice(from, from + size), page: at, pages, label: rows.length ? `${n(from + 1)}–${n(Math.min(from + size, rows.length))} of ${n(rows.length)}` : "0 of 0" };
+}
