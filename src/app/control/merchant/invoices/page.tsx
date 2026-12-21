@@ -12,7 +12,6 @@ import x from "@/components/merchant/exceptions-queue.module.css";
 import { ChainBadge, networkName } from "@/components/merchant/chain-token";
 import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
 import { Empty, age, fiat, one, q, token } from "@/components/merchant/ui";
-import { LiveRefresh } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Invoices" };
 const PATH = "/control/merchant/invoices";
@@ -71,7 +70,6 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     <>
       <div className={m.titleRow}>
         <h1 className={s.title}>Invoices <span className={m.titleCount} data-testid="invoices-count">{all.length.toLocaleString("en-US")}</span></h1>
-        <LiveRefresh />
         {can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/invoices${q({ status, ...f })}`} download data-testid="export-invoices-csv">Export CSV</a> : null}
       </div>
       <nav aria-label="Invoices by status" data-testid="invoice-tabs">
@@ -93,7 +91,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <StaticTable columns={COLUMNS} rows={rows.map((r) => row(r, now, offset.get(r.entityId) ?? 0))} label="Invoices" filterLabel="Search invoices" pageSize={50} />
       )}
       <p className={x.foot} data-testid="invoices-open-total">
-        <span>Still open: {open.totals.length ? open.totals.map((t) => fiat(t.minor, t.currency)).join(" · ") : "nothing"}.{open.unstated ? ` ${open.unstated} unpaid without an amount in your currency (not in the total).` : ""} Paid means an approved or rule-based match, or the invoice file, says so.</span>
+        <span>Still open: {open.totals.length ? open.totals.map((t) => fiat(t.minor, t.currency)).join(" · ") : "nothing"}.{open.unstated ? ` ${open.unstated} unpaid without an amount in your currency (not in the total).` : ""} A payment that sits in an exception or a review is not deducted until a person closes it.</span>
       </p>
     </>
   );
