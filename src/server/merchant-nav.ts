@@ -9,6 +9,7 @@ const MERCHANT_NAV: NavItem[] = [
   { href: "/control/merchant/overview", label: "Overview" },
   { href: "/control/merchant", label: "Daily report" },
   { href: "/control/merchant/payments", label: "Payments" },
+  { href: "/control/merchant/invoices", label: "Invoices" },
   { href: "/control/merchant/reconciliation", label: "Reconciliation" },
   { href: "/control/merchant/exceptions", label: "Exceptions" },
   { href: "/control/merchant/batches", label: "Batches" },
@@ -20,6 +21,8 @@ const MERCHANT_NAV: NavItem[] = [
   { href: "/control/merchant/month-end", label: "Close" },
   { href: "/control/merchant/evidence", label: "Evidence" },
   { href: "/control/merchant/accounting", label: "Accounting export" },
+  { href: "/control/merchant/journal", label: "Journal" },
+  { href: "/control/merchant/reports", label: "Reports" },
   { href: "/control/merchant/ledger", label: "Ledger" },
   { href: "/control/merchant/posting-rules", label: "Posting rules" },
   { href: "/control/merchant/pilot", label: "Pilot metrics" },
@@ -91,13 +94,12 @@ export interface NavSection { title: string | null; items: NavItem[] }
 
 /**
  * The pages each sidebar section lists, in order, with the sidebar's label where it differs from the page's own (B57).
- * A v4 label is used only where an existing page already is that screen (Payments → Transactions, Ledger → Journal,
- * Connect → Integrations); pages the v4 screens will absorb in M3b keep their own names until then, so nothing is
+ * A v4 label is used only where an existing page already is that screen (Payments → Transactions,  * Connect → Integrations); pages the v4 screens will absorb in M3b keep their own names until then, so nothing is
  * unreachable and no link promises a screen that is not built yet.
  */
 const SIDEBAR: { title: string; items: { href: string; label?: string }[] }[] = [
-  { title: "Workspace", items: [{ href: "/control/merchant/overview" }, { href: "/control/merchant/payments", label: "Transactions" }, { href: "/control/merchant/reconciliation" }, { href: "/control/merchant/exceptions" }, { href: "/control/merchant/month-end" }, { href: "/control/merchant/batches" }, { href: "/control/merchant/approvals" }, { href: "/control/merchant/trade" }, { href: "/control/merchant/runs" }, { href: "/control/merchant", label: "Daily report" }] },
-  { title: "Accounting", items: [{ href: "/control/merchant/ledger", label: "Journal" }, { href: "/control/merchant/posting-rules" }, { href: "/control/merchant/evidence" }, { href: "/control/merchant/accounting" }, { href: "/control/merchant/pilot" }, { href: "/control/merchant/connect", label: "Integrations" }, { href: "/control/merchant/uploads", label: "Uploads & mapping" }] },
+  { title: "Workspace", items: [{ href: "/control/merchant/overview" }, { href: "/control/merchant/payments", label: "Transactions" }, { href: "/control/merchant/invoices" }, { href: "/control/merchant/reconciliation" }, { href: "/control/merchant/exceptions" }, { href: "/control/merchant/month-end" }, { href: "/control/merchant/batches" }, { href: "/control/merchant/approvals" }, { href: "/control/merchant/trade" }, { href: "/control/merchant/runs" }, { href: "/control/merchant", label: "Daily report" }] },
+  { title: "Accounting", items: [{ href: "/control/merchant/journal" }, { href: "/control/merchant/reports" }, { href: "/control/merchant/connect", label: "Integrations" }, { href: "/control/merchant/posting-rules" }, { href: "/control/merchant/evidence" }, { href: "/control/merchant/accounting" }, { href: "/control/merchant/pilot" }, { href: "/control/merchant/ledger", label: "Ledger connection" }, { href: "/control/merchant/uploads", label: "Uploads & mapping" }] },
   { title: "Setup", items: [{ href: "/control/merchant/setup" }, { href: "/control/merchant/wallets" }, { href: "/control/merchant/developers" }, { href: "/control/merchant/settings" }, { href: "/control/merchant/admin", label: "Roles & access" }, { href: "/control/merchant/access-review" }, { href: "/control/merchant/audit" }, { href: "/control/security", label: "Security" }, { href: "/control/merchant/notifications" }, { href: "/control/merchant/getting-started" }] },
 ];
 

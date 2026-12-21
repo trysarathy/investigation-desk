@@ -8,7 +8,7 @@ describe("sidebar icons (v4 mockups)", () => {
     expect(navIconFor("/control/merchant/overview")).toBe("overview");
     expect(navIconFor("/control/merchant/payments")).toBe("tx");
     expect(navIconFor("/control/merchant/exceptions")).toBe("exc");
-    expect(navIconFor("/control/merchant/ledger")).toBe("jrn");
+    expect(navIconFor("/control/merchant/journal")).toBe("jrn");
     expect(navIconFor("/control/merchant/connect")).toBe("int");
     expect(navIconFor("/control/merchant/settings")).toBe("set");
     expect(navIconFor("/control/security")).toBe("lock");

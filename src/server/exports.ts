@@ -18,6 +18,11 @@ import { pageNow } from "./demo-build";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { exceptionQueue } from "./exception-queue";
+import { invoicesList } from "./invoices";
+import { journalEntries } from "./journal";
+import { JOURNAL_STATUS_LABEL, accountName, filterJournal, inJournalTab, type JournalFilter, type JournalTab } from "@/lib/clearline/merchant/journal-view";
+import { INVOICE_STATE_LABEL, filterInvoices, inInvoiceTab, type InvoiceFilter, type InvoiceTab } from "@/lib/clearline/merchant/invoices-view";
+import { AGE_BUCKETS, agingReport, issuedIn, reconciliationReport } from "@/lib/clearline/merchant/reports-view";
 import { RULE_SET_VERSION, runState } from "./runs";
 import { packIntegrity, sealPack } from "./integrity/pack";
 import { monthEndPackModel } from "./month-end-pack";
@@ -332,6 +337,58 @@ export async function exceptionsListCsv(ctx: TenantContext, tab: QueueTabId, f: 
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Exceptions list CSV (${tab}): ${list.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
     { format: "csv", scope: `exceptions_list:${tab}`, counts: { rows: list.length }, sha256: digest }));
   return { body, sha256: digest, fileName: `clearline-exceptions-${tab.replace("_", "-")}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/** v4 M3b: the Journal's lines for the page's own tab and filters, exact decimals. Same role rule, entity scope and audit entry as the other exports. */
+export async function journalLinesCsv(ctx: TenantContext, tab: JournalTab, f: JournalFilter) {
+  requireExport(ctx);
+  const rows = filterJournal(await journalEntries(ctx), f).filter((e) => inJournalTab(tab, e)).flatMap((e) => e.lines.map((l) => {
+    const amount = baseUnitsToDecimal(l.amountMinor, FIAT_DECIMALS[e.currency as FiatCurrency] ?? 2);
+    return [e.date ?? "", e.id, e.entityId, JOURNAL_STATUS_LABEL[e.status], accountName(l.account), l.side === "debit" ? amount : "", l.side === "credit" ? amount : "", e.currency, l.orderId ?? "", l.batchId ?? "", l.onApproval ?? "", e.memo];
+  }));
+  const body = csv([["date", "entry", "entity", "status", "account", "debit", "credit", "currency", "invoice", "batch", "only_after_approval_of", "memo"], ...rows]);
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Journal lines CSV (${tab}): ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: `journal_lines:${tab}`, counts: { rows: rows.length }, sha256: digest }));
+  return { body, sha256: digest, fileName: `clearline-journal-${tab}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/** v4 M3b: a report from the Reports screen, from the same rows and rules as the page. An entity outside the member's scope is refused like one that does not exist. Same role rule and audit entry as the other exports. */
+export async function reportCsv(ctx: TenantContext, r: { report: "aging"; entity: string | null } | { report: "reconciliation"; entity: string; month: string }) {
+  requireExport(ctx);
+  const shell = await merchantShell(ctx), ent = shell.entities.find((e) => e.id === r.entity);
+  if (r.entity !== null && !ent) throw new AccessDenied(404, "Not found.");
+  const all = await invoicesList(ctx);
+  const money = (minor: string | null, currency: string) => (minor === null ? "" : baseUnitsToDecimal(minor, FIAT_DECIMALS[currency as FiatCurrency] ?? 2));
+  let rows: unknown[][];
+  if (r.report === "aging") {
+    const aged = agingReport(r.entity ? all.filter((i) => i.entityId === r.entity) : all, pageNow(shell.dataMode));
+    rows = [["invoice", "entity", "issued_at", "status", "days_since_issued", "age_band", "still_open", "currency"],
+      ...aged.invoices.map((i) => [i.row.orderId, i.row.entityId, i.row.issuedAt, INVOICE_STATE_LABEL[i.row.state], i.days, AGE_BUCKETS[i.bucket].replace("–", "-"), money(i.row.openMinor, i.row.currency), i.row.currency])];
+  } else {
+    const line = (c: string, label: string, l: { count: number; invoicedMinor: string; settledMinor: string; openMinor: string; unstated: number }) =>
+      [r.entity, r.month, c, label, l.count, money(l.invoicedMinor, c), money(l.settledMinor, c), money(l.openMinor, c), l.unstated];
+    rows = [["entity", "month", "currency", "result", "invoices", "invoiced", "settled", "still_open", "invoices_without_a_stated_amount"],
+      ...reconciliationReport(issuedIn(all, r.entity, r.month, ent!.utcOffsetMinutes)).flatMap((c) => [...c.lines.map((l) => line(c.currency, INVOICE_STATE_LABEL[l.state], l)), line(c.currency, "Total", c.total)])];
+  }
+  const body = csv(rows), digest = sha256(body), scope = r.report === "aging" ? r.entity ?? "all" : `${r.entity}-${r.month}`;
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `${r.report === "aging" ? "Aging" : "Reconciliation"} report CSV (${scope}): ${rows.length - 1} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: `report:${r.report}:${scope}`, counts: { rows: rows.length - 1 }, sha256: digest }));
+  return { body, sha256: digest, fileName: `clearline-${r.report}-${ctx.orgSlug}-${scope}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/** v4 M3b: the Invoices list for the page's own tab and filters. Exact decimals; an open amount the records do not state is empty. Same role rule, entity scope and audit entry as the other exports. */
+export async function invoicesListCsv(ctx: TenantContext, tab: InvoiceTab, f: InvoiceFilter) {
+  requireExport(ctx);
+  const list = filterInvoices(await invoicesList(ctx), f).filter((r) => inInvoiceTab(tab, r.state));
+  const money = (minor: string | null, currency: string) => (minor === null ? "" : baseUnitsToDecimal(minor, FIAT_DECIMALS[currency as FiatCurrency] ?? 2));
+  const body = csv([["invoice", "entity", "issued_at", "status", "amount", "amount_unit", "still_open", "currency", "network", "exception_id"],
+    ...list.map((r) => [r.orderId, r.entityId, r.issuedAt, INVOICE_STATE_LABEL[r.state], r.token ? baseUnitsToDecimal(r.token.base, r.token.decimals) : money(r.amountMinor, r.currency), r.token?.symbol ?? r.currency,
+      money(r.openMinor, r.currency), r.currency, r.network ?? "", r.exceptionId ?? ""])]);
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Invoices list CSV (${tab}): ${list.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: `invoices_list:${tab}`, counts: { rows: list.length }, sha256: digest }));
+  return { body, sha256: digest, fileName: `clearline-invoices-${tab.replace("_", "-")}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
 /**

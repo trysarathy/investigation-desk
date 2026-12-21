@@ -30,9 +30,9 @@ export interface StaticRow {
   filter?: string;
 }
 
-export function StaticTable({ columns, rows, label, caption, filterable, filterLabel, emptyText, initialSort, testId }: {
+export function StaticTable({ columns, rows, label, caption, filterable, filterLabel, emptyText, initialSort, pageSize, testId }: {
   columns: StaticColumn[]; rows: StaticRow[]; label?: string; caption?: ReactNode; filterable?: boolean; filterLabel?: string; emptyText?: ReactNode;
-  initialSort?: { id: string; dir: "asc" | "desc" }; testId?: string;
+  initialSort?: { id: string; dir: "asc" | "desc" }; pageSize?: number; testId?: string;
 }) {
   const cols: Column<StaticRow>[] = columns.map((c) => ({
     id: c.id,
@@ -48,6 +48,6 @@ export function StaticTable({ columns, rows, label, caption, filterable, filterL
   }));
   return (
     <DataTable rows={rows} columns={cols} rowKey={(r) => r.key} rowTestId={(r) => r.testId} label={label} caption={caption}
-      filterable={filterable} filterLabel={filterLabel} emptyText={emptyText} initialSort={initialSort} data-testid={testId} virtualizeAbove={Infinity} />
+      filterable={filterable} filterLabel={filterLabel} emptyText={emptyText} initialSort={initialSort} pageSize={pageSize} data-testid={testId} virtualizeAbove={Infinity} />
   );
 }
