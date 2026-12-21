@@ -211,9 +211,13 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     if (shots) await page.screenshot({ path: `${shots}/exceptions-selected-${info.project.name === "mobile" ? 390 : 1440}.png` });
     await bar.getByRole("button", { name: "Clear selection" }).click();
     await expect(bar).toHaveCount(0);
-    // the clear line is one of the hidden columns: the Columns menu shows it
-    await expect(async () => { if (!(await page.getByLabel("Clear line", { exact: true }).first().isVisible())) await page.getByRole("region", { name: "Open exceptions table" }).getByRole("button", { name: "Columns" }).click(); await expect(page.getByRole("checkbox", { name: "Clear line" })).toBeVisible({ timeout: 1_000 }); }).toPass();
-    await page.getByRole("checkbox", { name: "Clear line" }).check();
+    // the clear line is one of the hidden columns: the Columns menu shows it, on screen even when the button wraps (320 px)
+    const size = page.viewportSize()!;
+    if (info.project.name === "mobile") await page.setViewportSize({ width: 320, height: size.height });
+    const queue = page.getByRole("region", { name: "Open exceptions table" });
+    await queue.getByRole("button", { name: "Columns" }).click();
+    await queue.getByRole("checkbox", { name: "Clear line" }).check({ timeout: 15_000 });
+    await page.setViewportSize(size);
     await expect(page.getByRole("region", { name: "Open exceptions table" }).getByTestId("exception-minirail").first()).toBeVisible();
     // filters keep the tab; nothing unassigned to "Me" shows everything by mistake
     await page.goto("/control/merchant/exceptions?status=all&type=none-such");
