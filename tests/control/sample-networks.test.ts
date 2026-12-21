@@ -82,3 +82,10 @@ it("an ordinary workspace matches none of them", async () => {
   expect(input.networks.filter((n) => n.enabled).map((n) => n.network).sort()).toEqual(["ethereum", "tron"]);
   expect(r.records.filter((m) => m.explanation.decision === "matched" || m.explanation.decision === "matched_with_difference")).toEqual([]);
 });
+
+it("the owner's login, which row-level security does not bind, reads the same tokens as the app", async () => {
+  for (const k of ["sample", "live"] as const) {
+    const owner = await ownerDb().transaction((tx) => loadReconcileInput(tx, org[k], ENT));
+    expect(owner.tokens, k).toEqual((await as(k, (tx) => loadReconcileInput(tx, org[k], ENT))).tokens);
+  }
+});
