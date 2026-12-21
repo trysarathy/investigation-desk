@@ -82,6 +82,13 @@ describe("v4 overview: connectors", () => {
     expect(prov).toMatchObject({ lastBlock: "2026-11-26", events: null, status: "Newest 2026-11-26" });
     expect(bank).toMatchObject({ status: "No file yet", tone: "neutral" });
   });
+  it("a sample company's chains are sample data, never a chain read; no listed wallet is a dash, not a zero", () => {
+    const i = { facts: [cf({})], walletNetworks: ["solana"], depth: {}, month: "2026-11", utcOffsetMinutes: 0, provider: null, bank: null };
+    expect(connectorRows({ ...i, fictional: true })[0]).toMatchObject({ key: "ethereum", wallets: null, status: "Sample data", tone: "neutral" });
+    expect(connectorRows({ ...i, fictional: true }).map((r) => r.status).join(" ")).not.toMatch(/\bRead 2/);
+    expect(connectorRows(i)[0]).toMatchObject({ wallets: null, status: "Read 2026-11-20 08:30 UTC", tone: "ok" }); // a real company is unchanged
+    expect(connectorRows(i)[1]).toMatchObject({ key: "solana", wallets: 1 });
+  });
   it("never says synced", () => {
     const rows = connectorRows({ facts: [cf({})], walletNetworks: [], depth: {}, month: "2026-11", utcOffsetMinutes: 0, provider: null, bank: null });
     expect(rows.some((r) => /synced/i.test(r.status))).toBe(false);
