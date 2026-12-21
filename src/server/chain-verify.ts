@@ -459,6 +459,32 @@ async function recordReorgs(tx: Tx, ctx: TenantContext, entityId: string, events
   }
 }
 
+/**
+ * v4 M1 part 4: the continuous reader found that the chain replaced blocks. Facts resting on them stop being final in
+ * the same transaction as the rollback, with the same audit entry and exception as a re-read that finds it here, so a
+ * payment matched on one goes back to review. Returns how many were taken back.
+ */
+export async function takeBackFacts(tx: Tx, ctx: TenantContext, entityId: string, network: NetworkId, gone: readonly { txHash: string; logIndex: number; blockHash: string }[], now: Date): Promise<number> {
+  const C = t.chainTransfers;
+  const of = (x: { txHash: string; logIndex: number }) => `${x.txHash}|${x.logIndex}`;
+  const blockOf = new Map(gone.map((g) => [of(g), g.blockHash]));
+  const facts = gone.length ? await tx.select().from(C).where(and(eq(C.orgId, ctx.orgId), eq(C.entityId, entityId), eq(C.network, network), eq(C.source, "chain_client"), eq(C.finalised, true),
+    anyOf(C.txHash, [...new Set(gone.map((g) => g.txHash))]))) : [];
+  // a fact already read in the replacing block does not rest on the replaced one
+  const back = facts.filter((f) => blockOf.has(of(f)) && (f.blockHash === null || f.blockHash === blockOf.get(of(f))));
+  for (const f of back) {
+    await tx.update(C).set({ finalised: false, confirmations: 0 }).where(and(eq(C.orgId, ctx.orgId), eq(C.network, network), eq(C.txHash, f.txHash), eq(C.logIndex, f.logIndex), eq(C.source, "chain_client")));
+  }
+  if (!back.length) return 0;
+  await serverAudit(tx, ctx, "merchant_chain_final_reverted", "merchant_entity", entityId,
+    `The chain replaced blocks: ${back.length} final chain transfer(s) returned to not final; payments matched on them go back to review`, { mode: "continuous", reverted: back.length });
+  const { orderOf } = await targetsOf(tx, ctx.orgId, entityId);
+  await recordReorgs(tx, ctx, entityId, (await openRows(tx, ctx.orgId, "chain_transfers", back)).map((f) => ({
+    network, txHash: f.txHash, logIndex: f.logIndex, toAddress: f.toAddress, wasFinal: true, what: `the chain replaced its block ${f.block}`, signature: `removed:reorged:${f.block}`,
+  })), orderOf, now);
+  return back.length;
+}
+
 /** The organisation's data mode (sample, live or demo); undefined when the row is not visible. */
 export async function orgDataMode(ctx: TenantContext): Promise<string | undefined> {
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {

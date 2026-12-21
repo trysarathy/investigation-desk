@@ -17,6 +17,12 @@ is one address on one network. Read-only: four RPC methods, all reads.
 - Storage (migration 0120): `chain_streams` holds the position, `chain_events` every transfer with its raw log. One saved
   change is one database transaction: position, transfers and audit entries together. A transfer that moved to another
   block has two rows, the old one marked rolled back; the database allows one live row only. Nothing is deleted.
+- Matching: a final transfer becomes a chain fact (`chain_transfers`) after each pass, but only on a network and token the
+  workspace works with, so today only where the founder turns Base on. It stays one fact if the per-check reader stored it
+  first. A transfer to a listed wallet waits for a person; it is never matched by amount alone.
+- If the chain replaces a block under a fact, the fact stops being final in the same saved change, an exception opens, and
+  a payment matched on it goes back to review. In the same block it can become final again by itself; in another block a
+  person decides. A transfer whose own block still holds is left alone, however far apart the saved blocks are.
 - Schedule (migration 0121): every minute, after the chain checks and webhooks, for at most 6 seconds. Off unless
   `CLEARLINE_CHAIN_LIVE=1`, `CLEARLINE_CHAIN_BASE=1` and `BASE_RPC_URL` are all set; live workspaces only. A new wallet
   starts a day before the entity's first invoice. `chain_stream_tries` keeps the last try, an error word and the next one.

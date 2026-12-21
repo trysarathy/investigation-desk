@@ -177,6 +177,18 @@ describe("v4 M1: when the chain changes", () => {
     expect(r.state.finalTo).toBeLessThan(33n);
   });
 
+  it("a transfer whose own block still holds is not rolled back, however far apart the saved blocks are", async () => {
+    const c = new FakeChain(60).pay(14, "first", 1n).pay(20, "older", 5n).pay(24, "newer", 6n).pay(30, "last", 7n), s = new MemoryIngestStore();
+    c.finalizedAt = 35; await run(c, s, { maxSpan: 1000n }); await run(c, s, { maxSpan: 1000n }); // nothing saved between the start and block 35
+    c.reorg(22, "b").pay(23, "newer", 6n).grow(5); c.finalizedAt = 21;
+    const r = await run(c, s, { maxSpan: 1000n });
+    expect(r.audit[0]).toMatchObject({ fromBlock: "21", transfers: 2, finalTransfers: 2 });
+    for (const name of ["first", "older"]) expect(row(s, name)).toMatchObject({ final: true, rolledBack: false });
+    expect(row(s, "last")!.rolledBack).toBe(true);
+    expect(row(s, "newer")).toMatchObject({ rolledBack: false, final: false, blockNumber: 23n });
+    expect(await run(c, s, { maxSpan: 1000n })).toMatchObject({ added: 0, rolledBack: 0 });
+  });
+
   it("a source that is behind is not a changed chain", async () => {
     const c = new FakeChain(60).pay(50, "a", 5n), s = new MemoryIngestStore();
     await run(c, s);

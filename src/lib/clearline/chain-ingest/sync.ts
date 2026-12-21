@@ -113,10 +113,20 @@ export async function syncStream(source: IngestSource, store: IngestStore, o: Sy
       }
       if (now.hash === c.hash) { good = c; break; }
     }
-    const holds = good?.number ?? s.startBlock - 1n;
-    if (holds < s.cursor) {
-      const gone = await store.active(holds + 1n, s.cursor);
-      await save({ ...s, head, cursor: holds, finalTo: min(s.finalTo, holds), checkpoints: s.checkpoints.filter((c) => c.number <= holds) }, {
+    const saved = good?.number ?? s.startBlock - 1n;
+    if (saved < s.cursor) {
+      const doubtful = await store.active(saved + 1n, s.cursor);
+      // the saved blocks can lie far apart: a transfer whose own block still holds proves everything up to it, so it is
+      // not rolled back only to be read again. Halving works because blocks hold up to one height and not after it.
+      const blocks = [...new Map(doubtful.map((t) => [t.blockNumber, { number: t.blockNumber, hash: t.blockHash }])).values()].sort((a, b) => (a.number < b.number ? -1 : 1));
+      for (let lo = 0, hi = blocks.length; lo < hi;) {
+        const mid = (lo + hi) >> 1;
+        if ((await source.block(blocks[mid].number))?.hash === blocks[mid].hash) { good = blocks[mid]; lo = mid + 1; } else hi = mid;
+      }
+      const holds = good?.number ?? s.startBlock - 1n, finalTo = min(s.finalTo, holds);
+      const gone = doubtful.filter((t) => t.blockNumber > holds);
+      const kept = s.checkpoints.filter((c) => c.number <= holds);
+      await save({ ...s, head, cursor: holds, finalTo, checkpoints: good ? withCheckpoint(kept, good, finalTo, keep) : kept }, {
         rollBack: gone.map(transferKey),
         audit: [{ action: "chain_reorg_rolled_back", fromBlock: (holds + 1n).toString(), toBlock: s.cursor.toString(), transfers: gone.length, finalTransfers: gone.filter((g) => g.final).length }],
       });
