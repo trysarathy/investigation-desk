@@ -5,18 +5,18 @@ import { can } from "@/server/authz";
 import { pageNow } from "@/server/demo-build";
 import { invoicesList } from "@/server/invoices";
 import { merchantMember } from "@/server/merchant-page";
-import { INVOICE_STATE_LABEL, filterInvoices, inInvoiceTab, invoiceTab, invoiceTabs, openTotals, type InvoiceRow, type InvoiceState } from "@/lib/clearline/merchant/invoices-view";
+import { INVOICE_STATE_LABEL, filterInvoices, inInvoiceTab, invoiceTab, invoiceTabs, openTotals, type InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import o from "@/components/merchant/overview.module.css";
 import x from "@/components/merchant/exceptions-queue.module.css";
 import { ChainBadge, networkName } from "@/components/merchant/chain-token";
+import { INVOICE_TONE } from "@/components/merchant/invoice-tone";
 import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
 import { Empty, age, fiat, one, q, token } from "@/components/merchant/ui";
 
 export const metadata: Metadata = { title: "Invoices" };
 const PATH = "/control/merchant/invoices";
-const TONE: Record<InvoiceState, string> = { open: x.neutral, part_paid: x.review, review: x.review, exception: x.exception, paid: x.matched, paid_difference: x.matched, overpaid: x.review, void: x.neutral };
 
 const COLUMNS: StaticColumn[] = [
   { id: "invoice", header: "Invoice", sortable: true, hideable: false, rowHeader: true },
@@ -50,7 +50,7 @@ function row(r: InvoiceRow, now: number, offsetMinutes: number): StaticRow {
       chain: r.network ? <ChainBadge network={r.network} /> : none,
       amount: r.token ? <span className={x.amount}>{token(r.token.base, r.token.decimals, "").trim()} <span className={x.unit}>{r.token.symbol}</span></span> : r.amountMinor ? <Money minor={r.amountMinor} currency={r.currency} /> : none,
       open: r.state === "void" ? none : r.openMinor !== null ? <Money minor={r.openMinor} currency={r.currency} /> : settled(r) ? none : <span className={s.muted}>{r.token ? "Priced in token" : "Not stated"}</span>,
-      status: <span className={`${x.pill} ${TONE[r.state]}`} data-testid="invoice-status"><span className={x.dot} aria-hidden="true" />{INVOICE_STATE_LABEL[r.state]}</span>,
+      status: <span className={`${x.pill} ${INVOICE_TONE[r.state]}`} data-testid="invoice-status"><span className={x.dot} aria-hidden="true" />{INVOICE_STATE_LABEL[r.state]}</span>,
       age: settled(r) ? none : <span className={x.age}>{age(r.issuedAt, now)}</span>,
       next,
     },

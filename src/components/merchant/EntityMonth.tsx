@@ -3,10 +3,11 @@ import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
 
 /** A plain GET form choosing an entity and a month (works without JavaScript; full page load). */
-export function EntityMonthForm({ action, entities, entity, month, label }: { action: string; entities: EntitySummary[]; entity: EntitySummary; month: string; label: string }) {
+export function EntityMonthForm({ action, entities, entity, month, label, hidden }: { action: string; entities: EntitySummary[]; entity: EntitySummary; month: string; label: string; hidden?: Record<string, string> }) {
   const months = [...new Set(entities.flatMap((e) => e.months))].sort();
   return (
     <form className={m.filters} method="get" action={action} aria-label={label}>
+      {Object.entries(hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <div className={s.field}>
         <label className={s.label} htmlFor="em-entity">Entity</label>
         <select className={s.select} id="em-entity" name="entity" defaultValue={entity.id}>{entities.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.id}, {e.currency})</option>)}</select>
