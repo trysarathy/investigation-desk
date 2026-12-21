@@ -1,19 +1,35 @@
 import "server-only";
-import { and, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
-import type { IngestCommit, IngestStore, RawTransferLog, StoredTransfer, StreamState } from "@/lib/clearline/chain-ingest/model";
-import { StreamMovedError } from "@/lib/clearline/chain-ingest/model";
+import { and, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { EvmIngestSource } from "@/lib/clearline/chain-ingest/evm-source";
+import { type IngestCommit, IngestReadError, type IngestSource, type IngestStore, type RawTransferLog, type StoredTransfer, StreamMovedError, type StreamState } from "@/lib/clearline/chain-ingest/model";
+import { blockBefore, syncStream } from "@/lib/clearline/chain-ingest/sync";
+import { NETWORK_READ_SPECS, finalityPolicyFor, networkFlagOn } from "@/lib/clearline/merchant/chain";
+import { type Env, assertLiveChainAllowed } from "@/lib/clearline/merchant/chain/guard";
+import { DEFAULT_RATE_LIMITS, DEFAULT_RETRY, RateLimiter, systemRuntime } from "@/lib/clearline/merchant/chain/resilience";
+import { Secrets, TransportError, fetchTransport } from "@/lib/clearline/merchant/chain/transport";
+import { SAMPLE_COMPANY_DEPTHS } from "@/lib/clearline/merchant/sample-networks";
+import { merchantChainPolicy } from "@/lib/net/outbound-hosts";
 import { can } from "./authz";
 import { serverAudit } from "./control";
 import { openRows, sealRows } from "./crypto/fields";
 import * as t from "./db/schema";
-import { AccessDenied, requireEntity, type TenantContext, withTenant } from "./tenant";
+import { AccessDenied, requireEntity, resolveTenant, type TenantContext, withTenant } from "./tenant";
 
 /**
  * v4 M1 part 2 (drizzle/0120): one stream of the continuous chain reader, kept in Postgres. Every change is one
  * transaction in the member's own context: the stream's position, the transfers, and the audit entries (which join the
  * hash-chained audit log) are saved together or not at all. The reading itself is src/lib/clearline/chain-ingest/.
  */
-export async function pgIngestStore(ctx: TenantContext, walletId: string, chainId: number): Promise<IngestStore & { address: string; network: string }> {
+export interface PgIngestStore extends IngestStore {
+  address: string;
+  /** Read from here when the stream is new: a day before the entity's first invoice or the wallet's listing. */
+  readFromMs(): Promise<number>;
+  /** Note how a try went. */
+  tried(at: Date, error: string | null, caughtUp: boolean): Promise<void>;
+}
+
+export async function pgIngestStore(ctx: TenantContext, walletId: string, chainId: number): Promise<PgIngestStore> {
   if (!can(ctx.role, "merchant_reconcile")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   const tenant = { userId: ctx.userId, orgId: ctx.orgId };
   const [wallet] = await withTenant(tenant, (tx) => tx.select().from(t.entityWallets)
@@ -29,7 +45,23 @@ export async function pgIngestStore(ctx: TenantContext, walletId: string, chainI
   const chunks = (keys: readonly string[]) => Array.from({ length: Math.ceil(keys.length / CHUNK) }, (_, i) => keys.slice(i * CHUNK, (i + 1) * CHUNK));
 
   return {
-    address: wallet.address, network: wallet.network,
+    address: wallet.address,
+
+    async readFromMs() {
+      const [first] = await withTenant(tenant, (tx) => tx.select({ at: sql<string | null>`min(${t.invoices.issuedAt})` }).from(t.invoices)
+        .where(and(eq(t.invoices.orgId, ctx.orgId), eq(t.invoices.entityId, wallet.entityId), ne(t.invoices.status, "void"))), { read: true });
+      return Math.min(first?.at ? new Date(first.at).getTime() : Infinity, wallet.createdAt.getTime()) - LOOKBACK_MS;
+    },
+
+    async tried(at, error, caughtUp) {
+      const T = t.chainStreamTries;
+      await withTenant(tenant, async (tx) => {
+        const [was] = await tx.select({ n: T.failures }).from(T).where(and(eq(T.orgId, ctx.orgId), eq(T.walletId, walletId), eq(T.chainId, chainId)));
+        const failures = error ? (was?.n ?? 0) + 1 : 0;
+        const next = { triedAt: at, failures, error, nextTryAt: new Date(at.getTime() + (error ? syncRetryMs(failures) : caughtUp ? 50_000 : 0)) };
+        await tx.insert(T).values({ orgId: ctx.orgId, entityId: wallet.entityId, walletId, chainId, ...next }).onConflictDoUpdate({ target: [T.orgId, T.walletId, T.chainId], set: next });
+      });
+    },
 
     async load(): Promise<StreamState | null> {
       const [s] = await withTenant(tenant, (tx) => tx.select().from(S).where(stream), { read: true });
@@ -84,3 +116,70 @@ const SUMMARY = {
   chain_second_read_differs: (a: { fromBlock: string; toBlock: string; added: number; removed: number }) =>
     `The second read of blocks ${a.fromBlock} to ${a.toBlock} differs from the first: ${a.added} transfer(s) added, ${a.removed} removed`,
 };
+
+// ---------------------------------------------------------------------------------------------
+// Part 3: the scheduled pass.
+// ---------------------------------------------------------------------------------------------
+
+export const CHAIN_SYNC_MS = 6_000;
+const LOOKBACK_MS = 86_400_000;
+/** Wait after the nth failure in a row: 1, 2, 4 … minutes, at most one hour. */
+export const syncRetryMs = (failures: number) => Math.min(60_000 * 2 ** Math.max(failures - 1, 0), 3_600_000);
+
+/** An error word for the table and the screen; never a message, address or URL. */
+export function syncErrorWord(e: unknown): string {
+  if (!(e instanceof IngestReadError)) return "internal_error";
+  const m = e.message;
+  return /HTTP 429|rate.?limit/i.test(m) ? "rate_limited" : /timed out/.test(m) ? "timed_out" : /serves chain/.test(m) ? "wrong_chain" : /chain changed/.test(m) ? "chain_moving" : "source_unavailable";
+}
+
+export interface ChainSyncPass { wallets: number; added: number; finalised: number; rolledBack: number; failed: number; stoppedForTime: boolean }
+export interface ChainSyncOptions { env?: Env; clock?: () => number; deadline?: number; /** Tests only: where Base is read from. */ source?: IngestSource }
+
+/** Base through viem, or why it is off. Live chain reads and the Base switch must both be on, and refused in tests and CI. */
+function baseSource(env: Env, clock: () => number, deadline: number): IngestSource | null {
+  if (env.CLEARLINE_CHAIN_LIVE !== "1" || !networkFlagOn("base", env) || !env.BASE_RPC_URL) return null;
+  assertLiveChainAllowed(env);
+  const http = fetchTransport({ timeoutMs: 3_000, policy: merchantChainPolicy(env) });
+  return new EvmIngestSource({ network: "base", rpcUrl: env.BASE_RPC_URL, tokens: NETWORK_READ_SPECS.base.tokens, request: {
+    // no request starts after the pass's time is up
+    transport: (r) => { if (clock() >= deadline) throw new TransportError("timeout", "the pass is over"); return http(r); },
+    limiter: new RateLimiter(DEFAULT_RATE_LIMITS["evm-rpc"], systemRuntime), retry: { ...DEFAULT_RETRY, maxAttempts: 2, maxRetryAfterMs: 1_000 }, rt: systemRuntime,
+    secrets: new Secrets(Secrets.fromUrl(env.BASE_RPC_URL)), source: "evm-rpc",
+  } });
+}
+
+/**
+ * One pass: every Base wallet that is due, oldest first, until time is short. Each is read as a member of its workspace
+ * who may reconcile (their access is checked again here); one wallet's failure never stops the others.
+ */
+export async function runDueChainSyncs(queue: Pick<NodePgDatabase<Record<string, never>>, "execute">, o: ChainSyncOptions = {}): Promise<ChainSyncPass | null> {
+  const env = o.env ?? process.env, clock = o.clock ?? Date.now, deadline = o.deadline ?? clock() + CHAIN_SYNC_MS;
+  const source = o.source ?? baseSource(env, clock, deadline);
+  if (!source) return null;
+  const out: ChainSyncPass = { wallets: 0, added: 0, finalised: 0, rolledBack: 0, failed: 0, stoppedForTime: false };
+  const due = (await queue.execute(sql`select * from chain_streams_due(${new Date(clock())}, 50)`)).rows as { org_id: string; wallet_id: string; acting_user: string | null }[];
+  for (const d of due) {
+    if (clock() >= deadline) { out.stoppedForTime = true; break; }
+    if (!d.acting_user) continue; // nobody in this workspace may reconcile: it waits for someone
+    const p = (await queue.execute(sql`select * from jobs_requester_principal(${d.org_id}::uuid, ${d.acting_user})`)).rows[0] as { slug: string; user_id: string; name: string; email: string } | undefined;
+    if (!p) continue;
+    let ctx: TenantContext, store: PgIngestStore;
+    try { ctx = await resolveTenant({ userId: p.user_id, name: p.name, email: p.email }, p.slug); store = await pgIngestStore(ctx, d.wallet_id, source.chainId); } catch { continue; }
+    out.wallets++;
+    let error: string | null = null, caughtUp = false;
+    try {
+      const startBlock = (await store.load())?.startBlock ?? await blockBefore(source, await store.readFromMs());
+      const policy = finalityPolicyFor("base", SAMPLE_COMPANY_DEPTHS.base!, env);
+      const r = await syncStream(source, store, { address: store.address, startBlock, finalDepth: policy.confirmations, shouldStop: () => clock() >= deadline });
+      out.added += r.added; out.finalised += r.finalised; out.rolledBack += r.rolledBack; caughtUp = r.caughtUp;
+    } catch (e) {
+      // another worker saved first, or time ran out in the middle of a read: neither is a failure of the source
+      if (e instanceof StreamMovedError) caughtUp = true;
+      else if (clock() >= deadline) { out.stoppedForTime = true; }
+      else { error = syncErrorWord(e); out.failed++; }
+    }
+    await store.tried(new Date(clock()), error, caughtUp);
+  }
+  return out;
+}

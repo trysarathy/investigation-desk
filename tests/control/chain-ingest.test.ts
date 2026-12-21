@@ -7,10 +7,10 @@ process.env.CLEARLINE_KMS_KEYS ??= `ctest:${Buffer.from("fictional-test-master-k
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { FakeChain, WALLET, txHash } from "../clearline/chain-ingest/fake-chain";
-import { closeOwner, ownerDb, PASSWORD, resetAndSeed } from "./harness";
+import { closeJobs, closeOwner, jobsDb, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import { StreamMovedError } from "../../src/lib/clearline/chain-ingest/model";
 import { syncStream } from "../../src/lib/clearline/chain-ingest/sync";
-import { pgIngestStore } from "../../src/server/chain-ingest";
+import { pgIngestStore, runDueChainSyncs, syncRetryMs } from "../../src/server/chain-ingest";
 import { closeDatabase } from "../../src/server/db/client";
 import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
@@ -39,7 +39,7 @@ beforeAll(async () => {
   entity = String((await rows(sql`select id from merchant_entities where org_id = ${seed.orgs.sg} order by id limit 1`))[0].id);
   wallet = String((await rows(sql`insert into entity_wallets (org_id, entity_id, network, address, label) values (${seed.orgs.sg}, ${entity}, 'base', ${WALLET}, 'Receipts, Base (fictional)') returning id`))[0].id);
 });
-afterAll(async () => { await closeDatabase(); await closeOwner(); });
+afterAll(async () => { await closeDatabase(); await closeJobs(); await closeOwner(); });
 
 describe("the saved stream", () => {
   it("saves the position and exact amounts, with the sender and raw log sealed too", async () => {
@@ -116,4 +116,52 @@ it("another organisation sees nothing, and a role that cannot reconcile cannot o
   const other = await withTenant({ userId: users["ops@dunehaven-demo.example"], orgId: seed.orgs.ae }, (tx) => tx.execute(sql`select count(*)::int as n from chain_events`));
   expect((other.rows[0] as { n: number }).n).toBe(0);
   await refused(ctx("approver@straits-demo.example").then((c) => pgIngestStore(c, wallet, BASE)), /does not allow/);
+});
+
+describe("the scheduled pass", () => {
+  const T0 = Date.UTC(2027, 0, 5);
+  const pass = (c: FakeChain, at: number, more = {}) => runDueChainSyncs(jobsDb(), { source: c.source(), clock: () => at, deadline: at + 1, ...more });
+  const tried = async () => (await rows(sql`select failures, error, next_try_at from chain_stream_tries where wallet_id = ${wallet}`))[0];
+
+  it("is off unless live reads and the Base switch are both on, and refused in tests", async () => {
+    for (const env of [{}, { CLEARLINE_CHAIN_LIVE: "1", BASE_RPC_URL: "https://rpc.example.test" }, { CLEARLINE_CHAIN_LIVE: "1", CLEARLINE_CHAIN_BASE: "1" }, { CLEARLINE_CHAIN_BASE: "1", BASE_RPC_URL: "https://rpc.example.test" }]) {
+      expect(await runDueChainSyncs(jobsDb(), { env })).toBeNull();
+    }
+    await expect(runDueChainSyncs(jobsDb(), { env: { CLEARLINE_CHAIN_LIVE: "1", CLEARLINE_CHAIN_BASE: "1", BASE_RPC_URL: "https://rpc.example.test", VITEST: "true" } })).rejects.toThrow("refused in tests");
+  });
+
+  it("reads live workspaces only: a sample one never reads the chain", async () => {
+    await rows(sql`update organizations set data_mode = 'sample' where id = ${seed.orgs.sg}`);
+    expect(await pass(chain, T0)).toMatchObject({ wallets: 0 });
+    await rows(sql`update organizations set data_mode = 'live' where id = ${seed.orgs.sg}`);
+    // the pass stays 25 blocks behind the newest one: "too-new" waits
+    chain.grow(60).pay(chain.head - 30, "scheduled", 11n).pay(chain.head - 5, "too-new", 12n);
+    expect(await pass(chain, T0)).toMatchObject({ wallets: 1, added: 1, failed: 0, stoppedForTime: false });
+    expect(await tried()).toMatchObject({ failures: 0, error: null });
+    expect(await pass(chain, T0 + 10_000)).toMatchObject({ wallets: 0 }); // not due again yet
+    expect(await pass(chain, T0 + 55_000)).toMatchObject({ wallets: 1, added: 0 });
+  });
+
+  it("a failing source is noted as one word, waits longer each time, and recovers", async () => {
+    let at = T0 + 3_600_000;
+    chain.before = () => ({ status: 429 });
+    for (const [n, wait] of [[1, 60_000], [2, 120_000], [3, 240_000]]) {
+      expect(await pass(chain, at)).toMatchObject({ wallets: 1, failed: 1 });
+      const t = await tried();
+      expect(t).toMatchObject({ failures: n, error: "rate_limited" });
+      expect(new Date(String(t.next_try_at)).getTime()).toBe(at + wait);
+      at += wait;
+    }
+    expect(syncRetryMs(50)).toBe(3_600_000);
+    chain.before = undefined;
+    expect(await pass(chain, at)).toMatchObject({ wallets: 1, failed: 0 });
+    expect(await tried()).toMatchObject({ failures: 0, error: null });
+  });
+
+  it("starts no wallet when the time is up, and none for a removed wallet", async () => {
+    const at = T0 + 90 * 3_600_000;
+    expect(await pass(chain, at, { deadline: at })).toMatchObject({ wallets: 0, stoppedForTime: true });
+    await rows(sql`update entity_wallets set status = 'removed', removed_at = now() where id = ${wallet}`);
+    expect(await pass(chain, at)).toMatchObject({ wallets: 0, stoppedForTime: false });
+  });
 });
