@@ -1,0 +1,105 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import { desc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { API_KEY_DAYS, API_SCOPES, apiKeyMode, apiKeyStatus, type ApiKeyStatus } from "@/lib/clearline/api-keys";
+import { can } from "./authz";
+import { IdempotencyKey, idempotent, serverAudit } from "./control";
+import * as t from "./db/schema";
+import type { Tx } from "./db/client";
+import { RequestRefused } from "./errors";
+import { AccessDenied, withTenant, type TenantContext } from "./tenant";
+
+/**
+ * v4 M5 part 1 (brief §8, mockup 07-developers): an organisation's API keys. Only an Admin with access to every entity
+ * lists, creates, rotates or revokes one; the database checks it again and does the write (drizzle/0116). The key is
+ * returned once, by the request that made it: it is never stored (only its SHA-256), never logged, never in the audit
+ * log and never in the saved idempotent answer, so repeating the request does not show it again.
+ */
+export const managesApiKeys = (ctx: Pick<TenantContext, "role" | "entityScope">) => can(ctx.role, "manage_members") && ctx.entityScope === null;
+function requireAdmin(ctx: TenantContext) {
+  if (!managesApiKeys(ctx)) throw new AccessDenied(403, "Only an Admin with access to every entity manages API keys.");
+}
+
+export interface ApiKeyRow { id: string; name: string; prefix: string; last4: string; scopes: string[]; createdAt: string; createdBy: string; expiresAt: string; lastUsedAt: string | null; replaced: boolean; status: ApiKeyStatus }
+
+export async function listApiKeys(ctx: TenantContext, now = Date.now()): Promise<ApiKeyRow[]> {
+  requireAdmin(ctx);
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const rows = await tx.select({ k: t.apiKeys, by: t.users.name }).from(t.apiKeys).innerJoin(t.users, eq(t.users.id, t.apiKeys.createdBy))
+      .where(eq(t.apiKeys.orgId, ctx.orgId)).orderBy(desc(t.apiKeys.createdAt));
+    return rows.map(({ k, by }) => {
+      const expiresAt = k.expiresAt.toISOString(), revokedAt = k.revokedAt?.toISOString() ?? null;
+      return { id: k.id, name: k.name, prefix: k.prefix, last4: k.last4, scopes: k.scopes, createdAt: k.createdAt.toISOString(), createdBy: by, expiresAt,
+        lastUsedAt: k.lastUsedAt?.toISOString() ?? null, replaced: k.replacedBy !== null, status: apiKeyStatus({ expiresAt, revokedAt, replacedBy: k.replacedBy }, now) };
+    });
+  }, { read: true });
+}
+
+export const hashApiKey = (key: string) => createHash("sha256").update(key, "utf8").digest("hex");
+async function newKey(tx: Tx, orgId: string) {
+  const [org] = await tx.select({ dataMode: t.organizations.dataMode }).from(t.organizations).where(eq(t.organizations.id, orgId));
+  const key = `cl_${apiKeyMode(org.dataMode)}_${randomBytes(24).toString("hex")}`;
+  return { key, prefix: key.slice(0, 12), last4: key.slice(-4), sha256: hashApiKey(key) };
+}
+
+const KeyId = z.object({ keyId: z.string().uuid() }).strict();
+export const CreateApiKey = z.object({
+  name: z.string().trim().min(1, "Give the key a name.").max(60),
+  scopes: z.array(z.enum(API_SCOPES)).min(1, "Choose at least one scope.").max(API_SCOPES.length).refine((s) => new Set(s).size === s.length, "Each scope once."),
+  days: z.coerce.number().refine((d) => (API_KEY_DAYS as readonly number[]).includes(d), "Choose 30, 90, 180 or 365 days."),
+}).strict();
+
+type Made = { id: string; name: string; prefix: string; last4: string };
+/** Runs `make` once per idempotency key; the key itself is added to the first answer only, outside what is saved. */
+async function issue(ctx: TenantContext, idempotencyKey: string, request: object, make: (tx: Tx, k: Awaited<ReturnType<typeof newKey>>) => Promise<Made>) {
+  requireAdmin(ctx);
+  const idem = IdempotencyKey.parse(idempotencyKey);
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    let key: string | null = null;
+    const r = await idempotent(tx, ctx, idem, request, async () => {
+      const k = await newKey(tx, ctx.orgId);
+      const body = await make(tx, k);
+      key = k.key;
+      return { status: 201, body };
+    });
+    return { status: r.status, body: { ...r.body, key: key as string | null }, replayed: r.replayed };
+  });
+}
+
+export function createApiKey(ctx: TenantContext, input: unknown, idempotencyKey: string) {
+  requireAdmin(ctx);
+  const i = CreateApiKey.parse(input);
+  return issue(ctx, idempotencyKey, { op: "api_key_create", ...i }, async (tx, k) => {
+    const scopes = sql.join(i.scopes.map((x) => sql`${x}`), sql`, `);
+    const r = await tx.execute(sql`select app_create_api_key(${i.name}, ${k.prefix}, ${k.last4}, ${k.sha256}, array[${scopes}]::text[], ${i.days}::int) as id`);
+    const id = (r.rows[0] as { id: string | null }).id;
+    if (!id) throw new RequestRefused(409, "API_KEY_LIMIT", "This organisation already has 20 working keys. Revoke one first.");
+    await serverAudit(tx, ctx, "api_key_created", "api_key", id, `API key ${k.prefix}…${k.last4} created`, { keyId: id, scopes: i.scopes, days: i.days });
+    return { id, name: i.name, prefix: k.prefix, last4: k.last4 };
+  });
+}
+
+export function rotateApiKey(ctx: TenantContext, input: unknown, idempotencyKey: string) {
+  requireAdmin(ctx);
+  const { keyId } = KeyId.parse(input);
+  return issue(ctx, idempotencyKey, { op: "api_key_rotate", keyId }, async (tx, k) => {
+    const r = await tx.execute(sql`select app_rotate_api_key(${keyId}::uuid, ${k.prefix}, ${k.last4}, ${k.sha256}) as id`);
+    const id = (r.rows[0] as { id: string | null }).id;
+    if (!id) throw new AccessDenied(404, "Not found.");
+    const [row] = await tx.select({ name: t.apiKeys.name }).from(t.apiKeys).where(eq(t.apiKeys.id, id));
+    await serverAudit(tx, ctx, "api_key_rotated", "api_key", id, `API key ${k.prefix}…${k.last4} replaces an older key, which stops within 24 hours`, { keyId: id, replaces: keyId });
+    return { id, name: row.name, prefix: k.prefix, last4: k.last4 };
+  });
+}
+
+export async function revokeApiKey(ctx: TenantContext, input: unknown, idempotencyKey: string) {
+  requireAdmin(ctx);
+  const { keyId } = KeyId.parse(input), idem = IdempotencyKey.parse(idempotencyKey);
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => idempotent(tx, ctx, idem, { op: "api_key_revoke", keyId }, async () => {
+    const r = await tx.execute(sql`select app_revoke_api_key(${keyId}::uuid) as ok`);
+    if ((r.rows[0] as { ok?: boolean }).ok !== true) throw new AccessDenied(404, "Not found.");
+    await serverAudit(tx, ctx, "api_key_revoked", "api_key", keyId, "An Admin revoked an API key", { keyId });
+    return { status: 200, body: { id: keyId, revoked: true } };
+  }));
+}

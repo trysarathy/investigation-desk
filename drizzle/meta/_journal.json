@@ -694,6 +694,13 @@
       "when": 1797160000000,
       "tag": "0115_admin_grants_auditor_month",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797170000000,
+      "tag": "0116_api_keys",
+      "breakpoints": true
     }
   ]
 }
