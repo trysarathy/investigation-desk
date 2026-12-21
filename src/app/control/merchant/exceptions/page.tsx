@@ -8,6 +8,7 @@ import m from "@/components/merchant/merchant.module.css";
 import x from "@/components/merchant/exceptions-queue.module.css";
 import { Empty, age, fiat, networkLabel, one, token } from "@/components/merchant/ui";
 import { ExceptionsQueue, ReviewQueue, type QueueRow } from "@/components/merchant/exceptions-queue";
+import { SavedViews } from "@/components/merchant/saved-views";
 import { LiveRefresh } from "@/components/ui";
 import { exceptionTypeLabel, typeFilter } from "@/lib/clearline/merchant/close-cockpit";
 import { SLA_DAYS, filterQueue, inTab, isClosed, openValue, overSla, queueTab, queueTabs, slaDays, typeTone, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
@@ -58,6 +59,8 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
           {tabs.map((t) => <li key={t.id}><a href={href(t.id)} aria-current={t.current ? "page" : undefined} data-testid={`exception-tab-${t.id}`}>{t.label} <span className={m.statusTabCount}>{t.count.toLocaleString("en-US")}</span></a></li>)}
         </ul>
       </nav>
+      <SavedViews path={PATH} storageKey={`clearline:exceptions:views:${ctx.orgId}:${ctx.userId}`}
+        query={new URLSearchParams({ status: tab, ...Object.fromEntries(Object.entries(f).filter((e): e is [string, string] => !!e[1])) }).toString()} />
       {/* a plain GET form, so it works without JavaScript; the tabs keep these filters */}
       <form className={m.txToolbar} method="get" action={PATH} role="search" aria-label="Filter exceptions" data-testid="type-filter">
         <div className={m.txChip}><label htmlFor="f-type">Type</label>
