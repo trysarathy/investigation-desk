@@ -86,7 +86,9 @@ export default async function DevelopersPage() {
         <section className={o.card} aria-labelledby="next-h">
           <h2 className={o.hd} id="next-h">Endpoints <a className={o.r} href="/api/control/v1/openapi.json" data-testid="openapi-link">OpenAPI spec</a></h2>
           <p className={w.note}><Mono>GET /api/control/v1/transfers</Mono><br />On-chain transfers, newest first, 200 a page at most. Scope transfers:read. Send the key as <Mono>Authorization: Bearer cl_…</Mono>. Limit: 600 requests in 10 minutes for each key.</p>
-          <p className={w.note} data-testid="api-not-yet">Not available yet: endpoints for matches and exceptions, and signed webhooks. The scopes matches:read and exceptions:read open nothing until then.</p>
+          <p className={w.note}><Mono>GET /api/control/v1/matches</Mono><br />The current decision for each invoice, with its confidence and the reason. Scope matches:read.</p>
+          <p className={w.note}><Mono>GET /api/control/v1/exceptions</Mono><br />Exceptions with status, amount, age target and suggested resolution. Scope exceptions:read.</p>
+          <p className={w.note} data-testid="api-not-yet">Not available yet: signed webhooks.</p>
         </section>
       </div>
     </>
