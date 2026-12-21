@@ -1,1 +1,1 @@
-status: free 2026-12-21T17:35:57Z (scheduled-run: #420-#422 merged. Opened #423 P3 Getting started (B96). CHECK FIRST: its CI. NEXT, before M3b/M2: a payment to a listed wallet with NO provider record cannot be matched to an invoice (workbench paymentId null); see Run notes 22 Dec in docs/PROGRESS.md. Next free: migration 0123, decision B97)
+status: running 2026-12-21T17:53:01Z scheduled-run
