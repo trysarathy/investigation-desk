@@ -36,7 +36,9 @@ export function RunReconciliationLive({ entityId, entityName, steps }: { entityI
       setStarted(t0); setNow(t0);
       // feat/chain-live: with live chain reads on, the chain is checked in the background after the run answers
       const checking = (d: Record<string, unknown> | null) => { const q = (d?.chainChecks as { queued?: number } | undefined)?.queued; return q ? ` Checking the chain for ${q} payments in the background: progress is shown below and the matches update when it is done.` : ""; };
-      void x.run("POST", `${API}/reconcile`, { entityId }, (d) => (d?.changed
+      void x.run("POST", `${API}/reconcile`, { entityId }, (d) => (d?.changed && d.records === 0 && d.exceptions === 0
+        ? `Reconciled 0 payments for ${entityName}: no payment to your wallets or in your files has been found yet. Your invoices stay open on the Invoices page. Check the addresses and when each was last read on Wallets, then run again.`
+        : d?.changed
         ? `Reconciled ${String(d.records ?? "?")} payments for ${entityName}: ${String(d.exceptions ?? 0)} exceptions, ${String(d.journals ?? 0)} journal proposals pending sign-off. The run is on the Runs page.`
         : `Nothing changed for ${entityName}: the same data was already reconciled (input sha256 ${String(d?.inputSha256 ?? "").slice(0, 12)}…).`) + checking(d));
     }}>

@@ -169,7 +169,7 @@ test("a new company goes from sign-up to its first reconciliation, one step at a
     await expect(next(page)).toHaveAttribute("data-testid", "start-step-run");
     await page.getByTestId("start-next").click();
     await page.getByRole("button", { name: "Run reconciliation for SG-OPS" }).click();
-    await expect(page.getByRole("status").filter({ hasText: /^Reconciled 2 payments for / }).first()).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: /^Reconciled 0 payments for .*: no payment .* has been found yet\. Your invoices stay open/ }).first()).toBeVisible();
     await page.goto(START);
     await expect(next(page)).toHaveAttribute("data-testid", "start-step-review");
     await page.getByTestId("start-next").click();
