@@ -142,6 +142,8 @@ describe("the sample company's world", () => {
     for (const c of chains) expect(Number(c.n), String(c.network)).toBeGreaterThan(10);
     const rules = (await rows(sql`select distinct rule_id from match_records where org_id = ${first} and decision = 'exception'`)).map((x) => String(x.rule_id));
     for (const r of ["M3.batch.held_by_provider", "M4.tolerance.underpayment_beyond_band", "M4.tolerance.overpayment_beyond_band", "M1.identity.lookalike_token"]) expect(rules, r).toContain(r);
+    // both entities hold their own USD rates, so Transactions can show a USD line for each payment
+    expect((await rows(sql`select distinct entity_id from fx_rates where org_id = ${first} and pair = 'USDC/USD' order by 1`)).map((x) => x.entity_id)).toEqual(["KB-SG", "KB-SG-USD"]);
     // the screens agree with the engine: Base needs 6,000 confirmations here
     expect((await walletsView(fin, Date.now())).depths.find((d) => d.network === "base")).toMatchObject({ enabled: true, floor: "6,000 blocks" });
     const [b1] = await rows(sql`select batch_id from settlement_batches where org_id = ${first} order by batch_id limit 1`);

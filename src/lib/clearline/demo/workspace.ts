@@ -54,5 +54,15 @@ export interface WorkspaceData { label: typeof WORKSPACE_LABEL; world: Synthetic
 /** The whole sample for the 60 days that start on `firstDay` (YYYY-MM-DD, UTC): one engine input per entity, under its default policy. */
 export function workspaceData(firstDay: string): WorkspaceData {
   const world = generateWorld(workspaceParams(firstDay));
-  return { label: WORKSPACE_LABEL, world, inputs: WORKSPACE_ENTITIES.map((e) => ({ ...toReconcileInput(world, e.id), policy: defaultPolicyFor(e.currency as FiatCurrency) })) };
+  // Transactions shows a USD line only from a recorded token/USD rate of the payment's own entity (decision B64). The USD
+  // entity has them; the SGD one gets the same daily fixes under its own source name, because a rate is stored once per
+  // organisation, pair, source and time.
+  const usd = world.fxRates.filter((r) => r.pair.endsWith("/USD")).map((r) => ({ ...r, source: `${r.source}, USD reference` }));
+  return {
+    label: WORKSPACE_LABEL, world,
+    inputs: WORKSPACE_ENTITIES.map((e) => {
+      const input = toReconcileInput(world, e.id);
+      return { ...input, fxRates: e.currency === "USD" ? input.fxRates : [...input.fxRates, ...usd], policy: defaultPolicyFor(e.currency as FiatCurrency) };
+    }),
+  };
 }

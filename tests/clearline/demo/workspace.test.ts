@@ -27,6 +27,14 @@ describe("the demo workspace's data", () => {
     expect(solanaAddressValid(USDC_SOLANA_CONTRACT)).toBe(true); // the check does know a real one
     for (const c of d.world.customers) { expect(c.name).toMatch(/\(sample\)$/); expect(c.email).toMatch(/@example\.test$/); }
   });
+  it("records a USD rate for both tokens on every day of the window, for each entity, and never stores one rate twice", () => {
+    const keys = d.inputs.flatMap((i) => i.fxRates.map((r) => `${r.pair}|${r.source}|${r.timestamp}`));
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const i of d.inputs) for (const pair of ["USDC/USD", "USDT/USD"]) {
+      const days = new Set(i.fxRates.filter((r) => r.pair === pair).map((r) => r.timestamp.slice(0, 10)));
+      for (const t of i.transfers) expect(days.has(t.timestamp.slice(0, 10)), `${i.entity.id} ${pair} ${t.timestamp}`).toBe(true);
+    }
+  });
   it("is the same every time, and moves with its first day", () => {
     expect(hash(workspaceData(FIRST).inputs)).toBe(hash(d.inputs));
     expect(workspaceData("2026-12-01").world.transfers.every((t) => t.timestamp >= "2026-12-01")).toBe(true);
