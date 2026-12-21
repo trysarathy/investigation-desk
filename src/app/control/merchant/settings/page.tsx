@@ -23,6 +23,9 @@ import { Mono } from "@/components/ui";
 import { auditBadge } from "@/lib/clearline/integrity/audit-badge";
 import { integrityStatus } from "@/server/integrity/status";
 import { auditLogPage, listOrgUsers } from "@/server/org-admin";
+import { ratesView } from "@/server/rates";
+import { RateForm } from "@/components/merchant/rate-form";
+import { rateText } from "@/lib/clearline/merchant/daily-rate";
 import { depthsView } from "@/server/wallets";
 import { auditActor, dutyRows, gmtOffset, LEDGER_LABEL, MERCHANT_ROLES, SETTINGS_TAB_LABEL, settingsTab, settingsTabsFor, type SettingsTab } from "@/server/settings-view";
 import { UsageMeters } from "@/components/self-serve/Workspace";
@@ -178,6 +181,47 @@ async function Rules({ ctx, shell }: Member) {
   );
 }
 
+/** v4 P3 (B100): the recorded token rates, those waiting for approval, and the form to propose one. */
+async function Rates({ ctx, shell }: Member) {
+  const v = await ratesView(ctx), ent = (id: string | null) => shell.entities.find((e) => e.id === id);
+  const columns = [
+    { id: "from", header: "From", sortable: true, hideable: false, rowHeader: true }, { id: "rate", header: "Rate", sortable: true },
+    { id: "source", header: "Source", sortable: true }, { id: "entity", header: "Entity", sortable: true },
+  ];
+  return (
+    <>
+      <section className={x.section} aria-labelledby="rates-h">
+        <div className={x.sectionHead}>
+          <h2 id="rates-h">Exchange rates</h2>
+          <p>A stablecoin is never assumed to be worth one dollar. A payment is valued at the latest rate recorded in the 24 hours before it; without one, no value is shown.</p>
+        </div>
+        {v.waiting.length ? (
+          <div className={x.card} data-testid="rates-waiting">
+            <p><strong>Waiting for approval</strong></p>
+            <ul className={s.plainList}>{v.waiting.map((r) => <li key={r.id}><Mono>{rateText(r.pair, r.rate)}</Mono>, from {whenIn(r.observedAt, ent(r.entityId))} · {r.source}</li>)}</ul>
+            <p className={x.note}>A different person decides on <a href="/control/merchant/approvals">Approvals</a>.</p>
+          </div>
+        ) : null}
+        {v.recorded.length === 0 ? <Empty>No rate is recorded yet.</Empty> : (
+          <StaticTable columns={columns} label="Recorded exchange rates" filterLabel="Search rates" rows={v.recorded.map((r) => ({
+            key: `${r.pair}|${r.source}|${r.observedAt}`, testId: "rate-row",
+            cells: { from: whenIn(r.observedAt, ent(r.entityId)), rate: <Mono>{rateText(r.pair, r.rate)}</Mono>, source: r.source, entity: ent(r.entityId)?.name ?? "All entities" },
+            sort: { from: r.observedAt, rate: `${r.pair} ${r.rate}`, source: r.source, entity: ent(r.entityId)?.name ?? "" },
+          }))} />
+        )}
+        {v.recorded.length >= v.limit ? <p className={x.note}>The newest {v.limit} are shown.</p> : null}
+      </section>
+      <section className={x.section} aria-labelledby="rate-new">
+        <div className={x.sectionHead}><h2 id="rate-new">Record a rate</h2><p>You propose it with its source; a different person approves it. A recorded rate is not changed later.</p></div>
+        <div className={`${x.card} ${x.formCard}`}>
+          {!v.canPropose ? <p className={x.note}>Payment Operations or Finance proposes a rate.</p> : shell.entities.length === 0 ? <p className={x.note}>Set up your company first.</p>
+            : <RateForm symbols={v.symbols} currencies={v.currencies} entities={shell.entities.map((e) => ({ id: e.id, name: e.name, currency: e.currency, zone: gmtOffset(e.utcOffsetMinutes) }))} />}
+        </div>
+      </section>
+    </>
+  );
+}
+
 async function Retention({ ctx }: Pick<Member, "ctx">) {
   const up = await uploadsOverview(ctx);
   // feat/retention-cron: the deletion proof (recent retention passes, this organisation's counts), Admin only
@@ -250,6 +294,7 @@ export default async function MerchantSettingsPage({ searchParams }: { searchPar
       {tab === "members" ? <Members ctx={ctx} /> : null}
       {tab === "entities" ? <Entities shell={shell} /> : null}
       {tab === "rules" ? <Rules ctx={ctx} shell={shell} /> : null}
+      {tab === "rates" ? <Rates ctx={ctx} shell={shell} /> : null}
       {tab === "depths" ? <DepthTable rows={await depthsView(ctx)} /> : null}
       {tab === "data" ? <Retention ctx={ctx} /> : null}
       {tab === "audit" ? <AuditLog ctx={ctx} before={Number.isInteger(before) && before > 0 ? before : null} /> : null}
