@@ -1,1 +1,1 @@
-status: free 2026-12-21T22:37:59Z (scheduled-run: opened #436 [v4 M2] demo shows two double-paid invoices, all checks green, ready, no migration. NEXT: exception age targets editable in Settings; then /v1/matches uses matchReasonLine. Next free: migration 0127, decision B108)
+status: running 2026-12-21T22:53:11Z scheduled-run
