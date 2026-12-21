@@ -66,7 +66,7 @@ const STEPS: readonly { key: StepKey; title: string; who: string; needs: Permiss
   { key: "wallets", title: "Paste the wallets your customers pay into", who: "Admin", needs: "manage_members" },
   { key: "team", title: "Invite a Finance person and an Approver", who: "Admin", needs: "manage_members" },
   { key: "mfa", title: "Set up two-factor sign-in", who: "Admins and Approvers", needs: null },
-  { key: "invoices", title: "Upload your invoices", who: "Finance", needs: "merchant_upload" },
+  { key: "invoices", title: "Upload your invoices and your provider's export", who: "Finance", needs: "merchant_upload" },
   { key: "run", title: "Run reconciliation", who: "Finance", needs: "merchant_reconcile" },
   { key: "review", title: "Review matches and exceptions, then approve", who: "Finance, then an Approver", needs: "read" },
 ];

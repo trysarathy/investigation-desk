@@ -83,7 +83,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
             <p className={w.tools}><label>Chain <select value={chain} onChange={(e) => setChain(e.target.value)}><option value="">Any</option>{chains.map((c) => <option key={c} value={c}>{networkName(c)}</option>)}</select></label></p>
           ) : null}
           <DataTable rows={shownPay} columns={payCols} rowKey={(x) => x.key} label="Unmatched payments" filterLabel="Filter payments" {...WINDOW} rowTestId={() => "wb-payment"}
-            emptyText="Every payment on record is matched." />
+            emptyText={payments.length ? "No payment fits this filter." : "No payment is waiting for a match."} />
         </section>
         <section className={w.card} aria-labelledby="wb-inv" data-testid="open-invoices">
           <header className={w.head}><h2 id="wb-inv">Open invoices</h2><span>{suggested ? "suggested first" : "oldest first"}</span></header>
