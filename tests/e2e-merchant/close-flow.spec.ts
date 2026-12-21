@@ -214,6 +214,42 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     }
   });
 
+  await test.step("the exceptions queue: tabs, amount, selection bar, columns and filters", async () => {
+    // v4 M3b (mockup 05-exceptions): status tabs, type pill, signed amount, owner, age and the suggested resolution
+    await page.goto("/control/merchant/exceptions");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Exceptions \d+ open/);
+    const exTabs = page.getByTestId("exception-tabs");
+    await expect(exTabs.getByRole("link", { name: /^Open \d/ })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("exception-row")).toHaveCount(Number((await exTabs.getByRole("link", { name: /^Open \d/ }).innerText()).replace(/\D/g, "")));
+    const exRow = page.getByTestId("exception-row").filter({ hasText: EXCEPTION });
+    await expect(exRow.getByTestId("exception-amount")).toHaveText(/^-\d[\d,]*\.\d\d SGD$/);
+    await expect(exRow).toContainText("Ask the customer");
+    await screen(page, info, "exceptions queue");
+    // the selection bar appears with a selection; Preview says what would change, and nothing is sent
+    await expect(page.getByTestId("bulk-assign")).toHaveCount(0);
+    await exRow.getByTestId("exception-select").check();
+    const bar = page.getByTestId("bulk-assign");
+    await expect(bar).toContainText("1 selected");
+    await bar.getByLabel("Assign to").selectOption({ index: 1 });
+    await bar.getByRole("button", { name: "Preview" }).click();
+    await expect(page.getByTestId("bulk-preview")).toContainText(EXCEPTION);
+    await screen(page, info, "exceptions queue, selected");
+    if (shots) await page.screenshot({ path: `${shots}/exceptions-selected-${info.project.name === "mobile" ? 390 : 1440}.png` });
+    await bar.getByRole("button", { name: "Clear selection" }).click();
+    await expect(bar).toHaveCount(0);
+    // the clear line is one of the hidden columns: the Columns menu shows it, on screen even when the button wraps (320 px)
+    const size = page.viewportSize()!;
+    if (info.project.name === "mobile") await page.setViewportSize({ width: 320, height: size.height });
+    const queue = page.getByRole("region", { name: "Open exceptions table" });
+    await queue.getByRole("button", { name: "Columns" }).click();
+    await queue.getByRole("checkbox", { name: "Clear line" }).check({ timeout: 15_000 });
+    await page.setViewportSize(size);
+    await expect(page.getByRole("region", { name: "Open exceptions table" }).getByTestId("exception-minirail").first()).toBeVisible();
+    // filters keep the tab; nothing unassigned to "Me" shows everything by mistake
+    await page.goto("/control/merchant/exceptions?status=all&type=none-such");
+    await expect(page.getByText("No exception matches these filters.")).toBeVisible();
+  });
+
   let hash = "";
   await test.step("propose a fix with evidence; the preparer cannot approve it", async () => {
     await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
@@ -245,6 +281,8 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await decide(page, info, hash, "approve", 2);
     await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
     await expect(page.getByTestId("exception-status")).toHaveText("Resolved");
+    await page.goto("/control/merchant/exceptions?status=resolved");
+    await expect(page.getByTestId("exception-row").filter({ hasText: EXCEPTION }).getByTestId("exception-queue-status")).toHaveText("Resolved");
   });
 
   await test.step("certificate (PDF) and the signed month-end pack from the Close cockpit", async () => {
@@ -262,6 +300,16 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const csv = await download(page, () => page.getByTestId("export-matched-csv").click());
     expect(csv.name).toMatch(/\.csv$/);
     expect(csv.bytes.toString("utf8").split("\n")[0]).toContain(",");
+  });
+
+  await test.step("v4 M3b: Export CSV on Exceptions gives the tab on screen", async () => {
+    await page.goto("/control/merchant/exceptions?status=resolved");
+    const shown = await page.getByTestId("exception-row").count();
+    const file = await download(page, () => page.getByTestId("export-exceptions-csv").click());
+    expect(file.name).toMatch(/^clearline-exceptions-resolved-.*\.csv$/);
+    const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(lines.length - 1).toBe(shown);
+    for (const l of lines.slice(1)) expect(l).toContain(",Resolved,");
   });
 
   await test.step("v4 M3b: Export CSV on Transactions gives the filtered list (approver may export)", async () => {

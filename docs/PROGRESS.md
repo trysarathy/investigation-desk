@@ -29,6 +29,8 @@ The v4 brief and the approved mockups override every older plan below (decision 
 - Revisit B56: `in_review` means "resolution awaiting approval", not "investigating"; decide the Investigating status with the Exceptions screen (M2/M3b), probably as a new status.
 - Then M3b: rest of Transactions to `02-transactions-dark` (tabs, toolbar, dense table, chain/token icons, truncated hash with copy + explorer link, finality bar). #367 (safety alerts) is kept and moves into the detail panel later.
 
+- 21 Dec 11:20 SGT run: #389 and #390 all checks green, no conflicts, waiting for the founder's merge. Opened #391: the Exceptions screen to `05-exceptions-dark` (branch `v4/m3b-exceptions`, base = `v1/integrated`, independent of #389 and #390). This note and B71 sit away from #390's lines on purpose, so both merge in any order. Then the CSV of the current tab and filters (branch `v4/m3b-exceptions-csv`, stacked on #391). Not built yet: saved views, bulk comment, bulk status, pagination, "E request evidence", targets in Settings. Lesson: `close-flow` + `journey` + `a11y` take about 10 minutes together; run them in the background. Next: Exceptions part 2 (saved views, bulk comment, pagination), then Wallets to `06-wallets-dark`.
+
 ### Blocked on founder
 - F2 (real Xero posting) still open: M6 is built gated, posting stays off.
 

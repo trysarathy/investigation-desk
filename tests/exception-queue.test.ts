@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { filterQueue, inTab, ledgerAmount, openValue, overSla, queueStatus, queueTab, queueTabs, receiptOf, slaDays, typeTone } from "../src/lib/clearline/merchant/exception-queue";
+
+const NOW = Date.parse("2026-12-10T00:00:00.000Z"), DAY = 86_400_000;
+const base = { status: "open", noteCount: 0, evidenceCount: 0, pendingResolution: false, writtenOff: false };
+const UNDER = "M4.tolerance.underpayment_beyond_band", RECEIPT = "M2.reference.unidentified_receipt";
+
+describe("exception queue (v4 M3b)", () => {
+  it("names a status from stored facts only", () => {
+    expect(queueStatus(base)).toBe("open");
+    expect(queueStatus({ ...base, noteCount: 1 })).toBe("investigating");
+    expect(queueStatus({ ...base, evidenceCount: 1 })).toBe("investigating");
+    expect(queueStatus({ ...base, status: "in_review" })).toBe("investigating");
+    // an approved write-off does not close anything by itself: only a closed exception reads Written off
+    expect(queueStatus({ ...base, writtenOff: true })).toBe("open");
+    expect(queueStatus({ ...base, status: "resolved", noteCount: 2 })).toBe("resolved");
+    expect(queueStatus({ ...base, status: "resolved", writtenOff: true })).toBe("written_off");
+  });
+
+  it("the Open tab holds everything not closed; All holds every row; an unknown tab is Open", () => {
+    const rows = (["open", "open", "investigating", "resolved", "written_off"] as const).map((s) => ({ queueStatus: s }));
+    expect(queueTabs(rows, "open").map((t) => [t.label, t.count])).toEqual([["Open", 3], ["Investigating", 1], ["Resolved", 1], ["Written off", 1], ["All", 5]]);
+    expect(queueTabs(rows, "resolved").filter((t) => t.current).map((t) => t.id)).toEqual(["resolved"]);
+    expect(queueTab("nonsense")).toBe("open");
+    expect(inTab("open", "written_off")).toBe(false);
+  });
+
+  it("is late only when open longer than the type's target", () => {
+    expect([slaDays(UNDER), slaDays(RECEIPT), slaDays("M5.batch.not_tied")]).toEqual([3, 5, 3]);
+    const at = (type: string, days: number, extra = 0) => overSla({ type, openedAt: new Date(NOW - days * DAY - extra).toISOString(), queueStatus: "open" }, NOW);
+    expect(at(UNDER, 3)).toBe(false);
+    expect(at(UNDER, 3, 1)).toBe(true);
+    expect(at(RECEIPT, 4)).toBe(false);
+    expect(overSla({ type: UNDER, openedAt: new Date(NOW - 90 * DAY).toISOString(), queueStatus: "resolved" }, NOW)).toBe(false);
+  });
+
+  it("filters by owner, type, entity and age; an unknown value matches nothing", () => {
+    const row = (ownerUserId: string | null, days: number, type = UNDER, entityId = "E1") => ({ ownerUserId, type, entityId, openedAt: new Date(NOW - days * DAY).toISOString(), queueStatus: "open" as const });
+    const rows = [row("u1", 1), row("u2", 9), row(null, 2, RECEIPT, "E2")];
+    const f = (x: Partial<Parameters<typeof filterQueue>[1]>) => filterQueue(rows, { entity: null, type: null, owner: null, sla: null, ...x }, "u1", NOW).map((r) => rows.indexOf(r));
+    expect(f({})).toEqual([0, 1, 2]);
+    expect(f({ owner: "me" })).toEqual([0]);
+    expect(f({ owner: "none" })).toEqual([2]);
+    expect(f({ owner: "u2", sla: "over" })).toEqual([1]);
+    expect(f({ entity: "E2", type: RECEIPT })).toEqual([2]);
+    expect(f({ sla: "x" })).toEqual([]);
+    expect(f({ type: "x" })).toEqual([]);
+  });
+
+  it("signs the amount, never shows an unrated one, and sums per currency as bigint", () => {
+    const inv = { invoice: { currency: "SGD" } };
+    expect(ledgerAmount({ ...inv, openBalanceMinor: "32400" }, false)).toEqual({ kind: "fiat", minor: "-32400", currency: "SGD" });
+    expect(ledgerAmount({ ...inv, openBalanceMinor: "0", customerOverpaymentMinor: "4000" }, false)).toEqual({ kind: "fiat", minor: "4000", currency: "SGD" });
+    expect(ledgerAmount({ ...inv, openBalanceMinor: "0" }, true)).toEqual({ kind: "needs_rate" });
+    expect(ledgerAmount({ ...inv, openBalanceMinor: "0" }, false)).toBeNull();
+    const big = "9007199254740993"; // above 2^53: exact only as bigint
+    expect(openValue([{ amount: { kind: "fiat", minor: `-${big}`, currency: "SGD" } }, { amount: { kind: "fiat", minor: "1", currency: "SGD" } },
+      { amount: { kind: "fiat", minor: "5", currency: "INR" } }, { amount: null }, { amount: { kind: "token", base: "1", decimals: 6, symbol: "USDC" } }]))
+      .toEqual({ totals: [{ currency: "INR", minor: "5" }, { currency: "SGD", minor: "9007199254740994" }], withoutValue: 2 });
+  });
+
+  it("reads the transfer out of an unidentified receipt's id", () => {
+    expect(receiptOf("EX-UR-tron-ab-cd-3")).toEqual({ network: "tron", txHash: "ab-cd", logIndex: 3 });
+    expect(receiptOf("EX-BK-24823")).toBeNull();
+    expect([typeTone(UNDER), typeTone("M4.tolerance.overpayment"), typeTone("M3.currency.token_mismatch")]).toEqual(["exception", "review", "review"]);
+  });
+});

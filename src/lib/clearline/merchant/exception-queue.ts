@@ -1,0 +1,78 @@
+/**
+ * v4 M3b (mockup 05-exceptions): the exception queue's status words, tabs, age targets and filters. Pure and
+ * deterministic: the server passes stored facts, this file only names and counts them (decision B71).
+ *
+ *   Resolved       the exception is closed.
+ *   Written off    closed, and a second person approved a write-off on its payment.
+ *   Investigating  not closed, and work is on record: a note or evidence is attached, or a resolution awaits approval.
+ *   Open           not closed, nothing on record yet.
+ * The Open tab lists everything not closed (Investigating included), so its count equals the sidebar badge and the
+ * Close cockpit; the Investigating tab is the part of it that is being worked on.
+ */
+export type QueueStatus = "open" | "investigating" | "resolved" | "written_off";
+export const QUEUE_STATUS_WORD: Readonly<Record<QueueStatus, string>> = { open: "Open", investigating: "Investigating", resolved: "Resolved", written_off: "Written off" };
+
+export function queueStatus(e: { status: string; noteCount: number; evidenceCount: number; pendingResolution: boolean; writtenOff: boolean }): QueueStatus {
+  if (e.status === "resolved") return e.writtenOff ? "written_off" : "resolved";
+  return e.status === "in_review" || e.pendingResolution || e.noteCount + e.evidenceCount > 0 ? "investigating" : "open";
+}
+export const isClosed = (s: QueueStatus): boolean => s === "resolved" || s === "written_off";
+
+export type QueueTabId = QueueStatus | "all";
+const TABS: readonly QueueTabId[] = ["open", "investigating", "resolved", "written_off", "all"];
+export const queueTab = (v: string | null | undefined): QueueTabId => (TABS as readonly string[]).includes(v ?? "") ? (v as QueueTabId) : "open";
+export const inTab = (tab: QueueTabId, s: QueueStatus): boolean => (tab === "all" ? true : tab === "open" ? !isClosed(s) : s === tab);
+export interface QueueTab { id: QueueTabId; label: string; count: number; current: boolean }
+export const queueTabs = (rows: readonly { queueStatus: QueueStatus }[], current: QueueTabId): QueueTab[] =>
+  TABS.map((id) => ({ id, label: id === "all" ? "All" : QUEUE_STATUS_WORD[id], count: rows.filter((r) => inTab(id, r.queueStatus)).length, current: id === current }));
+
+/** Age targets in days: underpayments 3 and unidentified payments 5 from the approved design; 3 for every other type. */
+export const SLA_DAYS = { underpayment: 3, unidentified: 5, other: 3 } as const;
+export function slaDays(type: string): number {
+  if (type === "M2.reference.unidentified_receipt") return SLA_DAYS.unidentified;
+  return type.startsWith("M4.tolerance.underpayment") ? SLA_DAYS.underpayment : SLA_DAYS.other;
+}
+/** Past its target: open longer than the target. A closed exception is never late. */
+export const overSla = (e: { type: string; openedAt: string; queueStatus: QueueStatus }, now: number): boolean =>
+  !isClosed(e.queueStatus) && now - Date.parse(e.openedAt) > slaDays(e.type) * 86_400_000;
+
+/** Amber for money that did arrive but needs a choice (over, late data, wrong token); red for the rest. */
+export const typeTone = (type: string): "review" | "exception" =>
+  type.includes("overpayment") || type === "M3.currency.token_mismatch" || type === "M1.finality.pending" || type === "M4.partial.balance_link_open" ? "review" : "exception";
+
+export interface QueueFilter { entity: string | null; type: string | null; owner: string | null; sla: string | null }
+export interface FilterableException { entityId: string | null; type: string; ownerUserId: string | null; openedAt: string; queueStatus: QueueStatus }
+/** Every toolbar filter except the tab. An unknown value matches nothing, so a stale link never shows everything. */
+export function filterQueue<R extends FilterableException>(rows: readonly R[], f: QueueFilter, me: string, now: number): R[] {
+  return rows.filter((r) => (!f.entity || r.entityId === f.entity) && (!f.type || r.type === f.type)
+    && (!f.owner || (f.owner === "none" ? r.ownerUserId === null : r.ownerUserId === (f.owner === "me" ? me : f.owner)))
+    && (!f.sla || (f.sla === "over" && overSla(r, now))));
+}
+
+/** What is still to explain: signed entity minor units (short is negative, excess positive), or a token receipt. */
+export type QueueAmount = { kind: "fiat"; minor: string; currency: string } | { kind: "token"; base: string; decimals: number; symbol: string } | { kind: "needs_rate" } | null;
+export function ledgerAmount(l: { openBalanceMinor?: string | null; customerOverpaymentMinor?: string | null; invoice: { currency: string } } | null | undefined, needsRate: boolean): QueueAmount {
+  if (!l) return null;
+  if (needsRate) return { kind: "needs_rate" };
+  const open = BigInt(l.openBalanceMinor || "0"), over = BigInt(l.customerOverpaymentMinor || "0");
+  const v = open !== 0n ? -open : over;
+  return v === 0n ? null : { kind: "fiat", minor: v.toString(), currency: l.invoice.currency };
+}
+
+/** The title's value: absolute amounts summed per currency (never across currencies), and how many rows have no fiat value. */
+export function openValue(rows: readonly { amount: QueueAmount }[]): { totals: { currency: string; minor: string }[]; withoutValue: number } {
+  const by = new Map<string, bigint>();
+  let withoutValue = 0;
+  for (const { amount: a } of rows) {
+    if (a?.kind !== "fiat") { withoutValue += 1; continue; }
+    const v = BigInt(a.minor);
+    by.set(a.currency, (by.get(a.currency) ?? 0n) + (v < 0n ? -v : v));
+  }
+  return { totals: [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([currency, v]) => ({ currency, minor: v.toString() })), withoutValue };
+}
+
+/** The transfer an unidentified-receipt exception names (match.ts writes the id as EX-UR-network-txHash-logIndex). */
+export function receiptOf(id: string): { network: string; txHash: string; logIndex: number } | null {
+  const x = /^EX-UR-([a-z0-9_]+)-(.+)-(\d+)$/.exec(id);
+  return x ? { network: x[1], txHash: x[2], logIndex: Number(x[3]) } : null;
+}
