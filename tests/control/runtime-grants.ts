@@ -30,8 +30,8 @@
  * and EXECUTE on six SECURITY DEFINER app_*_webhook* functions; no table write; 0 removed), and for 0120
  * (v4 M1, chain_streams and chain_events: SELECT and INSERT, UPDATE of the moving columns only, their seven policies each and two keep
  * trigger functions; 0 removed), and for 0121 (chain_stream_tries: SELECT, INSERT, UPDATE of its result columns, seven policies; 0 removed),
- * and for 0122 (v4 P1, public demo: two RESTRICTIVE SELECT policies that hide real people from the demo visitor, and EXECUTE on
- * public_demo_may_see, which they call; no table grant; 3 added, 0 removed);
+ * and for 0122 (v4 P1, public demo: RESTRICTIVE SELECT policies only, which hide real people and what they made from the demo visitor, and EXECUTE on
+ * public_demo_may_see, which they call; no table grant; 0 removed);
  * tests/control/provisioning.test.ts compares it with the fully migrated database. Regenerate it ONLY when a reviewed migration intentionally changes the runtime grants:
  *   CLEARLINE_TEST_OWNER_URL=... npx tsx tests/control/runtime-grants.ts > tests/control/fixtures/runtime-grants.json
  */

@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { closeOwner, ownerDb, resetAndSeed, signInWithMfa } from "./harness";
+import { closeOwner, ownerDb, PASSWORD, resetAndSeed, signInWithMfa } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
 import { closeProvisioningDatabase } from "../../src/server/db/provisioning";
 import { DEMO_COOKIE, DEMO_READ_ONLY, DEMO_VISITOR_ID } from "../../src/lib/clearline/public-demo";
@@ -102,6 +102,40 @@ describe("the demo workspace", () => {
     expect(visitor.audit.join("\n")).not.toMatch(/real|harbour\.example|added$/);
     expect(member.people).toHaveLength(5); // a real member still sees everyone
     expect(member.audit).toEqual(expect.arrayContaining(["by a real person", "ops@harbour.example added"]));
+  });
+});
+
+describe("what a real member did in the sample company", () => {
+  const did = async (userId: string) => {
+    await q(sql`delete from reconciliation_schedules where org_id = ${sample}`);
+    await q(sql`insert into reconciliation_schedules (org_id, entity_id, run_as) values (${sample}, 'DEMO-E1', ${userId})`);
+    const see = (u: string) => withTenant({ userId: u, orgId: sample }, async (tx) => (await tx.execute(sql`select run_as from reconciliation_schedules where org_id = ${sample}`)).rows.length, { read: true });
+    return { visitor: await see(DEMO_VISITOR_ID), member: await see(ids["ops@harbour.example"]) };
+  };
+  it("is invisible to a visitor, and still there for members", async () => {
+    await q(sql`insert into merchant_entities (org_id, id, name, functional_currency, ledger, timezone) values (${sample}, 'DEMO-E1', 'Demo entity (fictional)', 'SGD', 'xero', 'Asia/Singapore')`);
+    expect(await did(ids["ops@harbour.example"])).toEqual({ visitor: 0, member: 1 });
+    expect(await did("fict-1")).toEqual({ visitor: 1, member: 1 }); // a fictional person's work is the demo
+  });
+
+  it("is hidden on every organisation table that names a person (a new table must add its public_demo policy)", async () => {
+    // the settings tables 0122 leaves out: no content and no name, only who last saved them
+    const missing = await q(sql`select c.relname from pg_class c where c.relrowsecurity and not c.relispartition
+      and exists (select 1 from pg_attribute x where x.attrelid = c.oid and x.attname = 'org_id' and not x.attisdropped)
+      and exists (select 1 from pg_constraint k where k.conrelid = c.oid and k.contype = 'f' and k.confrelid = 'public.users'::regclass)
+      and not exists (select 1 from pg_policies p where p.tablename = c.relname and p.policyname like 'public\\_demo\\_%' and p.permissive = 'RESTRICTIVE') order by 1`);
+    expect(missing.map((r) => r.relname)).toEqual(["merchant_data_settings", "merchant_onboarding", "org_security_settings", "org_setup_steps", "sample_companies"]);
+  });
+});
+
+describe("opening, signing in and signing out", () => {
+  it("a sign-in or sign-out ends the demo in that browser", async () => {
+    const { POST } = await import("../../src/app/api/auth/[...all]/route");
+    const post = (p: string, body: unknown) => POST(new Request(`${ORIGIN}/api/auth/${p}`, { method: "POST", headers: { ...headers(demo()), "x-forwarded-for": "198.51.100.9" }, body: JSON.stringify(body) }));
+    for (const r of [await post("sign-in/email", { email: "finance@lumen.example", password: PASSWORD }), await post("sign-out", {})]) {
+      expect(r.status).toBe(200);
+      expect(r.headers.getSetCookie().filter((c) => c.startsWith(`${DEMO_COOKIE}=;`) && /Max-Age=0/.test(c))).toHaveLength(1);
+    }
   });
 });
 

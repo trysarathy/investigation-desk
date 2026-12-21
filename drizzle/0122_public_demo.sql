@@ -8,8 +8,9 @@
 --    retired) and of nothing else, and returns that company's slug; no row when there is none or the account is revoked.
 --    It takes no argument, so no caller can name an organisation. A retired sample company loses it (0111's trigger).
 --  * Real people are Viewers or Admins of the same sample company (self sign-up, the operator). A visitor never sees them:
---    RESTRICTIVE policies hide their memberships, and every audit row that is about a person or an invitation, or was
---    made by a real person. For any other user these policies are true, so nothing changes.
+--    RESTRICTIVE policies hide their memberships, every audit row that is about a person or an invitation or was made by a
+--    real person, and every row of any organisation table that names a real person as its author, owner or approver (their
+--    uploads, notes, signatures, schedules, exceptions). For any other user these policies are true, so nothing changes.
 --  * The app also runs every transaction of this user READ ONLY (src/server/tenant.ts), so PostgreSQL refuses any write.
 ALTER TABLE service_accounts DROP CONSTRAINT service_accounts_purpose_check;
 --> statement-breakpoint
@@ -53,3 +54,22 @@ CREATE POLICY public_demo_people ON organization_memberships AS RESTRICTIVE FOR 
 CREATE POLICY public_demo_audit ON audit_events AS RESTRICTIVE FOR SELECT TO clearline_app
   USING ((SELECT app_user_id()) IS DISTINCT FROM 'svc-demo-visitor'
     OR (coalesce(entity_type, '') <> 'user' AND coalesce(entity_type, '') || ' ' || action !~ '(invit|member|auditor|sign_?up)' AND public_demo_may_see(actor_user_id)));
+--> statement-breakpoint
+-- One policy per organisation table with a foreign key to users: every such column must be somebody the visitor may see.
+-- Left out: organization_memberships (above; invited_by is shown nowhere to a Viewer) and five settings tables that hold no
+-- content and no name, only the opaque id of who last saved them, and that the pages need to work.
+-- tests/control/public-demo.test.ts fails when a later table with such a column has no public_demo policy.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT c.oid::regclass AS tbl, string_agg(DISTINCT format('public_demo_may_see(%I)', a.attname), ' AND ') AS seen
+    FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = ANY (k.conkey)
+    WHERE k.contype = 'f' AND k.confrelid = 'public.users'::regclass AND c.relrowsecurity AND NOT c.relispartition
+      AND EXISTS (SELECT 1 FROM pg_attribute x WHERE x.attrelid = c.oid AND x.attname = 'org_id' AND NOT x.attisdropped)
+      AND c.relname NOT IN ('organization_memberships', 'sample_companies', 'merchant_onboarding', 'merchant_data_settings', 'org_security_settings', 'org_setup_steps')
+    GROUP BY c.oid
+  LOOP
+    EXECUTE format('CREATE POLICY public_demo_authors ON %s AS RESTRICTIVE FOR SELECT TO clearline_app USING ((SELECT app_user_id()) IS DISTINCT FROM %L OR (%s))', r.tbl, 'svc-demo-visitor', r.seen);
+  END LOOP;
+END $$;

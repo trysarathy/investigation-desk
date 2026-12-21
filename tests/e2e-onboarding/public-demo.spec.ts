@@ -18,6 +18,9 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
   const shoot = async (name: string) => { if (dir) await page.screenshot({ path: `${dir}/${size}-${name}.jpg`, type: "jpeg", quality: 80 }); };
   const closed = await page.request.get("/control/merchant", { maxRedirects: 0 }); // nothing is public before the demo is opened
   expect([closed.status(), closed.headers().location]).toEqual([307, expect.stringMatching(/\/control\/sign-in$/)]);
+  // a link from another site sets nothing: it hops from our own page first, so a real sign-in is never hidden by the demo
+  const far = await page.request.get("/control/demo", { maxRedirects: 0, headers: { "sec-fetch-site": "cross-site" } });
+  expect([far.status(), far.headers()["set-cookie"], await far.text()]).toEqual([200, undefined, expect.stringContaining('content="0;url=/control/demo"')]);
   await page.goto("/control/sign-in");
   const card = page.getByTestId("demo-card");
   await expect(card).toContainText("Explore the demo workspace");

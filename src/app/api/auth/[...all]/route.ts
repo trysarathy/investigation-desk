@@ -1,5 +1,7 @@
 import { authGET, authPOST } from "@/server/auth-route";
 import { json } from "@/server/http";
+import { DEMO_COOKIE } from "@/lib/clearline/public-demo";
+import { readCookie } from "@/server/control-http";
 
 // Better Auth's endpoints behind Clearline's allow-list, exact-Origin CSRF check, trusted client address and
 // database-backed attempt limits per account and per address (src/server/auth-route.ts).
@@ -17,4 +19,11 @@ const signUpRefused = (req: Request) => (SIGN_UP.test(decoded(new URL(req.url).p
   ? json(404, { error: { code: "NOT_FOUND", message: "There is no sign-up. Ask your organisation's admin for an invitation." } }) : null);
 
 export const GET = (req: Request) => signUpRefused(req) ?? authGET(req);
-export const POST = (req: Request) => signUpRefused(req) ?? authPOST(req);
+/** v4 P1: signing in or out always ends a public demo in this browser, so it can never reappear behind a real session. */
+export const POST = async (req: Request) => {
+  const res = signUpRefused(req) ?? await authPOST(req);
+  if (readCookie(req.headers, DEMO_COOKIE) === undefined || !/\/sign-(in|out)\//.test(`${new URL(req.url).pathname}/`)) return res;
+  const out = new Response(res.body, res);
+  out.headers.append("Set-Cookie", `${DEMO_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict`);
+  return out;
+};
