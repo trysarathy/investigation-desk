@@ -2,7 +2,8 @@
  * v4 M3b (03-transaction-detail-dark): the detail panel beside the Transactions list. Pure helpers, no I/O.
  * - URL-addressable: `?open=<order>&tab=<tab>` on the list, plus `#tx-<order>` so the full-page load lands on the same
  *   row. Closing drops only `open` and `tab`; every filter stays.
- * - Raw shows the transfer record exactly as Clearline stored it. It is not the chain's own log (not stored until M1).
+ * - Raw shows the transfer record exactly as Clearline stored it.
+ *   The chain's own log is shown apart, where the continuous reader keeps one (src/server/chain-logs.ts).
  */
 export type Query = Record<string, string | string[] | undefined>;
 

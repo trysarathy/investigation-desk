@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { resetMerchantDatabase } from "./db";
+import { ownerQuery, resetMerchantDatabase } from "./db";
 import { api, download, expectNoAxeViolations, expectNoOverflow, nav, shot, signIn, signOut, submitAndConfirm } from "./helpers";
 /** CLEARLINE_SHELL_SHOTS=<dir> saves the v4 PR screenshots. */
 const shots = process.env.CLEARLINE_SHELL_SHOTS;
@@ -187,6 +187,27 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(page).toHaveURL(/payments\?result=exception#tx-BK-24823$/);
+    // v4 M1: the chain's own log is shown where the continuous reader keeps one, and said to be missing where it does not
+    await page.goto("/control/merchant/payments?open=BK-24823&tab=raw");
+    await expect(panel.getByTestId("chain-log-none")).toContainText("No chain log is available here");
+    // the demo's transaction hashes are words, which a real log can never have: one stored payment gets a real-looking one
+    const tx = "0x" + "7e".repeat(32), blockHash = "0x" + "12".repeat(32);
+    const [paid] = await ownerQuery<{ order_id: string; org_id: string; entity_id: string; contract: string; amount: string; decimals: number; src: string; block: string }>(`update match_records m set chain = jsonb_set(chain, '{transfers,0,txHash}', to_jsonb($1::text)) from invoices i
+        where i.org_id = m.org_id and i.order_id = m.order_id and m.order_id = (select min(order_id) from match_records where chain->'transfers'->0->>'network' = 'ethereum')
+        returning m.order_id, m.org_id, i.entity_id, m.chain->'transfers'->0->>'tokenContract' as contract, m.chain->'transfers'->0->>'amountBaseUnits' as amount, (m.chain->'transfers'->0->>'decimals')::int as decimals, m.chain->'transfers'->0->>'from' as src, m.chain->'transfers'->0->>'block' as block`, [tx]);
+    expect(paid, "the demo has a matched Ethereum payment").toBeTruthy();
+    const raw = { address: paid.contract, topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"], data: "0x" + BigInt(paid.amount).toString(16).padStart(64, "0"), blockNumber: paid.block, blockHash, transactionHash: tx, logIndex: 0 };
+    const [w] = await ownerQuery<{ id: string }>("insert into entity_wallets (org_id, entity_id, network, address, label) values ($1, $2, 'ethereum', $3, 'Followed (fictional)') returning id", [paid.org_id, paid.entity_id, "0x" + "ab".repeat(20)]);
+    await ownerQuery("insert into chain_streams (org_id, entity_id, wallet_id, chain_id, version, start_block, cursor_block, final_block, head_block, checkpoints) values ($1, $2, $3, 1, 1, $4, $4, $4, $4, '[]')", [paid.org_id, paid.entity_id, w.id, paid.block]);
+    await ownerQuery(`insert into chain_events (org_id, entity_id, wallet_id, chain_id, tx_hash, log_index, block_hash, block_number, block_at, token_contract, symbol, decimals, amount_base_units, from_address, raw)
+        values ($1, $2, $3, 1, $4, 0, $5, $6, now(), $7, 'USDC', $8, $9, $10, $11)`, [paid.org_id, paid.entity_id, w.id, tx, blockHash, paid.block, paid.contract, paid.decimals, paid.amount, paid.src, JSON.stringify(raw)]);
+    await page.goto(`/control/merchant/payments?open=${encodeURIComponent(paid.order_id)}&tab=raw`);
+    await expect(panel.getByTestId("chain-log").first()).toContainText(raw.data);
+    await screen(page, info, "transaction panel: the chain's own log");
+    if (shots) for (const theme of ["dark", "light"] as const) {
+      await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+      await page.screenshot({ path: `${shots}/${info.project.name === "mobile" ? 390 : 1440}-tx-raw-log-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: info.project.name === "mobile" });
+    }
     await page.goto("/control/merchant/payments?open=NO-SUCH-ORDER");
     await expect(panel).toContainText("Payment not found");
     await page.goto("/control/merchant/exceptions");
