@@ -196,6 +196,12 @@ test("live merchant: upload, map, validate, confirm (bank by a second person), r
   await expect(page.getByRole("alert").filter({ hasText: "This file was already uploaded for ENT-SG-SYN" })).toBeVisible();
   await expect(page.getByTestId("upload-row")).toHaveCount(4);
   await axeBoth(page, info, "uploads list");
+  // v4 M3b: the same files are in the Integrations sync log, each linking back to its upload
+  await page.goto("/control/merchant/connect");
+  await expect(page.getByTestId("sync-row")).toHaveCount(4);
+  await expect(page.getByTestId("sync-row").first()).toContainText("In");
+  await axeBoth(page, info, "integrations with a sync log");
+  if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-integrations-sync-log.jpg`, type: "jpeg", quality: 80 });
 
   // 7. Validate, confirm and bring the provider export and the settlement report into reconciliation
   await page.goto(`/control/merchant/uploads/${providerId}`);

@@ -58,3 +58,7 @@ a.stOk, a.stBreak { gap: 5px; height: 26px; text-decoration: none; }
 .scroll .table { overflow-wrap: break-word; }
 .card > .scroll { border-radius: 0 0 7px 7px; }
 .links { display: inline-flex; gap: 14px; white-space: nowrap; }
+/* v4 M3b Integrations: prose cells keep a readable width and some air */
+.table td.about { min-width: 320px; padding-top: 10px; padding-bottom: 10px; }
+.table td.who { min-width: 180px; }
+.after { margin-top: 24px; }
