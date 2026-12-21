@@ -44,6 +44,10 @@ test("Developers: create a key, see it once, rotate it, revoke it", async ({ pag
     const ok = await page.request.get(url, { headers: auth });
     expect(ok.status()).toBe(200);
     expect((await ok.json()).data).toHaveLength(2);
+    const matches = await page.request.get("/api/control/v1/matches", { headers: auth });
+    expect(matches.status()).toBe(200);
+    expect(Array.isArray((await matches.json()).data)).toBe(true);
+    expect((await page.request.get("/api/control/v1/exceptions", { headers: auth })).status()).toBe(403); // this key was not given that scope
     expect((await (await page.request.get("/api/control/v1/openapi.json")).json()).openapi).toBe("3.1.0");
   });
 
