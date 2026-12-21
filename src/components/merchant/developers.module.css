@@ -8,3 +8,9 @@
 .actions { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-start; }
 .keys { margin-top: 18px; }
 .danger.danger > summary { color: var(--cl-st-exception-fg); }
+.hooks { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; margin-top: 18px; align-items: start; }
+@media (max-width: 1100px) { .hooks { grid-template-columns: minmax(0, 1fr); } }
+.cardHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--cl-border); }
+.cardTitle { margin: 0; font-size: 13.5px; font-weight: 600; }
+.url { display: inline-block; max-width: 340px; overflow-wrap: anywhere; font-size: 12.5px; }
+.tries { max-height: 420px; overflow-y: auto; }

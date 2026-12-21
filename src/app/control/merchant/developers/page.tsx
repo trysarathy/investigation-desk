@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { merchantMember } from "@/server/merchant-page";
 import { listApiKeys, managesApiKeys, type ApiKeyRow } from "@/server/api-keys";
+import { webhooksView } from "@/server/webhooks";
 import { API_KEY_STATUS, maskedKey } from "@/lib/clearline/api-keys";
+import { shortEndpoint, successRate, tryOk, tryResult } from "@/lib/clearline/api-v1/webhook-events";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import o from "@/components/merchant/overview.module.css";
@@ -10,7 +12,7 @@ import w from "@/components/merchant/wallets.module.css";
 import d from "@/components/merchant/developers.module.css";
 import { FlashMessage } from "@/components/control/forms";
 import { ActionButton } from "@/components/onboarding/forms";
-import { CreateApiKeyForm, RotateApiKey } from "@/components/merchant/ApiKeyForms";
+import { AddWebhookForm, CreateApiKeyForm, RotateApiKey } from "@/components/merchant/ApiKeyForms";
 import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
 import { Empty } from "@/components/merchant/ui";
 import { Mono } from "@/components/ui";
@@ -53,10 +55,58 @@ function row(k: ApiKeyRow): StaticRow {
     sort: { name: k.name, scopes: k.scopes.join(" "), status: k.status, created: k.createdAt, used: k.lastUsedAt, expires: k.expiresAt } };
 }
 
+type Webhooks = Awaited<ReturnType<typeof webhooksView>>;
+const clock = (iso: string) => iso.slice(5, 19).replace("T", " ");
+
+function Endpoints({ hooks }: { hooks: Webhooks }) {
+  return (
+    <section className={o.card} aria-labelledby="hooks-h" data-testid="webhook-endpoints">
+      <div className={d.cardHead}>
+        <h2 className={d.cardTitle} id="hooks-h">Webhook endpoints</h2>
+        <details className={w.add} data-testid="add-webhook"><summary className={o.btn}>+ Add endpoint</summary><div className={w.addForm}><AddWebhookForm /></div></details>
+      </div>
+      {hooks.endpoints.length === 0 ? <p className={o.empty}>No endpoint yet. Add one and Clearline tells your system when a payment is matched or needs a person.</p> : (
+        <div className={o.scroll} role="region" aria-label="Webhook endpoints table" tabIndex={0}><table className={o.table}>
+          <thead><tr><th scope="col">Endpoint</th><th scope="col">Events</th><th scope="col" className={o.num}>24 h success</th><th scope="col">Change</th></tr></thead>
+          <tbody>{hooks.endpoints.map((e) => (
+            <tr key={e.id} data-testid="webhook-row">
+              <td><span className={d.url}><Mono>{e.url}</Mono></span></td>
+              <td className={o.muted}>{e.events.join(", ")}</td>
+              <td className={o.num}>{successRate(e.ok24h, e.tries24h) ?? <span className={o.muted}>Nothing sent</span>}</td>
+              <td><details className={`${w.remove} ${d.danger}`}><summary>Remove<span className={o.sr}> {e.url}</span></summary>
+                <p>Nothing more is sent here, including what is waiting.</p>
+                <ActionButton flashKey={FLASH} url="/api/control/merchant/webhooks/remove" body={{ endpointId: e.id }} label="Remove endpoint" success="Saved: the endpoint was removed." variant="danger" /></details></td>
+            </tr>))}</tbody>
+        </table></div>)}
+      <p className={w.note}>Signed with HMAC-SHA256 (<Mono>Clearline-Signature</Mono> header). A message carries ids and a status, never an amount or an address. Up to seven tries in 24 hours; the same event keeps its id.</p>
+    </section>
+  );
+}
+
+function Deliveries({ hooks }: { hooks: Webhooks }) {
+  return (
+    <section className={o.card} aria-labelledby="tries-h" data-testid="webhook-tries">
+      <h2 className={o.hd} id="tries-h">Recent deliveries <span className={o.r}>{hooks.waiting ? `${hooks.waiting} waiting · ` : ""}latest 50 · UTC</span></h2>
+      {hooks.tries.length === 0 ? <p className={o.empty}>{hooks.waiting ? "Nothing sent yet. The first messages go out within a minute or two." : "Nothing sent yet. Each try is listed here with its answer."}</p> : (
+        <div className={`${o.scroll} ${d.tries}`} role="region" aria-label="Recent deliveries table" tabIndex={0}><table className={o.table}>
+          <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Endpoint</th><th scope="col">Response</th><th scope="col" className={o.num}>Attempt</th></tr></thead>
+          <tbody>{hooks.tries.map((x) => (
+            <tr key={x.id} data-testid="webhook-try">
+              <td className={w.amount}><Mono>{clock(x.at)}</Mono></td>
+              <td><Mono>{x.event}</Mono></td>
+              <td className={o.muted} title={x.url}>{shortEndpoint(x.url)}</td>
+              <td><span className={tryOk(x) ? o.stOk : o.stBreak}>{tryResult(x)}</span>{x.nextAt ? <span className={w.sub}>again {clock(x.nextAt).slice(0, 11)}</span> : null}</td>
+              <td className={o.num}>{x.attempt}</td>
+            </tr>))}</tbody>
+        </table></div>)}
+    </section>
+  );
+}
+
 export default async function DevelopersPage() {
   const { ctx } = await merchantMember();
   const manage = managesApiKeys(ctx);
-  const keys = manage ? await listApiKeys(ctx) : [];
+  const [keys, hooks] = manage ? await Promise.all([listApiKeys(ctx), webhooksView(ctx)]) : [[], null];
   const working = keys.filter((k) => k.status === "active" || k.status === "stopping").length;
   return (
     <>
@@ -78,6 +128,7 @@ export default async function DevelopersPage() {
             : <div role="region" aria-label="API keys table"><StaticTable columns={COLUMNS} rows={keys.map(row)} label="API keys" filterLabel="Search keys" /></div>}
         </section>
       )}
+      {hooks ? <div className={d.hooks}><Endpoints hooks={hooks} /><Deliveries hooks={hooks} /></div> : null}
       <div className={w.cards}>
         <section className={o.card} aria-labelledby="ro-h">
           <h2 className={o.hd} id="ro-h">Read-only by design</h2>
@@ -88,7 +139,7 @@ export default async function DevelopersPage() {
           <p className={w.note}><Mono>GET /api/control/v1/transfers</Mono><br />On-chain transfers, newest first, 200 a page at most. Scope transfers:read. Send the key as <Mono>Authorization: Bearer cl_…</Mono>. Limit: 600 requests in 10 minutes for each key.</p>
           <p className={w.note}><Mono>GET /api/control/v1/matches</Mono><br />The current decision for each invoice, with its confidence and the reason. Scope matches:read.</p>
           <p className={w.note}><Mono>GET /api/control/v1/exceptions</Mono><br />Exceptions with status, amount, age target and suggested resolution. Scope exceptions:read.</p>
-          <p className={w.note} data-testid="api-not-yet">Not available yet: signed webhooks.</p>
+          <p className={w.note} data-testid="api-not-yet">Not available yet: a webhook when an accounting sync completes.</p>
         </section>
       </div>
     </>
