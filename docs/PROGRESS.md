@@ -35,8 +35,6 @@ The v4 brief and the approved mockups override every older plan below (decision 
 
 - 21 Dec 12:52 SGT run: every earlier v4 PR (#370–#392) is merged. Opened Wallets to `06-wallets-dark` (branch `v4/m3b-wallets`, B72): new page and nav item, four tabs, add and remove a wallet, confirmation-depth table. Lessons: a confirmation inside a closed `<details>` is invisible after the reload, so put a `FlashMessage` with the same key before the form; run vitest and the build one after the other, not together (each call here is limited to 2 minutes). Next: Exceptions part 2 (pagination in the shared table, bulk comment, saved views), then Wallets CSV import and export, then Developers.
 
-- 21 Dec 19:30 SGT, M4 demo data (branch `v4/m4-demo-world`, B84): the pure dataset only; nothing seeds it yet. **Safety finding for M1:** the engine counts blocks, and Base's `confirmationsRequired` in `config.ts` is 12, which is 2.4 seconds since Base moved to 200 ms blocks (5 Nov 2026). Base is off for matching and the live reader also needs the finalized block, so nothing is wrong today, but raise it (and `network_config`) before Base is ever enabled. Next: a per-workspace network override in `merchant-store.ts` (only for demo and sample workspaces, since `network_config` is shared), then seed this data through the sample-company builder.
-
 ### Blocked on founder
 - Wallets after setup: today an Admin can add or remove a wallet only until "Finish setup"; afterwards the database refuses it. Should an Admin be able to change wallets at any time (still audited)? Recommended: yes. It needs a small database permission change, so it waits for a yes.
 - F2 (real Xero posting) still open: M6 is built gated, posting stays off.
