@@ -262,3 +262,67 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .typeChips { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .typeChips a { display: inline-flex; gap: 6px; align-items: center; min-height: 28px; padding: 4px 10px; }
 .typeChips a[aria-current="page"] { background: var(--az-azure-soft); border-color: var(--az-azure); color: var(--az-azure-text); font-weight: 700; }
+/* v4 M3b (mockup 02-transactions): status tabs above the Transactions table; the current tab is marked by colour,
+   weight, an underline and aria-current (not colour alone) */
+.statusTabs { list-style: none; padding: 0; margin: 12px 0 8px; display: flex; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--cl-border); }
+.statusTabs a { display: inline-flex; align-items: baseline; gap: 6px; min-height: 36px; padding: 8px 0; color: var(--cl-muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.statusTabs a:hover { color: var(--cl-text); }
+.statusTabs a[aria-current="page"] { color: var(--cl-text); font-weight: 600; border-bottom-color: var(--cl-accent); }
+.statusTabCount { font-variant-numeric: tabular-nums; color: var(--cl-muted); font-weight: 400; }
+/* the finality bar: a thin track filled in the accent blue for final, a third for pending */
+.finality { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.finalityTrack { width: 32px; height: 4px; border-radius: 2px; background: var(--cl-border); overflow: hidden; }
+.finalityFill { display: block; height: 100%; background: var(--cl-accent); }
+/* phone: the tabs stay on one line and scroll sideways inside their own strip (the page itself never scrolls sideways) */
+@media (max-width: 600px) { .statusTabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 0 16px; scrollbar-width: thin; } }
+/* v4 M3b: chain and token marks (a letter in a round tile; the name is always written next to it) */
+.markRow { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mark { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; line-height: 1; background: var(--cl-border); color: var(--cl-text); flex: none; }
+.markStrong { background: var(--cl-accent); color: var(--cl-bg); }
+
+/* v4 M3b (mockup 02-transactions): token amount over its USD equivalent, right-aligned, tabular numerals */
+.received { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
+.receivedLine { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.receivedUsd { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* v4 M3b (mockup 02-transactions): "Export CSV" in the title row, a link styled as the secondary button */
+.titleRow > a.exportLink { display: inline-flex; align-items: center; text-decoration: none; }
+/* v4 M3b (mockup 02-transactions): the count beside the page title, quieter and in tabular numerals */
+.titleCount { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 6px; }
+
+/* v4 M3b (mockup 02-transactions): compact toolbar row, "+ Filter" disclosure, active-filter chips */
+.txToolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 8px; }
+.txSearch { flex: 1 1 260px; max-width: 380px; }
+.txSearch input { width: 100%; min-height: 36px; }
+.txChip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px 0 10px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); background: var(--cl-surface); color: var(--cl-text); }
+.txChip label { color: var(--cl-muted); font-size: 13px; }
+.txChip select { border: 0; background: transparent; color: var(--cl-text); font: inherit; font-size: 13px; min-height: 34px; padding: 0 4px; cursor: pointer; }
+.txChip:focus-within { outline: 2px solid var(--cl-focus); outline-offset: 1px; }
+.txMore { position: static; }
+.txMore > summary { list-style: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px dashed var(--cl-border-strong); border-radius: var(--cl-radius); color: var(--cl-muted); font-size: 13px; cursor: pointer; }
+.txMore > summary::-webkit-details-marker { display: none; }
+.txMore[open] > summary { color: var(--cl-text); background: var(--cl-tint); border-style: solid; }
+.txMorePanel { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: min(640px, 100%); display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); background: var(--cl-surface); box-shadow: var(--cl-shadow); }
+.txApply { min-height: 36px; }
+.txChips { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.txChips li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--cl-accent); border-radius: var(--cl-radius); background: var(--cl-tint); color: var(--cl-text); font-size: 13px; }
+.txChips li a { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; color: var(--cl-text); text-decoration: none; border-radius: 4px; }
+.txChips li a:hover { background: var(--cl-sunk); }
+.txChips li.txClear { border: 0; background: transparent; padding: 2px 6px; }
+.txChips li.txClear a { color: var(--cl-accent); text-decoration: underline; padding: 0 4px; }
+@media (max-width: 600px) { .txSearch { max-width: none; flex-basis: 100%; } .txMore[open] { flex-basis: 100%; } .txMorePanel { position: static; width: auto; margin-top: 8px; box-shadow: none; } }
+/* v4 M3b date pill: a solid pill like Chain / Token (mockup 02), its panel anchored under the toolbar */
+.txDates > summary { border-style: solid; color: var(--cl-text); font-variant-numeric: tabular-nums; }
+
+/* v4 M3b (mockup 03-transaction-detail): the lineage stepper. Done = blue filled dot, waiting = amber ring, not started = blue-grey ring; dashed rail after a step that is not done */
+.lineage { list-style: none; margin: 8px 0 0; padding: 0; }
+.lineageStep { position: relative; display: grid; grid-template-columns: 24px 1fr; gap: 12px; padding-bottom: 18px; }
+.lineageStep:not(:last-child)::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; border-left: 2px solid var(--cl-accent); }
+.lineageStep[data-state="waiting"]:not(:last-child)::before, .lineageStep[data-state="not_started"]:not(:last-child)::before { border-left-style: dashed; border-left-color: var(--cl-border-strong); }
+.lineageDot { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--on-brand); background: var(--cl-accent); border: 2px solid var(--cl-accent); }
+.lineageStep[data-state="waiting"] .lineageDot { background: transparent; border-color: var(--cl-st-review-line); }
+.lineageStep[data-state="not_started"] .lineageDot { background: transparent; border-color: var(--cl-border-strong); }
+.lineageTitle { margin: 0; font-weight: 600; color: var(--cl-text); }
+.lineageLine { margin: 2px 0 0; color: var(--cl-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lineageMono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.lineageDetail { margin: 4px 0 0; color: var(--cl-muted); font-size: 13px; overflow-wrap: anywhere; }

@@ -1,11 +1,15 @@
 "use client";
 
-import { DataTable, MiniRail, type Column } from "@/components/ui";
+import { DataTable, HashLink, MiniRail, type Column } from "@/components/ui";
 import { railFromMatch, railInputOfParts } from "@/lib/clearline/merchant/rail";
 import type { MerchantPaymentRow } from "@/server/merchant";
 import type { PartsSummary } from "@/server/merchant-ui";
 import { NEEDS_A_RATE } from "@/lib/clearline/merchant/fiat-value";
 import s from "@/components/control/control.module.css";
+import m from "./merchant.module.css";
+import { ChainBadge, TokenBadge, networkName } from "./chain-token";
+import { localTimeText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
+import { useMemo } from "react";
 import { BankChip, ChainChip, Chip, DecisionChip, FiatAmount, LedgerChip, ProviderChip, decisionLabel, differenceLabel } from "./ui";
 
 /** One page of payments (server paging and filters), with client sort, filter and column hiding on the rows shown. */
@@ -20,6 +24,33 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   { id: "order", header: "Order", hideable: false, rowHeader: true, sortValue: (r) => r.orderId, filterValue: (r) => `${r.orderId} ${r.txHashes.join(" ")}`,
     // a plain link: opening a payment is a full page load (the payment page renders on the server)
     cell: (r) => <a href={href(r)} className={s.mono}>{r.orderId}</a> },
+  // v4 M3b (mockup 02-transactions): when the payment was received (earliest transfer), in the entity's local time
+  { id: "time", header: "Time", sortValue: (r) => r.receivedAt, filterValue: (r) => (r.receivedAt ? localTimeText(r.receivedAt, r.utcOffsetMinutes ?? 0) : ""),
+    cell: (r) => (r.receivedAt ? <time className={s.mono} dateTime={r.receivedAt} title={timeTitle(r.receivedAt, r.utcOffsetMinutes ?? 0)} data-testid="payment-time">{localTimeText(r.receivedAt, r.utcOffsetMinutes ?? 0)}</time> : <span className={s.muted}>—</span>) },
+  // v4 (mockup 02-transactions): the chain and token of the payment's transfers, a mark and the name; several are listed
+  { id: "network", header: "Network", sortValue: (r) => r.networks.map(networkName).join(", ") || null, filterValue: (r) => r.networks.map(networkName).join(" "),
+    cell: (r) => (r.networks.length ? <span className={m.markRow}>{r.networks.map((n) => <ChainBadge key={n} network={n} />)}</span> : <span className={s.muted}>—</span>) },
+  { id: "token", header: "Token", sortValue: (r) => [...new Set(r.transfers.map((x) => x.symbol))].join(", ") || null, filterValue: (r) => r.transfers.map((x) => x.symbol).join(" "),
+    cell: (r) => { const syms = [...new Set(r.transfers.map((x) => x.symbol))]; return syms.length ? <span className={m.markRow}>{syms.map((x) => <TokenBadge key={x} symbol={x} />)}</span> : <span className={s.muted}>—</span>; } },
+  // v4 (mockup 02-transactions): the on-chain transaction, truncated, with copy and a block-explorer link; "+N" when a
+  // payment arrived in several transfers (all of them are on the payment's page)
+  { id: "tx", header: "Transaction", sortValue: (r) => r.transfers[0]?.txHash ?? null, filterValue: (r) => r.transfers.map((x) => `${x.network} ${x.txHash}`).join(" "),
+    cell: (r) => (r.transfers.length ? <span data-testid="payment-tx"><HashLink value={r.transfers[0].txHash} network={r.transfers[0].network} />{r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null}</span> : <span className={s.muted}>No transfer</span>) },
+  // v4 (mockup 02-transactions): who sent it (the sender address, copy + explorer link) and where it arrived (the name
+  // the entity gave that receiving wallet, else its address); "+N" when the payment arrived in several transfers
+  { id: "from", header: "From", sortValue: (r) => r.transfers[0]?.from ?? null, filterValue: (r) => r.transfers.map((x) => x.from ?? "").join(" "),
+    cell: (r) => (r.transfers[0]?.from ? <span data-testid="payment-from"><HashLink kind="address" value={r.transfers[0].from} network={r.transfers[0].network} />{more(r)}</span> : <span className={s.muted}>—</span>) },
+  { id: "to", header: "To", sortValue: (r) => (r.transfers[0] ? r.transfers[0].toLabel ?? r.transfers[0].to : null), filterValue: (r) => r.transfers.map((x) => `${x.toLabel ?? ""} ${x.to}`).join(" "),
+    cell: (r) => { const x = r.transfers[0]; if (!x) return <span className={s.muted}>—</span>;
+      return <span data-testid="payment-to">{x.toLabel ? <span title={x.to}>{x.toLabel}<span className="sr-only"> ({x.to})</span></span> : <HashLink kind="address" value={x.to} network={x.network} />}{more(r)}</span>; } },
+  // v4 (mockup 02-transactions): the amount received on chain in token units (exact, from base units), and under it the
+  // USD equivalent only from a recorded <TOKEN>/USD rate (its rate and source on hover); never an assumed 1:1 peg
+  { id: "amount", header: "Amount", numeric: true, sortValue: (r) => (r.received.length === 1 ? scaled(r.received[0]) : null), filterValue: (r) => r.received.map((x) => x.text).join(" "),
+    cell: (r) => <Received r={r} /> },
+  // v4 (mockup 02-transactions): finality from the engine's own split. Transfers the engine counted are final (it
+  // ignores any below the network's confirmation depth); "Pending" when it set at least one transfer aside as not final
+  { id: "finality", header: "Finality", sortValue: (r) => (r.pendingTransfers > 0 ? 0 : r.transfers.length ? 1 : null), filterValue: (r) => (r.pendingTransfers > 0 ? "pending" : r.transfers.length ? "final" : ""),
+    cell: (r) => <Finality r={r} /> },
   // W3: the clear line (Invoice → Provider → Chain → Batch → Bank) as five marks; its words are the accessible name
   { id: "rail", header: "Clear line", sortValue: (r) => (r.parts ? railFromMatch(railInputOfParts(r.parts)).filter((n) => n.state === "proven").length : null),
     cell: (r) => (r.parts ? <span data-testid="payment-minirail"><MiniRail nodes={railFromMatch(railInputOfParts(r.parts))} /></span> : <span className={s.muted}>—</span>) },
@@ -41,10 +72,47 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   { id: "age", header: "Age", numeric: true, sortValue: (r) => r.ageDays, cell: (r) => `${r.ageDays} d` },
 ];
 
+const more = (r: PaymentsTableRow) => (r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null);
+
+/** Base units scaled to 18 decimals, so amounts with different decimals sort correctly (exact bigint). */
+const scaled = (x: PaymentsTableRow["received"][number]) => BigInt(x.baseUnits) * 10n ** BigInt(Math.max(0, 18 - x.decimals));
+
+function Received({ r }: { r: PaymentsTableRow }) {
+  if (r.received.length === 0) return <span className={s.muted}>—</span>;
+  return (
+    <span className={m.received} data-testid="payment-amount">
+      {r.received.map((x) => (
+        <span key={x.symbol} className={m.receivedLine}>
+          <span className={s.mono}>{x.text}</span>
+          {x.usd.usdMinor !== null
+            ? <span className={m.receivedUsd} title={x.usd.note} data-testid="payment-usd">≈ <FiatAmount minor={x.usd.usdMinor} currency="USD" /><span className="sr-only">. {x.usd.note}</span></span>
+            : <span className={m.receivedUsd} title={x.usd.note} data-testid="payment-usd-none">USD: no recorded rate<span className="sr-only">. {x.usd.note}</span></span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function Finality({ r }: { r: PaymentsTableRow }) {
+  if (r.pendingTransfers === 0 && r.transfers.length === 0) return <span className={s.muted}>—</span>;
+  const pending = r.pendingTransfers > 0;
+  const words = pending ? `Pending: ${r.pendingTransfers} transfer${r.pendingTransfers === 1 ? "" : "s"} not final yet` : "Final";
+  return (
+    <span className={m.finality} data-testid="payment-finality" title={words}>
+      <span className={m.finalityTrack} aria-hidden="true"><span className={m.finalityFill} style={{ width: pending ? "33%" : "100%" }} /></span>
+      <span className={pending ? undefined : s.muted}>{pending ? "Pending" : "Final"}</span>
+      {pending ? <span className="sr-only">{words}</span> : null}
+    </span>
+  );
+}
+
 export function PaymentsTable({ rows }: { rows: PaymentsTableRow[] }) {
+  // "Time (GMT+8)" when every row shown shares one offset; otherwise each cell's title names its own
+  const header = timeHeader(rows.map((r) => r.utcOffsetMinutes));
+  const columns = useMemo(() => COLUMNS.map((c) => (c.id === "time" ? { ...c, header } : c)), [header]);
   return (
     <div role="region" aria-label="Payments table">
-      <DataTable rows={rows} columns={COLUMNS} rowKey={(r) => r.orderId} label="Payments" onOpen={(r) => window.location.assign(href(r))} filterLabel="Filter the payments shown"
+      <DataTable rows={rows} columns={columns} rowKey={(r) => r.orderId} label="Payments" onOpen={(r) => window.location.assign(href(r))} filterLabel="Filter the payments shown"
         virtualizeAbove={Infinity} rowTestId={() => "payment-row"} />
     </div>
   );

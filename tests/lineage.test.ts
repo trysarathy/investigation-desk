@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { buildLineage, type LineageInput } from "@/lib/clearline/merchant/lineage";
+
+const base: LineageInput = {
+  orderId: "INV-1", pendingTransfers: 0, decision: "matched_with_difference", ruleId: "R-TOL-1", differences: ["Underpaid USD -12.40"], postingEnabled: false,
+  transfer: { network: "tron", networkLabel: "Tron", txHash: "9f3a7c0e00000000000000000000c21e", logIndex: 3, block: 68220388, confirmations: 41,
+    symbol: "USDT", tokenContract: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", amountBaseUnits: "2487600000", decimals: 6, to: "TXc2rB9", toLabel: "Treasury – Tron",
+    finality: { state: "final", label: "Final" } },
+  journal: { id: "JE-7731", status: "proposed", currency: "USD", requiresApproval: true,
+    lines: [{ side: "debit", account: "Provider clearing", amountMinor: "248760" }, { side: "debit", account: "Payment shortfall expense", amountMinor: "1240" }, { side: "credit", account: "Accounts receivable", amountMinor: "250000" }] },
+  sync: null,
+};
+
+describe("buildLineage (v4 M3b transaction detail)", () => {
+  it("lists the five steps in the brief's order", () => {
+    expect(buildLineage(base).map((s) => s.title)).toEqual(["Chain event", "Normalized transfer", "Match", "Journal entry", "Xero sync"]);
+  });
+  it("shows the raw base units and decimals next to the normalized amount, exactly (bigint)", () => {
+    const n = buildLineage(base)[1];
+    expect(n.line).toBe("2,487.60 USDT → Treasury – Tron");
+    expect(n.detail[0]).toContain("raw 2487600000 · decimals 6");
+    const big = buildLineage({ ...base, transfer: { ...base.transfer!, amountBaseUnits: "123456789012345678901234", decimals: 18, symbol: "X" } })[1];
+    expect(big.line.startsWith("123,456.78")).toBe(true);
+  });
+  it("marks a not-final transfer as waiting", () => {
+    expect(buildLineage({ ...base, transfer: { ...base.transfer!, finality: { state: "pending", label: "Confirmed (12 of 19)" } } })[0].state).toBe("waiting");
+  });
+  it("gives the band as a stated rule, never a percentage", () => {
+    const m = buildLineage(base)[2];
+    expect(m.line).toContain("Medium confidence");
+    expect(m.detail.join(" ")).not.toMatch(/\d+%|0\.\d\d/);
+  });
+  it("calls a journal balanced only when debits equal credits", () => {
+    expect(buildLineage(base)[3].line).toBe("JE-7731 · draft · balanced");
+    const off = { ...base.journal!, lines: base.journal!.lines.slice(0, 2) };
+    expect(buildLineage({ ...base, journal: off })[3].line).toContain("not balanced");
+  });
+  it("never claims a Xero write while posting is off", () => {
+    const s = buildLineage(base)[4];
+    expect(s.state).toBe("not_started");
+    expect(s.line).toBe("Awaiting approval");
+    expect(s.detail[0]).toContain("nothing written to Xero");
+  });
+  it("says what is missing when there is no transfer and no journal", () => {
+    const steps = buildLineage({ ...base, transfer: null, journal: null, decision: "exception" });
+    expect(steps[0]).toMatchObject({ state: "not_started", line: "No on-chain transfer recorded for this invoice" });
+    expect(steps[3].line).toBe("Proposed once the payment is matched");
+    expect(steps[2].state).toBe("waiting");
+  });
+});

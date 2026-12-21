@@ -65,6 +65,7 @@ server) or, when nothing is stored, through `prefers-color-scheme`.
 | `--cl-st-diff-bg` | #e1f1f6 | #0c2630 | status badge |
 | `--cl-st-review-fg` | #0e1525 | #ffb27a | status badge |
 | `--cl-st-review-bg` | #fff1e6 | #1a2347 | status badge |
+| `--cl-st-review-line` | #f26b0f | #ffb27a | amber ring or rule (lineage "waiting"; 3.3:1 on white, >= 3:1 non-text) |
 | `--cl-st-exception-fg` | #9a1b1b | #ff958c | status badge |
 | `--cl-st-exception-bg` | #fae8e8 | #33161a | status badge |
 | `--cl-st-approved-fg` | #5b21b6 | #c4b5fd | status badge |

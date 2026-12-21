@@ -231,6 +231,13 @@ export async function batchIds(ctx: TenantContext): Promise<string[]> {
     .orderBy(asc(t.settlementBatches.dayStart), asc(t.settlementBatches.batchId))).filter((b) => inEntityScope(ctx, b.entityId)).map((b) => b.batchId));
 }
 
+/** v4 M3b Wallet pill: the active receiving wallets (entity_wallets) the member may see, with their names. */
+export async function receivingWallets(ctx: TenantContext): Promise<{ network: string; address: string; label: string }[]> {
+  require(ctx, "read");
+  return tenantRead(ctx, async (tx) => (await tx.select({ entityId: t.entityWallets.entityId, network: t.entityWallets.network, address: t.entityWallets.address, label: t.entityWallets.label }).from(t.entityWallets)
+    .where(and(eq(t.entityWallets.orgId, ctx.orgId), eq(t.entityWallets.status, "active")))).filter((w) => inEntityScope(ctx, w.entityId)).map(({ network, address, label }) => ({ network, address, label })));
+}
+
 export async function listBatches(ctx: TenantContext) {
   require(ctx, "read");
   return tenantRead(ctx, async (tx) => {
@@ -950,4 +957,28 @@ export async function openExceptionCount(ctx: TenantContext): Promise<number | n
   if (!can(ctx.role, "read")) return null;
   return tenantRead(ctx, async (tx) => (await tx.select({ entityId: t.reconExceptions.entityId }).from(t.reconExceptions)
     .where(and(eq(t.reconExceptions.orgId, ctx.orgId), sql`${t.reconExceptions.status} <> 'resolved'`))).filter((e) => inEntityScope(ctx, e.entityId)).length);
+}
+
+/**
+ * v4 M3b (transaction detail, Lineage): the newest journal proposal that cites this order (not superseded) and its
+ * latest Xero posting, if any. Read only; entity scope as for the payment itself.
+ */
+export async function paymentJournal(ctx: TenantContext, orderId: string): Promise<{
+  journal: { id: string; status: string; currency: string; requiresApproval: boolean; lines: { side: "debit" | "credit"; account: string; amountMinor: string }[] } | null;
+  sync: { status: string; postedAt: string | null } | null;
+}> {
+  require(ctx, "read");
+  return tenantRead(ctx, async (tx) => {
+    const rows = (await tx.select().from(t.merchantJournalProposals).where(and(eq(t.merchantJournalProposals.orgId, ctx.orgId),
+      sql`${t.merchantJournalProposals.status} <> 'superseded'`, sql`${t.merchantJournalProposals.evidenceRefs} -> 'orderIds' ? ${orderId}`)).orderBy(asc(t.merchantJournalProposals.id)))
+      .filter((r) => inEntityScope(ctx, r.entityId));
+    const j = rows[0];
+    if (!j) return { journal: null, sync: null };
+    const ev = j.evidenceRefs as { requiresApprovalOf?: string | null };
+    const lines = (j.lines as { side: "debit" | "credit"; account: string; amountMinor: string }[]).map((l) => ({
+      side: l.side, account: MERCHANT_ACCOUNTS[l.account as keyof typeof MERCHANT_ACCOUNTS] ?? l.account, amountMinor: String(l.amountMinor) }));
+    const [p] = await tx.select().from(t.ledgerPostings).where(and(eq(t.ledgerPostings.orgId, ctx.orgId), eq(t.ledgerPostings.proposalId, j.id))).orderBy(desc(t.ledgerPostings.updatedAt)).limit(1);
+    return { journal: { id: j.id, status: j.status, currency: j.currency, requiresApproval: !!ev.requiresApprovalOf, lines },
+      sync: p ? { status: p.status, postedAt: p.postedAt?.toISOString() ?? null } : null };
+  });
 }

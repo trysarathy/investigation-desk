@@ -49,6 +49,8 @@
   --cl-ev-bank-bg: #eef5ff;
   --cl-shadow: 0 8px 28px rgba(11, 31, 58, 0.14);
   --cl-scrim: rgba(11, 31, 58, 0.45);
+  /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
+  --cl-st-review-line: #f26b0f;
 }
 /* cl-tokens:dark */
 :root[data-theme="dark"] {
@@ -95,6 +97,8 @@
   --cl-ev-bank-bg: #12305f;
   --cl-shadow: 0 8px 28px rgba(2, 6, 14, 0.6);
   --cl-scrim: rgba(2, 6, 14, 0.6);
+  /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
+  --cl-st-review-line: #ffb27a;
 }
 /* cl-tokens:dark-media (no stored choice: follow the system) */
 @media (prefers-color-scheme: dark) {
@@ -142,6 +146,8 @@
     --cl-ev-bank-bg: #12305f;
     --cl-shadow: 0 8px 28px rgba(2, 6, 14, 0.6);
     --cl-scrim: rgba(2, 6, 14, 0.6);
+    /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
+    --cl-st-review-line: #ffb27a;
   }
 }
 /* cl-tokens:end */

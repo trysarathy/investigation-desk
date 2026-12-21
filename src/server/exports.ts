@@ -21,6 +21,8 @@ import { certificateFiles } from "@/lib/clearline/exports/certificate";
 import { monthEndChecks } from "@/lib/clearline/exports/month-end-pack";
 import { isSampleOrg, SAMPLE_NOT_SIGNED, SAMPLE_NOT_SIGNED_REASON, sampleIntegrity } from "./integrity/sample";
 import { AccessDenied, requireEntity, type TenantContext, withTenant } from "./tenant";
+import { listMerchantPayments, type PaymentFilters } from "./merchant";
+import { transactionsCsv } from "@/lib/clearline/merchant/transactions-csv";
 
 /** The result digest as listed in manifest.json: the hash, which files it covers and which it leaves out and why. */
 const digestSummary = (d: ResultDigest) => ({ alg: d.alg, sha256: d.sha256, files: d.files.map((f) => f.name), excluded: d.excluded,
@@ -304,4 +306,20 @@ export async function resultsCsv(ctx: TenantContext, kind: z.infer<typeof Result
       { format: "csv", scope: k, counts: { rows: rows.length - 1 }, sha256: digest });
     return { body, sha256: digest, fileName: `clearline-${k}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
   });
+}
+
+/**
+ * v4 M3b (mockup 02-transactions, "Export CSV"): the Transactions list for the same filters as the page (every row
+ * that passes them, not only the page shown), one row per payment (transactions-csv.ts). Finance, an Approver or an
+ * Admin (merchant_export), entity scope applied by listMerchantPayments. Audited with the row count and SHA-256 only.
+ */
+export async function transactionsListCsv(ctx: TenantContext, filters: z.input<typeof PaymentFilters>, orders: readonly string[] = []) {
+  requireExport(ctx);
+  const all = await listMerchantPayments(ctx, filters);
+  const rows = orders.length ? all.filter((r) => orders.includes(r.orderId)) : all;
+  const body = transactionsCsv(rows);
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_transactions_exported", "organization", ctx.orgId,
+    `Transactions CSV: ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`, { format: "csv", scope: "transactions", counts: { rows: rows.length }, sha256: digest }));
+  return { body, sha256: digest, fileName: `clearline-transactions-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
