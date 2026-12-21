@@ -29,7 +29,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const signUp = selfSignupEnabled();
   // Any failed Google sign-in (refused address, cancelled, expired) comes back with ?error=…: one neutral message.
   const googleError = m.google && (await searchParams).error ? GOOGLE_ERROR : null;
-  const demoPreparing = (await searchParams).demo === "preparing";
+  const demoState = (await searchParams).demo;
+  const demoNote = demoState === "preparing" ? "The demo workspace is still being prepared. Please try again later."
+    : demoState === "busy" ? "The demo was opened many times from your network. Please try again in ten minutes." : null;
   return (
     <AuthFrame title="Sign in to Clearline"
       lede={signUp ? <><span data-testid="create-account-link">New here? <a href={SIGN_UP_PATH}>Create a workspace</a>.</span> Invited? Use the address your invitation was sent to.</>
@@ -47,7 +49,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <section className={x.authDemo} aria-labelledby="demo-title" data-testid="demo-card">
           <div>
             <h2 id="demo-title">Explore the demo workspace</h2>
-            {demoPreparing ? <p role="status">The demo workspace is still being prepared. Please try again later.</p> : <p>Sample data · fictional company · no sign-up · read only</p>}
+            {demoNote ? <p role="status">{demoNote}</p> : <p>Sample data · fictional company · no sign-up · read only</p>}
           </div>
           <a className={x.authDemoOpen} href={DEMO_PATH}>Open demo <span aria-hidden="true">→</span></a>
         </section>

@@ -59,6 +59,15 @@ export const LIMITS = {
    */
   first_close_own_account: { max: 10, windowSeconds: 60 * 60 },
   first_close_own_ip: { max: 30, windowSeconds: 60 * 60 },
+  /**
+   * v4 P2: the public demo (no account). Opening it, per network; and "Try a real wallet" before any chain read: per demo
+   * session, per network, and over every visitor together, so nobody can spend the chain provider's quota by opening new
+   * sessions, even where the deployment does not know its visitors' addresses.
+   */
+  public_demo_open_ip: { max: 30, windowSeconds: 10 * 60 },
+  public_demo_wallet_session: { max: 3, windowSeconds: 2 * 60 * 60 },
+  public_demo_wallet_ip: { max: 5, windowSeconds: 60 * 60 },
+  public_demo_wallet_all: { max: 60, windowSeconds: 60 * 60 },
   /** v4 M5: /v1 requests with one API key, and refused keys from one address (an accepted one is never counted there). */
   api_key_use: { max: 600, windowSeconds: 10 * 60 },
   api_key_refused_ip: { max: 30, windowSeconds: 15 * 60 },
@@ -80,6 +89,21 @@ export async function underLimit(scope: Scope, key: string | null): Promise<bool
   const r = await database().select({ n: sql<number>`count(*)::int` }).from(authRateEvents)
     .where(and(eq(authRateEvents.scope, scope), eq(authRateEvents.keyHash, keyHash(scope, key)), gt(authRateEvents.at, since)));
   return (r[0]?.n ?? 0) < rule.max;
+}
+
+async function counted(scope: Scope, key: string): Promise<number> {
+  const since = new Date(Date.now() - LIMITS[scope].windowSeconds * 1000);
+  const r = await database().select({ n: sql<number>`count(*)::int` }).from(authRateEvents)
+    .where(and(eq(authRateEvents.scope, scope), eq(authRateEvents.keyHash, keyHash(scope, key)), gt(authRateEvents.at, since)));
+  return r[0]?.n ?? 0;
+}
+
+/** Take one place: counted first, then checked, so requests sent at the same moment cannot all pass. A null key is never limited. */
+export async function take(scope: Scope, key: string | null): Promise<boolean> {
+  if (!key) return true;
+  if (!(await underLimit(scope, key))) return false; // a refused attempt is not counted, so waiting always helps
+  await count(scope, key);
+  return (await counted(scope, key)) <= LIMITS[scope].max;
 }
 
 /** Count one attempt. */
