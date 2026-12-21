@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import s from "./control.module.css";
 import p from "./passwordless.module.css";
-import { Submit } from "./forms";
+import { Submit, useReady } from "./forms";
 
 /**
  * v1/self-serve part A: the "Create your account" form (src/app/control/sign-in/create-account). Every field is checked
@@ -86,6 +86,7 @@ export function CreateAccountForm(props: CreateAccountProps) {
   const available: Method[] = [...(methods.emailCode ? ["code" as const] : []), ...(methods.password ? ["password" as const] : []), ...(methods.google ? ["google" as const] : [])];
   const [method, setMethod] = useState<Method>(available[0] ?? "code");
   const [timezone, setTimezone] = useState("");
+  const ready = useReady();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(googleError);
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -169,7 +170,7 @@ export function CreateAccountForm(props: CreateAccountProps) {
   const label: Record<Method, string> = { code: "With a code e-mailed to me", password: "With a password", google: "With my Google account" };
 
   return (
-    <form method="post" className={s.form} onSubmit={onSubmit} aria-label="Create your account" data-testid="sign-up-form" noValidate={false}>
+    <form method="post" className={s.form} onSubmit={onSubmit} aria-label="Create your workspace" data-testid="sign-up-form" noValidate={false}>
       <p role="alert" className={`${s.result} ${s.resultError}`} data-testid="sign-up-error">{error ?? ""}</p>
       <div className={s.field}>
         <label className={s.label} htmlFor="signup-name">Your name</label>
@@ -214,7 +215,7 @@ export function CreateAccountForm(props: CreateAccountProps) {
           <legend>How you will sign in</legend>
           {available.map((m) => (
             <label key={m} className={s.check}>
-              <input type="radio" name="method" value={m} checked={method === m} onChange={() => { setMethod(m); setFields({}); }} data-testid={`sign-up-method-${m}`} />
+              <input type="radio" name="method" value={m} checked={method === m} disabled={!ready} onChange={() => { setMethod(m); setFields({}); }} data-testid={`sign-up-method-${m}`} />
               <span>{label[m]}</span>
             </label>
           ))}
@@ -257,7 +258,7 @@ export function CreateAccountForm(props: CreateAccountProps) {
       ) : null}
 
       <div className={p.methods}>
-        <Submit busy={busy}>{busy ? "One moment…" : method === "google" ? "Continue with Google" : method === "password" ? "Create account" : "Email me a code"}</Submit>
+        <Submit busy={busy || !ready}>{busy ? "One moment…" : method === "google" ? "Continue with Google" : method === "password" ? "Create account" : "Email me a code"}</Submit>
       </div>
       <p className={s.hint}>Already have an account? <a href={signInPath}>Sign in</a></p>
     </form>

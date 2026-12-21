@@ -9,7 +9,7 @@ import { POLICY_VERSION, TERMS_ACCEPTANCE_TEXT } from "../../src/lib/clearline/l
 /*
  * v1/self-serve part A in the browser, on desktop and on a phone (CLEARLINE_SELF_SIGNUP=1 in this suite's server; the
  * local outbox stands in for Resend and the code is read from it as the owner, as an inbox would). A visitor follows
- * "Create your account" from the sign-in page, fills in the form, ticks the Terms, gets a code by e-mail and lands on
+ * "Create a workspace" from the sign-in page, fills in the form, ticks the Terms, gets a code by e-mail and lands on
  * Get started of their own new organisation, with the organisation switcher (they are also a Viewer of the sample
  * company), the 24-hour two-factor banner and Setup's first entity filled in from the sign-up. Signing in again later
  * lands there too, never in the sample company first. An address that already has an account gets the same answer and
@@ -59,11 +59,11 @@ test("Create your account: a visitor signs up with an e-mailed code and lands on
   const email = `owner-${p}@coatsrus-signup.example`;
   const company = `Coats R Us ${p} (fictional)`;
 
-  await test.step("the sign-in page offers Create your account as a secondary link", async () => {
+  await test.step("the sign-in page offers Create a workspace", async () => {
     await fresh(page, info);
-    const link = page.getByRole("link", { name: "Create your account" });
+    const link = page.getByRole("link", { name: "Create a workspace" });
     await expect(link).toBeVisible();
-    await expect(page.getByLabel("Email", { exact: true })).toBeVisible(); // sign-in itself unchanged
+    await expect(page.getByLabel("Work email", { exact: true })).toBeVisible(); // sign-in itself unchanged
     await expectNoAxeViolations(page, "sign-in with Create your account");
     await expectNoOverflow(page, "sign-in with Create your account");
     await link.click();
@@ -71,7 +71,7 @@ test("Create your account: a visitor signs up with an e-mailed code and lands on
   });
 
   await test.step("the form: every field, the time zone from the browser, the Terms sentence word for word with its links", async () => {
-    await expect(page.getByRole("heading", { level: 1, name: "Create your account" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Create your workspace" })).toBeVisible();
     await expect(page.getByLabel("Time zone")).not.toHaveValue("");
     const label = page.locator("label").filter({ has: page.getByTestId("sign-up-terms") });
     await expect(label).toHaveText(TERMS_ACCEPTANCE_TEXT);
@@ -169,7 +169,7 @@ test("Create your account with a password: the password works only after the e-m
   await expect(page).toHaveURL(/\/control\/merchant\/getting-started$/);
   // then the password signs in
   await fresh(page, info);
-  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Work email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("fictional-signup-pass-01");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/control\/merchant\/getting-started$/);

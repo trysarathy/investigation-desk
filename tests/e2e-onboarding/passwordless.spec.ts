@@ -60,7 +60,7 @@ test("Email me a sign-in code: invited people sign in without a password; unknow
     await fresh(page, info);
     await expect(page.getByRole("button", { name: "Email me a sign-in code" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in with Google" })).toHaveCount(0); // Google is not configured here
-    await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Work email", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Password")).toBeVisible();
     await expectNoAxeViolations(page, "sign-in with the code option");
     await expectNoOverflow(page, "sign-in with the code option");
