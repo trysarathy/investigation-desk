@@ -72,6 +72,7 @@
  "function app_revoke_api_key(uuid) definer",
  "function app_revoke_auditor_grant(uuid) definer",
  "function app_rotate_api_key(uuid,text,text,text) definer",
+ "function app_use_api_key(text) definer",
  "function app_user_id()",
  "function audit_chain_verify(uuid) definer",
  "function auditor_grant_locked()",

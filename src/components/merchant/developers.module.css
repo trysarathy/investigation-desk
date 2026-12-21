@@ -7,4 +7,4 @@
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-start; }
 .keys { margin-top: 18px; }
-.danger > summary { color: var(--cl-st-exception-fg); }
+.danger.danger > summary { color: var(--cl-st-exception-fg); }

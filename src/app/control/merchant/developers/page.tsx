@@ -84,8 +84,9 @@ export default async function DevelopersPage() {
           <p className={w.note}>Every scope only reads. No API key can move funds, approve a match or change your books. Clearline stores a fingerprint (SHA-256) of each key, so a lost key cannot be shown again: rotate it instead.</p>
         </section>
         <section className={o.card} aria-labelledby="next-h">
-          <h2 className={o.hd} id="next-h">Not available yet</h2>
-          <p className={w.note} data-testid="api-not-yet">No endpoint accepts a key yet. The first v1 endpoints, their documentation and signed webhooks come next.</p>
+          <h2 className={o.hd} id="next-h">Endpoints <a className={o.r} href="/api/control/v1/openapi.json" data-testid="openapi-link">OpenAPI spec</a></h2>
+          <p className={w.note}><Mono>GET /api/control/v1/transfers</Mono><br />On-chain transfers, newest first, 200 a page at most. Scope transfers:read. Send the key as <Mono>Authorization: Bearer cl_…</Mono>. Limit: 600 requests in 10 minutes for each key.</p>
+          <p className={w.note} data-testid="api-not-yet">Not available yet: endpoints for matches and exceptions, and signed webhooks. The scopes matches:read and exceptions:read open nothing until then.</p>
         </section>
       </div>
     </>

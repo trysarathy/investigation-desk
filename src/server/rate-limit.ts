@@ -59,6 +59,9 @@ export const LIMITS = {
    */
   first_close_own_account: { max: 10, windowSeconds: 60 * 60 },
   first_close_own_ip: { max: 30, windowSeconds: 60 * 60 },
+  /** v4 M5: /v1 requests with one API key, and refused keys from one address (an accepted one is never counted there). */
+  api_key_use: { max: 600, windowSeconds: 10 * 60 },
+  api_key_refused_ip: { max: 30, windowSeconds: 15 * 60 },
 } as const satisfies Record<string, Rule>;
 export type Scope = keyof typeof LIMITS;
 
