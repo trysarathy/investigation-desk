@@ -5,7 +5,7 @@
  */
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { closeOwner, ownerDb, PASSWORD, resetAndSeed, signInWithMfa } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
@@ -14,6 +14,9 @@ import { DEMO_COOKIE, DEMO_READ_ONLY, DEMO_VISITOR_ID } from "../../src/lib/clea
 import { DEMO_SECONDS, demoContext, demoSessionOf, newDemoCookie, openDemo, readDemoCookie } from "../../src/server/public-demo";
 import { tenantFrom } from "../../src/server/control-http";
 import { withTenant } from "../../src/server/tenant";
+import { keyHash } from "../../src/server/rate-limit";
+import { demoWalletLimiter, TRY_DEMO_TOO_MANY, tryWalletResponse } from "../../src/server/try-wallet";
+import type { VerifyChainClient } from "../../src/lib/clearline/merchant/chain";
 
 if (!process.env.CLEARLINE_TEST_PROVISIONING_URL) throw new Error("BLOCKED: set CLEARLINE_TEST_PROVISIONING_URL (clearline_provisioning)");
 process.env.DATABASE_PROVISIONING_URL = process.env.CLEARLINE_TEST_PROVISIONING_URL;
@@ -154,7 +157,8 @@ describe("every API route", () => {
       const mod = await import(path.join(root, f)) as Record<string, Handler | undefined>;
       for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
         const h = mod[method];
-        if (!h || `${method} ${f}` === "DELETE org/route.ts") continue;
+        // "Try a real wallet" is the one form a visitor may send: it saves nothing and has its own limits (below)
+        if (!h || ["DELETE org/route.ts", "POST merchant/wallets/try/route.ts"].includes(`${method} ${f}`)) continue;
         writes++;
         const res = await h(new Request(`${ORIGIN}/api/control/${f}`, { method, headers: headers(demo()), body: "{}" }), { params: Promise.resolve(params) });
         expect([401, 403, 404], `${method} ${f} answered ${res.status}`).toContain(res.status);
@@ -164,7 +168,7 @@ describe("every API route", () => {
   }, 240_000);
 
   it("says why in plain words", async () => {
-    const { POST } = await import("../../src/app/api/control/merchant/wallets/try/route");
+    const { POST } = await import("../../src/app/api/control/org/route");
     const r = await POST(new Request(`${ORIGIN}/x`, { method: "POST", headers: headers(demo()), body: "{}" }));
     expect([r.status, JSON.stringify(await r.json())]).toEqual([403, expect.stringContaining(DEMO_READ_ONLY)]);
   });
@@ -178,6 +182,38 @@ describe("every API route", () => {
       expect(await res.text(), f).not.toMatch(new RegExp(`lumen|harbour\\.example|${real}`, "i"));
     }
   }, 240_000);
+});
+
+describe("Try a real wallet, for a visitor", () => {
+  const address = "0x" + "ab12cd34ef".repeat(4);
+  let reads = 0;
+  const client = { mode: "live", incoming: async () => { reads++; return { ok: false, reason: "unavailable" }; } } as unknown as VerifyChainClient;
+  const run = (session: string, ip: string | null) => tryWalletResponse({ address, days: 1 }, client, demoWalletLimiter(session, ip), { tooMany: TRY_DEMO_TOO_MANY });
+  beforeEach(async () => { reads = 0; await q(sql`delete from auth_rate_events where scope like 'public_demo_%'`); });
+
+  it("reads three wallets a session, then refuses in plain words before any chain read", async () => {
+    for (let i = 0; i < 3; i++) expect((await run("s1", null)).status).toBe(200);
+    const r = await run("s1", null);
+    expect([r.status, reads, (await r.json() as { error: { message: string } }).error.message]).toEqual([429, 3, TRY_DEMO_TOO_MANY]);
+  });
+  it("counts a network across new sessions, and requests sent together", async () => {
+    const all = await Promise.all(Array.from({ length: 12 }, (_, i) => run(`p${i}`, "203.0.113.7")));
+    expect(all.filter((r) => r.status === 200).length).toBeLessThanOrEqual(5);
+    expect((await run("another", "203.0.113.7")).status).toBe(429);
+    expect((await run("elsewhere", "203.0.113.8")).status).toBe(200); // another network is not affected
+  });
+  it("caps every visitor together, even when no address is known", async () => {
+    await q(sql`insert into auth_rate_events (scope, key_hash) select 'public_demo_wallet_all', ${keyHash("public_demo_wallet_all", "all")} from generate_series(1, 60)`);
+    expect([(await run("new", null)).status, reads]).toEqual([429, 0]);
+  });
+  it("the route lets a visitor in, checks the form, and still refuses a foreign page", async () => {
+    const { POST } = await import("../../src/app/api/control/merchant/wallets/try/route");
+    const post = (h: Record<string, string>, body: unknown) => POST(new Request(`${ORIGIN}/x`, { method: "POST", headers: h, body: JSON.stringify(body) }));
+    expect((await post(headers(demo()), { address: "0x1234", days: 1 })).status).toBe(400);
+    expect((await post(headers(demo()), { address, days: 1 })).status).toBe(503); // live reads are off in tests
+    expect((await post({ ...headers(demo()), origin: "https://other.example" }, { address, days: 1 })).status).toBe(403);
+    expect((await post(headers(""), { address, days: 1 })).status).toBe(401);
+  });
 });
 
 it("a retired or switched-off demo ends at once", async () => {

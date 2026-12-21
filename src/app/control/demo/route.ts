@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { DEMO_COOKIE, DEMO_PATH } from "@/lib/clearline/public-demo";
 import { currentSession } from "@/server/auth";
 import { orgCookieSecure } from "@/server/org-cookie";
+import { clientIp } from "@/server/client-ip";
+import { take } from "@/server/rate-limit";
 import { DEMO_SECONDS, newDemoCookie, openDemo } from "@/server/public-demo";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +21,7 @@ export async function GET() {
   const h = await headers();
   if (h.get("sec-fetch-site") === "cross-site") return new Response(HOP, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
   if (await currentSession(h)) redirect("/control/home");
+  if (!(await take("public_demo_open_ip", clientIp(h)))) redirect("/control/sign-in?demo=busy");
   if (!(await openDemo())) redirect("/control/sign-in?demo=preparing");
   const jar = await cookies();
   // an expired sign-in's cookies would otherwise keep winning over the demo's

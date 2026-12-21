@@ -47,8 +47,16 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await shoot(`demo${href.replace("/control/merchant", "").replaceAll("/", "-") || "-home"}`);
   }
 
+  // the one form a visitor may send; live chain reads are off in this suite, and the page says so
+  await page.goto("/control/merchant/wallets/try");
+  await page.getByLabel("Wallet address").fill("0x" + "ab12cd34ef".repeat(4));
+  await page.getByRole("button", { name: "Read transfers" }).click();
+  await expect(page.getByTestId("try-error")).toContainText("not switched on here yet");
+  await expectNoAxeViolations(page, "demo, try a real wallet");
+  await expectNoOverflow(page, "demo, try a real wallet");
+
   const status = (path: string, method: string) => page.evaluate(async ([p, m]) => (await fetch(p, { method: m, headers: { "content-type": "application/json", "idempotency-key": "public-demo-e2e-1" }, body: "{}" })).status, [path, method]);
-  for (const path of ["/api/control/merchant/runs", "/api/control/merchant/wallets/try", "/api/control/org", "/api/control/security/revoke-others"]) expect([401, 403, 404, 405], path).toContain(await status(path, "POST"));
+  for (const path of ["/api/control/merchant/runs", "/api/control/org", "/api/control/security/revoke-others"]) expect([401, 403, 404, 405], path).toContain(await status(path, "POST"));
   expect((await owner(`select 1 from audit_events where actor_user_id = 'svc-demo-visitor'`)).length).toBe(0); // it wrote nothing
   for (const path of ["/control/security", "/control/platform"]) { await page.goto(path); await expect(page, path).toHaveURL(/\/control\/sign-in$/); }
 
