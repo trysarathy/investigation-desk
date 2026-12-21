@@ -5,6 +5,7 @@ import { merchantMember } from "@/server/merchant-page";
 import { pageNow } from "@/server/demo-build";
 import { walletAdmin, walletsView, type WalletAdmin } from "@/server/wallets";
 import { WALLET_TABS, WALLET_TAB_LABEL, walletTab, type WalletRow, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
+import { lagWords } from "@/lib/clearline/merchant/sync-view";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import o from "@/components/merchant/overview.module.css";
@@ -41,6 +42,7 @@ const columns = (tab: WalletTab, manage: boolean): StaticColumn[] => [
   { id: "amount", header: tab === "counterparty" ? "Sent, 30 d" : "Received, 30 d", numeric: true },
   { id: "transfers", header: "Transfers, 30 d", numeric: true, sortable: true },
   { id: "block", header: "Last block", numeric: true, sortable: true },
+  ...(tab === "listed" ? [{ id: "lag", header: "Lag", numeric: true, sortable: true }] : []),
   { id: "status", header: "Read", sortable: true },
   { id: "entity", header: "Entity", sortable: true, defaultHidden: tab !== "listed" || manage },
   { id: "all", header: "Transfers, all time", numeric: true, sortable: true, defaultHidden: true },
@@ -56,7 +58,8 @@ function staticRow(r: WalletRow, manage: boolean): StaticRow {
     amount: r.amounts30d.length ? <span className={m.received}>{r.amounts30d.map((a) => <span key={a.symbol} className={w.amount}><Mono>{a.amount}</Mono> {a.symbol}</span>)}</span> : <span className={s.muted}>–</span>,
     transfers: <Mono>{n(r.transfers30d)}</Mono>,
     block: r.lastBlock === null ? <span className={s.muted}>–</span> : <Mono>{n(r.lastBlock)}</Mono>,
-    status: <span className={r.tone === "ok" ? o.stOk : o.stN}>{r.status}</span>,
+    lag: r.lag === null ? <span className={s.muted}>–</span> : <Mono>{lagWords(r.lag)}</Mono>,
+    status: <span className={r.tone === "ok" ? o.stOk : r.tone === "warn" ? o.stW : o.stN}>{r.status}</span>,
     entity: r.entityId,
     all: <Mono>{n(r.transfersAll)}</Mono>,
     ...(manage && r.id ? { remove: (
@@ -66,7 +69,7 @@ function staticRow(r: WalletRow, manage: boolean): StaticRow {
       </details>) } : {}),
   };
   return { key: r.key, testId: "wallet-row", cells, filter: `${r.address} ${r.network}`,
-    sort: { label: r.label ?? "", chain: networkName(r.network), address: r.address, tokens: r.tokens.join(", "), transfers: r.transfers30d, block: r.lastBlock, status: r.status, entity: r.entityId, all: r.transfersAll } };
+    sort: { label: r.label ?? "", chain: networkName(r.network), address: r.address, tokens: r.tokens.join(", "), transfers: r.transfers30d, block: r.lastBlock, lag: r.lag, status: r.status, entity: r.entityId, all: r.transfersAll } };
 }
 
 export default async function WalletsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

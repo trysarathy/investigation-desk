@@ -66,6 +66,29 @@ test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", 
     }
   }
 
+  await test.step("a wallet the continuous reader follows shows its block, how far behind it is, and what went wrong", async () => {
+    // Base cannot be listed from the screen yet (the founder's switch), so the rows a pass would save are written here
+    await ownerQuery(`with w as (insert into entity_wallets (org_id, entity_id, network, address, label)
+        select org_id, entity_id, 'base', v.a, v.l from (select org_id, entity_id from entity_wallets order by created_at limit 1) x, (values ('0x${"cd".repeat(20)}', 'Collections – Base'), ('0x${"ef".repeat(20)}', 'Payouts – Base')) v(a, l) returning *),
+      s as (insert into chain_streams (org_id, entity_id, wallet_id, chain_id, version, start_block, cursor_block, final_block, head_block, checkpoints) select org_id, entity_id, id, 8453, 1, 39000000, 39481877, 39475000, 39481902, '[]' from w returning 1)
+      insert into chain_stream_tries (org_id, entity_id, wallet_id, chain_id, tried_at, next_try_at, failures, error)
+        select org_id, entity_id, id, 8453, now(), now() + interval '2 minutes', case when label like 'Payouts%' then 2 else 0 end, case when label like 'Payouts%' then 'rate_limited' end from w`);
+    await page.goto("/control/merchant/wallets");
+    await expect(page.getByTestId("wallet-row").filter({ hasText: "Collections – Base" })).toContainText(/39,481,877.*25 blocks.*Synced/);
+    await expect(page.getByTestId("wallet-row").filter({ hasText: "Payouts – Base" })).toContainText("Rate-limited · retrying at");
+    for (const [path, name, id] of [["wallets", "wallets-sync", ""], ["connect", "integrations-sync", "source-base"], ["overview", "overview-sync", "connector-base"]]) {
+      await page.goto(`/control/merchant/${path}`);
+      if (id) await expect(page.getByTestId(id)).toContainText(/39,481,877.*25 blocks.*Rate-limited/); // the worst wallet speaks for the chain
+      await expectNoOverflow(page, where(name));
+      for (const theme of ["light", "dark"] as const) {
+        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+        await expectNoAxeViolations(page, where(`${name}, ${theme}`));
+        if (dir) await page.screenshot({ path: `${dir}/${phone ? 390 : 1440}-${name}-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: true });
+      }
+    }
+  });
+
   await test.step("removing it keeps its history under Removed", async () => {
     await page.goto("/control/merchant/wallets");
     await settled(page);

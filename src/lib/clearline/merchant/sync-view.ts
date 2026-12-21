@@ -1,0 +1,54 @@
+/**
+ * v4 M1 (mockups 01-overview and 06-wallets; founder brief §10): how the continuous chain reader is doing, in plain
+ * words. Pure: stored position and last try in, no clock. "Synced" is said only when the reader is at the newest block
+ * it reads (it stays a few blocks behind the newest one on purpose) and has tried in the last minutes.
+ */
+export interface SyncRecord {
+  walletId: string; network: string;
+  /** null until the first read is saved. */
+  position: { startBlock: bigint; cursorBlock: bigint; headBlock: bigint } | null;
+  tried: { at: number; nextAt: number; error: string | null } | null;
+}
+export interface SyncView { lastBlock: number | null; /** Blocks between the network's newest and the last one read. */ lag: number | null; status: string; tone: "ok" | "warn" | "neutral" }
+
+/** The reader keeps 25 blocks away from the newest one; anything up to twice that is one pass behind at most. */
+export const SYNCED_WITHIN_BLOCKS = 50;
+/** Passes run every minute; after this long without a try the reader itself has stopped. */
+export const STALE_MS = 15 * 60_000;
+
+const ERROR_WORDS: Record<string, string> = {
+  rate_limited: "Rate-limited", timed_out: "Source too slow", wrong_chain: "Source is on another network", chain_moving: "Chain is changing", source_unavailable: "Source unavailable", internal_error: "Read failed",
+};
+const clock = (ms: number) => `${new Date(ms).toISOString().slice(11, 16)} UTC`;
+
+export function syncView(r: SyncRecord, now: number): SyncView {
+  const p = r.position;
+  const behind = p ? (p.headBlock > p.cursorBlock ? p.headBlock - p.cursorBlock : 0n) : null;
+  const at = { lastBlock: p && p.cursorBlock >= p.startBlock ? Number(p.cursorBlock) : null, lag: behind === null ? null : Number(behind) };
+  if (!r.tried) return { ...at, status: "Waiting for its first read", tone: "neutral" };
+  // a planned wait after an error can be an hour, so staleness counts from the later of the two
+  if (now - Math.max(r.tried.at, r.tried.nextAt) > STALE_MS) return { ...at, status: `Not read since ${new Date(r.tried.at).toISOString().slice(0, 16).replace("T", " ")} UTC`, tone: "warn" };
+  if (r.tried.error) return { ...at, status: `${ERROR_WORDS[r.tried.error] ?? "Read failed"} · retrying ${r.tried.nextAt > now ? `at ${clock(r.tried.nextAt)}` : "now"}`, tone: "warn" };
+  if (!p || behind! > BigInt(SYNCED_WITHIN_BLOCKS)) {
+    const all = p ? p.headBlock - p.startBlock + 1n : 0n;
+    return { ...at, status: p && all > 0n ? `Catching up · ${((p.cursorBlock - p.startBlock + 1n) * 100n) / all}%` : "Catching up", tone: "neutral" };
+  }
+  return { ...at, status: "Synced", tone: "ok" };
+}
+
+const WORST = { warn: 0, neutral: 1, ok: 2 };
+/** One line per network: the wallet that is worst off speaks for it, and the block is the one every wallet has reached. */
+export function networkSync(records: readonly SyncRecord[], now: number): Record<string, SyncView> {
+  const out: Record<string, SyncView> = {};
+  for (const r of records) {
+    const v = syncView(r, now), had = out[r.network];
+    if (!had) { out[r.network] = v; continue; }
+    const worse = WORST[v.tone] < WORST[had.tone] || (v.tone === had.tone && (v.lag ?? Infinity) > (had.lag ?? Infinity)) ? v : had;
+    const least = (a: number | null, b: number | null) => (a === null || b === null ? null : Math.min(a, b));
+    const most = (a: number | null, b: number | null) => (a === null || b === null ? null : Math.max(a, b));
+    out[r.network] = { status: worse.status, tone: worse.tone, lastBlock: least(v.lastBlock, had.lastBlock), lag: most(v.lag, had.lag) };
+  }
+  return out;
+}
+
+export const lagWords = (lag: number | null | undefined) => (lag === null || lag === undefined ? "–" : `${lag.toLocaleString("en-US")} ${lag === 1 ? "block" : "blocks"}`);

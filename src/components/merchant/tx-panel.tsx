@@ -4,6 +4,7 @@
  * the payment page. Read only: actions (write-off, resolution, their second-person approval) stay on the full pages.
  */
 import { AccessDenied, type TenantContext } from "@/server/tenant";
+import { chainLogs } from "@/server/chain-logs";
 import { merchantPaymentDetail } from "@/server/merchant";
 import { paymentContext, type StoredBank, type StoredExplanation, type StoredLedger, type StoredTransfer } from "@/server/merchant-ui";
 import { HashLink, StatusBadge } from "@/components/ui";
@@ -43,6 +44,7 @@ export async function TxPanel({ ctx, orderId, tab, query, entities }: {
   const when = (v: string | null) => whenIn(v, entities.find((e) => e.id === c.entityId) ?? null);
   const tx = chain.transfers[0];
   const more = chain.transfers.length - 1;
+  const logs = tab === "raw" ? await chainLogs(ctx, c.entityId, chain.transfers) : [];
   const full = `/control/merchant/payments/${encodeURIComponent(orderId)}`;
   const openEx = d.exceptions.find((e) => e.status !== "resolved");
   const diffs = ex.differences.map((x) => ({ ...x, text: `${differenceLabel(x.type)} ${differenceNeedsRate(x.type, ledger) ? NEEDS_A_RATE : fiat(x.amountMinor, x.currency)}` }));
@@ -119,7 +121,15 @@ export async function TxPanel({ ctx, orderId, tab, query, entities }: {
           <>
             <h3 className={m.txPanelH}>Stored transfer record</h3>
             {chain.transfers.length ? <pre className={m.txRaw} tabIndex={0} aria-label="Stored transfer record, JSON">{JSON.stringify(chain.transfers, null, 2)}</pre> : <p>No final transfer is stored for this payment.</p>}
-            <p className={s.small}>This is the record Clearline matched on, exactly as stored; amounts are integer base units. The chain&rsquo;s own event log is not stored yet: open the transaction in the explorer from Details to see it.</p>
+            <p className={s.small}>This is the record Clearline matched on, exactly as stored; amounts are integer base units.</p>
+            <h3 className={m.txPanelH}>Chain event log</h3>
+            {logs.map((l) => (
+              <section key={`${l.txHash}:${l.logIndex}`} aria-label={`Chain event log ${l.logIndex}`} data-testid="chain-log">
+                <pre className={m.txRaw} tabIndex={0} aria-label="Chain event log, JSON">{JSON.stringify(l.raw, null, 2)}</pre>
+                <p className={s.small}>As the {l.network} node returned it, read {when(l.readAt)}. The amount is the hexadecimal number in <span className={s.mono}>data</span>.</p>
+              </section>
+            ))}
+            {logs.length < chain.transfers.length ? <p className={s.small} data-testid="chain-log-none">{logs.length ? "Some of these transfers have no stored chain log." : "No chain log is available here for this payment."} Clearline keeps one for wallets it reads continuously; otherwise open the transaction in the explorer from Details.</p> : null}
           </>
         ) : null}
       </div>

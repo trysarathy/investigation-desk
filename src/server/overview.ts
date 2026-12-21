@@ -1,6 +1,8 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { connectorRows, receivedByChain } from "@/lib/clearline/merchant/overview";
+import { networkSync } from "@/lib/clearline/merchant/sync-view";
+import { syncRecords } from "./chain-sync-status";
 import { sourceFreshness } from "./merchant-ui";
 import * as t from "./db/schema";
 import { networkConfigOf } from "./network-config";
@@ -23,12 +25,12 @@ export async function overviewView(ctx: TenantContext, entityId: string, month: 
     const wallets = await tx.select({ network: t.entityWallets.network }).from(t.entityWallets)
       .where(and(eq(t.entityWallets.orgId, ctx.orgId), eq(t.entityWallets.entityId, entityId), eq(t.entityWallets.status, "active")));
     const depth = Object.fromEntries((await networkConfigOf(tx, ctx.orgId)).map((n) => [n.network, n.confirmationsRequired]));
-    return { offset: ent.utcOffsetMinutes, wallets: wallets.map((w) => w.network), depth,
+    return { offset: ent.utcOffsetMinutes, wallets: wallets.map((w) => w.network), depth, sync: networkSync(await syncRecords(tx, ctx, entityId), Date.now()),
       rows: rows.map((r) => ({ ...r, amountBaseUnits: String(r.amountBaseUnits), blockTime: r.blockTime.toISOString(), readAt: (r.fetchedAt ?? r.observedAt)?.toISOString() ?? null })) };
   }, { read: true });
   return {
     cockpit,
     received: receivedByChain(facts.rows, month, facts.offset),
-    connectors: connectorRows({ facts: facts.rows, walletNetworks: facts.wallets, depth: facts.depth, month, utcOffsetMinutes: facts.offset, provider: fresh.provider, bank: fresh.bank }),
+    connectors: connectorRows({ facts: facts.rows, walletNetworks: facts.wallets, depth: facts.depth, month, utcOffsetMinutes: facts.offset, provider: fresh.provider, bank: fresh.bank, sync: facts.sync }),
   };
 }

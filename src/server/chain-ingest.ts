@@ -9,8 +9,11 @@ import { type Env, assertLiveChainAllowed } from "@/lib/clearline/merchant/chain
 import { DEFAULT_RATE_LIMITS, DEFAULT_RETRY, RateLimiter, systemRuntime } from "@/lib/clearline/merchant/chain/resilience";
 import { Secrets, TransportError, fetchTransport } from "@/lib/clearline/merchant/chain/transport";
 import { SAMPLE_COMPANY_DEPTHS } from "@/lib/clearline/merchant/sample-networks";
+import type { NetworkId } from "@/lib/clearline/merchant/types";
 import { merchantChainPolicy } from "@/lib/net/outbound-hosts";
 import { can } from "./authz";
+import { handOverFinal } from "./chain-handover";
+import { takeBackFacts } from "./chain-verify";
 import { serverAudit } from "./control";
 import { openRows, sealRows } from "./crypto/fields";
 import * as t from "./db/schema";
@@ -25,6 +28,8 @@ export interface PgIngestStore extends IngestStore {
   address: string;
   /** Read from here when the stream is new: a day before the entity's first invoice or the wallet's listing. */
   readFromMs(): Promise<number>;
+  /** Give matching the final transfers it does not have yet (chain-handover.ts); how many. */
+  handOver(from: { source: string; host: string }): Promise<number>;
   /** Note how a try went. */
   tried(at: Date, error: string | null, caughtUp: boolean): Promise<void>;
 }
@@ -52,6 +57,8 @@ export async function pgIngestStore(ctx: TenantContext, walletId: string, chainI
         .where(and(eq(t.invoices.orgId, ctx.orgId), eq(t.invoices.entityId, wallet.entityId), ne(t.invoices.status, "void"))), { read: true });
       return Math.min(first?.at ? new Date(first.at).getTime() : Infinity, wallet.createdAt.getTime()) - LOOKBACK_MS;
     },
+
+    handOver: (from) => withTenant(tenant, (tx) => handOverFinal(tx, ctx, wallet, chainId, from)),
 
     async tried(at, error, caughtUp) {
       const T = t.chainStreamTries;
@@ -91,9 +98,12 @@ export async function pgIngestStore(ctx: TenantContext, walletId: string, chainI
           : await tx.update(S).set(at).where(and(stream, eq(S.version, c.expectVersion))).returning({ v: S.version });
         if (moved.length !== 1) throw new StreamMovedError();
         // rolled back before added: the same transfer may come back in another block
-        let gone = 0, done = 0;
-        for (const keys of chunks(c.rollBack)) gone += (await tx.update(E).set({ rolledBackAt: now, final: false }).where(and(live, or(...keys.map(parts)))).returning({ x: E.logIndex })).length;
-        if (gone !== c.rollBack.length) throw new Error("chain ingest: a transfer to roll back is not there");
+        const gone: { txHash: string; logIndex: number; blockHash: string }[] = [];
+        let done = 0;
+        for (const keys of chunks(c.rollBack)) gone.push(...await tx.update(E).set({ rolledBackAt: now, final: false }).where(and(live, or(...keys.map(parts)))).returning({ txHash: E.txHash, logIndex: E.logIndex, blockHash: E.blockHash }));
+        if (gone.length !== c.rollBack.length) throw new Error("chain ingest: a transfer to roll back is not there");
+        // matching must never see a transfer the chain no longer has: its fact is taken back in this same change
+        await takeBackFacts(tx, ctx, wallet.entityId, wallet.network as NetworkId, gone, now);
         const rows = await sealRows(tx, ctx.orgId, "chain_events", c.add.map((x) => ({
           orgId: ctx.orgId, entityId: wallet.entityId, walletId, chainId: x.chainId, txHash: x.txHash, logIndex: x.logIndex, blockHash: x.blockHash, blockNumber: x.blockNumber, blockAt: new Date(x.timestamp),
           tokenContract: x.tokenContract, symbol: x.symbol, decimals: x.decimals, amountBaseUnits: x.amountBaseUnits.toString(), fromAddress: x.from, raw: x.raw, readAt: now,
@@ -133,7 +143,7 @@ export function syncErrorWord(e: unknown): string {
   return /HTTP 429|rate.?limit/i.test(m) ? "rate_limited" : /timed out/.test(m) ? "timed_out" : /serves chain/.test(m) ? "wrong_chain" : /chain changed/.test(m) ? "chain_moving" : "source_unavailable";
 }
 
-export interface ChainSyncPass { wallets: number; added: number; finalised: number; rolledBack: number; failed: number; stoppedForTime: boolean }
+export interface ChainSyncPass { wallets: number; added: number; finalised: number; rolledBack: number; /** Final transfers given to matching. */ handedOver: number; failed: number; stoppedForTime: boolean }
 export interface ChainSyncOptions { env?: Env; clock?: () => number; deadline?: number; /** Tests only: where Base is read from. */ source?: IngestSource }
 
 /** Base through viem, or why it is off. Live chain reads and the Base switch must both be on, and refused in tests and CI. */
@@ -157,7 +167,7 @@ export async function runDueChainSyncs(queue: Pick<NodePgDatabase<Record<string,
   const env = o.env ?? process.env, clock = o.clock ?? Date.now, deadline = o.deadline ?? clock() + CHAIN_SYNC_MS;
   const source = o.source ?? baseSource(env, clock, deadline);
   if (!source) return null;
-  const out: ChainSyncPass = { wallets: 0, added: 0, finalised: 0, rolledBack: 0, failed: 0, stoppedForTime: false };
+  const out: ChainSyncPass = { wallets: 0, added: 0, finalised: 0, rolledBack: 0, handedOver: 0, failed: 0, stoppedForTime: false };
   const due = (await queue.execute(sql`select * from chain_streams_due(${new Date(clock())}, 50)`)).rows as { org_id: string; wallet_id: string; acting_user: string | null }[];
   for (const d of due) {
     if (clock() >= deadline) { out.stoppedForTime = true; break; }
@@ -173,6 +183,7 @@ export async function runDueChainSyncs(queue: Pick<NodePgDatabase<Record<string,
       const policy = finalityPolicyFor("base", SAMPLE_COMPANY_DEPTHS.base!, env);
       const r = await syncStream(source, store, { address: store.address, startBlock, finalDepth: policy.confirmations, shouldStop: () => clock() >= deadline });
       out.added += r.added; out.finalised += r.finalised; out.rolledBack += r.rolledBack; caughtUp = r.caughtUp;
+      out.handedOver += await store.handOver(source.evidence);
     } catch (e) {
       // another worker saved first, or time ran out in the middle of a read: neither is a failure of the source
       if (e instanceof StreamMovedError) caughtUp = true;

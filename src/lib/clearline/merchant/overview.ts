@@ -7,6 +7,7 @@
  * summed per (network, decimals) and only then rendered, so 6- and 18-decimal tokens never mix in one bigint.
  * No trend arrows and no comparison to a previous period: the strip states this period's facts (brief: no fake trends).
  */
+import { lagWords, type SyncView } from "./sync-view";
 import { formatUnits } from "@/lib/chain/abi";
 import { localDate } from "./amounts";
 import type { CloseCockpit } from "./close-cockpit";
@@ -136,7 +137,7 @@ const READER_KIND: Record<string, string> = { tron: "Onchain · TRC-20 (TronGrid
 const SEEDED = new Set(["recorded_fixture", "seed_fictional"]);
 
 export interface ConnectorFact { network: string; block: number; source: string; blockTime: string; readAt: string | null }
-export interface ConnectorRow { key: string; source: string; type: string; wallets: number | null; lastBlock: string; depth: string; events: number | null; status: string; tone: "ok" | "neutral" }
+export interface ConnectorRow { key: string; source: string; type: string; wallets: number | null; lastBlock: string; /** How far behind the network's newest block; "–" when the chain is only read at a reconciliation. */ lag: string; depth: string; events: number | null; status: string; tone: "ok" | "warn" | "neutral" }
 
 /**
  * The Overview's Connectors table: one row per chain that has stored facts or listed wallets, then the provider and
@@ -151,12 +152,15 @@ export function connectorRows(i: {
   utcOffsetMinutes: number;
   provider: { at: string } | null;
   bank: { at: string } | null;
+  /** The continuous reader's state, per network it follows (sync-view.ts). It speaks for the chain when there is one. */
+  sync?: Readonly<Record<string, SyncView>>;
 }): ConnectorRow[] {
   const nets = new Set([...i.facts.filter((f) => f.source !== "provider_export").map((f) => f.network), ...i.walletNetworks]);
   const rank = (n: string) => { const k = (CHAIN_ORDER as readonly string[]).indexOf(n); return k < 0 ? CHAIN_ORDER.length : k; };
   const rows = [...nets].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map((network): ConnectorRow => {
     const fs = i.facts.filter((f) => f.network === network && f.source !== "provider_export");
-    const last = fs.reduce((a, f) => Math.max(a, f.block), -1);
+    const sync = i.sync?.[network];
+    const last = sync ? sync.lastBlock ?? -1 : fs.reduce((a, f) => Math.max(a, f.block), -1);
     const readAt = fs.map((f) => f.readAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
     const seededOnly = fs.length > 0 && fs.every((f) => SEEDED.has(f.source));
     const d = i.depth[network];
@@ -165,14 +169,15 @@ export function connectorRows(i: {
       key: network, source: chainLabel(network), type: READER_KIND[network] ?? "Onchain · ERC-20 logs",
       wallets: i.walletNetworks.filter((n) => n === network).length,
       lastBlock: last >= 0 ? (network === "solana" ? `slot ${last.toLocaleString("en-US")}` : last.toLocaleString("en-US")) : "–",
+      lag: lagWords(sync?.lag),
       depth,
       events: fs.filter((f) => localDate(f.blockTime, i.utcOffsetMinutes).startsWith(`${i.month}-`)).length,
-      status: fs.length === 0 ? "No transfers read yet" : seededOnly ? "Recorded data (not a live read)" : readAt ? `Read ${readAt.slice(0, 16).replace("T", " ")} UTC` : "Read",
-      tone: fs.length > 0 && !seededOnly ? "ok" : "neutral",
+      status: sync ? sync.status : fs.length === 0 ? "No transfers read yet" : seededOnly ? "Recorded data (not a live read)" : readAt ? `Read ${readAt.slice(0, 16).replace("T", " ")} UTC` : "Read",
+      tone: sync ? sync.tone : fs.length > 0 && !seededOnly ? "ok" : "neutral",
     };
   });
   const file = (key: string, source: string, type: string, f: { at: string } | null): ConnectorRow => ({
-    key, source, type, wallets: null, lastBlock: f ? f.at.slice(0, 10) : "–", depth: "–", events: null,
+    key, source, type, wallets: null, lastBlock: f ? f.at.slice(0, 10) : "–", lag: "–", depth: "–", events: null,
     status: f ? `Newest ${f.at.slice(0, 10)}` : "No file yet", tone: f ? "ok" : "neutral",
   });
   return [...rows, file("provider", "Provider export", "File · payments and settlements", i.provider), file("bank", "Bank statement", "File · statement lines", i.bank)];

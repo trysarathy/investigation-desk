@@ -15,6 +15,7 @@ import { finalityPolicyFor } from "./chain/finality";
 import type { ChainNetwork } from "./chain/model";
 import { chainFactsOnce, trimUnits, type ChainFact } from "./overview";
 import { isEvm } from "./poisoning";
+import type { SyncView } from "./sync-view";
 
 export interface WalletRecord { id: string; entityId: string; network: string; address: string; label: string; status: string }
 export interface WalletFact extends ChainFact { entityId: string | null; tokenContract: string; from: string; to: string; block: number; readAt: string | null }
@@ -38,7 +39,9 @@ export interface WalletRow {
   /** Transfers of a token whose contract is not on the issuer list. Counted apart, never in an amount. */
   unlisted: number;
   lastBlock: number | null; lastAt: string | null;
-  status: string; tone: "ok" | "neutral";
+  /** Blocks behind the newest one; null when the wallet is only read at a reconciliation. */
+  lag: number | null;
+  status: string; tone: "ok" | "warn" | "neutral";
 }
 
 const DAY = 86_400_000;
@@ -48,7 +51,7 @@ const SEEDED = new Set(["recorded_fixture", "seed_fictional"]);
 /** EVM addresses compare without case (hex); Tron and Solana base58 exactly. */
 export const walletKey = (entityId: string, network: string, address: string) => `${entityId}|${network}|${isEvm(network) ? address.toLowerCase() : address}`;
 
-export function walletViews(i: { wallets: readonly WalletRecord[]; facts: readonly WalletFact[]; tokens: readonly TokenName[]; now: number }): Record<WalletTab, WalletRow[]> {
+export function walletViews(i: { wallets: readonly WalletRecord[]; facts: readonly WalletFact[]; tokens: readonly TokenName[]; now: number; /** By wallet id: what the continuous reader says (sync-view.ts). */ sync?: ReadonlyMap<string, SyncView> }): Record<WalletTab, WalletRow[]> {
   const symbols = new Map(i.tokens.map((t) => [`${t.network}|${t.contract.toLowerCase()}`, t.symbol]));
   const received = new Map<string, WalletFact[]>(), sent = new Map<string, WalletFact[]>();
   const push = (m: Map<string, WalletFact[]>, k: string, f: WalletFact) => { const had = m.get(k); if (had) had.push(f); else m.set(k, [f]); };
@@ -73,14 +76,15 @@ export function walletViews(i: { wallets: readonly WalletRecord[]; facts: readon
       const d = Math.max(had.decimals, f.decimals);
       sums.set(symbol, { decimals: d, units: had.units * 10n ** BigInt(d - had.decimals) + BigInt(f.amountBaseUnits) * 10n ** BigInt(d - f.decimals) });
     }
+    const sync = w.id ? i.sync?.get(w.id) : undefined;
     const seeded = facts.length > 0 && facts.every((f) => SEEDED.has(f.source));
     return {
       ...w, tokens: [...tokens].sort(), transfers30d, transfersAll: facts.length, unlisted,
       amounts30d: [...sums].sort(([a], [b]) => a.localeCompare(b)).map(([symbol, s]) => ({ symbol, amount: grouped(trimUnits(formatUnits(s.units, s.decimals))) })),
-      lastBlock: last?.block ?? null, lastAt: last?.blockTime ?? null,
-      // never "Synced": there is no continuous sync yet (B61)
-      status: facts.length === 0 ? "No transfers read yet" : seeded ? "Recorded, not live" : readAt ? `Read ${readAt.slice(0, 16).replace("T", " ")} UTC` : "Read",
-      tone: facts.length > 0 && !seeded ? "ok" : "neutral",
+      lastBlock: sync ? sync.lastBlock : last?.block ?? null, lag: sync?.lag ?? null, lastAt: last?.blockTime ?? null,
+      // "Synced" only ever comes from the continuous reader; a wallet read at a reconciliation says when (B61)
+      status: sync ? sync.status : facts.length === 0 ? "No transfers read yet" : seeded ? "Recorded, not live" : readAt ? `Read ${readAt.slice(0, 16).replace("T", " ")} UTC` : "Read",
+      tone: sync ? sync.tone : facts.length > 0 && !seeded ? "ok" : "neutral",
     };
   };
 

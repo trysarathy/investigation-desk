@@ -1,0 +1,60 @@
+/** v4 M1: what the screens say about the continuous chain reader. Fictional data; pure. */
+import { describe, expect, it } from "vitest";
+import { connectorRows } from "@/lib/clearline/merchant/overview";
+import { STALE_MS, lagWords, networkSync, syncView, type SyncRecord } from "@/lib/clearline/merchant/sync-view";
+import { walletViews } from "@/lib/clearline/merchant/wallets-view";
+
+const NOW = Date.parse("2027-01-05T10:00:00Z"), MIN = 60_000;
+const rec = (cursor: bigint | null, o: { head?: bigint; at?: number; nextAt?: number; error?: string | null; id?: string; network?: string } = {}): SyncRecord => ({
+  walletId: o.id ?? "w1", network: o.network ?? "base", position: cursor === null ? null : { startBlock: 1_000n, cursorBlock: cursor, headBlock: o.head ?? 2_000n },
+  tried: { at: o.at ?? NOW - 20_000, nextAt: o.nextAt ?? NOW + 30_000, error: o.error ?? null },
+});
+
+describe("one wallet", () => {
+  it("is synced only near the newest block, and shows how far it is from it", () => {
+    expect(syncView(rec(1_975n), NOW)).toEqual({ lastBlock: 1_975, lag: 25, status: "Synced", tone: "ok" });
+    expect(syncView(rec(1_950n), NOW).status).toBe("Synced");
+    expect(syncView(rec(1_949n), NOW)).toMatchObject({ lag: 51, tone: "neutral", status: "Catching up · 94%" });
+  });
+  it("never rounds a backfill up to done, and copes with a start that has read nothing", () => {
+    expect(syncView(rec(1_999n, { head: 1_000_000n }), NOW).status).toBe("Catching up · 0%");
+    expect(syncView(rec(999n), NOW)).toMatchObject({ lastBlock: null, status: "Catching up · 0%" });
+    expect(syncView(rec(null), NOW)).toEqual({ lastBlock: null, lag: null, status: "Catching up", tone: "neutral" });
+    expect(syncView({ ...rec(null), tried: null }, NOW).status).toBe("Waiting for its first read");
+  });
+  it("a source that is behind us is no negative lag", () => { expect(syncView(rec(1_990n, { head: 1_980n }), NOW)).toMatchObject({ lag: 0, status: "Synced" }); });
+  it("says what went wrong and when it tries again, with the last block it has", () => {
+    expect(syncView(rec(1_975n, { error: "rate_limited", nextAt: NOW + 4 * MIN }), NOW)).toEqual({ lastBlock: 1_975, lag: 25, status: "Rate-limited · retrying at 10:04 UTC", tone: "warn" });
+    expect(syncView(rec(1_975n, { error: "timed_out", nextAt: NOW - 1 }), NOW).status).toBe("Source too slow · retrying now");
+    expect(syncView(rec(1_975n, { error: "something_new" }), NOW).status).toMatch(/^Read failed/);
+  });
+  it("a reader that has stopped is not synced, but a planned wait is not a stop", () => {
+    const old = NOW - STALE_MS - 2 * MIN;
+    expect(syncView(rec(1_975n, { at: old, nextAt: old + MIN }), NOW)).toMatchObject({ status: "Not read since 2027-01-05 09:43 UTC", tone: "warn" });
+    expect(syncView(rec(1_975n, { at: NOW - 50 * MIN, nextAt: NOW + 10 * MIN, error: "source_unavailable" }), NOW).status).toBe("Source unavailable · retrying at 10:10 UTC");
+  });
+});
+
+describe("a network with several wallets", () => {
+  it("is only as good as its worst wallet", () => {
+    const v = networkSync([rec(1_975n, { id: "a" }), rec(1_500n, { id: "b" }), rec(1_970n, { id: "c", error: "rate_limited", nextAt: NOW + MIN })], NOW);
+    expect(v).toEqual({ base: { status: "Rate-limited · retrying at 10:01 UTC", tone: "warn", lastBlock: 1_500, lag: 500 } });
+    expect(networkSync([rec(1_975n, { id: "a" }), rec(null, { id: "b" })], NOW).base).toMatchObject({ lastBlock: null, lag: null, tone: "neutral" });
+  });
+});
+
+describe("on the screens", () => {
+  const rows = (sync?: Record<string, ReturnType<typeof syncView>>) => connectorRows({ facts: [], walletNetworks: ["base", "ethereum"], depth: {}, month: "2027-01", utcOffsetMinutes: 0, provider: null, bank: null, sync });
+  it("the connector shows the reader's block, lag and status; other chains are unchanged", () => {
+    const [base, eth] = rows({ base: syncView(rec(1_975n), NOW) });
+    expect(base).toMatchObject({ key: "base", lastBlock: "1,975", lag: "25 blocks", status: "Synced", tone: "ok" });
+    expect(eth).toMatchObject({ key: "ethereum", lastBlock: "–", lag: "–", status: "No transfers read yet" });
+    expect(rows().every((r) => r.lag === "–" && !/synced/i.test(r.status))).toBe(true);
+  });
+  it("so does the wallet it belongs to, and only that one", () => {
+    const w = (id: string) => ({ id, entityId: "E", network: "base", address: `0x${id.repeat(20)}`, label: id, status: "active" });
+    const v = walletViews({ wallets: [w("aa"), w("bb")], facts: [], tokens: [], now: NOW, sync: new Map([["aa", syncView(rec(1_975n), NOW)]]) });
+    expect(v.listed.map((r) => [r.lastBlock, r.lag, r.status])).toEqual([[1_975, 25, "Synced"], [null, null, "No transfers read yet"]]);
+  });
+  it("counts blocks in words", () => { expect([0, 1, 2_500, null].map(lagWords)).toEqual(["0 blocks", "1 block", "2,500 blocks", "–"]); });
+});
