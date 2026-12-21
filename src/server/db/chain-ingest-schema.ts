@@ -44,3 +44,15 @@ export const chainEvents = pgTable("chain_events", {
   rolledBackAt: ts("rolled_back_at"),
   readAt: ts("read_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ name: "chain_events_pk", columns: [t.orgId, t.walletId, t.chainId, t.txHash, t.logIndex, t.blockHash] })]);
+
+/** v4 M1 (drizzle/0121): the last try to read a wallet, for the worker's waits and the sync-status panel. */
+export const chainStreamTries = pgTable("chain_stream_tries", {
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  entityId: text("entity_id").notNull(),
+  walletId: uuid("wallet_id").notNull(),
+  chainId: bigint("chain_id", { mode: "number" }).notNull(),
+  triedAt: ts("tried_at").notNull(),
+  nextTryAt: ts("next_try_at").notNull(),
+  failures: integer("failures").notNull().default(0),
+  error: text("error"),
+}, (t) => [primaryKey({ columns: [t.orgId, t.walletId, t.chainId] })]);

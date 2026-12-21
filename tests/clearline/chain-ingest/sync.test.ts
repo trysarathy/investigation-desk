@@ -3,7 +3,7 @@ import { base, mainnet, arbitrum, polygon } from "viem/chains";
 import { EVM_CHAIN_IDS } from "@/lib/clearline/chain-ingest/evm-source";
 import { MemoryIngestStore } from "@/lib/clearline/chain-ingest/memory-store";
 import { StreamMovedError, ingestFinality } from "@/lib/clearline/chain-ingest/model";
-import { firstBlockAt, syncStream, withCheckpoint } from "@/lib/clearline/chain-ingest/sync";
+import { blockBefore, syncStream, withCheckpoint } from "@/lib/clearline/chain-ingest/sync";
 import { FakeChain, USDC, WALLET, txHash } from "./fake-chain";
 
 const opts = { address: WALLET, startBlock: 10n, finalDepth: 20, headLag: 2n, maxSpan: 16n };
@@ -83,10 +83,26 @@ describe("v4 M1: reading transfers", () => {
 
   it("the chain ids are viem's", () => expect(EVM_CHAIN_IDS).toEqual({ ethereum: mainnet.id, polygon: polygon.id, base: base.id, arbitrum_one: arbitrum.id }));
 
-  it("finds the first block of a day", async () => {
-    const c = new FakeChain(500);
-    expect(await firstBlockAt(c.source(), (1_760_000_000 + 321) * 1000)).toBe(321n);
-    expect(await firstBlockAt(c.source(), 0)).toBe(0n);
+  it("finds where a backfill starts in few reads, also when block times changed", async () => {
+    const c = new FakeChain(5000), t0 = 1_760_000_000;
+    expect(await blockBefore(c.source(), (t0 + 321) * 1000, 0)).toBe(321n);
+    expect(await blockBefore(c.source(), 0)).toBe(0n);
+    expect(await blockBefore(c.source(), (t0 + 9999) * 1000)).toBe(4999n);
+    let reads = 0;
+    // 2 s blocks up to 40,000,000, then five a second
+    const time = (n: number) => (n <= 4e7 ? n * 2000 : 8e10 + (n - 4e7) * 200);
+    const base = { ...c.source(), head: async () => 60_000_000n, block: async (n: bigint) => { reads++; return { number: n, hash: "x", timestampMs: time(Number(n)) }; } };
+    const want = 8e10 + 1e9, got = time(Number(await blockBefore(base as never, want)));
+    expect(got).toBeLessThanOrEqual(want);
+    expect(want - got).toBeLessThanOrEqual(3_600_000);
+    expect(reads).toBeLessThan(20);
+  });
+
+  it("stops when told to, and keeps what it saved", async () => {
+    const c = new FakeChain(200), s = new MemoryIngestStore();
+    let asked = 0;
+    expect(await run(c, s, { shouldStop: () => ++asked > 2 })).toMatchObject({ caughtUp: false });
+    expect(s.state!.cursor).toBe(41n);
   });
 });
 

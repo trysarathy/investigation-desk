@@ -29,6 +29,8 @@ export interface SyncOptions {
   maxSteps?: number;
   /** Checkpoints kept. Older ones thin out, so a few of them reach far back. */
   keepCheckpoints?: number;
+  /** Asked before each step: true ends the run there. What was saved stays; the next run goes on. */
+  shouldStop?: () => boolean;
 }
 
 export interface SyncResult {
@@ -62,6 +64,7 @@ export function withCheckpoint(list: readonly BlockRef[], add: BlockRef, pin: bi
 }
 
 export async function syncStream(source: IngestSource, store: IngestStore, o: SyncOptions): Promise<SyncResult> {
+  const stop = o.shouldStop ?? (() => false);
   const headLag = o.headLag ?? 25n, maxSteps = o.maxSteps ?? 50, keep = Math.max(o.keepCheckpoints ?? 32, 4);
   let span = o.maxSpan ?? 2_000n;
   if (o.startBlock < 0n || headLag < 0n || span < 1n || !Number.isInteger(o.finalDepth) || o.finalDepth < 1) throw new Error("syncStream: impossible options");
@@ -122,7 +125,7 @@ export async function syncStream(source: IngestSource, store: IngestStore, o: Sy
 
   // 2. second read of what is now final. Without the network's own finalised block nothing becomes final.
   const finalLimit = networkFinal === null ? s.finalTo : min(min(networkFinal, head - BigInt(o.finalDepth) + 1n), s.cursor);
-  for (let step = 0; step < maxSteps && s.finalTo < finalLimit; step++) {
+  for (let step = 0; step < maxSteps && s.finalTo < finalLimit && !stop(); step++) {
     const from = s.finalTo + 1n;
     const { to, found } = await readSpan(from, finalLimit);
     const had = new Map<string, StoredTransfer>((await store.active(from, to.number)).map((t) => [transferKey(t), t]));
@@ -137,21 +140,29 @@ export async function syncStream(source: IngestSource, store: IngestStore, o: Sy
 
   // 3. new blocks
   const newest = head - headLag;
-  for (let step = 0; step < maxSteps && s.cursor < newest; step++) {
+  for (let step = 0; step < maxSteps && s.cursor < newest && !stop(); step++) {
     const { to, found } = await readSpan(s.cursor + 1n, newest);
     await save({ ...s, head, cursor: to.number, checkpoints: withCheckpoint(s.checkpoints, to, s.finalTo, keep) }, { add: found });
   }
   return { state: s, added, finalised, rolledBack, caughtUp: s.cursor >= newest, behind: false, audit };
 }
 
-/** The first block at or after a time, by halving: where a backfill starts. */
-export async function firstBlockAt(source: IngestSource, timeMs: number): Promise<bigint> {
-  let hi = await source.head(), lo = 0n;
-  while (lo < hi) {
-    const mid = (lo + hi) / 2n;
-    const b = await source.block(mid);
+/**
+ * A block no later than `timeMs` and at most `slackMs` earlier: where a backfill starts. Guesses from the times on both
+ * sides, and halves every second step, because block times change (Base went from 2 s to 200 ms).
+ */
+export async function blockBefore(source: IngestSource, timeMs: number, slackMs = 3_600_000): Promise<bigint> {
+  const at = async (n: bigint) => {
+    const b = await source.block(n);
     if (!b) throw new IngestReadError("the source does not have an old block; it may keep recent blocks only");
-    if (b.timestampMs < timeMs) lo = mid + 1n; else hi = mid;
+    return { n, t: b.timestampMs };
+  };
+  let hi = await at(await source.head()), lo = await at(0n);
+  if (hi.t <= timeMs) return hi.n;
+  for (let step = 0; hi.n - lo.n > 1n && timeMs - lo.t > slackMs; step++) {
+    const guess = step % 2 === 0 ? lo.n + BigInt(Math.floor(Number(hi.n - lo.n) * ((timeMs - lo.t) / (hi.t - lo.t)))) : (lo.n + hi.n) / 2n;
+    const mid = await at(max(lo.n + 1n, min(guess, hi.n - 1n)));
+    if (mid.t <= timeMs) lo = mid; else hi = mid;
   }
-  return lo;
+  return lo.n;
 }
