@@ -13,9 +13,9 @@ test.describe("without a session", () => {
       await page.goto(path);
       await expect(page, path).toHaveURL(/\/control\/sign-in$/);
     }
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Clearline Control");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to Clearline");
     await expect(page.getByTestId("staging-label")).toHaveText("PRIVATE STAGING — FICTIONAL DATA (no real payments)");
-    await expect(page.getByRole("link", { name: /sign ?up|register|create (an )?account/i })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /sign ?up|register|create (an )?account|create a workspace/i })).toHaveCount(0);
   });
 
   test("the API answers 401, and a foreign Origin is refused with 403", async ({ page }) => {

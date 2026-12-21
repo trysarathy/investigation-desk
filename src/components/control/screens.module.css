@@ -78,23 +78,40 @@
 .feedBody form { max-width: 520px; }
 .newWord { font-size: 12px; font-weight: 650; color: var(--cl-text); }
 
-/* ---- auth (sign-in, two-factor, reset, invitation) ------------------------------------------------------------ */
-.auth { display: grid; justify-items: center; padding: 40px 16px 56px; }
-.authCard { width: 100%; max-width: 400px; box-sizing: border-box; background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 10px; padding: 22px 24px 20px; box-shadow: var(--cl-shadow); }
-/* The card's top band is the Clearline navy (the signed-out screens carry the same header colour as the console). */
-.authTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -22px -24px 18px; padding: 10px 24px; border-radius: 9px 9px 0 0; background: var(--cl-brand); color: var(--cl-on-brand); border-bottom: 3px solid var(--cl-brand-accent); --cl-focus: var(--cl-on-brand); }
-.authTop button, .authTop button:hover { color: var(--cl-on-brand); }
-.authTop button:hover { background: color-mix(in srgb, var(--cl-on-brand) 16%, transparent); border-color: var(--cl-on-brand); }
-.product { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; letter-spacing: -0.005em; margin: 0; }
+/* ---- auth (sign-in, sign-up, two-factor, reset, invitation): approved mockup 08-login --------------------------- */
+/* The Control root becomes a column here only, so the frame fills the height left under the notice. */
+div:has(> .auth) { display: flex; flex-direction: column; }
+.auth { flex: 1 0 auto; display: grid; grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr); }
+.authPanel { box-sizing: border-box; padding: 48px 56px; background: var(--cl-brand); color: var(--cl-on-brand); border-right: 1px solid var(--cl-border); display: flex; flex-direction: column; gap: 48px; --cl-focus: var(--cl-on-brand); }
+.product { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; letter-spacing: -0.005em; margin: 0; }
+.authPanel .product { font-size: 19px; gap: 10px; }
 .mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--cl-strong); color: var(--cl-on-strong); }
-.authTop .mark, .bar .mark, .appHeader .mark { background: var(--cl-on-brand); color: var(--cl-brand); }
-.authCard h1 { font-family: var(--cl-font-ui); font-size: 20px; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 6px; }
-.authLede { color: var(--cl-muted); font-size: 14px; margin: 0 0 16px; }
+.authPanel .mark, .bar .mark, .appHeader .mark { background: var(--cl-brand-accent); color: var(--cl-on-brand); }
+.authPitch { margin-top: auto; position: sticky; bottom: 48px; }
+.authHeadline { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; max-width: 440px; margin: 0; }
+.authSub { margin: 14px 0 0; font-size: 14px; line-height: 1.6; max-width: 430px; color: var(--cl-on-brand-muted); }
+.authFacts { list-style: none; margin: 28px 0 0; padding: 18px 0 0; border-top: 1px solid color-mix(in srgb, var(--cl-on-brand-muted) 28%, transparent); display: grid; gap: 10px; font-size: 13px; color: var(--cl-on-brand-muted); }
+.authFacts li { display: flex; gap: 10px; align-items: flex-start; }
+.authFacts svg { flex: none; margin-top: 2px; color: var(--cl-brand-accent); }
+.authMain { position: relative; box-sizing: border-box; min-width: 0; display: grid; place-items: center; padding: 64px 24px; background: var(--cl-surface); }
+.authTheme { position: absolute; top: 16px; right: 20px; }
+.authForm { width: 100%; max-width: 380px; min-width: 0; }
+.authForm h1 { font-family: var(--cl-font-ui); font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 6px; }
+.authLede { color: var(--cl-muted); font-size: 13px; margin: 0 0 24px; }
 .authBody form { margin-top: 0; }
-.authBody input { min-height: 36px; }
-.authBody button[type="submit"] { width: 100%; min-height: 36px; }
-.authFoot { width: 100%; max-width: 400px; margin: 14px 0 0; font-size: 13px; color: var(--cl-muted); display: grid; gap: 6px; }
+.authBody input:not([type="checkbox"], [type="radio"]), .authBody select { min-height: 40px; border-radius: 6px; }
+.authBody button[type="submit"] { width: 100%; min-height: 40px; border-radius: 6px; margin-top: 6px; }
+.authFoot { margin: 18px 0 0; font-size: 12px; color: var(--cl-muted); display: grid; gap: 6px; }
 .authFoot p { margin: 0; }
+@media (max-width: 860px) {
+  .auth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .authPanel { padding: 16px; border-right: 0; border-bottom: 1px solid var(--cl-border); gap: 8px; }
+  .authHeadline { font-size: 15px; letter-spacing: 0; }
+  .authPitch { position: static; }
+  .authSub, .authFacts { display: none; }
+  .authMain { padding: 56px 16px 32px; place-items: start center; }
+  .authTheme { top: 10px; right: 12px; }
+}
 .otp input[inputmode="numeric"] { font-family: var(--cl-font-mono); font-size: 20px; letter-spacing: 0.32em; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* ---- app header (Security, Platform console) ------------------------------------------------------------------ */

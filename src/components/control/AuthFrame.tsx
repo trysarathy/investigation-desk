@@ -1,26 +1,39 @@
 import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { IconChain, IconLock, IconLog } from "./auth-icons";
 import { ProductMark } from "./member-status";
 import x from "./screens.module.css";
 
 /**
- * v1 design-fluid: the calm, centred frame of the signed-out screens (sign-in, the second step, password reset,
- * e-mail verification, invitation). The product name, the theme toggle, one card with one form, then the small print.
- * The environment notice (the pilot banner) stays above it, in the Control root layout, word for word.
+ * v4 M3b (approved mockup 08-login): the frame of the signed-out screens (sign-in, sign-up, the second step, password
+ * reset, e-mail verification, invitation). A navy panel says what Clearline is; the form sits beside it. On a phone the
+ * panel is a short band above the form. The environment notice (the pilot banner) stays above both, in the Control root
+ * layout, word for word. Every line in the panel must be true of the product today (docs/DECISIONS.md, B75).
  */
-export function AuthFrame({ title, eyebrow = "Clearline Control", lede, children, foot, otp }: { title: string; eyebrow?: string; lede?: ReactNode; children: ReactNode; foot?: ReactNode; otp?: boolean }) {
+export function AuthFrame({ title, lede, children, foot, otp }: { title: string; lede?: ReactNode; children: ReactNode; foot?: ReactNode; otp?: boolean }) {
   return (
-    <main className={x.auth} id="main">
-      <div className={x.authCard}>
-        <div className={x.authTop}>
-          <p className={x.product}><ProductMark className={x.mark} />{eyebrow}</p>
-          <ThemeToggle />
+    <div className={x.auth}>
+      <aside className={x.authPanel} aria-label="About Clearline" data-testid="auth-panel">
+        <p className={x.product}><ProductMark className={x.mark} />Clearline</p>
+        <div className={x.authPitch}>
+          <p className={x.authHeadline}>Reconciliation for stablecoin payments.</p>
+          <p className={x.authSub}>Match every onchain payment to its invoice, explain every difference and prepare the entries for your books.</p>
+          <ul className={x.authFacts}>
+            <li><IconLock />Read-only by design. Clearline never holds keys or moves funds.</li>
+            <li><IconLog />Decisions, approvals and exports are kept in a tamper-evident audit log.</li>
+            <li><IconChain />Reads USDC and USDT on Ethereum, and USDT on Tron.</li>
+          </ul>
         </div>
-        <h1>{title}</h1>
-        {lede ? <p className={x.authLede}>{lede}</p> : null}
-        <div className={`${x.authBody} ${otp ? x.otp : ""}`}>{children}</div>
-      </div>
-      {foot ? <div className={x.authFoot}>{foot}</div> : null}
-    </main>
+      </aside>
+      <main className={x.authMain} id="main">
+        <div className={x.authTheme}><ThemeToggle /></div>
+        <div className={x.authForm}>
+          <h1>{title}</h1>
+          {lede ? <p className={x.authLede}>{lede}</p> : null}
+          <div className={`${x.authBody} ${otp ? x.otp : ""}`}>{children}</div>
+          {foot ? <div className={x.authFoot}>{foot}</div> : null}
+        </div>
+      </main>
+    </div>
   );
 }
