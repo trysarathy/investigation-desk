@@ -61,7 +61,7 @@ const ICON_PATHS: Record<string, string> = {
 const ICON_FOR: Record<string, keyof typeof ICON_PATHS> = {
   "/control/merchant/overview": "overview", "/control/merchant": "overview", "/control/merchant/month-end": "rep",
   "/control/merchant/payments": "tx", "/control/merchant/exceptions": "exc", "/control/merchant/trade": "inv",
-  "/control/merchant/batches": "rec", "/control/merchant/approvals": "rec", "/control/merchant/runs": "rec",
+  "/control/merchant/reconciliation": "rec", "/control/merchant/batches": "rec", "/control/merchant/approvals": "rec", "/control/merchant/runs": "rec",
   "/control/merchant/ledger": "jrn", "/control/merchant/posting-rules": "jrn", "/control/merchant/evidence": "rep",
   "/control/merchant/accounting": "rep", "/control/merchant/pilot": "rep", "/control/merchant/audit": "rep",
   "/control/merchant/connect": "int", "/control/merchant/uploads": "int", "/control/merchant/setup": "wal",

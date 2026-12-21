@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+import { merchantMember } from "@/server/merchant-page";
+import { reconciliationWorkbench } from "@/server/workbench";
+import { Workbench } from "@/components/merchant/workbench";
+import { one } from "@/components/merchant/ui";
+import s from "@/components/control/control.module.css";
+import m from "@/components/merchant/merchant.module.css";
+import w from "@/components/merchant/workbench.module.css";
+
+export const metadata: Metadata = { title: "Reconciliation" };
+
+/** v4 M3b (mockup 04-reconciliation-dark): unmatched payments beside open invoices, compared before a person proposes. */
+export default async function ReconciliationPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { ctx } = await merchantMember();
+  const sp = await searchParams;
+  const v = await reconciliationWorkbench(ctx);
+  const wanted = one(sp.entity);
+  const entity = v.entities.some((e) => e.id === wanted) ? wanted! : null;
+  const inEntity = (id: string | null) => !entity || id === entity;
+  const payments = v.payments.filter((p) => inEntity(p.entityId)), invoices = v.invoices.filter((i) => inEntity(i.entityId));
+  const n = (k: number, word: string) => `${k.toLocaleString("en-US")} ${word}${k === 1 ? "" : "s"}`;
+  return (
+    <>
+      <div className={m.titleRow}>
+        <h1 className={s.title}>Reconciliation workbench <span className={w.count} data-testid="workbench-count">{n(payments.length, "unmatched payment")} · {n(invoices.length, "open invoice")}</span></h1>
+      </div>
+      <p className={s.lede}>Pick a payment and the invoice it settles, see the difference, then propose the match. A second person approves it before anything changes.</p>
+      {v.entities.length > 1 ? (
+        <nav aria-label="Entity">
+          <ul className={m.typeChips}>
+            <li><a href="/control/merchant/reconciliation" aria-current={entity ? undefined : "page"} className={m.chip}>All entities</a></li>
+            {v.entities.map((e) => <li key={e.id}><a href={`/control/merchant/reconciliation?entity=${encodeURIComponent(e.id)}`} aria-current={entity === e.id ? "page" : undefined} className={m.chip}>{e.name}</a></li>)}
+          </ul>
+        </nav>
+      ) : null}
+      <Workbench payments={payments} invoices={invoices} suggestions={v.suggestions.filter((x) => payments.some((p) => p.key === x.key))} policies={v.policies} entities={v.entities} canPropose={v.canPropose} />
+    </>
+  );
+}

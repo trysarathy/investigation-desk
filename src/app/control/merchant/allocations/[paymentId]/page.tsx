@@ -7,6 +7,7 @@ import m from "@/components/merchant/merchant.module.css";
 import { FlashMessage } from "@/components/control/forms";
 import { Mono } from "@/components/ui";
 import { Chip } from "@/components/merchant/ui";
+import { spreadPayment } from "@/lib/clearline/merchant/workbench";
 import { AllocationEditor, SubmitAllocation } from "@/components/merchant/allocation-editor";
 
 export const metadata: Metadata = { title: "Payment allocations" };
@@ -16,15 +17,20 @@ const STATUS: Record<string, string> = { draft: "Draft (not submitted)", awaitin
 const decimal = (minor: string, dp = 2) => { const p = minor.padStart(dp + 1, "0"); return `${p.slice(0, -dp)}.${p.slice(-dp)}`; };
 
 /** feat/split-payments: the payment page. Which invoices one provider payment covers, and a simple editor. */
-export default async function PaymentAllocationsPage({ params }: { params: Promise<{ paymentId: string }> }) {
+export default async function PaymentAllocationsPage({ params, searchParams }: { params: Promise<{ paymentId: string }>; searchParams: Promise<{ invoice?: string | string[] }> }) {
   const { ctx } = await merchantMember();
   const paymentId = decodeURIComponent((await params).paymentId);
   const a = await orNotFound(paymentAllocations(ctx, paymentId));
   const p = a.payment;
-  const editFrom = a.open.length ? a.open.map((x) => ({ orderId: x.orderId, amount: decimal(x.amountMinor) }))
+  // v4 M3b: the Reconciliation workbench hands over the invoices a person picked (?invoice=…); they only fill the editor,
+  // and never replace a draft, a pending or an approved allocation. Unknown or fully paid invoices are ignored.
+  const wanted = [(await searchParams).invoice ?? []].flat().slice(0, 50);
+  const picked = a.open.length || a.approved.length ? [] : spreadPayment(BigInt(p.amountMinor), wanted.flatMap((id) => a.invoices.filter((i) => i.orderId === id && BigInt(i.openMinor) > 0n).map((i) => ({ orderId: i.orderId, openMinor: BigInt(i.openMinor) }))));
+  const editFrom = picked.length ? picked.map((x) => ({ orderId: x.orderId, amount: decimal(x.amountMinor.toString()) }))
+    : a.open.length ? a.open.map((x) => ({ orderId: x.orderId, amount: decimal(x.amountMinor) }))
     : a.approved.length ? a.approved.map((x) => ({ orderId: x.orderId, amount: decimal(x.amountMinor) }))
     : a.suggestion ? a.suggestion.allocations.map((x) => ({ orderId: x.orderId, amount: decimal(x.amountMinor) })) : [];
-  const editRule = !a.open.length && !a.approved.length && a.suggestion ? "M4.split.sum" as const : (a.open[0]?.ruleId ?? "M4.split.manual") as "M4.split.sum" | "M4.split.manual";
+  const editRule = picked.length ? "M4.split.manual" as const : !a.open.length && !a.approved.length && a.suggestion ? "M4.split.sum" as const : (a.open[0]?.ruleId ?? "M4.split.manual") as "M4.split.sum" | "M4.split.manual";
   return (
     <>
       <p className={s.small}><a href={`/control/merchant/payments/${encodeURIComponent(p.anchorOrderId ?? "")}`}>← Payment for {p.anchorOrderId}</a></p>
@@ -72,6 +78,7 @@ export default async function PaymentAllocationsPage({ params }: { params: Promi
         <section className={s.section} aria-labelledby="edit">
           <h2 className={s.h2} id="edit">Edit allocation</h2>
           <p className={s.small}>Add, remove or change invoices and amounts, then save a draft. Saving replaces any earlier draft (and withdraws it from approval). Over-allocation beyond tolerance is refused.</p>
+          {picked.length ? <p className={s.small} data-testid="picked-note">Filled in from the Reconciliation workbench. Check the amounts, then save the draft.</p> : null}
           <AllocationEditor paymentId={paymentId} currency={p.currency} initial={editFrom} initialRule={editRule} invoices={a.invoices.map((i) => ({ orderId: i.orderId, open: i.open }))} />
         </section>
       ) : <p className={s.small}>Payment Operations or Finance can propose an allocation.</p>}

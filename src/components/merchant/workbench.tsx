@@ -1,0 +1,121 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { DataTable, type Column } from "@/components/ui";
+import { shortenMiddle } from "@/components/ui/logic";
+import { fmtToken } from "@/lib/clearline/merchant/amounts";
+import { WB_TYPE_LABEL, compareSelection, policiesFromWire, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
+import s from "@/components/control/control.module.css";
+import { ChainBadge, networkName } from "./chain-token";
+import { FiatAmount } from "./FiatAmount";
+import w from "./workbench.module.css";
+
+interface Entity { id: string; name: string; utcOffsetMinutes: number }
+/** Past this many rows a list scrolls inside its card (the shared table's windowing), so sort and filter cover every row. */
+const WINDOW = { virtualizeAbove: 12, maxHeight: 420 } as const;
+const local = (iso: string, offset: number) => new Date(Date.parse(iso) + offset * 60_000).toISOString();
+
+/**
+ * v4 M3b (mockup 04-reconciliation-dark): the two lists, the selection bar and the suggested matches. Picking rows only
+ * compares amounts in the browser (exact bigints); "Propose match" opens the allocation page with the pick filled in,
+ * where a person saves and submits it and a different person approves.
+ */
+export function Workbench({ payments, invoices, suggestions, policies, entities, canPropose }: {
+  payments: WbPayment[]; invoices: WbInvoice[]; suggestions: WbSuggestion[]; policies: WbPolicyWire; entities: Entity[]; canPropose: boolean;
+}) {
+  const [pay, setPay] = useState<string | null>(null);
+  const [inv, setInv] = useState<string[]>([]);
+  const [chain, setChain] = useState("");
+  const bar = useRef<HTMLElement>(null);
+  const byPay = useMemo(() => new Map(payments.map((p) => [p.key, p])), [payments]);
+  const byInv = useMemo(() => new Map(invoices.map((i) => [i.orderId, i])), [invoices]);
+  const pol = useMemo(() => policiesFromWire(policies), [policies]);
+  const p = pay ? byPay.get(pay) : undefined;
+  const picked = inv.flatMap((id) => byInv.get(id) ?? []);
+  const cmp = compareSelection(p, picked, pol);
+  const suggested = pay ? suggestions.find((x) => x.key === pay) : undefined;
+  const offset = (id: string | null) => entities.find((e) => e.id === id)?.utcOffsetMinutes ?? 0;
+  const chains = [...new Set(payments.map((x) => x.network))].sort();
+  const shownPay = chain ? payments.filter((x) => x.network === chain) : payments;
+  // the invoice suggested for the picked payment comes first, so it is in view
+  const shownInv = suggested ? [...invoices].sort((a, b) => Number(b.orderId === suggested.orderId) - Number(a.orderId === suggested.orderId)) : invoices;
+  const toggle = (id: string) => setInv((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
+  const amount = (x: WbPayment) => fmtToken(BigInt(x.baseUnits), x.decimals, x.symbol);
+  const sender = (x: WbPayment) => <span className={s.mono} title={x.from}>{shortenMiddle(x.from, 6, 4)}</span>;
+
+  const payCols: Column<WbPayment>[] = [
+    { id: "pick", header: <span className="sr-only">Pick</span>, headerText: "Pick", hideable: false,
+      cell: (x) => <input type="checkbox" className={w.box} checked={pay === x.key} onChange={() => setPay(pay === x.key ? null : x.key)} aria-label={`Pick payment ${amount(x)} from ${shortenMiddle(x.from, 6, 4)}`} /> },
+    { id: "time", header: "Time", sortValue: (x) => x.at, cell: (x) => { const l = local(x.at, offset(x.entityId)); return <time className={`${s.mono} ${s.muted}`} dateTime={x.at}>{l.slice(0, 10)} {l.slice(11, 16)}</time>; } },
+    { id: "chain", header: "Chain", sortValue: (x) => x.network, cell: (x) => <ChainBadge network={x.network} /> },
+    { id: "from", header: "Sender", rowHeader: true, sortValue: (x) => x.from, filterValue: (x) => `${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
+    { id: "amount", header: "Amount", numeric: true, sortValue: (x) => Number(x.baseUnits) / 10 ** x.decimals, filterValue: amount, cell: (x) => <span className={s.mono}>{amount(x)}</span> },
+    { id: "credited", header: "Credited", numeric: true, defaultHidden: true, sortValue: (x) => (x.creditedMinor ? Number(x.creditedMinor) : null), cell: (x) => (x.creditedMinor ? <FiatAmount minor={x.creditedMinor} currency={x.currency!} /> : <span className={s.muted}>Not recorded</span>) },
+    { id: "tx", header: "Transaction", defaultHidden: true, sortValue: (x) => x.txHash, cell: (x) => <span className={s.mono} title={x.txHash}>{shortenMiddle(x.txHash, 6, 4)}</span> },
+  ];
+  const invCols: Column<WbInvoice>[] = [
+    { id: "pick", header: <span className="sr-only">Pick</span>, headerText: "Pick", hideable: false,
+      cell: (x) => <input type="checkbox" className={w.box} checked={inv.includes(x.orderId)} onChange={() => toggle(x.orderId)} aria-label={`Pick invoice ${x.orderId}`} /> },
+    { id: "invoice", header: "Invoice", rowHeader: true, sortValue: (x) => x.orderId, cell: (x) => <a className={s.mono} href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a> },
+    { id: "open", header: "Open amount", numeric: true, sortValue: (x) => (x.openMinor ? Number(x.openMinor) : null), cell: (x) => (x.openMinor ? <FiatAmount minor={x.openMinor} currency={x.currency} /> : <span className={s.muted}>Priced in a token</span>) },
+    { id: "issued", header: "Issued", sortValue: (x) => x.issuedAt, cell: (x) => <span className={`${s.mono} ${s.muted}`}>{local(x.issuedAt, offset(x.entityId)).slice(0, 10)}</span> },
+    { id: "entity", header: "Entity", defaultHidden: true, sortValue: (x) => x.entityId, cell: (x) => x.entityId },
+    { id: "suggested", header: "Suggested", sortValue: (x) => (suggested?.orderId === x.orderId ? 0 : 1), cell: (x) => (suggested?.orderId === x.orderId ? <Band band={suggested.band} /> : null) },
+  ];
+  const compare = (x: WbSuggestion) => { setPay(x.key); setInv([x.orderId]); requestAnimationFrame(() => { bar.current?.scrollIntoView({ block: "nearest" }); bar.current?.focus({ preventScroll: true }); }); };
+  const sugCols: Column<WbSuggestion>[] = [
+    { id: "payment", header: "Payment", hideable: false, rowHeader: true, sortValue: (x) => byPay.get(x.key)!.at, filterValue: (x) => `${byPay.get(x.key)!.from} ${amount(byPay.get(x.key)!)}`,
+      cell: (x) => { const y = byPay.get(x.key)!; return <>{sender(y)} · <span className={s.mono}>{amount(y)}</span></>; } },
+    { id: "invoice", header: "Invoice", sortValue: (x) => x.orderId, cell: (x) => <span className={s.mono}>{x.orderId}</span> },
+    { id: "type", header: "Type", sortValue: (x) => WB_TYPE_LABEL[x.type], cell: (x) => <span className={w.tag} data-tone={x.type === "one_to_one" ? "plain" : "review"}>{WB_TYPE_LABEL[x.type]}</span> },
+    { id: "difference", header: "Difference", numeric: true, sortValue: (x) => Number(x.differenceMinor), cell: (x) => <FiatAmount minor={x.differenceMinor} currency={x.currency} tone={x.type !== "one_to_one"} /> },
+    { id: "confidence", header: "Confidence", sortValue: (x) => ({ High: 0, Medium: 1, Low: 2 })[x.band], cell: (x) => <Band band={x.closeCall ? "Too close to call" : x.band} /> },
+    { id: "reason", header: "Reason", filterValue: (x) => x.reason, cell: (x) => <span className={w.reason}>{x.reason}</span> },
+    { id: "act", header: <span className="sr-only">Compare</span>, headerText: "Compare", hideable: false, cell: (x) => <button type="button" className={w.link} onClick={() => compare(x)} aria-label={`Compare the payment with ${x.orderId}`}>Compare</button> },
+  ];
+
+  return (
+    <div className={w.root} data-testid="workbench">
+      <div className={w.sides}>
+        <section className={w.card} aria-labelledby="wb-pay" data-testid="unmatched-payments">
+          <header className={w.head}><h2 id="wb-pay">Unmatched payments</h2><span>newest first</span></header>
+          {chains.length > 1 ? (
+            <p className={w.tools}><label>Chain <select value={chain} onChange={(e) => setChain(e.target.value)}><option value="">Any</option>{chains.map((c) => <option key={c} value={c}>{networkName(c)}</option>)}</select></label></p>
+          ) : null}
+          <DataTable rows={shownPay} columns={payCols} rowKey={(x) => x.key} label="Unmatched payments" filterLabel="Filter payments" {...WINDOW} rowTestId={() => "wb-payment"}
+            emptyText="Every payment on record is matched." />
+        </section>
+        <section className={w.card} aria-labelledby="wb-inv" data-testid="open-invoices">
+          <header className={w.head}><h2 id="wb-inv">Open invoices</h2><span>{suggested ? "suggested first" : "oldest first"}</span></header>
+          <DataTable rows={shownInv} columns={invCols} rowKey={(x) => x.orderId} label="Open invoices" filterLabel="Filter invoices" {...WINDOW} rowTestId={() => "wb-invoice"}
+            emptyText="No open invoices." />
+        </section>
+      </div>
+
+      <section className={w.bar} aria-label="Selection" ref={bar} tabIndex={-1} data-testid="selection-bar">
+        <div className={w.cell}><span>Selected payment</span><strong>{p ? <span className={s.mono}>{amount(p)}</span> : "None"}</strong>
+          {p?.creditedMinor ? <small>credited <FiatAmount minor={p.creditedMinor} currency={p.currency!} /></small> : null}</div>
+        <div className={w.cell}><span>{picked.length > 1 ? "Selected invoices" : "Selected invoice"}</span><strong className={s.mono}>{picked.length ? picked.map((x) => x.orderId).join(", ") : "None"}</strong>
+          {cmp.ok ? <small>open <FiatAmount minor={cmp.openMinor} currency={cmp.currency} /></small> : null}</div>
+        {cmp.ok ? <div className={w.cell}><span>Difference</span><strong data-testid="difference"><FiatAmount minor={cmp.differenceMinor} currency={cmp.currency} tone={cmp.type !== "one_to_one"} /></strong></div> : null}
+        <p className={w.note} role="status">{cmp.ok ? `${cmp.note} Nothing changes until a second person approves.` : cmp.reason}</p>
+        <div className={w.actions}>
+          {pay || inv.length ? <button type="button" className="btn btn-sm" onClick={() => { setPay(null); setInv([]); }}>Clear</button> : null}
+          {p && !p.paymentId && p.exceptionId ? <a className={`${s.button} ${w.go}`} href={`/control/merchant/exceptions/${encodeURIComponent(p.exceptionId)}`}>Open exception</a> : null}
+          {p?.paymentId && p.proposal ? <a className={`${s.button} ${w.go}`} href={`/control/merchant/allocations/${encodeURIComponent(p.paymentId)}`}>Open the proposal</a> : null}
+          {cmp.ok ? canPropose ? <a className={`${s.button} ${w.go}`} href={cmp.href} data-testid="propose-match">Propose match</a> : <small>Payment Operations or Finance can propose this.</small> : null}
+        </div>
+      </section>
+
+      <section className={w.card} aria-labelledby="wb-sug" data-testid="suggested-matches">
+        <header className={w.head}><h2 id="wb-sug">Suggested matches</h2><span>ranked by reference, amount, date and network</span></header>
+        <DataTable rows={suggestions} columns={sugCols} rowKey={(x) => x.key} label="Suggested matches" filterLabel="Filter suggestions" virtualizeAbove={Infinity} rowTestId={() => "wb-suggestion"}
+          emptyText="No suggestion. A payment is suggested only when its provider record states a credited amount and an open invoice fits it." />
+      </section>
+    </div>
+  );
+}
+
+function Band({ band }: { band: string }) {
+  return <span className={w.tag} data-tone={band === "High" ? "good" : "review"}>{band}</span>;
+}
