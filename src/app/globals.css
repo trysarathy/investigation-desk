@@ -33,6 +33,8 @@
   --cl-st-diff-bg: #e1f1f6;
   --cl-st-review-fg: #0e1525;
   --cl-st-review-bg: #fff1e6;
+  /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
+  --cl-st-review-line: #f26b0f;
   --cl-st-exception-fg: #9a1b1b;
   --cl-st-exception-bg: #fae8e8;
   --cl-st-approved-fg: #5b21b6;
@@ -79,6 +81,8 @@
   --cl-st-diff-bg: #0c2630;
   --cl-st-review-fg: #ffb27a;
   --cl-st-review-bg: #1a2347;
+  /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
+  --cl-st-review-line: #ffb27a;
   --cl-st-exception-fg: #ff958c;
   --cl-st-exception-bg: #33161a;
   --cl-st-approved-fg: #c4b5fd;
@@ -126,6 +130,8 @@
     --cl-st-diff-bg: #0c2630;
     --cl-st-review-fg: #ffb27a;
     --cl-st-review-bg: #1a2347;
+    /* v4 M3b: amber for a ring or rule (>= 3:1 on the surface); -fg is badge text */
+    --cl-st-review-line: #ffb27a;
     --cl-st-exception-fg: #ff958c;
     --cl-st-exception-bg: #33161a;
     --cl-st-approved-fg: #c4b5fd;

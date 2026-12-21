@@ -130,6 +130,11 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await page.goto("/control/merchant/payments/BK-24823");
     await expect(page.getByTestId("deciding-step")).toBeVisible();
     await expect(page.getByTestId("part-chain")).toBeVisible();
+    // v4 M3b: the lineage Chain event → Normalized transfer → Match → Journal entry → Xero sync, nothing written to Xero
+    const lineage = page.getByTestId("tx-lineage");
+    await expect(lineage.getByRole("listitem")).toHaveCount(5);
+    await expect(page.getByTestId("lineage-normalized")).toContainText("decimals");
+    await expect(page.getByTestId("lineage-sync")).toContainText("Xero");
     // W3: the same five stages on the payment page; the chain stage is proven (a final on-chain transfer is linked)
     const rail = page.getByTestId("payment-rail").getByRole("list", { name: "Clear line" });
     await expect(rail.getByRole("listitem")).toHaveCount(5);
@@ -173,6 +178,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
         await page.goto("/control/merchant/exceptions");
         await shot(page, info, `exceptions-minirail-${theme}`);
         await page.goto("/control/merchant/payments/BK-24823");
+        await shot(page, info, `payment-lineage-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=tx-lineage]" } : { scrollTo: "#lineage-h" });
         await shot(page, info, `payment-rail-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-rail]" } : { scrollTo: "#rail-h" });
         await shot(page, info, `payment-waterfall-${theme}`, info.project.name === "mobile" ? { locator: "[data-testid=payment-waterfall]" } : { scrollTo: "#payment-waterfall-h" });
         await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);

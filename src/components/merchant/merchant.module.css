@@ -312,3 +312,16 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 @media (max-width: 600px) { .txSearch { max-width: none; flex-basis: 100%; } .txMore[open] { flex-basis: 100%; } .txMorePanel { position: static; width: auto; margin-top: 8px; box-shadow: none; } }
 /* v4 M3b date pill: a solid pill like Chain / Token (mockup 02), its panel anchored under the toolbar */
 .txDates > summary { border-style: solid; color: var(--cl-text); font-variant-numeric: tabular-nums; }
+
+/* v4 M3b (mockup 03-transaction-detail): the lineage stepper. Done = blue filled dot, waiting = amber ring, not started = blue-grey ring; dashed rail after a step that is not done */
+.lineage { list-style: none; margin: 8px 0 0; padding: 0; }
+.lineageStep { position: relative; display: grid; grid-template-columns: 24px 1fr; gap: 12px; padding-bottom: 18px; }
+.lineageStep:not(:last-child)::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; border-left: 2px solid var(--cl-accent); }
+.lineageStep[data-state="waiting"]:not(:last-child)::before, .lineageStep[data-state="not_started"]:not(:last-child)::before { border-left-style: dashed; border-left-color: var(--cl-border-strong); }
+.lineageDot { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--on-brand); background: var(--cl-accent); border: 2px solid var(--cl-accent); }
+.lineageStep[data-state="waiting"] .lineageDot { background: transparent; border-color: var(--cl-st-review-line); }
+.lineageStep[data-state="not_started"] .lineageDot { background: transparent; border-color: var(--cl-border-strong); }
+.lineageTitle { margin: 0; font-weight: 600; color: var(--cl-text); }
+.lineageLine { margin: 2px 0 0; color: var(--cl-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lineageMono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.lineageDetail { margin: 4px 0 0; color: var(--cl-muted); font-size: 13px; overflow-wrap: anywhere; }
