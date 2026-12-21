@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { closeCockpit, exceptionType, typeFilter, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
+import { EXCEPTION_TYPES, closeCockpit, exceptionType, exceptionTypeLabel, typeFilter, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
+import { RULES } from "../src/lib/clearline/merchant/rules";
 import { completenessModel } from "../src/components/ui/completeness";
 
 const rec = (orderId: string, decision: CockpitRecord["decision"], over: Partial<CockpitRecord> = {}): CockpitRecord =>
@@ -91,5 +92,22 @@ describe("typeFilter: the inbox's filter by type", () => {
     const f = typeFilter(rows, "M9.nope");
     expect(f.rows).toEqual([]);
     expect(f.chips.some((c) => c.current)).toBe(false);
+  });
+});
+
+describe("v4 M2: every exception type has a plain name", () => {
+  /** Rules that only ever match a payment or leave a note on one: no exception or review carries them (match.ts, reconcile.ts). */
+  const NEVER_AN_EXCEPTION = ["M4.match.no_difference", "M4.exact.no_quote_terms", "M4.exact.token_priced", "M4.tolerance.within_band", "M4.tolerance.sender_side_fee", "M4.tolerance.requote_after_expiry",
+    "M4.tolerance.rate_difference", "M5.bridge.timing_prior_batch", "M5.bridge.timing_next_batch", "M5.bridge.held_by_provider", "M5.batch.tied_verified", "M5.batch.tied_evidence_separate", "M5.grouping.matched_settlement_unlinked"];
+  it("names every rule that can stop a payment, so no rule id reaches the screen, the CSV or the API", () => {
+    const unnamed = Object.keys(RULES).filter((r) => exceptionTypeLabel(r) === r);
+    expect(unnamed.sort()).toEqual([...NEVER_AN_EXCEPTION].sort()); // a new rule must be named, or listed here with a reason
+    expect(exceptionTypeLabel("unknown")).toBe("Not classified");
+  });
+  it("keeps the names short, and accepts every named type as an API filter", () => {
+    for (const t of EXCEPTION_TYPES) expect(exceptionTypeLabel(t).length, t).toBeLessThanOrEqual(36);
+    expect(EXCEPTION_TYPES).toContain("M3.window.after_expiry_no_requote");
+    expect(exceptionTypeLabel("M3.window.after_expiry_no_requote")).toBe("Late payment");
+    expect(exceptionTypeLabel("M2.reference.unattributed")).toBe("Transfer to an unknown address");
   });
 });

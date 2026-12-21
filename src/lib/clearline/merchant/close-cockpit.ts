@@ -14,6 +14,7 @@
  * The auto-match rate is matched-by-system over the invoices only (n = invoices), so it is never inflated by them.
  */
 import type { CompletenessInput } from "@/components/ui/completeness";
+import type { RuleId } from "./rules";
 
 export interface CockpitRecord {
   orderId: string;
@@ -37,7 +38,7 @@ export interface CloseCockpit {
 export const MISSING_DATA_RULES: ReadonlySet<string> = new Set(["M1.chain.unavailable", "M1.identity.issuer_freeze_unknown", "M1.finality.pending"]);
 
 /** Short labels for the exception kinds a finance user sees (the full rule text stays in the evidence drawer). */
-const TYPE_LABELS: Record<string, string> = {
+const TYPE_LABELS: Partial<Record<RuleId, string>> = {
   "M1.chain.unavailable": "Chain data unavailable",
   "M1.chain.conflicting": "Chain data providers disagree",
   "M1.identity.network_disabled": "Network not enabled",
@@ -49,12 +50,20 @@ const TYPE_LABELS: Record<string, string> = {
   "M1.identity.issuer_frozen_sender": "Frozen sender",
   "M1.identity.issuer_freeze_unknown": "Freeze check could not be read",
   "M1.finality.pending": "Not final yet",
+  "M2.reference.unattributed": "Transfer to an unknown address",
   "M2.reference.unidentified_receipt": "Unidentified receipt",
   "M2.reference.no_chain_transfer": "Provider claim with no transfer",
   "M2.reference.provider_ref_mismatch": "Provider reference mismatch",
   "M2.reference.wrong_network": "Wrong network",
   "M2.reference.address_poisoning": "Look-alike address",
   "M3.currency.token_mismatch": "Wrong token",
+  "M3.currency.invoice_currency": "Invoice in another currency",
+  "M3.direction.outbound": "Outgoing transfer",
+  "M3.window.before_quote": "Paid before the quote",
+  "M3.window.after_expiry_no_requote": "Late payment",
+  "M3.quote.invoice_mismatch": "Quote differs from the invoice",
+  "M3.quote.terms_unknown": "Quote terms missing",
+  "M3.provider.transfer_ambiguous": "Provider record fits two transfers",
   "M3.provider.no_record": "No provider record",
   "M3.provider.received_mismatch": "Provider amount differs from chain",
   "M3.batch.held_by_provider": "Held by the provider",
@@ -64,15 +73,23 @@ const TYPE_LABELS: Record<string, string> = {
   "M4.tolerance.underpayment_beyond_band": "Underpaid beyond policy",
   "M4.tolerance.overpayment_beyond_band": "Overpaid beyond policy",
   "M4.tolerance.unexplained": "Unexplained difference",
+  "M4.tolerance.explained_outside_band": "Difference beyond policy",
+  "M4.tolerance.writeoff_threshold": "Write-off needs a decision",
+  "M4.token_priced.token_mismatch": "Paid in another token",
+  "M4.token_priced.amount_difference": "Token amount differs",
+  "M4.token_priced.not_exact": "Token payment to check",
   "M4.partial.balance_link_open": "Partly paid",
   "M5.batch.not_tied": "Batch does not tie to the bank",
   "M3.batch.unknown_batch": "Settlement batch missing",
   "M5.batch.currency_mismatch": "Batch currency mismatch",
+  "M5.bank.imported_not_verified": "Bank line not verified",
+  "M5.grouping.proposed_needs_confirmation": "Settlement batch to confirm",
+  "M5.evidence.single_use": "Evidence claimed twice",
 };
 export const REORG_TYPE = "chain.reorg";
 /** Every exception type a finance user can see. */
 export const EXCEPTION_TYPES: readonly string[] = [...Object.keys(TYPE_LABELS), REORG_TYPE];
-export const exceptionTypeLabel = (type: string) => (type === REORG_TYPE ? "Chain reorganisation" : TYPE_LABELS[type] ?? type);
+export const exceptionTypeLabel = (type: string) => (type === REORG_TYPE ? "Chain reorganisation" : type === "unknown" ? "Not classified" : TYPE_LABELS[type as RuleId] ?? type);
 
 /** An exception's type: the rule of the decision it belongs to, else what its id says (unidentified receipt, reorg). */
 export function exceptionType(e: CockpitException): string {
