@@ -1,4 +1,5 @@
 import "server-only";
+import { AGE_TARGET_MAX, AGE_TARGET_MIN } from "@/lib/clearline/merchant/exception-queue";
 import { pilotEstimates } from "@/lib/clearline/merchant/pilot-estimates";
 import { batchView, type BatchView } from "@/lib/clearline/merchant/batch-view";
 import { bankAccountMatch } from "@/lib/clearline/merchant/bridge";
@@ -415,6 +416,10 @@ export const PolicyPatch = z.object({
   toleranceCombine: z.enum(["smaller", "larger"]).optional(),
   writeoffThresholdMinor: Minor.optional(),
   allowImportedBankLinesAsVerified: z.boolean().optional(),
+  // v4 M2 (B108): exception age targets in whole days; the database holds the same bounds (migration 0127)
+  ageTargetUnderpaymentDays: z.number().int().min(AGE_TARGET_MIN).max(AGE_TARGET_MAX).optional(),
+  ageTargetUnidentifiedDays: z.number().int().min(AGE_TARGET_MIN).max(AGE_TARGET_MAX).optional(),
+  ageTargetOtherDays: z.number().int().min(AGE_TARGET_MIN).max(AGE_TARGET_MAX).optional(),
 }).strict();
 
 export async function updateMerchantPolicy(ctx: TenantContext, entityId: string, patch: z.input<typeof PolicyPatch>, expectedRevision: number, idempotencyKey: string) {

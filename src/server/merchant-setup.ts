@@ -159,6 +159,7 @@ type PolicyField = keyof z.infer<typeof PolicyPatch>;
 const POLICY_COLUMNS: Record<PolicyField, keyof typeof t.merchantPolicy.$inferSelect> = {
   toleranceBps: "toleranceBps", toleranceAbsMinor: "toleranceAbsMinor", toleranceCombine: "toleranceCombine", writeoffThresholdMinor: "writeoffThresholdMinor",
   allowImportedBankLinesAsVerified: "allowImportedBankLinesAsVerified",
+  ageTargetUnderpaymentDays: "ageTargetUnderpaymentDays", ageTargetUnidentifiedDays: "ageTargetUnidentifiedDays", ageTargetOtherDays: "ageTargetOtherDays",
 };
 const plain = (v: unknown) => (typeof v === "bigint" ? v.toString() : v);
 

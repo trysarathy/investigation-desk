@@ -138,6 +138,10 @@ export const merchantPolicy = pgTable("merchant_policy", {
   /** rc5 open decision: an imported (csv_import) bank line never makes settlement verified unless this is on. */
   allowImportedBankLinesAsVerified: boolean("allow_imported_bank_lines_as_verified").notNull().default(false),
   senderFeeBoundBaseUnits: baseUnits("sender_fee_bound_base_units").notNull().default(sql`2000000`),
+  /** v4 M2 (B108, migration 0127): exception age targets in days, 1 to 90. Never an engine input. */
+  ageTargetUnderpaymentDays: integer("age_target_underpayment_days").notNull().default(3),
+  ageTargetUnidentifiedDays: integer("age_target_unidentified_days").notNull().default(5),
+  ageTargetOtherDays: integer("age_target_other_days").notNull().default(3),
   revision: integer("revision").notNull().default(1),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [
@@ -146,6 +150,7 @@ export const merchantPolicy = pgTable("merchant_policy", {
   check("merchant_policy_bps_chk", sql`${t.toleranceBps} between 0 and 1000`),
   check("merchant_policy_abs_chk", sql`${t.toleranceAbsMinor} >= 0`),
   check("merchant_policy_combine_chk", sql`${t.toleranceCombine} in ('smaller', 'larger')`),
+  check("merchant_policy_age_targets_chk", sql`${t.ageTargetUnderpaymentDays} between 1 and 90 AND ${t.ageTargetUnidentifiedDays} between 1 and 90 AND ${t.ageTargetOtherDays} between 1 and 90`),
 ]);
 
 export const invoices = pgTable("invoices", {

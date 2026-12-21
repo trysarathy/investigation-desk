@@ -26,22 +26,39 @@ export interface QueueTab { id: QueueTabId; label: string; count: number; curren
 export const queueTabs = (rows: readonly { queueStatus: QueueStatus }[], current: QueueTabId): QueueTab[] =>
   TABS.map((id) => ({ id, label: id === "all" ? "All" : QUEUE_STATUS_WORD[id], count: rows.filter((r) => inTab(id, r.queueStatus)).length, current: id === current }));
 
-/** Age targets in days: underpayments 3 and unidentified payments 5 from the approved design; 3 for every other type. */
-export const SLA_DAYS = { underpayment: 3, unidentified: 5, other: 3 } as const;
-export function slaDays(type: string): number {
-  if (type === "M2.reference.unidentified_receipt") return SLA_DAYS.unidentified;
-  return type.startsWith("M4.tolerance.underpayment") ? SLA_DAYS.underpayment : SLA_DAYS.other;
+/**
+ * Age targets in days. These defaults are underpayments 3 and unidentified payments 5 from the approved design, 3 for
+ * every other type (B71); since B108 an Admin sets them per entity in Settings, Matching rules, kept with the policy.
+ */
+export interface AgeTargets { underpayment: number; unidentified: number; other: number }
+export const SLA_DAYS: Readonly<AgeTargets> = { underpayment: 3, unidentified: 5, other: 3 };
+/** The bounds the database enforces (migration 0127). */
+export const AGE_TARGET_MIN = 1, AGE_TARGET_MAX = 90;
+export function slaDays(type: string, targets: Readonly<AgeTargets> = SLA_DAYS): number {
+  if (type === "M2.reference.unidentified_receipt") return targets.unidentified;
+  return type.startsWith("M4.tolerance.underpayment") ? targets.underpayment : targets.other;
 }
-/** Past its target: open longer than the target. A closed exception is never late. */
-export const overSla = (e: { type: string; openedAt: string; queueStatus: QueueStatus }, now: number): boolean =>
-  !isClosed(e.queueStatus) && now - Date.parse(e.openedAt) > slaDays(e.type) * 86_400_000;
+/** The targets stored on a policy row (or the defaults when there is none). */
+export const ageTargetsOf = (p: { ageTargetUnderpaymentDays: number; ageTargetUnidentifiedDays: number; ageTargetOtherDays: number } | null | undefined): AgeTargets =>
+  p ? { underpayment: p.ageTargetUnderpaymentDays, unidentified: p.ageTargetUnidentifiedDays, other: p.ageTargetOtherDays } : { ...SLA_DAYS };
+/** One line for the foot of the queue: the targets of every entity shown, or "differ by entity". */
+export function ageTargetsLine(targets: readonly Readonly<AgeTargets>[]): string {
+  const t = targets.length ? targets[0] : SLA_DAYS;
+  const same = targets.every((x) => x.underpayment === t.underpayment && x.unidentified === t.unidentified && x.other === t.other);
+  const d = (n: number) => (n === 1 ? "1 day" : `${n} days`);
+  return same ? `Age targets: underpayments ${d(t.underpayment)}, unidentified ${d(t.unidentified)}, others ${d(t.other)}.`
+    : "Age targets differ by entity; each row shows its own.";
+}
+/** Past its target: open longer than the target. A closed exception is never late. `targetDays` is the row's own target. */
+export const overSla = (e: { type: string; openedAt: string; queueStatus: QueueStatus; targetDays?: number }, now: number): boolean =>
+  !isClosed(e.queueStatus) && now - Date.parse(e.openedAt) > (e.targetDays ?? slaDays(e.type)) * 86_400_000;
 
 /** Amber for money that did arrive but needs a choice (over, late data, wrong token); red for the rest. */
 export const typeTone = (type: string): "review" | "exception" =>
   type.includes("overpayment") || type === "M3.currency.token_mismatch" || type === "M1.finality.pending" || type === "M4.partial.balance_link_open" ? "review" : "exception";
 
 export interface QueueFilter { entity: string | null; type: string | null; owner: string | null; sla: string | null }
-export interface FilterableException { entityId: string | null; type: string; ownerUserId: string | null; openedAt: string; queueStatus: QueueStatus }
+export interface FilterableException { entityId: string | null; type: string; ownerUserId: string | null; openedAt: string; queueStatus: QueueStatus; targetDays?: number }
 /** Every toolbar filter except the tab. An unknown value matches nothing, so a stale link never shows everything. */
 export function filterQueue<R extends FilterableException>(rows: readonly R[], f: QueueFilter, me: string, now: number): R[] {
   return rows.filter((r) => (!f.entity || r.entityId === f.entity) && (!f.type || r.type === f.type)
