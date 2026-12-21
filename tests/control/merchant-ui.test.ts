@@ -61,9 +61,9 @@ describe("white-label shell", () => {
   });
   it("a theme colour that would fail contrast falls back; garbage never reaches the page", () => {
     expect(safeTheme({ name: "X", colours: { primary: "#FFFF00" } }).primary).toBe("#FFFF00"); // dark text on yellow passes
-    expect(safeTheme({ name: "X", colours: { primary: "#FFFF00" } }).onPrimary).toBe("#0E1525");
-    expect(safeTheme({ name: "X", colours: { primary: "#777777" } })).toMatchObject({ primary: "#0B1020", onPrimary: "#FFFFFF" });
-    expect(safeTheme({ name: "X", colours: { primary: "red; background:url(x)" } }).primary).toBe("#0B1020");
+    expect(safeTheme({ name: "X", colours: { primary: "#FFFF00" } }).onPrimary).toBe("#0B1A33");
+    expect(safeTheme({ name: "X", colours: { primary: "#777777" } })).toMatchObject({ primary: "#0A1F44", onPrimary: "#FFFFFF" });
+    expect(safeTheme({ name: "X", colours: { primary: "red; background:url(x)" } }).primary).toBe("#0A1F44");
     const t = safeTheme({ name: "Northwind", colours: { primary: "#1F4E79" } });
     expect(contrast(t.primary, t.onPrimary)).toBeGreaterThanOrEqual(4.5);
   });

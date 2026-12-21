@@ -48,8 +48,11 @@ describe("palette lint: rules", () => {
   it("flags green, teal and brown", () => {
     for (const c of ["#15803d", "#4ade80", "#0e7c7b", "#7dd3c8", "#2f5d62", "#808000", "#6b4400", "#8a5300", "#a0522d"]) expect(is(c), c).not.toBeNull();
   });
-  it("allows azure, indigo, sky, violet, magenta, bright orange, crimson, slate and greys", () => {
-    for (const c of ["#0a6cd6", "#5aa2ff", "#4338ca", "#0284c7", "#38bdf8", "#8b5cf6", "#d63384", "#f26b0f", "#ff8a3d", "#fff1e6", "#d6264f", "#64748b", "#7c3aed", "#ffffff", "#0e1525", "#5b6578"]) expect(is(c), c).toBeNull();
+  it("flags purple, violet and magenta (v4 brief: no purple)", () => {
+    for (const c of ["#7c3aed", "#8b5cf6", "#a78bfa", "#5b21b6", "#c4b5fd", "#d63384", "#f06bb0", "#4535a6"]) expect(is(c), c).toBe("purple");
+  });
+  it("allows azure, navy, indigo-blue, sky, periwinkle, bright orange, crimson, slate and greys", () => {
+    for (const c of ["#0b6bff", "#0a1f44", "#0d2652", "#3d8bff", "#4338ca", "#0284c7", "#38bdf8", "#5b6ba3", "#8b9bd0", "#f26b0f", "#ff8a3d", "#fff1e6", "#c21d3a", "#ff7b92", "#64748b", "#ffffff", "#0b1a33", "#55657f"]) expect(is(c), c).toBeNull();
   });
   it("reads rgb() and hsl() as well as hex, and ignores PR numbers in code comments", () => {
     expect(findForbidden("color: rgb(21, 128, 61);")).toHaveLength(1);
