@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { filterRows, isTypingTarget, sortRows, windowRange, type SortDir, type SortValue } from "./logic";
+import { filterRows, isTypingTarget, pageOf, sortRows, windowRange, type SortDir, type SortValue } from "./logic";
 import { IconColumns, IconSort } from "./icons";
 import u from "./ui.module.css";
 
@@ -51,6 +51,8 @@ export interface DataTableProps<T> {
   rowHeight?: number;
   /** Scroll height of a windowed table (default 600 px). */
   maxHeight?: number;
+  /** Show this many rows per page, with Previous and Next (sort and filter still cover every row). Default: no pages. */
+  pageSize?: number;
   emptyText?: ReactNode;
   className?: string;
   "data-testid"?: string;
@@ -64,7 +66,7 @@ export interface DataTableProps<T> {
  */
 export function DataTable<T>(props: DataTableProps<T>) {
   const { rows, columns, rowKey, caption, label, rowHref, onOpen, rowActions, filterable = true, filterLabel = "Filter rows", initialSort,
-    virtualizeAbove = 200, rowHeight = 32, maxHeight = 600, emptyText = "No rows.", className, rowTestId } = props;
+    virtualizeAbove = 200, rowHeight = 32, maxHeight = 600, pageSize, emptyText = "No rows.", className, rowTestId } = props;
   const router = useRouter();
   const id = useId();
   const [sort, setSort] = useState<{ id: string; dir: SortDir } | null>(initialSort ?? null);
@@ -72,6 +74,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(columns.filter((c) => c.defaultHidden).map((c) => c.id)));
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [pageAt, setPageAt] = useState(0);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewport, setViewport] = useState(maxHeight);
   const scroller = useRef<HTMLDivElement>(null);
@@ -79,11 +82,16 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
   const visible = columns.filter((c) => !hidden.has(c.id));
   const filterText = useCallback((r: T) => columns.map((c) => (c.filterValue ? c.filterValue(r) : c.sortValue ? String(c.sortValue(r) ?? "") : "")).join(" "), [columns]);
-  const shown = useMemo(() => {
+  const all = useMemo(() => {
     const f = filterable && query ? filterRows(rows, filterText, query) : [...rows];
     const col = sort ? columns.find((c) => c.id === sort.id) : undefined;
     return col?.sortValue ? sortRows(f, col.sortValue, sort!.dir) : f;
   }, [rows, query, sort, columns, filterable, filterText]);
+  const paged = useMemo(() => (pageSize ? pageOf(all, pageAt, pageSize) : null), [all, pageAt, pageSize]);
+  const shown = paged ? paged.rows : all;
+  // a new order or a new search starts again from the first page
+  useEffect(() => { setPageAt(0); }, [query, sort]);
+  const turn = (to: number) => { setPageAt(to); setActive(-1); if (scroller.current) scroller.current.scrollTop = 0; };
 
   const windowed = shown.length > virtualizeAbove;
   const range = windowed ? windowRange(shown.length, scrollTop, viewport, rowHeight) : { start: 0, end: shown.length, before: 0, after: 0 };
@@ -141,7 +149,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       {(filterable || hideable.length > 0) ? (
         <div className={u.dtTools}>
           {filterable ? <input className={u.input} type="search" aria-label={filterLabel} placeholder={`${filterLabel}…`} value={query} onChange={(e) => setQuery(e.target.value)} /> : <span />}
-          <span className={u.dtCount} aria-live="polite">{query ? `${shown.length} of ${rows.length} rows` : `${rows.length} rows`}</span>
+          <span className={u.dtCount} aria-live="polite">{query ? `${all.length} of ${rows.length} rows` : `${rows.length} rows`}</span>
           {hideable.length > 0 ? (
             <div className={u.menuWrap} ref={menuRef}>
               <button type="button" className={u.button} aria-expanded={menuOpen} aria-controls={`${id}-cols`} onClick={() => setMenuOpen((o) => !o)} onKeyDown={(e) => { if (e.key === "Escape") setMenuOpen(false); }}><IconColumns /> Columns</button>
@@ -198,6 +206,14 @@ export function DataTable<T>(props: DataTableProps<T>) {
           </tbody>
         </table>
       </div>
+      {paged && paged.pages > 1 ? (
+        <nav className={u.pager} aria-label={`Pages of ${label ?? "the table"}`} data-testid="table-pager">
+          <span className={u.dtCount} aria-live="polite">{paged.label}</span>
+          <button type="button" className={u.button} disabled={paged.page === 0} onClick={() => turn(paged.page - 1)}>Previous</button>
+          <span className={u.dtCount}>Page {paged.page + 1} of {paged.pages}</span>
+          <button type="button" className={u.button} disabled={paged.page === paged.pages - 1} onClick={() => turn(paged.page + 1)}>Next</button>
+        </nav>
+      ) : null}
     </div>
   );
 }

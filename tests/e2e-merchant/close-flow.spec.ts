@@ -235,6 +235,10 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page.getByTestId("bulk-preview")).toContainText(EXCEPTION);
     await screen(page, info, "exceptions queue, selected");
     if (shots) await page.screenshot({ path: `${shots}/exceptions-selected-${info.project.name === "mobile" ? 390 : 1440}.png` });
+    await bar.getByRole("button", { name: "Add comment" }).click();
+    await expect(page.getByTestId("bulk-comment")).toContainText("Comment on 1 exception");
+    await expect(page.getByTestId("bulk-comment")).toContainText("moves to Investigating");
+    await screen(page, info, "exceptions queue, comment form");
     await bar.getByRole("button", { name: "Clear selection" }).click();
     await expect(bar).toHaveCount(0);
     // the clear line is one of the hidden columns: the Columns menu shows it, on screen even when the button wraps (320 px)
