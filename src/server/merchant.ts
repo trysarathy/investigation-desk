@@ -302,16 +302,16 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
       .where(and(eq(t.differences.orgId, ctx.orgId), inArray(t.differences.id, supersede.slice(i, i + 1000)), isNull(t.differences.supersededAt)));
   }
   const exceptions = result.exceptions.filter((e) => !isKept(e.orderId));
-  const exIds = new Set(exceptions.map((e) => e.id));
   // v4 M5: signed webhooks, queued in this transaction: payments this run matched, and exceptions seen for the first time
   const isMatch = (d: string | undefined) => d === "matched" || d === "matched_with_difference";
   await queueWebhooks(tx, async (wants) => {
-    const known = wants("exception.created") && exIds.size ? new Set((await tx.select({ id: t.reconExceptions.id }).from(t.reconExceptions).where(and(eq(t.reconExceptions.orgId, ctx.orgId), anyOf(t.reconExceptions.id, [...exIds])))).map((x) => x.id)) : exIds;
+    const known = wants("exception.created") && exceptions.length ? new Set((await tx.select({ id: t.reconExceptions.id }).from(t.reconExceptions).where(and(eq(t.reconExceptions.orgId, ctx.orgId), anyOf(t.reconExceptions.id, exceptions.map((e) => e.id))))).map((x) => x.id)) : new Set<string>();
     return [
       ...(wants("payment.matched") ? changedRecords.filter((r) => isMatch(r.decision) && !isMatch(storedSha.get(r.orderId)?.decision)) : []).map((r) => ({ type: "payment.matched" as const, record: r.orderId, entity: entityId, status: r.decision })),
       ...exceptions.filter((e) => !known.has(e.id)).map((e) => ({ type: "exception.created" as const, record: e.id, entity: entityId, status: "open" })),
     ];
   });
+  const exIds = new Set(exceptions.map((e) => e.id));
   await bulkInsert(tx, t.reconExceptions, exceptions.map((e) => ({ orgId: ctx.orgId, id: e.id, orderId: e.orderId ?? null, entityId, ownerRole: e.owner, reason: e.reason, nextStep: e.nextStep, status: "open", openedAt: now })), {
     onConflict: { target: ["org_id", "id"], set: sql`entity_id = coalesce(recon_exceptions.entity_id, excluded.entity_id), owner_role = excluded.owner_role, reason = excluded.reason, next_step = excluded.next_step,
       status = case when recon_exceptions.status = 'resolved' then 'open' else recon_exceptions.status end, closed_at = null` },
