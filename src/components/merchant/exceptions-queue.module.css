@@ -21,4 +21,6 @@
 /* the selection bar above the table */
 .bulk { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-tint); color: var(--cl-text); font-size: 13px; }
 .bulkRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bulkComment { flex-basis: 100%; display: grid; gap: 6px; max-width: 640px; }
+.bulkComment p { margin: 0; }
 .bulkSelect { min-height: 36px; max-width: 100%; padding: 0 8px; border: 1px solid var(--cl-border-strong); border-radius: var(--cl-radius); background: var(--cl-surface); color: var(--cl-text); font: inherit; }

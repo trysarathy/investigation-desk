@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { send, serverMessage } from "@/components/control/forms";
 import { isTypingTarget } from "@/components/ui";
 import { isUndoKey, planBulkAssign, undoPlan, type BulkPlan, type BulkRow } from "@/lib/clearline/merchant/bulk-assign";
@@ -30,7 +30,7 @@ async function apply(p: BulkPlan): Promise<{ done: string[]; failed: { id: strin
   return { done, failed: null };
 }
 
-export function BulkAssign({ rows, selected, owners, onClear }: { rows: BulkRow[]; selected: string[]; owners: { userId: string; name: string; role: string }[]; onClear: () => void }) {
+export function BulkAssign({ rows, selected, owners, onClear, extra }: { /** Another action for the same selection. */ extra?: ReactNode; rows: BulkRow[]; selected: string[]; owners: { userId: string; name: string; role: string }[]; onClear: () => void }) {
   const id = useId();
   const [owner, setOwner] = useState("");
   const [plan, setPlan] = useState<BulkPlan | null>(null);
@@ -85,6 +85,7 @@ export function BulkAssign({ rows, selected, owners, onClear }: { rows: BulkRow[
         </select>
         <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={busy} onClick={() => { setMessage(null); setPlan(planBulkAssign(rows, selected, to)); }}>Preview</button>
         <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={busy} onClick={() => { setPlan(null); onClear(); }}>Clear selection</button>
+        {extra}
       </div> : null}
       {plan && selected.length ? (
         <div data-testid="bulk-preview">

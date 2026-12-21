@@ -7,6 +7,8 @@ import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
 import { QUEUE_STATUS_WORD, type QueueStatus } from "@/lib/clearline/merchant/exception-queue";
 import { BulkAssign } from "./bulk-assign";
+import { FlashMessage } from "@/components/control/forms";
+import { BulkComment, COMMENT_FLASH } from "./bulk-comment";
 import q from "./exceptions-queue.module.css";
 
 /**
@@ -83,9 +85,11 @@ export function ExceptionsQueue({ rows, label, owners }: { rows: QueueRow[]; lab
   };
   return (
     <div role="region" aria-label={`${label} table`} onKeyDown={onKeyDown} aria-describedby="queue-keys">
-      {bulk ? <BulkAssign rows={rows.map((r) => ({ id: r.id, ownerUserId: r.ownerUserId, ownerName: r.ownerName }))} selected={selected} owners={owners} onClear={() => setSelected([])} /> : null}
+      {bulk ? <FlashMessage flashKey={COMMENT_FLASH} /> : null}
+      {bulk ? <BulkAssign rows={rows.map((r) => ({ id: r.id, ownerUserId: r.ownerUserId, ownerName: r.ownerName }))} selected={selected} owners={owners} onClear={() => setSelected([])}
+        extra={<BulkComment selected={selected} onSelect={setSelected} />} /> : null}
       <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} label={label} onOpen={(r) => open(r.id)} filterLabel="Search exceptions"
-        virtualizeAbove={300} rowHeight={64} rowTestId={() => "exception-row"} />
+        pageSize={50} rowTestId={() => "exception-row"} />
       <p id="queue-keys" className={q.keys}>Keys: <kbd>j</kbd> / <kbd>k</kbd> move, <kbd>Enter</kbd> opens, <kbd>a</kbd> assigns, <kbd>e</kbd> adds evidence{bulk ? <>, <kbd>x</kbd> selects for a bulk re-assign, <kbd>⌘/Ctrl+Z</kbd> undoes the last one</> : null}.</p>
     </div>
   );
