@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { DataTable, HashLink, Mono, SkeletonRows, type Column } from "@/components/ui";
 import { detectWallet } from "@/lib/clearline/onboarding/wallets";
@@ -104,7 +105,7 @@ function Result({ r }: { r: TryWalletResult }) {
       {r.transfers.length ? (
         <>
           <DataTable rows={r.transfers} columns={COLUMNS} rowKey={(t) => `${t.network}|${t.txHash}|${t.logIndex}`} rowTestId={() => "try-row"} label="Transfers received" filterLabel="Search transfers" pageSize={50} virtualizeAbove={Infinity} />
-          <p className={w.next}>Next: to match these to invoices, <a href="/control/merchant/wallets">list this wallet</a> and <a href="/control/merchant/uploads">upload your invoices</a>.</p>
+          <p className={w.next}>Next: to match these to invoices, <Link href="/control/merchant/wallets">list this wallet</Link> and <Link href="/control/merchant/uploads">upload your invoices</Link>.</p>
         </>
       ) : read.length ? <p className={w.empty}>No USDC or USDT arrived at this address in the last {r.days} days on {read.map((k) => k.name).join(", ")}. Try a longer period or another address.</p> : null}
     </section>
