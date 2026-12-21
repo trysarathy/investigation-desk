@@ -42,6 +42,8 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
     for (const [k, val] of Object.entries(f)) if (val) u.set(k, val);
     return u.size ? `${PATH}?${u}` : PATH;
   };
+  // the CSV holds the same rows as the table: this tab, these filters
+  const csvHref = `/api/control/merchant/exports/exceptions?${new URLSearchParams({ status: tab, ...Object.fromEntries(Object.entries(f).filter((e): e is [string, string] => !!e[1])) })}`;
   const types = typeFilter(v.exceptions, null).chips.sort((a, b) => a.label.localeCompare(b.label));
   const mayAssign = can(ctx.role, "merchant_investigate");
   return (
@@ -49,7 +51,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
       <div className={m.titleRow}>
         <h1 className={s.title}>Exceptions <span className={m.titleCount} data-testid="exceptions-count">{open.length} open{value.totals.map((t) => ` · ${fiat(t.minor, t.currency)}`).join("")}</span></h1>
         <LiveRefresh />
-        {can(ctx.role, "merchant_export") ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/results?kind=exceptions" download data-testid="export-exceptions-csv">Export open (CSV)</a> : null}
+        {can(ctx.role, "merchant_export") && shown.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={csvHref} download data-testid="export-exceptions-csv">Export CSV</a> : null}
       </div>
       <nav aria-label="Exceptions by status" data-testid="exception-tabs">
         <ul className={m.statusTabs}>

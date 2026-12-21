@@ -272,6 +272,16 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     expect(csv.bytes.toString("utf8").split("\n")[0]).toContain(",");
   });
 
+  await test.step("v4 M3b: Export CSV on Exceptions gives the tab on screen", async () => {
+    await page.goto("/control/merchant/exceptions?status=resolved");
+    const shown = await page.getByTestId("exception-row").count();
+    const file = await download(page, () => page.getByTestId("export-exceptions-csv").click());
+    expect(file.name).toMatch(/^clearline-exceptions-resolved-.*\.csv$/);
+    const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(lines.length - 1).toBe(shown);
+    for (const l of lines.slice(1)) expect(l).toContain(",Resolved,");
+  });
+
   await test.step("v4 M3b: Export CSV on Transactions gives the filtered list (approver may export)", async () => {
     await page.goto("/control/merchant/payments?result=exception");
     const shown = await page.getByTestId("payment-row").count();

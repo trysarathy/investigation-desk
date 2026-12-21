@@ -16,7 +16,9 @@ import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../.
 import { runReconciliation } from "../../src/server/merchant";
 import { setProviderGrant } from "../../src/server/provider";
 import { evidencePack, journalExport } from "../../src/server/merchant-ui";
-import { exportMonths, journalDraftFile, monthEndPack, transactionsListCsv } from "../../src/server/exports";
+import { exportMonths, journalDraftFile, exceptionsListCsv, monthEndPack, transactionsListCsv } from "../../src/server/exports";
+import { exceptionQueue } from "../../src/server/exception-queue";
+import { isClosed } from "../../src/lib/clearline/merchant/exception-queue";
 import { POST as authPOST } from "../../src/app/api/auth/[...all]/route";
 import { GET as evidenceGET } from "../../src/app/api/control/merchant/evidence/route";
 import { GET as journalGET } from "../../src/app/api/control/merchant/journals/export/route";
@@ -24,6 +26,7 @@ import { GET as monthEndGET } from "../../src/app/api/control/merchant/exports/m
 import { GET as draftGET } from "../../src/app/api/control/merchant/exports/journal-draft/route";
 import { GET as resultsGET } from "../../src/app/api/control/merchant/exports/results/route";
 import { GET as transactionsGET } from "../../src/app/api/control/merchant/exports/transactions/route";
+import { GET as exceptionsGET } from "../../src/app/api/control/merchant/exports/exceptions/route";
 
 const ORIGIN = process.env.CLEARLINE_ORIGIN!;
 const SLUG = { sg: MERCHANT_SEED_ORGS.sg.slug, provider: MERCHANT_SEED_ORGS.provider.slug };
@@ -56,6 +59,7 @@ const ENDPOINTS: { name: string; path: string; handler: (req: Request) => Promis
   { name: "open exceptions CSV", path: "/api/control/merchant/exports/results?kind=exceptions", handler: resultsGET },
   { name: "matched payments CSV", path: "/api/control/merchant/exports/results?kind=matched", handler: resultsGET },
   { name: "transactions list CSV (v4)", path: "/api/control/merchant/exports/transactions?result=exception", handler: transactionsGET },
+  { name: "exceptions list CSV (v4)", path: "/api/control/merchant/exports/exceptions?status=open", handler: exceptionsGET },
 ];
 
 async function signIn(email: string) {
@@ -72,7 +76,7 @@ async function denied(p: Promise<unknown>, status: number) {
 const services = (c: TenantContext): Promise<unknown>[] => [
   evidencePack(c, { kind: "payment", orderId: "BK-24817" }, "json"), evidencePack(c, { kind: "month", entityId: "ENT-SG-01", month: "2026-11" }, "pdf"),
   journalExport(c, "ENT-SG-01", "2026-11", "csv"), journalDraftFile(c, "ENT-SG-01", "2026-11", "xero"), monthEndPack(c, "ENT-SG-01", "2026-11"), exportMonths(c, "ENT-SG-01"),
-  transactionsListCsv(c, {}),
+  transactionsListCsv(c, {}), exceptionsListCsv(c, "all", { entity: null, type: null, owner: null, sla: null }),
 ];
 
 beforeAll(async () => {
@@ -107,6 +111,18 @@ describe("services: exactly Finance, an Approver or an Admin", () => {
       const months = await exportMonths(c, "ENT-SG-01");
       expect(months, email).toContain("2026-11");
     }
+  });
+  it("the exceptions list holds the tab's rows after the filters, with exact signed amounts", async () => {
+    const c = await ctx(ALLOWED[0], "sg"), none = { entity: null, type: null, owner: null, sla: null };
+    const lines = async (...a: [Parameters<typeof exceptionsListCsv>[1], Parameters<typeof exceptionsListCsv>[2]]) => (await exceptionsListCsv(c, ...a)).body.trimEnd().split("\r\n");
+    const open = await lines("open", none);
+    expect(open[0]).toMatch(/^exception_id,order_id,entity,status,type,amount,unit,amount_note,/);
+    expect(open.find((l) => l.startsWith("EX-BK-24823,"))).toContain(",Open,Underpaid beyond policy,-324.00,SGD,still to explain,");
+    expect(open.length - 1).toBe((await exceptionQueue(c)).exceptions.filter((e) => !isClosed(e.queueStatus)).length);
+    expect(await lines("open", { ...none, type: "none-such" })).toHaveLength(1);
+    expect(await lines("written_off", none)).toHaveLength(1);
+    const scoped = (await exceptionsListCsv({ ...c, entityScope: ["ENT-SG-02"] }, "all", none)).body;
+    expect(scoped).not.toContain("ENT-SG-01");
   });
   it("Payment Operations and a Viewer are refused every export (403), and no export is audited", async () => {
     const before = (await exportAudits()).length;
