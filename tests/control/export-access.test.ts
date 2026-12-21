@@ -16,13 +16,14 @@ import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../.
 import { runReconciliation } from "../../src/server/merchant";
 import { setProviderGrant } from "../../src/server/provider";
 import { evidencePack, journalExport } from "../../src/server/merchant-ui";
-import { exportMonths, journalDraftFile, monthEndPack } from "../../src/server/exports";
+import { exportMonths, journalDraftFile, monthEndPack, transactionsListCsv } from "../../src/server/exports";
 import { POST as authPOST } from "../../src/app/api/auth/[...all]/route";
 import { GET as evidenceGET } from "../../src/app/api/control/merchant/evidence/route";
 import { GET as journalGET } from "../../src/app/api/control/merchant/journals/export/route";
 import { GET as monthEndGET } from "../../src/app/api/control/merchant/exports/month-end/route";
 import { GET as draftGET } from "../../src/app/api/control/merchant/exports/journal-draft/route";
 import { GET as resultsGET } from "../../src/app/api/control/merchant/exports/results/route";
+import { GET as transactionsGET } from "../../src/app/api/control/merchant/exports/transactions/route";
 
 const ORIGIN = process.env.CLEARLINE_ORIGIN!;
 const SLUG = { sg: MERCHANT_SEED_ORGS.sg.slug, provider: MERCHANT_SEED_ORGS.provider.slug };
@@ -30,7 +31,7 @@ const VIEWER = "viewer@straits-demo.example";
 const ALLOWED = ["finance@straits-demo.example", "approver@straits-demo.example", "admin@straits-demo.example"] as const;
 const MERCHANT_REFUSED = ["ops@straits-demo.example", VIEWER] as const;
 const PROVIDER = ["admin@northwind-pay.example", "ops@northwind-pay.example"] as const;
-const EXPORT_ACTIONS = ["merchant_evidence_pack_exported", "merchant_journal_file_exported", "merchant_journal_draft_exported", "merchant_month_end_pack_exported", "merchant_results_exported"];
+const EXPORT_ACTIONS = ["merchant_evidence_pack_exported", "merchant_journal_file_exported", "merchant_journal_draft_exported", "merchant_month_end_pack_exported", "merchant_results_exported", "merchant_transactions_exported"];
 
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
 const users: Record<string, string> = {};
@@ -54,6 +55,7 @@ const ENDPOINTS: { name: string; path: string; handler: (req: Request) => Promis
   { name: "draft QuickBooks journal", path: "/api/control/merchant/exports/journal-draft?entity=ENT-SG-01&month=2026-11&tool=quickbooks", handler: draftGET },
   { name: "open exceptions CSV", path: "/api/control/merchant/exports/results?kind=exceptions", handler: resultsGET },
   { name: "matched payments CSV", path: "/api/control/merchant/exports/results?kind=matched", handler: resultsGET },
+  { name: "transactions list CSV (v4)", path: "/api/control/merchant/exports/transactions?result=exception", handler: transactionsGET },
 ];
 
 async function signIn(email: string) {
@@ -70,6 +72,7 @@ async function denied(p: Promise<unknown>, status: number) {
 const services = (c: TenantContext): Promise<unknown>[] => [
   evidencePack(c, { kind: "payment", orderId: "BK-24817" }, "json"), evidencePack(c, { kind: "month", entityId: "ENT-SG-01", month: "2026-11" }, "pdf"),
   journalExport(c, "ENT-SG-01", "2026-11", "csv"), journalDraftFile(c, "ENT-SG-01", "2026-11", "xero"), monthEndPack(c, "ENT-SG-01", "2026-11"), exportMonths(c, "ENT-SG-01"),
+  transactionsListCsv(c, {}),
 ];
 
 beforeAll(async () => {

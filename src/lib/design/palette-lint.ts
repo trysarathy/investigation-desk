@@ -1,12 +1,14 @@
 // Azure palette lint (master prompt v2, Part C.1). Pure functions, no I/O.
-// A colour is forbidden when it reads green, teal or brown:
+// A colour is forbidden when it reads green, teal, brown or purple:
 //   - hue 60–190° with saturation above 15% (yellow-green through teal), or
-//   - hue 15–50° with lightness below 45% (the brown zone: dark orange, tan, khaki, olive-brown).
+//   - hue 15–50° with lightness below 45% (the brown zone: dark orange, tan, khaki, olive-brown), or
+//   - hue 245–335° with saturation above 20% (violet, purple, magenta: v4 brief, "NO PURPLE"). Indigo-blue up to
+//     244° (the blue-greys and periwinkles of the state palette sit at 215–230°) and crimson from 336° stay clear.
 // Near-greys (saturation ≤ 15%) are allowed at any hue in the first band.
 
 export type Rgb = { r: number; g: number; b: number };
 export type Hsl = { h: number; s: number; l: number };
-export type Finding = { colour: string; hsl: Hsl; reason: "green-teal" | "brown" };
+export type Finding = { colour: string; hsl: Hsl; reason: "green-teal" | "brown" | "purple" };
 
 export function hexToRgb(hex: string): Rgb | null {
   const m = /^#?([0-9a-f]{3,8})$/i.exec(hex.trim());
@@ -35,10 +37,12 @@ export function rgbToHsl({ r, g, b }: Rgb): Hsl {
 // teal the brief removes pass. The band ends at 190° instead; sky (198–200°) and azure (211°) stay clear.
 export const GREEN_TEAL_HUE: readonly [number, number] = [60, 190];
 export const BROWN_HUE: readonly [number, number] = [15, 50];
+export const PURPLE_HUE: readonly [number, number] = [245, 335];
 
 export function classifyHsl({ h, s, l }: Hsl): Finding["reason"] | null {
   if (h >= GREEN_TEAL_HUE[0] && h <= GREEN_TEAL_HUE[1] && s > 15) return "green-teal";
   if (h >= BROWN_HUE[0] && h <= BROWN_HUE[1] && l < 45 && s > 0) return "brown";
+  if (h >= PURPLE_HUE[0] && h <= PURPLE_HUE[1] && s > 20) return "purple";
   return null;
 }
 

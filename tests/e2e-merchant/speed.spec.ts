@@ -151,10 +151,11 @@ async function interactions(page: Page): Promise<Interaction[]> {
     out[out.length - 1].what += mode ? ` [used: ${mode}]` : "";
   }
 
-  // 2b. filter: Result = Exception, then Apply (or the change alone, if the filter applies itself)
-  out.push(await measureInteraction(page, "filter-result", "payments: choose Result = Exception and click 'Apply filters' (if present); done = the count/rows updated and settled",
-    async () => { await page.goto("/control/merchant/payments"); await settled(page); return firstVisible([page.getByLabel("Result", { exact: true })]); },
+  // 2b. filter: the Exceptions status tab (v4 M3b: the Result select became the status tabs)
+  out.push(await measureInteraction(page, "filter-result", "payments: click the Exceptions status tab (or choose Result = Exception and Apply, if present); done = the count/rows updated and settled",
+    async () => { await page.goto("/control/merchant/payments"); await settled(page); return firstVisible([page.getByTestId("payment-tab-exception"), page.getByLabel("Result", { exact: true })]); },
     async (el) => {
+      if ((await el.evaluate((e) => e.tagName)) !== "SELECT") { await el.click(); return; }
       await el.selectOption("exception");
       const apply = await firstVisible([page.getByRole("button", { name: /^Apply( filters)?$/ })]);
       if (apply) await apply.click();
