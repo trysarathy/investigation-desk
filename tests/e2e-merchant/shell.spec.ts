@@ -36,12 +36,13 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
       for (const label of ["Overview", "Transactions", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report", "Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping", "Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"])
         await expect(menu.getByRole("link", { name: label, exact: true })).toBeVisible();
       await expect(page.getByTestId("nav-badge-exceptions")).toHaveText(/^\d+$/);
-      await expect(page.getByText("Read-only. Clearline never moves money.")).toBeVisible();
+      await expect(page.getByText("Read-only. Clearline never holds keys or moves funds.")).toBeVisible();
       const bar = await page.getByRole("banner").boundingBox();
-      expect(Math.round(bar!.height)).toBe(56); // desktop; a phone may wrap to two rows
-      expect(Math.round((await page.locator("#cl-sidebar").boundingBox())!.width)).toBe(240);
+      expect(Math.round(bar!.height)).toBe(52); // desktop; a phone may wrap to two rows
+      expect(Math.round((await page.locator("#cl-sidebar").boundingBox())!.width)).toBe(224);
     }
     await expect(page.getByTestId("data-as-of")).toBeAttached();
+    await expect(page.getByTestId("workspace-sample-tag")).toHaveText("Sample data"); // fictional e2e workspace
     await expectNoAxeViolations(page, `month-end shell ${theme}`);
     await expectNoOverflow(page, `month-end shell ${theme}`);
     if (shots) await page.screenshot({ path: `${shots}/shell-${phone ? 390 : 1440}-${theme}.png` });
