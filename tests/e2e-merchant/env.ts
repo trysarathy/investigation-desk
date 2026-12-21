@@ -24,6 +24,12 @@ export const MERCHANT_E2E = {
   chainRecording: path.resolve(process.env.CLEARLINE_MERCHANT_E2E_CHAIN_RECORDING ?? `.data/e2e-merchant-chain-${PORT}.json`),
 } as const;
 
+/**
+ * v4 M5: a fictional master key, so this suite runs with field encryption on, as a hosted deployment does (a webhook's signing
+ * secret is only ever stored sealed). Set on the process too: the seeds and the server must use the same key.
+ */
+process.env.CLEARLINE_KMS_KEYS ??= `e2e:${Buffer.from("fictional-test-master-key-000002").toString("base64")}`;
+
 /** ledger-grade: a pack signing key generated when the suite starts (never stored), so the signed paths run in the browser too. */
 const PACK_SIGNING_KEY = String(generateKeyPairSync("ed25519").privateKey.export({ format: "pem", type: "pkcs8" }));
 
@@ -39,6 +45,7 @@ export function merchantServerEnv(): Record<string, string> {
     // v1 overnight: CLEARLINE_MERCHANT_E2E_UPLOAD_STORE=postgres runs the journeys with uploaded files kept in PostgreSQL
     ...(process.env.CLEARLINE_MERCHANT_E2E_UPLOAD_STORE ? { CLEARLINE_UPLOAD_STORE: process.env.CLEARLINE_MERCHANT_E2E_UPLOAD_STORE } : {}),
     CLEARLINE_UPLOAD_KEY: MERCHANT_E2E.uploadKey,
+    CLEARLINE_KMS_KEYS: process.env.CLEARLINE_KMS_KEYS!,
     CLEARLINE_PACK_SIGNING_KEY: PACK_SIGNING_KEY,
     CLEARLINE_CHAIN_RECORDING: MERCHANT_E2E.chainRecording,
     // v1/ledger-grade part 6: the trade finance module, when the suite runs with it (CLEARLINE_TRADE_FINANCE=1)
