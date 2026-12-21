@@ -9,10 +9,10 @@ describe("sidebar sections (v4)", () => {
     const s = sec("admin");
     expect(s.map((x) => x.title)).toEqual(["Workspace", "Accounting", "Setup"]);
     expect(s[0].items.map((i) => i.label)).toEqual(["Overview", "Transactions", "Invoices", "Reconciliation", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report"]);
-    expect(s[1].items.map((i) => i.label)).toEqual(["Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping"]);
+    expect(s[1].items.map((i) => i.label)).toEqual(["Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Ledger connection", "Uploads & mapping"]);
     expect(s[2].items.map((i) => i.label)).toEqual(["Wallets", "Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"]);
     expect(s[0].items[1].href).toBe("/control/merchant/payments");
-    expect(s[1].items[0].href).toBe("/control/merchant/ledger");
+    expect(s[1].items[0].href).toBe("/control/merchant/journal");
     expect(s[1].items[5].href).toBe("/control/merchant/connect");
   });
 
