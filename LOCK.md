@@ -1,1 +1,1 @@
-status: running 2026-12-21T09:30:13Z scheduled-run
+status: free 2026-12-21T09:40:42Z (scheduled-run: opened #402 Reports and #403 Integrations; #398-#401 green, waiting for founder; #402 merchant-e2e and #403 merchant-e2e + control-db still running, check first. Whole stack #399,#398,#400,#401,#402,#403 trial-merged clean: tsc + 4,162 unit tests pass. Next: Settings in v4 style; then v1 matches/exceptions endpoints, webhooks; limit provider themes to the v4 palette (no purple))
