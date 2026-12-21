@@ -451,3 +451,5 @@ export * from "./sample-schema";
 export * from "./self-serve-schema";
 export * from "./self-serve-cleanup-schema";
 export * from "./api-key-schema";
+export * from "./webhook-schema";
+export * from "./chain-ingest-schema";

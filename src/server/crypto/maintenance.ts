@@ -203,6 +203,9 @@ export async function keyStatus(db: Db, opts: { orgIds?: string[] } = {}): Promi
         unsealed += (u.rows[0] as { n: number }).n;
       }
     }
+    // v4 M5: a webhook endpoint in use still needs the key its signing secret was sealed with (it is never re-sealed)
+    const hooks = await db.execute(sql`select split_part(secret_enc, '.', 2) as v, count(*)::int as n from webhook_endpoints where org_id = ${orgId} and removed_at is null group by 1`);
+    for (const x of hooks.rows as { v: string; n: number }[]) sealedByVersion[x.v] = (sealedByVersion[x.v] ?? 0) + x.n;
     if (!keys.length && !unsealed) continue;
     out.push({ orgId, dataVersions: keys.filter((k) => k.purpose === "data").sort((a, b) => a.version - b.version).map((k) => ({ version: k.version, status: k.status, kekId: k.kekId })), sealedByVersion, unsealed });
   }

@@ -25,7 +25,11 @@
  * SELECT of every column but the key's hash, its Admin-only read and four Auditor policies, its keep trigger function, and EXECUTE on
  * the three SECURITY DEFINER app_*_api_key functions, unscoped Admins only; 0 removed), and for 0117 (EXECUTE on the SECURITY DEFINER
  * app_use_api_key, which answers only for a working key's exact hash; 1 added, 0 removed), and for 0118 (v4 M4: the read policy
- * of token_config, which hides sample-only tokens from every workspace but a sample company; 1 added, 0 removed);
+ * of token_config, which hides sample-only tokens from every workspace but a sample company; 1 added, 0 removed), and for 0119
+ * (v4 M5, webhooks: SELECT on three tables behind an Admin-only read and the four Auditor policies each, their keep trigger function,
+ * and EXECUTE on six SECURITY DEFINER app_*_webhook* functions; no table write; 0 removed), and for 0120
+ * (v4 M1, chain_streams and chain_events: SELECT and INSERT, UPDATE of the moving columns only, their seven policies each and two keep
+ * trigger functions; 0 removed);
  * tests/control/provisioning.test.ts compares it with the fully migrated database. Regenerate it ONLY when a reviewed migration intentionally changes the runtime grants:
  *   CLEARLINE_TEST_OWNER_URL=... npx tsx tests/control/runtime-grants.ts > tests/control/fixtures/runtime-grants.json
  */

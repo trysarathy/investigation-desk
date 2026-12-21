@@ -1,0 +1,119 @@
+/**
+ * v4 M1 part 2 (drizzle/0120): the continuous chain reader's store against PostgreSQL 16, read through the real viem
+ * adapter from a fictional chain (never the network). Position, transfers and audit entries are saved together; a chain
+ * change leaves its history behind; the database refuses edits, deletes and a second worker. Fictional data only.
+ */
+process.env.CLEARLINE_KMS_KEYS ??= `ctest:${Buffer.from("fictional-test-master-key-000001").toString("base64")}`;
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { FakeChain, WALLET, txHash } from "../clearline/chain-ingest/fake-chain";
+import { closeOwner, ownerDb, PASSWORD, resetAndSeed } from "./harness";
+import { StreamMovedError } from "../../src/lib/clearline/chain-ingest/model";
+import { syncStream } from "../../src/lib/clearline/chain-ingest/sync";
+import { pgIngestStore } from "../../src/server/chain-ingest";
+import { closeDatabase } from "../../src/server/db/client";
+import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../../src/server/merchant-seed";
+import { resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
+
+const BASE = 8453;
+let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
+const users: Record<string, string> = {};
+let ops: TenantContext, wallet = "", entity = "";
+const ctx = (email: string) => resolveTenant({ userId: users[email], name: email, email }, MERCHANT_SEED_ORGS.sg.slug);
+const rows = async (q: ReturnType<typeof sql>) => (await ownerDb().execute(q)).rows as Record<string, unknown>[];
+const as = (c: TenantContext, q: ReturnType<typeof sql>) => withTenant({ userId: c.userId, orgId: c.orgId }, (tx) => tx.execute(q));
+async function refused(p: Promise<unknown>, re: RegExp) {
+  try { await p; } catch (e) { const err = e as Error & { cause?: Error }; expect(`${err.message} ${err.cause?.message ?? ""}`).toMatch(re); return; }
+  throw new Error(`expected a refusal ${re}`);
+}
+const run = async (chain: FakeChain, store?: Awaited<ReturnType<typeof pgIngestStore>>) =>
+  syncStream(chain.source(), store ?? await pgIngestStore(ops, wallet, BASE), { address: WALLET, startBlock: 10n, finalDepth: 20, headLag: 2n, maxSpan: 16n });
+const HUGE = 123_456_789_012_345_678_901_234_567n;
+const chain = new FakeChain(60).pay(20, "keep", 250_000_001n).pay(50, "moves", HUGE).pay(51, "gone", 7n);
+
+beforeAll(async () => {
+  await resetAndSeed();
+  seed = await seedMerchantCases(ownerDb(), { password: PASSWORD });
+  for (const u of MERCHANT_SEED_USERS) users[u.email] = seed.users[u.email];
+  ops = await ctx("ops@straits-demo.example");
+  entity = String((await rows(sql`select id from merchant_entities where org_id = ${seed.orgs.sg} order by id limit 1`))[0].id);
+  wallet = String((await rows(sql`insert into entity_wallets (org_id, entity_id, network, address, label) values (${seed.orgs.sg}, ${entity}, 'base', ${WALLET}, 'Receipts, Base (fictional)') returning id`))[0].id);
+});
+afterAll(async () => { await closeDatabase(); await closeOwner(); });
+
+describe("the saved stream", () => {
+  it("saves the position and exact amounts, with the sender and raw log sealed too", async () => {
+    expect(await run(chain)).toMatchObject({ added: 3, caughtUp: true });
+    const [e] = await rows(sql`select amount_base_units::text as a, final, from_address_enc, raw_enc, raw from chain_events where tx_hash = ${txHash("moves")}`);
+    expect(e).toMatchObject({ a: HUGE.toString(), final: false });
+    expect(String(e.from_address_enc)).toMatch(/^ce1\./);
+    expect(String(e.raw_enc)).toMatch(/^ce1\./);
+    const back = await (await pgIngestStore(ops, wallet, BASE)).active(0n, 100n);
+    expect(back.find((x) => x.txHash === txHash("moves"))).toMatchObject({ amountBaseUnits: HUGE, blockNumber: 50n, raw: { transactionHash: txHash("moves"), blockNumber: "50" } });
+    expect(await run(chain)).toMatchObject({ added: 0 });
+    expect((await rows(sql`select count(*)::int as n from chain_events`))[0].n).toBe(3);
+  });
+
+  it("the second read makes a transfer final", async () => {
+    chain.finalizedAt = 40;
+    expect(await run(chain)).toMatchObject({ finalised: 1 });
+    expect(await rows(sql`select tx_hash from chain_events where final`)).toEqual([{ tx_hash: txHash("keep") }]);
+  });
+
+  it("a chain change rolls back, keeps the history, and joins the hash-chained audit log", async () => {
+    chain.reorg(45, "b").pay(52, "moves", HUGE).grow(4);
+    const r = await run(chain);
+    expect(r.rolledBack).toBe(2);
+    const kept = await rows(sql`select block_number::int as b, rolled_back_at is not null as gone from chain_events where tx_hash = ${txHash("moves")} order by block_number`);
+    expect(kept).toEqual([{ b: 50, gone: true }, { b: 52, gone: false }]);
+    expect(await rows(sql`select final, rolled_back_at from chain_events where tx_hash = ${txHash("keep")}`)).toEqual([{ final: true, rolled_back_at: null }]);
+    const [a] = await rows(sql`select entity_id, summary, details from audit_events where org_id = ${seed.orgs.sg} and action = 'chain_reorg_rolled_back'`);
+    expect(a).toMatchObject({ entity_id: wallet, details: { chainId: BASE, entityId: entity, transfers: 2, finalTransfers: 0 } });
+    expect(String(a.summary)).not.toContain("0x");
+    const [v] = await rows(sql`select entries::int as n, first_break from audit_chain_verify(${seed.orgs.sg}::uuid)`);
+    expect(v.first_break).toBeNull();
+    expect(Number(v.n)).toBeGreaterThan(0);
+  });
+
+  it("of two workers one saves; the other writes nothing", async () => {
+    chain.grow(10).pay(70, "race", 9n);
+    const stores = await Promise.all([pgIngestStore(ops, wallet, BASE), pgIngestStore(ops, wallet, BASE)]);
+    const s = (await stores[0].load())!;
+    const change = { expectVersion: s.version, state: { ...s, version: s.version + 1 }, add: [], rollBack: [], finalise: [], audit: [] };
+    const r = await Promise.allSettled(stores.map((x) => x.commit(change)));
+    expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((r.find((x) => x.status === "rejected") as PromiseRejectedResult).reason).toBeInstanceOf(StreamMovedError);
+    expect(await run(chain)).toMatchObject({ added: 1 });
+  });
+
+  it("a change that cannot be saved whole is not saved at all", async () => {
+    const store = await pgIngestStore(ops, wallet, BASE), s = (await store.load())!;
+    await refused(store.commit({ expectVersion: s.version, state: { ...s, version: s.version + 1 }, add: [], rollBack: [`${BASE}|${txHash("nobody")}|0`], finalise: [], audit: [] }), /not there/);
+    expect((await store.load())!.version).toBe(s.version);
+  });
+});
+
+describe("what the database refuses", () => {
+  it("edits, deletes, a second live copy, skipped versions, and un-finishing", async () => {
+    await refused(as(ops, sql`update chain_events set amount_base_units = 1`), /permission denied/);
+    await refused(as(ops, sql`delete from chain_events`), /permission denied/);
+    await refused(rows(sql`update chain_events set amount_base_units = 1 where tx_hash = ${txHash("keep")}`), /never changes/);
+    await refused(rows(sql`delete from chain_events`), /refused/);
+    await refused(as(ops, sql`update chain_events set final = false where tx_hash = ${txHash("keep")}`), /only stops being final when it is rolled back/);
+    await refused(as(ops, sql`update chain_streams set version = version + 2`), /one version at a time/);
+    await refused(as(ops, sql`update chain_streams set start_block = 1`), /permission denied/);
+    await refused(as(ops, sql`update chain_events set rolled_back_at = null where tx_hash = ${txHash("moves")}`), /chain_events_live_uq/);
+  });
+
+  it("a stream for another entity, and a Base wallet through the setup path", async () => {
+    await refused(as(ops, sql`insert into chain_streams (org_id, entity_id, wallet_id, chain_id, version, start_block, cursor_block, final_block, head_block, checkpoints) values (${ops.orgId}, 'ENT-OTHER', ${wallet}, 1, 1, 1, 1, 1, 1, '[]')`), /active wallet of its own entity|foreign key/);
+    const def = String((await rows(sql`select pg_get_functiondef('prov_add_entity_wallet(text,text,text,text)'::regprocedure) as d`))[0].d);
+    expect(def).toContain("network is ethereum or tron");
+  });
+});
+
+it("another organisation sees nothing, and a role that cannot reconcile cannot open a stream", async () => {
+  const other = await withTenant({ userId: users["ops@dunehaven-demo.example"], orgId: seed.orgs.ae }, (tx) => tx.execute(sql`select count(*)::int as n from chain_events`));
+  expect((other.rows[0] as { n: number }).n).toBe(0);
+  await refused(ctx("approver@straits-demo.example").then((c) => pgIngestStore(c, wallet, BASE)), /does not allow/);
+});

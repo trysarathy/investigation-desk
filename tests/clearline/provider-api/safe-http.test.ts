@@ -6,16 +6,18 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { isLoopbackAddress, isPublicAddress } from "@/lib/clearline/provider-api/ip";
-import { safeGet, SafeHttpError, isAllowlistHost, type Resolver } from "@/lib/clearline/provider-api/safe-http";
+import { safeGet, safePost, SafeHttpError, isAllowlistHost, type Resolver } from "@/lib/clearline/provider-api/safe-http";
 
 const HOST = "api.standin-provider.test";
 let server: http.Server;
 let port = 0;
 const hits: string[] = [];
+const posted: object[] = [];
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
     hits.push(req.url ?? "");
+    if (req.url === "/hook") { let b = ""; req.on("data", (c) => { b += c; }); req.on("end", () => { posted.push({ method: req.method, body: b, type: req.headers["content-type"], sig: req.headers["clearline-signature"] }); res.writeHead(202); res.end("x".repeat(100_000)); }); return; }
     if (req.url === "/ok") { res.writeHead(200, { "content-type": "application/json" }); res.end('{"ok":true}'); return; }
     if (req.url === "/same-host-redirect") { res.writeHead(302, { location: "/ok" }); res.end(); return; }
     if (req.url === "/other-host-redirect") { res.writeHead(302, { location: `http://other.standin-provider.test:${port}/ok` }); res.end(); return; }
@@ -104,5 +106,23 @@ describe("safeGet", () => {
     const prev = process.env.NODE_ENV;
     (process.env as Record<string, string>).NODE_ENV = "production";
     try { expect(await code(safeGet({ url: `http://${HOST}:${port}/ok` }, opts))).toBe("scheme_refused"); } finally { (process.env as Record<string, string | undefined>).NODE_ENV = prev; }
+  });
+});
+
+describe("safePost (v4 M5 webhooks)", () => {
+  const post = (path: string, o: object = {}) => safePost({ url: `http://${HOST}:${port}${path}`, headers: { "Clearline-Signature": "t=1,v1=ab" }, body: '{"id":"é"}' }, { ...opts, ...o });
+  it("sends the exact text once and returns the status only, whatever the size of the answer", async () => {
+    expect(await post("/hook", { maxResponseBytes: 10 })).toEqual({ status: 202 });
+    expect(posted).toEqual([{ method: "POST", body: '{"id":"é"}', type: "application/json", sig: "t=1,v1=ab" }]);
+  });
+  it("never follows a redirect, not even to the same host", async () => {
+    const before = hits.length;
+    expect(await post("/same-host-redirect")).toEqual({ status: 302 });
+    expect(hits.slice(before)).toEqual(["/same-host-redirect"]);
+  });
+  it("refuses a name that resolves to a private address, a plain http address, and a slow receiver", async () => {
+    expect(await code(post("/hook", { resolver: resolver({ [HOST]: ["93.184.216.34", "10.0.0.8"] }) }))).toBe("address_refused");
+    expect(await code(post("/hook", { testLoopback: false }))).toBe("scheme_refused");
+    expect(await code(post("/slow", { timeoutMs: 100 }))).toBe("timeout");
   });
 });
