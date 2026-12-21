@@ -2,7 +2,7 @@
  * Clearline rc7 seeded synthetic-data generator. Pure and deterministic (seeded PRNG, injected dates). Every value is
  * fictional except the three public token contracts. Nothing here reads a clock, the network or the file system.
  */
-export { SYNTHETIC_LABEL, ALLOWED_REAL_CONTRACTS, USDT_TRON_CONTRACT, USDC_ETH_CONTRACT, USDT_ETH_CONTRACT, tronChecksumValid, eip55Valid } from "./fictional";
+export { SYNTHETIC_LABEL, ALLOWED_REAL_CONTRACTS, USDT_TRON_CONTRACT, USDC_ETH_CONTRACT, USDT_ETH_CONTRACT, USDC_BASE_CONTRACT, USDC_SOLANA_CONTRACT, tronChecksumValid, eip55Valid, solanaAddressValid } from "./fictional";
 export { createRng, type Rng } from "./prng";
 export { TARGET_POLICY, RC6_SHIPPED_POLICY, bandFor, toEnginePolicy, withBandRule, type BandRule, type SyntheticPolicy } from "./policy";
 export {
