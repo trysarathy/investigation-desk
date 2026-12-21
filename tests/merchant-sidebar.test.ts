@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { merchantNavFor, sidebarSections } from "@/server/merchant-nav";
 
-// Master prompt v3 §9 sidebar: primary group, CONNECT, ADMIN; every page the role may see appears exactly once.
+// v4 sidebar (approved design 21 Dec 2026): WORKSPACE, ACCOUNTING, SETUP; every page the role may see appears exactly once.
 const sec = (role: Parameters<typeof merchantNavFor>[0]["role"]) => sidebarSections(merchantNavFor({ role, entityScope: null }, "merchant"), "merchant");
 
-describe("sidebar sections (§9)", () => {
-  it("an Admin sees Close · Payments · Exceptions · Batches · Evidence, then CONNECT and ADMIN", () => {
+describe("sidebar sections (v4)", () => {
+  it("an Admin sees WORKSPACE, ACCOUNTING and SETUP with the v4 names where the screen exists", () => {
     const s = sec("admin");
-    expect(s.map((x) => x.title)).toEqual([null, "Connect", "Admin"]);
-    expect(s[0].items.map((i) => i.label)).toEqual(["Close", "Payments", "Exceptions", "Batches", "Evidence"]);
-    expect(s[1].items.map((i) => i.label)).toEqual(["Uploads & mapping", "Accounting export", "Posting rules", "Ledger", "Connect"]);
-    expect(s[2].items.map((i) => i.label).slice(0, 3)).toEqual(["Roles & access", "Access review", "Security"]);
-    for (const l of ["Settings", "Pilot metrics", "Approvals", "Runs", "Notifications", "Daily report", "Overview", "Get started"]) expect(s[2].items.map((i) => i.label)).toContain(l);
+    expect(s.map((x) => x.title)).toEqual(["Workspace", "Accounting", "Setup"]);
+    expect(s[0].items.map((i) => i.label)).toEqual(["Overview", "Transactions", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report"]);
+    expect(s[1].items.map((i) => i.label)).toEqual(["Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping"]);
+    expect(s[2].items.map((i) => i.label)).toEqual(["Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"]);
+    expect(s[0].items[1].href).toBe("/control/merchant/payments");
+    expect(s[1].items[0].href).toBe("/control/merchant/ledger");
+    expect(s[1].items[5].href).toBe("/control/merchant/connect");
   });
 
   it("keeps every nav page exactly once and adds only Security", () => {
@@ -33,7 +35,7 @@ describe("sidebar sections (§9)", () => {
     expect(sec("auditor").flatMap((x) => x.items.map((i) => i.label))).toEqual(["Audit", "Security"]);
   });
 
-  it("a page no section names is kept, last in Admin", () => {
+  it("a page no section names is kept, last in Setup", () => {
     const s = sidebarSections([{ href: "/control/merchant/new-thing", label: "New thing" }], "merchant");
     expect(s.at(-1)!.items.at(-1)!.label).toBe("New thing");
   });

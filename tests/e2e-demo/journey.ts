@@ -57,7 +57,7 @@ export async function runJourney(page: Page, info: TestInfo, o: JourneyOptions =
   });
 
   await test.step("3. Payments: filters and search", async () => {
-    await nav(page, "Payments");
+    await nav(page, "Transactions");
     await expect(page.getByTestId("payments-count")).toContainText("1471 of 1471 payments");
     await expect(page.getByTestId("payments-pager")).toContainText("Showing 1–100 of 1471");
     await check("payments");
