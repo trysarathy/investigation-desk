@@ -38,6 +38,15 @@ test("Developers: create a key, see it once, rotate it, revoke it", async ({ pag
   await expect(row("Active")).toContainText(key.slice(-4));
   expect(await page.content()).not.toContain(key);
 
+  await test.step("the key reads transfers; no key, or a session alone, reads nothing", async () => {
+    const url = "/api/control/v1/transfers?limit=2", auth = { authorization: `Bearer ${key}` };
+    expect((await page.request.get(url)).status()).toBe(401); // signed in as an Admin, and still refused
+    const ok = await page.request.get(url, { headers: auth });
+    expect(ok.status()).toBe(200);
+    expect((await ok.json()).data).toHaveLength(2);
+    expect((await (await page.request.get("/api/control/v1/openapi.json")).json()).openapi).toBe("3.1.0");
+  });
+
   await test.step("rotate: a new key, and the old one is stopping", async () => {
     await settled(page);
     // the actions are on screen without scrolling the table sideways on a desktop
