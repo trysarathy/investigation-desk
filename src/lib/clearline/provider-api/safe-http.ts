@@ -1,5 +1,5 @@
 /**
- * v1 phase 2.2: the only way a provider API is called. SSRF-safe by construction:
+ * v1 phase 2.2: the only way a provider API or a customer's webhook endpoint (safePost, v4 M5) is called. SSRF-safe by construction:
  *  - HTTPS only, to a host on the connection's allowlist (exact, lower-case host names; no wildcards);
  *  - every address the host resolves to must be public unicast (ip.ts), checked inside the socket's own DNS lookup, so
  *    the address checked is the address connected to (no DNS-rebinding window); an IP literal is checked the same way;
@@ -82,7 +82,7 @@ function guardedLookup(o: SafeHttpOptions, resolver: Resolver) {
   };
 }
 
-function once(u: URL, headers: Record<string, string>, o: SafeHttpOptions): Promise<SafeResponse> {
+function once(u: URL, headers: Record<string, string>, o: SafeHttpOptions, post?: string): Promise<SafeResponse> {
   const resolver = o.resolver ?? systemResolver;
   const maxBytes = o.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
   const timeoutMs = o.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -93,10 +93,12 @@ function once(u: URL, headers: Record<string, string>, o: SafeHttpOptions): Prom
     let settled = false;
     const fail = (e: SafeHttpError) => { if (!settled) { settled = true; reject(e); } };
     const req = mod.request({
-      protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: `${u.pathname}${u.search}`, method: "GET",
-      headers: { accept: "application/json", "user-agent": "clearline-provider-pull", ...headers },
+      protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: `${u.pathname}${u.search}`, method: post === undefined ? "GET" : "POST",
+      headers: { accept: "application/json", "user-agent": post === undefined ? "clearline-provider-pull" : "clearline-webhooks", ...(post === undefined ? {} : { "content-type": "application/json", "content-length": String(Buffer.byteLength(post)) }), ...headers },
       agent: false, lookup: guardedLookup(o, resolver) as never, timeout: timeoutMs, servername: literal ? undefined : u.hostname,
     }, (res) => {
+      // a POST needs the status only: the answer's body is never read, so its size or content cannot matter
+      if (post !== undefined) { if (!settled) { settled = true; resolve({ status: res.statusCode ?? 0, headers: {}, body: new Uint8Array() }); } res.destroy(); return; }
       const chunks: Buffer[] = [];
       let size = 0;
       const declared = Number(res.headers["content-length"] ?? "0");
@@ -120,7 +122,7 @@ function once(u: URL, headers: Record<string, string>, o: SafeHttpOptions): Prom
     req.on("timeout", () => { req.destroy(); fail(new SafeHttpError("timeout")); });
     req.on("error", (e) => fail(e instanceof SafeHttpError ? e : new SafeHttpError("network_error")));
     req.on("close", () => clearTimeout(timer));
-    req.end();
+    req.end(post);
   });
 }
 
@@ -139,4 +141,10 @@ export async function safeGet(req: SafeRequest, o: SafeHttpOptions): Promise<Saf
     if (hop + 1 > MAX_REDIRECTS) throw new SafeHttpError("too_many_redirects");
     u = next;
   }
+}
+
+/** One POST of a JSON text through the same guards. Redirects are never followed: a 3xx is the answer. Returns the status only. */
+export async function safePost(req: SafeRequest & { body: string }, o: SafeHttpOptions): Promise<{ status: number }> {
+  assertTestLoopbackAllowed(o.testLoopback);
+  return { status: (await once(parseTarget(req.url, o), req.headers ?? {}, o, req.body)).status };
 }

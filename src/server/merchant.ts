@@ -25,6 +25,7 @@ import { openRows } from "./crypto/fields";
 import { can, type Permission } from "./authz";
 import { Decision, IdempotencyKey, canonical, idempotent, serverAudit } from "./control";
 import { MissingEntity, type IngestParts, loadReconcileInput, normRate, plain, plainForDisplay, writeIngested } from "./merchant-store";
+import { queueWebhooks } from "./webhooks";
 import { AccessDenied, inEntityScope, requireEntity, type TenantContext, withTenant } from "./tenant";
 import { RequestRefused } from "./errors";
 import { dataModeOf } from "./mapping-templates";
@@ -280,10 +281,10 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
   // record gets this run's input hash and time in one narrow update. The stored state is exactly what rewriting every
   // record gives. The fingerprint is guarded by the database (0079, was 0064: any other change to a record's content clears it).
   const withSha = records.map((r) => ({ ...r, contentSha256: recordSha(r) }));
-  const storedSha = new Map((await tx.select({ orderId: t.matchRecords.orderId, sha: t.matchRecords.contentSha256 }).from(t.matchRecords)
-    .where(and(eq(t.matchRecords.orgId, ctx.orgId), anyOf(t.matchRecords.orderId, records.map((r) => r.orderId))))).map((x) => [x.orderId, x.sha]));
-  const changedRecords = withSha.filter((r) => storedSha.get(r.orderId) !== r.contentSha256);
-  const sameRecords = withSha.filter((r) => storedSha.get(r.orderId) === r.contentSha256).map((r) => r.orderId);
+  const storedSha = new Map((await tx.select({ orderId: t.matchRecords.orderId, sha: t.matchRecords.contentSha256, decision: t.matchRecords.decision }).from(t.matchRecords)
+    .where(and(eq(t.matchRecords.orgId, ctx.orgId), anyOf(t.matchRecords.orderId, records.map((r) => r.orderId))))).map((x) => [x.orderId, x]));
+  const changedRecords = withSha.filter((r) => storedSha.get(r.orderId)?.sha !== r.contentSha256);
+  const sameRecords = withSha.filter((r) => storedSha.get(r.orderId)?.sha === r.contentSha256).map((r) => r.orderId);
   await bulkInsert(tx, t.matchRecords, changedRecords, { onConflict: { target: ["org_id", "order_id"], set: setExcluded(["decision", "deciding_step", "rule_id", "chain", "provider", "bank", "ledger",
     "explanation", "engine_version", "input_sha256", "computed_at", "bank_evidence", "settled", "content_sha256"]) } });
   if (sameRecords.length) await tx.update(t.matchRecords).set({ inputSha256: hash, computedAt: now }).where(and(eq(t.matchRecords.orgId, ctx.orgId), anyOf(t.matchRecords.orderId, sameRecords)));
@@ -302,6 +303,15 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
   }
   const exceptions = result.exceptions.filter((e) => !isKept(e.orderId));
   const exIds = new Set(exceptions.map((e) => e.id));
+  // v4 M5: signed webhooks, queued in this transaction: payments this run matched, and exceptions seen for the first time
+  const isMatch = (d: string | undefined) => d === "matched" || d === "matched_with_difference";
+  await queueWebhooks(tx, async (wants) => {
+    const known = wants("exception.created") && exIds.size ? new Set((await tx.select({ id: t.reconExceptions.id }).from(t.reconExceptions).where(and(eq(t.reconExceptions.orgId, ctx.orgId), anyOf(t.reconExceptions.id, [...exIds])))).map((x) => x.id)) : exIds;
+    return [
+      ...(wants("payment.matched") ? changedRecords.filter((r) => isMatch(r.decision) && !isMatch(storedSha.get(r.orderId)?.decision)) : []).map((r) => ({ type: "payment.matched" as const, record: r.orderId, entity: entityId, status: r.decision })),
+      ...exceptions.filter((e) => !known.has(e.id)).map((e) => ({ type: "exception.created" as const, record: e.id, entity: entityId, status: "open" })),
+    ];
+  });
   await bulkInsert(tx, t.reconExceptions, exceptions.map((e) => ({ orgId: ctx.orgId, id: e.id, orderId: e.orderId ?? null, entityId, ownerRole: e.owner, reason: e.reason, nextStep: e.nextStep, status: "open", openedAt: now })), {
     onConflict: { target: ["org_id", "id"], set: sql`entity_id = coalesce(recon_exceptions.entity_id, excluded.entity_id), owner_role = excluded.owner_role, reason = excluded.reason, next_step = excluded.next_step,
       status = case when recon_exceptions.status = 'resolved' then 'open' else recon_exceptions.status end, closed_at = null` },

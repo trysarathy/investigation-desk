@@ -26,13 +26,13 @@ import { seal, tar, type ExportSignature, type TarEntry } from "./archive";
 export const EXPORT_FORMAT = "clearline-merchant-export/1";
 /** Columns never exported (credentials or their digests). */
 // upload_blobs.body: the sealed file (CLEARLINE_UPLOAD_STORE=postgres); the file itself is exported under files/
-const REDACTED: Record<string, string[]> = { org_invitations: ["token_sha256"], upload_blobs: ["body"], api_keys: ["key_sha256"] };
+const REDACTED: Record<string, string[]> = { org_invitations: ["token_sha256"], upload_blobs: ["body"], api_keys: ["key_sha256"], webhook_endpoints: ["secret_enc"] };
 export const EXCLUDED = [
   "password hashes and sign-in accounts (accounts)",
   "authenticator secrets and recovery codes (two_factors), passkey public keys (passkeys)",
   "session tokens and sign-in history (sessions); e-mail verification and reset tokens (auth_tokens, verifications)",
   "invitation token digests (org_invitations.token_sha256)",
-  "API key digests (api_keys.key_sha256)",
+  "API key digests (api_keys.key_sha256), sealed webhook signing secrets (webhook_endpoints.secret_enc)",
   "sign-in failure and rate-limit counters (login_failures, auth_rate_events: keyed digests, kept at most a day)",
   "copies of e-mails in the local stand-in outbox (email_outbox)",
   "other organisations' records (a provider's own audit log and settings), Clearline's reference data (networks, tokens, roles)",
