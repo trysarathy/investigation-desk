@@ -229,7 +229,8 @@ describe("adding ledger invoices to matching (v4 P3, B101)", () => {
     const copy = (x: typeof l, o: object = {}) => withTenant({ userId: fin.userId, orgId: fin.orgId }, (tx) => tx.insert(t.invoices).values({ orgId: fin.orgId, orderId: x.invoiceNumber, entityId: x.entityId, amountMinor: x.totalMinor,
       currency: x.currency, status: "open", issuedAt: new Date("2026-11-02T00:00:00Z"), uploadId: x.uploadId, sourceRow: x.sourceRow, uploadedBy: x.uploadedBy, ...o }));
     const why = async (p: Promise<unknown>) => { try { await p; } catch (e) { return String((e as Error & { cause?: Error }).cause?.message); } return "allowed"; };
-    for (const p of [copy(l, { amountMinor: l.totalMinor + 1n }), copy(l, { orderId: "XD-9999" }), copy(l, { sourceRow: 99 }), copy(paid)]) expect(await why(p)).toMatch(/exact copy|is a copy of a whole, open, unpaid invoice/);
+    // one at a time: a refusal nobody waits for yet would count as an unhandled error
+    for (const [x, o] of [[l, { amountMinor: l.totalMinor + 1n }], [l, { orderId: "XD-9999" }], [l, { sourceRow: 99 }], [paid, {}]] as const) expect(await why(copy(x, o))).toMatch(/exact copy|is a copy of a whole, open, unpaid invoice/);
     expect((await known()).some((i) => i.orderId.startsWith("XD-"))).toBe(false);
   });
 });
