@@ -1,1 +1,1 @@
-status: running 2026-12-21T10:38:11Z scheduled-run
+status: free 2026-12-21T10:41:14Z (scheduled-run: opened #404 Settings, #405 provider colours, #406 API matches + exceptions, each independent on v1/integrated; merchant-e2e was still running on them, check first. #398-#403 green, waiting for founder. Trial merge of #399,#398,#403 (holds #400-#402),#404,#406,#405 clean: tsc + 4,172 unit tests pass. WIP without a PR: v4/m5-webhooks (pure part done; next steps in its docs/PROGRESS.md). Next: webhooks migration + sender, then M4 demo workspace)
