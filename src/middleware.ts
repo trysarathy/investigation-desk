@@ -13,6 +13,7 @@
 
 import { SIGN_UP_PATH, TURNSTILE_ORIGIN, turnstileOn } from "@/lib/clearline/self-signup/config";
 import { NextResponse, type NextRequest } from "next/server";
+import { DEMO_COOKIE, DEMO_PATHS } from "./lib/clearline/public-demo";
 import { PRIVACY_PATH, TERMS_PATH } from "./lib/clearline/legal";
 
 // Compares every character so the time taken doesn't reveal how much of a guess was right.
@@ -164,10 +165,11 @@ export function newNonce(): string {
 /**
  * A Control page that needs a signed-in member: everything under /control except the sign-in page and (v1 phase 1.1)
  * the invitation page, whose one-time token is the proof (the person has no account yet), and (ledger-grade) the public
- * "Verify a pack" page, which reads no account data.
+ * "Verify a pack" page, which reads no account data. v4 P1: the two public demo routes (exact paths) set or clear the
+ * demo cookie; the demo's pages are the ordinary ones, which check that cookie's signature on the server.
  */
 const PUBLIC_CONTROL_PAGES = ["/control/sign-in", "/control/invite", "/control/verify"];
-export const isControlPage = (p: string) => (p === "/control" || p.startsWith("/control/")) && !PUBLIC_CONTROL_PAGES.some((x) => p === x || p.startsWith(`${x}/`));
+export const isControlPage = (p: string) => (p === "/control" || p.startsWith("/control/")) && !PUBLIC_CONTROL_PAGES.some((x) => p === x || p.startsWith(`${x}/`)) && !DEMO_PATHS.includes(p);
 
 /** Better Auth's session cookie for the pilot (cookiePrefix "clearline"; "__Secure-" prefixed on https). */
 const hasSessionCookie = (req: NextRequest) => req.cookies.has("clearline.session_token") || req.cookies.has("__Secure-clearline.session_token");
@@ -179,7 +181,7 @@ export function middleware(req: NextRequest) {
   // rc5 Clearline Control: a Control page requested without any session cookie is a real 307 to sign-in, before the
   // root loading boundary starts streaming (a redirect from inside a streamed page would be a 200 plus a client-side
   // redirect). This is only a fast path: every page and API route still validates the session against the database.
-  if (process.env.CLEARLINE_CONTROL_PILOT === "1" && isControlPage(req.nextUrl.pathname) && !hasSessionCookie(req)) {
+  if (process.env.CLEARLINE_CONTROL_PILOT === "1" && isControlPage(req.nextUrl.pathname) && !hasSessionCookie(req) && !req.cookies.has(DEMO_COOKIE)) {
     return NextResponse.redirect(new URL("/control/sign-in", req.url), 307);
   }
   if (decision.action !== "next") return NextResponse.next(); // unreachable: gateResponse handled it

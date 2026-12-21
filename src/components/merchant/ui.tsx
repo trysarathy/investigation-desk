@@ -1,3 +1,5 @@
+import { DEMO_LABEL as PUBLIC_DEMO_LABEL, DEMO_LEAVE_PATH } from "@/lib/clearline/public-demo";
+import { SIGN_UP_PATH } from "@/lib/clearline/self-signup/config";
 import type { ReactNode } from "react";
 import { FIAT_DECIMALS, NETWORKS, fmtFiat, fmtToken, type FiatCurrency } from "@/lib/clearline/merchant";
 import { Amount } from "@/components/ui";
@@ -69,6 +71,16 @@ export function SampleNotice({ status }: { status: { ready: boolean; unitsDone: 
         : status.stopped
           ? <>{status.stopped} The platform operator sees this in the console; it is retried automatically. What you see is incomplete until it is ready.</>
           : <>Still being prepared ({status.progress}, {status.unitsDone} of {status.unitsTotal} steps). What you see is incomplete until it is ready.</>}
+    </span>
+  );
+}
+
+/** v4 P1: the strip on every page of the public demo (mockup 01: "Demo workspace · sample data …"), with the way out. */
+export function PublicDemoNotice({ signUp }: { signUp: boolean }) {
+  return (
+    <span data-testid="public-demo-notice">
+      <strong>{PUBLIC_DEMO_LABEL}</strong> for a fictional company. No real customers or funds. Read only: nothing you do here is saved.{" "}
+      {signUp ? <><a href={SIGN_UP_PATH}>Create your own workspace</a> · </> : null}<a href={DEMO_LEAVE_PATH}>Leave the demo</a>
     </span>
   );
 }

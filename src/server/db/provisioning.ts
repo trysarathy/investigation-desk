@@ -69,6 +69,8 @@ export type ProvFunction =
   | "prov_sample_due" | "prov_sample_failed" | "prov_sample_failures"
   // v1/self-serve part A (drizzle/0101): self sign-up creates the person's own organisation
   | "prov_selfserve_signup"
+  // v4 P1 (drizzle/0122): the public demo's read-only visitor
+  | "prov_public_demo_open"
 
   // v1/self-serve part B (drizzle/0102): the platform console's Sign-ups section
   | "prov_selfserve_orgs" | "prov_selfserve_set_limits" | "prov_selfserve_set_suspended" | "prov_selfserve_delete" | "prov_selfserve_daily";

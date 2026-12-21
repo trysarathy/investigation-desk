@@ -5,6 +5,7 @@ import { database, type Tx } from "./db/client";
 import { auditorGrants, membershipEntityScopes, organizationMemberships, organizations } from "./db/schema";
 import { type AppRole, isAppRole } from "./authz";
 import { runWithLiveClock } from "./live-clock";
+import { DEMO_VISITOR_ID } from "@/lib/clearline/public-demo";
 
 /** The authenticated principal for one request: always derived on the server from the session, never from input. */
 export interface Principal {
@@ -40,6 +41,8 @@ export class AccessDenied extends Error {
  */
 export async function withTenant<T>(ctx: { userId: string; orgId?: string }, fn: (tx: Tx) => Promise<T>, opts: { read?: boolean } = {}): Promise<T> {
   await assertRuntimeRole();
+  // v4 P1: a public demo visitor's transactions are always READ ONLY, so PostgreSQL itself refuses any write (0122)
+  if (ctx.userId === DEMO_VISITOR_ID) opts = { read: true };
   // Reads run in one REPEATABLE READ, read-only snapshot, so a page never sees half of a concurrent action.
   return database().transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${ctx.userId}, true), set_config('app.org_id', ${ctx.orgId ?? ""}, true)`);

@@ -8,6 +8,8 @@ import { ORG_COOKIE } from "./control-http";
 import { rememberSession } from "./session-proof";
 import { AccessDenied, resolveTenant, type TenantContext } from "./tenant";
 import { noteActivity } from "./self-serve/workspace";
+import { DEMO_PATH } from "@/lib/clearline/public-demo";
+import { demoContext, demoSessionOf } from "./public-demo";
 
 /**
  * The tenant context for a /control page, once per request. No session → redirect to sign-in. The `clearline_org`
@@ -15,8 +17,15 @@ import { noteActivity } from "./self-serve/workspace";
  * API), so a page never reveals whether that organisation exists.
  */
 export const pageContext = cache(async (): Promise<TenantContext> => {
-  const s = await currentSession(await headers());
-  if (!s) redirect("/control/sign-in");
+  const h = await headers();
+  const s = await currentSession(h);
+  if (!s) {
+    // v4 P1: a public demo visitor (no account) reads the sample company, and only it
+    if (!demoSessionOf(h)) redirect("/control/sign-in");
+    const demo = await demoContext();
+    if (!demo) redirect(DEMO_PATH); // the sample company was replaced since: open the current one
+    return demo;
+  }
   const slug = (await cookies()).get(ORG_COOKIE)?.value || undefined;
   let ctx: TenantContext;
   try {

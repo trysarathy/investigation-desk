@@ -66,6 +66,7 @@ const TYPE_LABELS: Record<string, string> = {
   "M4.tolerance.unexplained": "Unexplained difference",
   "M4.partial.balance_link_open": "Partly paid",
   "M5.batch.not_tied": "Batch does not tie to the bank",
+  "M3.batch.unknown_batch": "Settlement batch missing",
   "M5.batch.currency_mismatch": "Batch currency mismatch",
 };
 export const REORG_TYPE = "chain.reorg";

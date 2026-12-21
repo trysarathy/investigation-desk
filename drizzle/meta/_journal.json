@@ -736,6 +736,13 @@
       "when": 1797220000000,
       "tag": "0121_chain_stream_tries",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797230000000,
+      "tag": "0122_public_demo",
+      "breakpoints": true
     }
   ]
 }
