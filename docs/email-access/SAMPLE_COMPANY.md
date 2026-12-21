@@ -2,8 +2,8 @@
 
 A **sample company** is a fictional merchant organisation inside the live app, for people invited to explore Clearline
 without touching real data. It is labelled **"Sample · fictional data"** on every screen and every export. A platform
-operator creates it from the platform console in one click. It is then filled with a 30-day world, the same one the demo
-uses, through the app's normal services.
+operator creates it from the platform console in one click. It is then filled with 60 days of the demo workspace
+(`src/lib/clearline/demo/workspace.ts`), through the app's normal services.
 
 ## For the operator
 
@@ -11,7 +11,7 @@ uses, through the app's normal services.
    operator.
 2. In **Sample company**, click **Create sample company**.
 3. The console then builds the company in short steps of a few seconds each. It shows where the build is, for example
-   "Day 12 of 30 · 37 of 98 steps".
+   "Day 12 of 60 · 24 of 127 steps".
    - Keep the page open while it builds.
    - If you leave the page, come back and click **Continue building**. The build resumes where it stopped.
    - Every step can be repeated safely.
@@ -28,13 +28,18 @@ There is one current sample company at a time. A second **Create** is refused; u
 
 ## What it holds
 
-The data is the demo's world: Northwind (fictional), with three entities (NW-SG in SGD, NW-SG-USD in USD and NW-AE in
-AED), 30 days of orders, provider records, settlements and bank lines, and their chain transfers. On top of that:
+The data is Kestrelbay Pte. Ltd., a fictional Singapore merchant, with two entities (KB-SG in SGD and KB-SG-USD in USD):
+205 invoices and 282 stablecoin transfers from 22 October to 20 December 2026, on Ethereum, Base, Tron and Solana, with
+provider records, settlements and bank lines. Base and Solana are on for a sample company only (decision B85). To move the
+window, change `FIRST_DAY` in `scripts/sample/make-sample-pack.ts` and regenerate. On top of that:
+
+A company made before 21 December 2026 (Northwind) keeps its results, but its reconciliation is refused with a message
+that says to reset it: the sample chain data no longer holds its transfers.
 
 | Built by | What |
 | --- | --- |
 | The setup wizard's own functions (`prov_add_entity`, `prov_add_bank_account`, `prov_mark_step`), acting as the operator (Admin) | Entities with the **approved default policy**, and bank accounts (last four characters only) |
-| `ingestAdapterOutput` then `runReconciliation`, as the fictional Finance person, once per day and entity | 90 reconciliation runs; the demo's matches, exceptions and three documented cases, with the same numbers |
+| `ingestAdapterOutput` then `runReconciliation`, as the fictional Finance person, once per day and entity | 120 reconciliation runs, with the matches and exceptions the engine finds |
 | `proposeWriteoff` (Finance) and `decideWriteoff` (the fictional Approver, a different person) | 24 write-offs prepared: 10 approved and 14 waiting |
 | `assignException` | Every open exception owned by Finance |
 | `monthEndPack` and `evidencePack` | Each entity's November month-end pack and evidence pack (PDF and CSV), as audited exports |
@@ -57,10 +62,10 @@ the right roles. For example, the preparer of a write-off is never its approver.
 
 Measured on the development machine against PostgreSQL 16, with a step budget of 3 s:
 
-- 58–68 s for the whole build, in about 18 console steps.
-- The longest single step took 3.9–4.8 s.
-- A day-and-entity unit takes 0.2–1.7 s.
-- An export unit takes 1–2.8 s.
+- 30 s for the whole build, in about 10 console steps (21 December 2026, 60 days, two entities).
+- The longest single step took 3.3 s.
+- A day-and-entity unit takes 0.2–0.4 s.
+- An export unit takes 0.5–0.8 s.
 
 ## How it stays apart
 

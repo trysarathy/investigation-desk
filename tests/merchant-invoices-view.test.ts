@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { filterInvoices, invoiceState, invoiceTab, invoiceTabs, openTotals, type InvoiceFacts, type InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
+
+const policy = { tolerancePct: 0, toleranceAbsMinor: 100n, toleranceCombine: "larger" as const };
+const facts = (over: Partial<InvoiceFacts> = {}): InvoiceFacts => ({ stored: "open", decision: null, amountMinor: 100_000n, currency: "SGD", approvedMinor: [], policy, ...over });
+const row = (over: Partial<InvoiceRow>): InvoiceRow => ({ orderId: "INV-1", entityId: "E1", issuedAt: "2026-11-01T00:00:00.000Z", currency: "SGD", amountMinor: "100000", token: null, openMinor: "100000", state: "open", hasPayment: false, exceptionId: null, network: null, ...over });
+
+describe("invoice status (v4 Invoices)", () => {
+  it("comes from the closed match first, then approved allocations, then the file, then a waiting match", () => {
+    expect(invoiceState(facts())).toEqual({ state: "open", openMinor: 100_000n });
+    expect(invoiceState(facts({ decision: "matched" }))).toEqual({ state: "paid", openMinor: 0n });
+    expect(invoiceState(facts({ decision: "matched_with_difference" }))).toEqual({ state: "paid_difference", openMinor: 0n });
+    expect(invoiceState(facts({ decision: "exception" }))).toEqual({ state: "exception", openMinor: 100_000n });
+    expect(invoiceState(facts({ decision: "suggested_for_review" })).state).toBe("review");
+    expect(invoiceState(facts({ stored: "paid", decision: "exception" })).state).toBe("paid");
+    expect(invoiceState(facts({ stored: "void", decision: "matched" }))).toEqual({ state: "void", openMinor: null });
+  });
+
+  it("subtracts approved allocations exactly, and closes only within tolerance", () => {
+    expect(invoiceState(facts({ decision: "exception", approvedMinor: [30_000n, 20_001n] }))).toEqual({ state: "part_paid", openMinor: 49_999n });
+    expect(invoiceState(facts({ approvedMinor: [99_900n] }))).toEqual({ state: "paid", openMinor: 0n });
+    expect(invoiceState(facts({ approvedMinor: [99_899n] }))).toEqual({ state: "part_paid", openMinor: 101n });
+    expect(invoiceState(facts({ approvedMinor: [100_101n] })).state).toBe("overpaid");
+    const big = 9_007_199_254_740_993n; // beyond a float's exact integers
+    expect(invoiceState(facts({ amountMinor: big, approvedMinor: [1_000n] })).openMinor).toBe(big - 1_000n);
+  });
+
+  it("never invents an open amount the records do not state", () => {
+    expect(invoiceState(facts({ stored: "part_paid" }))).toEqual({ state: "part_paid", openMinor: null });
+    expect(invoiceState(facts({ amountMinor: null }))).toEqual({ state: "open", openMinor: null });
+    expect(invoiceState(facts({ amountMinor: null, decision: "matched" }))).toEqual({ state: "paid", openMinor: null });
+  });
+});
+
+describe("tabs, filters and totals", () => {
+  const rows = [row({}), row({ orderId: "INV-2", state: "paid_difference", openMinor: "0" }), row({ orderId: "INV-3", state: "exception", currency: "USD", entityId: "E2", openMinor: "250" }), row({ orderId: "INV-4", state: "part_paid", openMinor: null }), row({ orderId: "INV-5", state: "void", openMinor: null })];
+  it("counts every invoice in exactly one tab besides All", () => {
+    const tabs = invoiceTabs(rows, "paid");
+    expect(tabs.map((t) => [t.id, t.count])).toEqual([["all", 5], ["open", 1], ["part_paid", 1], ["review", 0], ["exception", 1], ["paid", 1], ["void", 1]]);
+    expect(tabs.filter((t) => t.current).map((t) => t.id)).toEqual(["paid"]);
+    expect(invoiceTab("nonsense")).toBe("all");
+  });
+  it("adds open amounts per currency only, and says how many are not stated", () => {
+    expect(openTotals(rows)).toEqual({ totals: [{ currency: "SGD", minor: "100000" }, { currency: "USD", minor: "250" }], unstated: 1 });
+    expect(filterInvoices(rows, { entity: "E2", currency: null }).map((r) => r.orderId)).toEqual(["INV-3"]);
+    expect(filterInvoices(rows, { entity: "E2", currency: "SGD" })).toEqual([]);
+  });
+});

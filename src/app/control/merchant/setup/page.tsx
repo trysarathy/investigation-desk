@@ -144,7 +144,7 @@ function Step({ step, v, signedUp }: { step: SetupStep; v: SetupView; signedUp?:
         <Table caption="Matching tolerance per entity" head={["Entity", "Tolerance", "Write-off threshold rule", "Policy"]}
           rows={v.entities.map((e) => [e.id, e.policy ? `${e.policy.toleranceCombine === "larger" ? "Larger" : "Smaller"} of ${(e.policy.toleranceBps / 100).toFixed(2)}% or ${money(e.policy.toleranceAbsMinor, e.currency)}` : "—",
             "Same fixed amount", e.policy ? (e.policy.isDefault ? `Default (revision ${e.policy.revision})` : `Changed in Settings (revision ${e.policy.revision})`) : "—"])} empty="Add an entity first." testid="tolerance-row" mono={[0]} />
-        <p className={x.note}>Keep the default here. To change an entity&rsquo;s tolerance, an Admin uses the <a href="/control/merchant/settings">Settings page</a> (same validation, audited, one revision at a time).</p>
+        <p className={x.note}>Keep the default here. To change an entity&rsquo;s tolerance, an Admin uses the <a href="/control/merchant/settings?tab=rules">Settings page</a> (same validation, audited, one revision at a time).</p>
       </>
     );
     case "provider": return (

@@ -1,6 +1,6 @@
 /**
  * v1/email-access part B: writes the SAMPLE COMPANY's data pack (src/lib/clearline/sample/pack/), the committed,
- * deterministic, fictional 30-day world that a platform operator's "Create sample company" replays through the app's
+ * deterministic, fictional 60-day world (Kestrelbay Pte. Ltd., src/lib/clearline/demo/workspace.ts) that a platform operator's "Create sample company" replays through the app's
  * normal services (src/server/sample-company/). Dev-time only: this script MAY import the demo world (it is never
  * bundled); the app reads only the pack it writes.
  *
@@ -12,12 +12,11 @@
  * threshold or an accounting rule), each day's ingest parts per entity (the demo's own day-by-day arrival rules), the
  * chain transfers (served only to a sample company by the sample chain source), the write-off / approval / assignment
  * steps, the month-end and evidence-pack exports, and the trade sample (samples/trade: Wool World Pty Ltd → CoatsRUs
- * Pte Ltd, the clean set and the planted set). Names are relabelled from the demo's "(demo)" to "(fictional)" and the
- * demo's bank account references to "-SMPL-" everywhere at once (outcomes do not depend on names).
+ * Pte Ltd, the clean set and the planted set).
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DEMO_BANK_ACCOUNTS, DEMO_ENTITIES, demoWorld } from "../../src/lib/clearline/demo/world";
+import { WORKSPACE_BANK_ACCOUNTS, WORKSPACE_DAYS, WORKSPACE_ENTITIES, workspaceData } from "../../src/lib/clearline/demo/workspace";
 import { partsByDay, windowDays } from "../../src/lib/clearline/demo/days";
 import { recordingOf } from "../../src/lib/clearline/merchant/chain";
 import { SAMPLE_COMPANY_LABEL } from "../../src/lib/clearline/sample/labels";
@@ -27,20 +26,9 @@ const ROOT = path.resolve(__dirname, "../..");
 export const PACK_DIR = path.join(ROOT, "src/lib/clearline/sample/pack");
 const TRADE_DIR = path.join(ROOT, "samples/trade");
 
-/** The demo's wording, relabelled for the sample company (applied to every string of the pack). */
-const RELABEL: [RegExp, string][] = [
-  [/ \(demo\)/g, " (fictional)"],
-  [/ \(DEMO\)/g, " (FICTIONAL)"],
-  [/Demo bank feed/g, "Sample bank feed"],
-  [/-DEMO-/g, "-SMPL-"],
-];
-const relabel = (s: string) => RELABEL.reduce((x, [re, to]) => x.replace(re, to), s);
-function deepRelabel<T>(v: T): T {
-  if (typeof v === "string") return relabel(v) as T;
-  if (Array.isArray(v)) return v.map(deepRelabel) as T;
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deepRelabel(x)])) as T;
-  return v;
-}
+/** The 60 days the sample covers. To move it, change the first day and regenerate. */
+const FIRST_DAY = "2026-10-22";
+export const SAMPLE_WINDOW = { first: FIRST_DAY, last: new Date(Date.parse(`${FIRST_DAY}T00:00:00.000Z`) + (WORKSPACE_DAYS - 1) * 86_400_000).toISOString().slice(0, 10) };
 
 const runAt = (d: string) => new Date(Date.parse(`${d}T00:00:00.000Z`) + 25 * 3_600_000).toISOString(); // 01:00 UTC the next day
 
@@ -66,18 +54,18 @@ const moduleOf = (what: string, json: string) => `${HEADER(what)}\nconst pack: s
 
 /** The pack's files, by file name (deterministic: the same bytes on every run). */
 export function makeSamplePack(): Record<string, string> {
-  const { inputs } = demoWorld();
-  const days = windowDays();
-  const byEntity = inputs.map((i) => ({ id: i.entity.id, days: partsByDay(i) }));
+  const { inputs } = workspaceData(SAMPLE_WINDOW.first);
+  const days = windowDays(SAMPLE_WINDOW);
+  const byEntity = inputs.map((i) => ({ id: i.entity.id, days: partsByDay(i, SAMPLE_WINDOW) }));
   const presentations = JSON.parse(readFileSync(path.join(TRADE_DIR, "presentations.json"), "utf8")) as Record<"clean" | "planted", { presentationDate: string; expectedFindings: string[] }>;
-  const base = deepRelabel({
+  const base = {
     v: PACK_VERSION,
     label: SAMPLE_COMPANY_LABEL,
-    note: "Fictional data generated from Clearline's demo world (scripts/sample/make-sample-pack.ts). Every name, address, hash and account is fictional.",
+    note: "Fictional data generated from Clearline's demo workspace (scripts/sample/make-sample-pack.ts). Every name, address, hash and account is fictional.",
     timezone: "Asia/Singapore",
-    entities: DEMO_ENTITIES.map((e) => ({
-      id: e.id, name: e.name, currency: e.currency, timezone: e.timeZone.name, utcOffsetMinutes: e.timeZone.utcOffsetMinutes, ledger: e.ledgerProduct,
-      bankAccount: DEMO_BANK_ACCOUNTS[e.id],
+    entities: WORKSPACE_ENTITIES.map((e) => ({
+      id: e.id, name: e.name, currency: e.currency, timezone: e.timeZone.name, utcOffsetMinutes: e.timeZone.utcOffsetMinutes, ledger: "xero",
+      bankAccount: WORKSPACE_BANK_ACCOUNTS[e.id],
     })),
     people: SAMPLE_PEOPLE,
     addressFacts: Object.fromEntries(inputs.map((i) => [i.entity.id, i.addressFacts])),
@@ -85,7 +73,7 @@ export function makeSamplePack(): Record<string, string> {
     // the morning after the window: Finance prepares the 24 oldest write-offs, the Approver (a different person)
     // approves the first 10; every open exception is assigned to Finance (the demo's own steps)
     work: { prepare: 24, approve: 10, approveReason: "Within the entity's tolerance; evidence reviewed (fictional sample)" },
-    // the month most of the window falls in: its month-end pack and evidence pack are exported once per entity
+    // the one full month of the window: its month-end pack and evidence pack are exported once per entity
     exports: { month: "2026-11", evidence: ["pdf", "csv"] },
     trade: {
       mt700: { fileName: "wool-world-mt700.txt", text: readFileSync(path.join(TRADE_DIR, "wool-world-mt700.txt"), "utf8") },
@@ -95,14 +83,14 @@ export function makeSamplePack(): Record<string, string> {
         { reference: "WW-2026-0471-C", title: "Wool World Pty Ltd → CoatsRUs Pte Ltd, 8,000 kg wool (clean set) (fictional)", sets: ["clean"], presentationDate: presentations.clean.presentationDate, expectedFindings: presentations.clean.expectedFindings },
       ],
     },
-  });
+  };
   const files: Record<string, string> = { "base.ts": moduleOf("base", encodePack(base)) };
   days.forEach((d, n) => {
     const parts = Object.fromEntries(byEntity.map((e) => [e.id, e.days.get(d) ?? {}]));
-    files[`${dayName(n + 1)}.ts`] = moduleOf(`day ${n + 1}`, encodePack(deepRelabel({ v: PACK_VERSION, n: n + 1, day: d, runAt: runAt(d), parts })));
+    files[`${dayName(n + 1)}.ts`] = moduleOf(`day ${n + 1}`, encodePack({ v: PACK_VERSION, n: n + 1, day: d, runAt: runAt(d), parts }));
   });
   // only the window's transfers (the demo's next-day files are not part of the sample company)
-  files["chain.ts"] = moduleOf("chain transfers", encodePack(deepRelabel({ v: PACK_VERSION, recording: recordingOf(inputs.flatMap((i) => i.transfers)) })));
+  files["chain.ts"] = moduleOf("chain transfers", encodePack({ v: PACK_VERSION, recording: recordingOf(inputs.flatMap((i) => i.transfers)) }));
   files["index.ts"] = [
     HEADER("index"),
     "/** The pack's parts, each loaded on demand (one module, one chunk): JSON text, read with decodePack (../pack-codec). */",
@@ -114,7 +102,7 @@ export function makeSamplePack(): Record<string, string> {
     "  ],",
     "} as const;",
     `export const SAMPLE_PACK_DAY_COUNT = ${days.length};`,
-    `export const SAMPLE_PACK_ENTITY_IDS = ${JSON.stringify(DEMO_ENTITIES.map((e) => e.id))} as const;`,
+    `export const SAMPLE_PACK_ENTITY_IDS = ${JSON.stringify(WORKSPACE_ENTITIES.map((e) => e.id))} as const;`,
     `export const SAMPLE_PACK_TRADE_CASES = ${JSON.stringify(["WW-2026-0471", "WW-2026-0471-C"])} as const;`,
     "",
   ].join("\n");

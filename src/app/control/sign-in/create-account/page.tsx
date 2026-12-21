@@ -9,7 +9,7 @@ import { BASE_CURRENCIES, countryOptions, timeZoneOptions } from "@/lib/clearlin
 import { PRIVACY_PATH, TERMS_ACCEPTANCE_TEXT, TERMS_PATH } from "@/lib/clearline/legal";
 import { GOOGLE_SIGN_UP_ERROR } from "@/server/self-signup/signup";
 
-export const metadata: Metadata = { title: "Create your account" };
+export const metadata: Metadata = { title: "Create your workspace" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -25,7 +25,7 @@ export default async function CreateAccountPage({ searchParams }: { searchParams
   const turnstile = turnstileOn() ? turnstileKeys()!.siteKey : null;
   const googleError = m.google && (await searchParams).error ? GOOGLE_SIGN_UP_ERROR : null;
   return (
-    <AuthFrame title="Create your account" eyebrow="Clearline Control"
+    <AuthFrame title="Create your workspace"
       lede="Set up your own organisation in Clearline. You become its Admin, and you can also look around a shared sample company with fictional data."
       foot={<p>Private pilot. Upload only sample or anonymised data until a data agreement is signed.</p>}>
       {turnstile ? <script src={TURNSTILE_SCRIPT} nonce={h.get("x-nonce") ?? undefined} async defer /> : null}

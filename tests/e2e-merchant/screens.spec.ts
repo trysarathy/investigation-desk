@@ -78,7 +78,7 @@ async function sampleCompany(page: Page, theme: string, failures: string[]) {
   if (theme === "light") {
     await check(page, theme, "/control/platform", failures, "empty");
     await page.getByRole("button", { name: "Create sample company" }).click();
-    await expect(page.getByTestId("sample-company-progress")).toContainText(/Day \d+ of 30|Setting up/, { timeout: 60_000 });
+    await expect(page.getByTestId("sample-company-progress")).toContainText(/Day \d+ of \d+|Setting up/, { timeout: 60_000 });
     await expect(page.getByTestId("sample-company-row")).toContainText("Ready", { timeout: 600_000 });
   }
   await check(page, theme, "/control/platform", failures);
