@@ -1,1 +1,1 @@
-status: free 2026-12-21T07:42:17Z (scheduled-run: #396, #397 green, waiting for founder; opened #398 sign-in screens (08-login) and #399 random crypto test fix; check merchant-e2e on both if not green yet. Next: Invoices, Journal, Reports, Integrations, Settings in v4 style; then v1 matches/exceptions endpoints, webhooks)
+status: running 2026-12-21T07:53:16Z scheduled-run
