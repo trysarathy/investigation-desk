@@ -1,7 +1,9 @@
 import "server-only";
 import { and, eq, ne } from "drizzle-orm";
 import { depthRows, walletViews } from "@/lib/clearline/merchant/wallets-view";
+import { syncView } from "@/lib/clearline/merchant/sync-view";
 import { can } from "./authz";
+import { syncRecords } from "./chain-sync-status";
 import { openRows } from "./crypto/fields";
 import * as t from "./db/schema";
 import { networkConfigOf } from "./network-config";
@@ -21,9 +23,10 @@ export async function walletsView(ctx: TenantContext, now: number) {
     const facts = (await openRows(tx, ctx.orgId, "chain_transfers", await tx.select().from(t.chainTransfers)
       .where(and(eq(t.chainTransfers.orgId, ctx.orgId), ne(t.chainTransfers.source, "provider_export"))))).filter((f) => inEntityScope(ctx, f.entityId));
     const tokens = await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract, symbol: t.tokenConfig.symbol }).from(t.tokenConfig);
+    const sync = new Map((await syncRecords(tx, ctx)).map((r) => [r.walletId, syncView(r, Date.now())]));
     return {
       rows: walletViews({
-        wallets, tokens, now,
+        wallets, tokens, now, sync,
         facts: facts.map((f) => ({ network: f.network, txHash: f.txHash, logIndex: f.logIndex, amountBaseUnits: f.amountBaseUnits, decimals: f.decimals, blockTime: f.blockTime.toISOString(), source: f.source,
           entityId: f.entityId, tokenContract: f.tokenContract, from: f.fromAddress, to: f.toAddress, block: f.block, readAt: (f.fetchedAt ?? null)?.toISOString() ?? null })),
       }),
