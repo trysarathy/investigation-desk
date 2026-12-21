@@ -14,6 +14,7 @@ import { StaticTable } from "@/components/merchant/StaticTable";
 import { CopyButton, Mono, StatusBadge } from "@/components/ui";
 import { FiatAmount } from "@/components/merchant/FiatAmount";
 import g from "@/components/merchant/screens-g2.module.css";
+import { rateText, type RateToRecord } from "@/lib/clearline/merchant/daily-rate";
 import { when } from "@/components/control/ui";
 
 export const metadata: Metadata = { title: "Approvals" };
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: "Approvals" };
 type WoPayload = { amountMinor: string; currency: string; orderId: string; differences: { id: string; type: string; amountMinor: string; reason: string }[]; matchDecision: string | null };
 type AlPayload = { paymentId: string; currency: string; paymentAmountMinor: string; ruleId: string; explanation: string; allocations: { orderId: string; amountMinor: string }[] };
 const titleOf = (r: { kind: string; amount: string | null; subjectId: string }) =>
-  r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : r.kind === "merchant_allocation" ? `Allocation of ${paymentName(r.subjectId).startsWith("transaction ") ? "" : "payment "}${paymentName(r.subjectId)}` : `Resolution of ${r.subjectId}`;
+  r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : r.kind === "merchant_allocation" ? `Allocation of ${paymentName(r.subjectId).startsWith("transaction ") ? "" : "payment "}${paymentName(r.subjectId)}` : r.kind === "merchant_rate" ? `Exchange rate ${/[A-Z]{3,4}\/[A-Z]{3}/.exec(r.subjectId)?.[0] ?? ""}` : `Resolution of ${r.subjectId}`;
 type ResPayload = { exception: { id: string; orderId: string | null; reason: string; nextStep: string }; note: string; evidence: { id: string; body: string; reference: string | null }[]; match: { decision: string } | null };
 
 const amt = (minor: string, currency: string) => <FiatAmount minor={minor} currency={currency} />;
@@ -39,7 +40,7 @@ export default async function ApprovalsPage() {
     <>
       <h1 className={s.title}>Approvals</h1>
       <ApprovalKeys />
-      <p className={s.lede}>Write-offs, payment allocations and resolutions wait here for a <strong>different</strong> person with the Approver role. The approver decides the exact version they reviewed: its SHA-256 goes with the decision, and the server and the database refuse any other version, or a decision by the person who prepared it.</p>
+      <p className={s.lede}>Write-offs, payment allocations, exchange rates and resolutions wait here for a <strong>different</strong> person with the Approver role. The approver decides the exact version they reviewed: its SHA-256 goes with the decision, and the server and the database refuse any other version, or a decision by the person who prepared it.</p>
       {closed.slice(0, 20).map((r) => <FlashMessage key={r.id} flashKey={`decision:${r.id}`} />)}
       {pending.filter((r) => r.kind === "merchant_writeoff").map((r) => <FlashMessage key={r.id} flashKey={`writeoff:${r.subjectId}`} />)}
 
@@ -47,7 +48,7 @@ export default async function ApprovalsPage() {
         <h2 className={s.h2} id="pending">Awaiting a decision ({pending.length})</h2>
         {pending.length === 0 ? <Empty>Nothing is waiting for approval.</Empty> : pending.map((r) => {
           const mine = r.requestedBy === ctx.userId;
-          const what = r.kind === "merchant_writeoff" ? "write-off" : r.kind === "merchant_allocation" ? "allocation" : "resolution";
+          const what = r.kind === "merchant_writeoff" ? "write-off" : r.kind === "merchant_allocation" ? "allocation" : r.kind === "merchant_rate" ? "rate" : "resolution";
           return (
             <ApprovalCard key={r.id} requestId={r.id} labelledBy={`req-${r.id}`} decide={!mine && mayDecide ? { payloadSha256: r.payloadSha256, version: r.version, what } : null}>
               <h3 className={s.h3} id={`req-${r.id}`}>{titleOf(r)} · version {r.version}</h3>
@@ -67,6 +68,14 @@ export default async function ApprovalsPage() {
                     <p>{paymentName(p.paymentId) === p.paymentId ? "Payment" : "Payment in"} <a href={`/control/merchant/allocations/${encodeURIComponent(p.paymentId)}`}>{paymentName(p.paymentId)}</a> ({amt(p.paymentAmountMinor, p.currency)}) allocated to {p.allocations.length} invoice{p.allocations.length === 1 ? "" : "s"} · rule <Mono>{p.ruleId}</Mono></p>
                     <ul className={s.small}>{p.allocations.map((x) => <li key={x.orderId}><a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a>: {amt(x.amountMinor, p.currency)}</li>)}</ul>
                     <p className={s.small}>{p.explanation}</p>
+                  </div>
+                );
+              })() : r.kind === "merchant_rate" ? (() => {
+                const p = r.payload as RateToRecord, e = shell.entities.find((y) => y.id === p.entityId);
+                return (
+                  <div data-testid="rate-request">
+                    <p>Record <strong>{rateText(p.pair, p.rate)}</strong> for {e?.name ?? p.entityId}, from {whenIn(p.observedAt, e)}. Source: {p.source}.</p>
+                    <p className={s.small}>It values payments received in the 24 hours after that time. Check it against the source: a recorded rate is not changed later.</p>
                   </div>
                 );
               })() : (() => {

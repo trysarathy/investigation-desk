@@ -44,7 +44,7 @@ export function AllocationEditor({ paymentId, currency, initial, initialRule, in
           <label>Currency <select value={val.currency} onChange={(e) => edit({ currency: e.target.value, rate: "", source: "" })}>{val.currencies.map((c) => <option key={c}>{c}</option>)}</select></label>
           <label>{val.currency} for 1 {val.symbol} <input inputMode="decimal" value={val.rate} required onChange={(e) => edit({ rate: e.target.value })} /></label>
           <label>Where the rate is from <input value={val.source} required minLength={3} maxLength={150} onChange={(e) => edit({ source: e.target.value })} /></label>
-          <p className={s.small}>Use the rate at the time of the payment. The approver sees this rate and its source; it is used for this payment only.</p>
+          <p className={s.small}>Use the rate at the time of the payment. The approver sees this rate and its source; it is used for this payment only. To record one for the whole day, use <a href="/control/merchant/settings?tab=rates">Exchange rates</a>.</p>
         </fieldset>
       ) : null}
       <table className={`${s.table} ${w.editor}`}>

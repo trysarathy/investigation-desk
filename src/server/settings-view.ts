@@ -4,10 +4,10 @@
  */
 import { can, ROLE_LABELS, type AppRole, type Permission } from "./authz";
 
-export const SETTINGS_TABS = ["org", "members", "entities", "rules", "depths", "data", "audit"] as const;
+export const SETTINGS_TABS = ["org", "members", "entities", "rules", "rates", "depths", "data", "audit"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 export const SETTINGS_TAB_LABEL: Record<SettingsTab, string> = {
-  org: "Organisation", members: "Members & roles", entities: "Entities", rules: "Matching rules", depths: "Confirmation depths", data: "Data retention", audit: "Audit log",
+  org: "Organisation", members: "Members & roles", entities: "Entities", rules: "Matching rules", rates: "Exchange rates", depths: "Confirmation depths", data: "Data retention", audit: "Audit log",
 };
 /** The audit log is an Admin's (the server call refuses anyone else), so only an Admin is offered the tab. */
 export const settingsTabsFor = (role: AppRole): SettingsTab[] => SETTINGS_TABS.filter((t) => t !== "audit" || can(role, "manage_members"));
@@ -20,6 +20,7 @@ const DUTIES: readonly [string, Permission][] = [
   ["Upload files", "merchant_upload"],
   ["Run a reconciliation", "merchant_reconcile"],
   ["Work an exception and propose how to resolve it", "merchant_investigate"],
+  ["Propose an exchange rate", "merchant_investigate"],
   ["Propose a write-off", "propose_writeoff"],
   ["Approve or reject what another person proposed", "decide_approval"],
   ["Export evidence packs and journal files", "merchant_export"],
