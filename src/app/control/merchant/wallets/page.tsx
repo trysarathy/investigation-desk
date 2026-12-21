@@ -1,0 +1,125 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { merchantMember } from "@/server/merchant-page";
+import { pageNow } from "@/server/demo-build";
+import { walletAdmin, walletsView, type WalletAdmin } from "@/server/wallets";
+import { WALLET_TABS, WALLET_TAB_LABEL, walletTab, type WalletRow, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
+import s from "@/components/control/control.module.css";
+import m from "@/components/merchant/merchant.module.css";
+import o from "@/components/merchant/overview.module.css";
+import w from "@/components/merchant/wallets.module.css";
+import { FlashMessage } from "@/components/control/forms";
+import { ActionButton, JsonForm } from "@/components/onboarding/forms";
+import { ChainBadge, networkName } from "@/components/merchant/chain-token";
+import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
+import { Empty, one } from "@/components/merchant/ui";
+import { HashLink, Mono } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Wallets" };
+const PATH = "/control/merchant/wallets", API = "/api/control/merchant/setup", FLASH = "wallets";
+const n = (x: number) => x.toLocaleString("en-US");
+
+const EMPTY: Record<WalletTab, string> = {
+  listed: "No wallet listed yet. Until one is, Clearline reads the deposit addresses in your payment provider's report.",
+  deposit: "No other receiving address in the transfers read so far.",
+  counterparty: "No sending address yet: they appear once transfers are read.",
+  removed: "No wallet has been removed.",
+};
+const ADMIN_NOTE: Record<Exclude<WalletAdmin, "open">, string> = {
+  finished: "Setup is finished, so your operator adds or removes wallets.",
+  operator: "Your operator adds or removes wallets on this deployment.",
+  read_only: "An Admin with access to every entity adds or removes wallets.",
+};
+
+const columns = (tab: WalletTab, manage: boolean): StaticColumn[] => [
+  { id: "label", header: tab === "listed" || tab === "removed" ? "Label" : "Listed as", sortable: true, hideable: false, rowHeader: true },
+  { id: "chain", header: "Chain", sortable: true },
+  { id: "address", header: "Address", sortable: true, hideable: false },
+  { id: "tokens", header: "Tokens", sortable: true },
+  { id: "amount", header: tab === "counterparty" ? "Sent, 30 d" : "Received, 30 d", numeric: true },
+  { id: "transfers", header: "Transfers, 30 d", numeric: true, sortable: true },
+  { id: "block", header: "Last block", numeric: true, sortable: true },
+  { id: "status", header: "Read", sortable: true },
+  { id: "entity", header: "Entity", sortable: true, defaultHidden: tab !== "listed" || manage },
+  { id: "all", header: "Transfers, all time", numeric: true, sortable: true, defaultHidden: true },
+  ...(manage ? [{ id: "remove", header: "Change", hideable: false }] : []),
+];
+
+function staticRow(r: WalletRow, manage: boolean): StaticRow {
+  const cells: Record<string, ReactNode> = {
+    label: r.label ?? <span className={s.muted}>Not listed</span>,
+    chain: <ChainBadge network={r.network} />,
+    address: <HashLink value={r.address} network={r.network} kind="address" />,
+    tokens: <>{r.tokens.join(", ") || <span className={s.muted}>–</span>}{r.unlisted ? <span className={w.sub}>{n(r.unlisted)} of an unlisted token</span> : null}</>,
+    amount: r.amounts30d.length ? <span className={m.received}>{r.amounts30d.map((a) => <span key={a.symbol} className={w.amount}><Mono>{a.amount}</Mono> {a.symbol}</span>)}</span> : <span className={s.muted}>–</span>,
+    transfers: <Mono>{n(r.transfers30d)}</Mono>,
+    block: r.lastBlock === null ? <span className={s.muted}>–</span> : <Mono>{n(r.lastBlock)}</Mono>,
+    status: <span className={r.tone === "ok" ? o.stOk : o.stN}>{r.status}</span>,
+    entity: r.entityId,
+    all: <Mono>{n(r.transfersAll)}</Mono>,
+    ...(manage && r.id ? { remove: (
+      <details className={w.remove}><summary>Remove<span className={o.sr}> {r.label}</span></summary>
+        <p>Clearline stops reading it. Its history stays, and a removed wallet is not restored.</p>
+        <ActionButton flashKey={FLASH} url={`${API}/remove-wallet`} body={{ walletId: r.id }} label="Remove wallet" success="Saved: the wallet was removed. Its history is kept." variant="danger" />
+      </details>) } : {}),
+  };
+  return { key: r.key, testId: "wallet-row", cells, filter: `${r.address} ${r.network}`,
+    sort: { label: r.label ?? "", chain: networkName(r.network), address: r.address, tokens: r.tokens.join(", "), transfers: r.transfers30d, block: r.lastBlock, status: r.status, entity: r.entityId, all: r.transfersAll } };
+}
+
+export default async function WalletsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { ctx, shell } = await merchantMember();
+  const [v, admin] = await Promise.all([walletsView(ctx, pageNow(shell.dataMode)), walletAdmin(ctx)]);
+  const tab = walletTab(one((await searchParams).tab));
+  const rows = v.rows[tab], manage = admin === "open" && tab === "listed";
+  return (
+    <>
+      <p className={o.crumb}>Setup</p>
+      {/* before the forms, so the confirmation shows here and not inside a closed form after the reload */}
+      <FlashMessage flashKey={FLASH} />
+      <div className={w.head}>
+        <h1 className={s.title}>Wallets <span className={m.titleCount} data-testid="wallets-count">{n(v.rows.listed.length)}</span></h1>
+        {admin === "open" && shell.entities.length ? (
+          <details className={w.add} data-testid="add-wallet">
+            <summary className={s.button}>+ Add wallet</summary>
+            <div className={w.addForm}>
+              <JsonForm flashKey={FLASH} url={`${API}/wallets`} submit="Save wallets" success="Saved: the wallets were added. They are read at the next reconciliation."
+                fields={[
+                  { name: "entityId", label: "Entity", type: "select", required: true, options: shell.entities.map((e) => ({ value: e.id, label: `${e.id} · ${e.name}` })) },
+                  { name: "addresses", label: "Wallet addresses", type: "textarea", required: true, maxLength: 10000, hint: "Public addresses only, up to 50, separated by new lines, commas or spaces. Ethereum 0x… or Tron T…" },
+                  { name: "label", label: "Label", required: true, maxLength: 80, hint: "e.g. Treasury – Tron." },
+                ]} />
+            </div>
+          </details>
+        ) : null}
+      </div>
+      {admin !== "open" ? <p className={s.small} data-testid="wallets-admin-note">{ADMIN_NOTE[admin]}</p> : null}
+      <nav aria-label="Wallets by kind" data-testid="wallet-tabs">
+        <ul className={m.statusTabs}>
+          {WALLET_TABS.map((t) => <li key={t}><a href={t === "listed" ? PATH : `${PATH}?tab=${t}`} aria-current={t === tab ? "page" : undefined} data-testid={`wallet-tab-${t}`}>{WALLET_TAB_LABEL[t]} <span className={m.statusTabCount}>{n(v.rows[t].length)}</span></a></li>)}
+        </ul>
+      </nav>
+      {rows.length === 0 ? <Empty>{EMPTY[tab]}</Empty> : (
+        <div role="region" aria-label={`${WALLET_TAB_LABEL[tab]} table`}>
+          <StaticTable columns={columns(tab, manage)} rows={rows.map((r) => staticRow(r, manage))} label={WALLET_TAB_LABEL[tab]} filterLabel="Search wallets" />
+        </div>
+      )}
+      <div className={w.cards}>
+        <section className={o.card} aria-labelledby="depth-h">
+          <h2 className={o.hd} id="depth-h">Confirmation depth</h2>
+          <div className={o.scroll} tabIndex={0} role="region" aria-label="Confirmation depth table, scrolls sideways">
+            <table className={`${o.table} ${w.depth}`} data-testid="depth-table">
+              <thead><tr><th scope="col">Chain</th><th scope="col">Minimum depth</th><th scope="col">Final at</th><th scope="col">Used for matching</th></tr></thead>
+              <tbody>{v.depths.map((d) => <tr key={d.network}><td><ChainBadge network={d.network} /></td><td><Mono>{d.floor}</Mono></td><td>{d.final}</td><td>{d.enabled ? "Yes" : <span className={o.muted}>Not yet</span>}</td></tr>)}</tbody>
+            </table>
+          </div>
+          <p className={w.note}>A transfer counts as final only when both hold. If a later read finds its block changed, the match is reopened for a person and the change is written to the audit log.</p>
+        </section>
+        <section className={o.card} aria-labelledby="ro-h">
+          <h2 className={o.hd} id="ro-h">Read-only access</h2>
+          <p className={w.note}>Clearline only reads public addresses and transfer events. It never asks for private keys or seed phrases, never signs transactions and cannot move funds. Removing a wallet stops reading it and keeps its history in the audit log.</p>
+        </section>
+      </div>
+    </>
+  );
+}

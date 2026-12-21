@@ -1,0 +1,87 @@
+import { expect, test } from "@playwright/test";
+import { ownerQuery, resetMerchantDatabase } from "./db";
+import { expectNoAxeViolations, expectNoOverflow, nav, settled, signIn, submitAndConfirm } from "./helpers";
+
+/*
+ * v4 M3b (mockup 06-wallets-dark): the Wallets screen. An Admin lists two addresses, sees their
+ * transfers, and removes one; its history stays. Everyone else reads. Fictional data only.
+ * MERCHANT_SCREENSHOT_DIR=<dir> saves the PR screenshots.
+ */
+/** Fictional bytes, valid as addresses (as in the onboarding suite). */
+const WALLETS = [["TBXSw8fM4jpQkGc6zZjsVABFpVN7UvXPdV", "Treasury – Tron"], ["0x" + "ab12cd34ef".repeat(4), "Collections – ETH"]] as const;
+const dir = process.env.MERCHANT_SCREENSHOT_DIR;
+
+test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", async ({ page, context }, info) => {
+  test.setTimeout(150_000);
+  const phone = info.project.name === "mobile", where = (x: string) => `${x} (${info.project.name})`;
+  await resetMerchantDatabase();
+  await signIn(page, "admin@straits-demo.example", info);
+  await nav(page, "Wallets");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Wallets");
+  await expect(page.getByText("No wallet listed yet.")).toBeVisible();
+  await expect(page.getByTestId("depth-table")).toContainText("Ethereum's finalized checkpoint");
+  await expectNoAxeViolations(page, where("wallets, empty"));
+  await expectNoOverflow(page, where("wallets, empty"));
+
+  await test.step("the addresses payments arrived on, and the senders, come from the stored transfers", async () => {
+    for (const tab of ["deposit", "counterparty"]) {
+      await page.goto(`/control/merchant/wallets?tab=${tab}`);
+      await expect(page.getByTestId("wallet-row").filter({ hasText: "TRON" }).first()).toContainText("USDT");
+      await expectNoAxeViolations(page, where(`wallets, ${tab}`));
+      await expectNoOverflow(page, where(`wallets, ${tab}`));
+    }
+  });
+
+  await test.step("the Admin adds two named wallets", async () => {
+    await page.goto("/control/merchant/wallets");
+    for (const [address, label] of WALLETS) {
+      await settled(page);
+      await expect(async () => { if (!(await page.getByLabel("Wallet addresses").isVisible())) await page.getByTestId("add-wallet").locator("summary").click(); await expect(page.getByLabel("Wallet addresses")).toBeVisible({ timeout: 1_000 }); }).toPass();
+      await page.getByLabel("Wallet addresses").fill(address);
+      await page.getByLabel("Label", { exact: true }).fill(label);
+      if (label === WALLETS[0][1]) { await expectNoOverflow(page, where("wallets, add form")); await expectNoAxeViolations(page, where("wallets, add form")); }
+      await submitAndConfirm(page, () => page.getByRole("button", { name: "Save wallets" }).click(), /the wallets were added/);
+      await expect(page.getByTestId("wallet-row").filter({ hasText: label })).toContainText("No transfers read yet");
+    }
+    await expect(page.getByTestId("wallets-count")).toHaveText("2");
+  });
+
+  await test.step("a listed wallet shows the transfers it received", async () => {
+    // the fictional chain facts of the demo, copied to the listed addresses (what a chain read would store)
+    for (const [address] of WALLETS) await ownerQuery(`insert into chain_transfers (org_id, network, tx_hash, log_index, token_contract, from_address, to_address, amount_base_units, decimals, block, block_time, confirmations, finalised, source, entity_id)
+      select c.org_id, c.network, c.tx_hash || '_w', c.log_index, c.token_contract, c.from_address, $1, c.amount_base_units, c.decimals, c.block, now() - interval '3 days', c.confirmations, c.finalised, c.source, c.entity_id
+      from chain_transfers c join entity_wallets w on w.org_id = c.org_id and w.entity_id = c.entity_id and w.network = c.network and w.address = $1`, [address]);
+    await page.goto("/control/merchant/wallets");
+    const row = page.getByTestId("wallet-row").filter({ hasText: WALLETS[0][1] });
+    await expect(row).toContainText("Recorded, not live");
+    await expect(row).toContainText("USDT");
+  });
+  if (dir) {
+    for (const theme of ["dark", "light"] as const) {
+      await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))); // colour transitions done, so axe reads the final colours
+      await expectNoAxeViolations(page, where(`wallets, ${theme}`));
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: `${dir}/${phone ? 390 : 1440}-wallets-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: true });
+    }
+  }
+
+  await test.step("removing it keeps its history under Removed", async () => {
+    await page.goto("/control/merchant/wallets");
+    await settled(page);
+    const row = page.getByTestId("wallet-row").filter({ hasText: "Treasury – Tron" });
+    await row.locator("details summary").click();
+    await submitAndConfirm(page, () => row.getByRole("button", { name: "Remove wallet" }).click(), /the wallet was removed/);
+    await page.goto("/control/merchant/wallets?tab=removed");
+    await expect(page.getByTestId("wallet-row")).toContainText("Treasury – Tron");
+    await expectNoAxeViolations(page, where("wallets, removed"));
+  });
+
+  await test.step("Payment Operations reads the list but cannot change it", async () => {
+    await context.clearCookies();
+    await signIn(page, "ops@straits-demo.example", info);
+    await page.goto("/control/merchant/wallets");
+    await expect(page.getByTestId("wallets-admin-note")).toContainText("An Admin");
+    await expect(page.getByTestId("add-wallet")).toHaveCount(0);
+  });
+});
