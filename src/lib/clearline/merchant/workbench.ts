@@ -16,10 +16,12 @@ export interface WbPayment {
   symbol: string; decimals: number; baseUnits: string; finalised: boolean;
   /** The order the receiving address (or the provider's record) names, when there is one. */
   claimOrderId: string | null;
-  /** The provider payment this transfer belongs to: only this can be allocated. Null: nobody has claimed the transfer. */
+  /** What can be allocated: the provider payment this transfer belongs to, or the transfer's own ID when no provider record claims it. */
   paymentId: string | null;
-  /** What the provider credited, in the invoice currency; null when no record states it (never derived from a peg). */
+  /** The value to compare, in `currency`: what the provider credited, or a receipt at a recorded rate. Null when neither is known (never derived from a peg). */
   creditedMinor: string | null; currency: string | null;
+  /** No provider record claims it: it can be matched on its own, at a recorded rate or one a person states (v4 P3). */
+  receipt?: boolean;
   exceptionId: string | null;
   /** An allocation of this payment is drafted or waits for a second person. */
   proposal: "draft" | "awaiting_approval" | null;
@@ -82,20 +84,28 @@ export function suggestMatches(payments: readonly WbPayment[], invoices: readonl
 }
 
 export type WbComparison =
-  | { ok: false; reason: string }
+  | { ok: false; reason: string; href?: string }
   | { ok: true; currency: string; paidMinor: string; openMinor: string; differenceMinor: string; type: WbType; note: string; href: string };
+
+const proposalHref = (paymentId: string, picked: readonly WbInvoice[]) =>
+  `/control/merchant/allocations/${encodeURIComponent(paymentId)}?${new URLSearchParams(picked.map((i) => ["invoice", i.orderId])).toString()}`;
 
 /** The selection bar: one payment against one or more invoices. Says why when the two cannot be compared or proposed. */
 export function compareSelection(p: WbPayment | undefined, picked: readonly WbInvoice[], policies: WbPolicies): WbComparison {
   if (!p && !picked.length) return { ok: false, reason: "Pick a payment and one or more invoices to compare them." };
   if (!p) return { ok: false, reason: "Now pick the payment that paid this." };
-  if (!p.paymentId) return { ok: false, reason: "This transfer is not tied to one provider payment, so it cannot be matched here. Work it from its exception." };
+  if (!p.paymentId) return { ok: false, reason: !p.finalised ? "The chain does not show this transfer as final yet. It can be matched once it is." : "This transfer is not tied to one provider payment, so it cannot be matched here. Work it from its exception." };
   if (p.proposal) return { ok: false, reason: p.proposal === "draft" ? "A match for this payment is already drafted. Open it to change or submit it." : "A match for this payment is waiting for a second person." };
-  if (p.creditedMinor === null || !p.currency) return { ok: false, reason: "The provider's record states no credited amount, so there is nothing to compare with an invoice." };
+  if ((p.creditedMinor === null || !p.currency) && !p.receipt) return { ok: false, reason: "The provider's record states no credited amount, so there is nothing to compare with an invoice." };
   if (!picked.length) return { ok: false, reason: "Now pick the invoice or invoices this payment settles." };
   if (picked.some((i) => i.openMinor === null)) return { ok: false, reason: "An invoice priced in a token closes only on its exact token amount, not here." };
-  if (picked.some((i) => i.currency !== p.currency)) return { ok: false, reason: `The payment was credited in ${p.currency}. Pick invoices in ${p.currency}.` };
   if (picked.some((i) => i.entityId !== p.entityId)) return { ok: false, reason: "The payment and the invoice belong to different entities." };
+  const href = proposalHref(p.paymentId, picked);
+  if (p.receipt && picked.every((i) => i.currency === picked[0].currency) && (p.creditedMinor === null || p.currency !== picked[0].currency)) {
+    return { ok: false, reason: `No ${p.symbol}/${picked[0].currency} rate is recorded for this payment, so there is no difference to show. Propose the match and state the rate you use; the approver sees it.`, href };
+  }
+  if (p.creditedMinor === null || !p.currency) return { ok: false, reason: "Pick invoices in one currency." };
+  if (picked.some((i) => i.currency !== p.currency)) return { ok: false, reason: `The payment ${p.receipt ? "is valued" : "was credited"} in ${p.currency}. Pick invoices in ${p.currency}.` };
   const policy = p.entityId ? policies[p.entityId] : undefined;
   if (!policy) return { ok: false, reason: "This entity has no matching policy yet." };
   const cur = p.currency as FiatCurrency;
@@ -107,7 +117,7 @@ export function compareSelection(p: WbPayment | undefined, picked: readonly WbIn
         : `Outside your tolerance of ${fmtFiat(band, cur)}: ${fmtFiat(diff, cur)} of the payment is not matched.`;
   return {
     ok: true, currency: cur, paidMinor: paid.toString(), openMinor: open.toString(), differenceMinor: diff.toString(), type, note,
-    href: `/control/merchant/allocations/${encodeURIComponent(p.paymentId)}?${new URLSearchParams(picked.map((i) => ["invoice", i.orderId])).toString()}`,
+    href,
   };
 }
 

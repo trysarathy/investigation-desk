@@ -1,3 +1,4 @@
+import { paymentName } from "@/lib/clearline/merchant/receipt";
 import type { Metadata } from "next";
 import { can } from "@/server/authz";
 import { listMerchantApprovals } from "@/server/merchant-ui";
@@ -20,7 +21,7 @@ export const metadata: Metadata = { title: "Approvals" };
 type WoPayload = { amountMinor: string; currency: string; orderId: string; differences: { id: string; type: string; amountMinor: string; reason: string }[]; matchDecision: string | null };
 type AlPayload = { paymentId: string; currency: string; paymentAmountMinor: string; ruleId: string; explanation: string; allocations: { orderId: string; amountMinor: string }[] };
 const titleOf = (r: { kind: string; amount: string | null; subjectId: string }) =>
-  r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : r.kind === "merchant_allocation" ? `Allocation of payment ${r.subjectId}` : `Resolution of ${r.subjectId}`;
+  r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : r.kind === "merchant_allocation" ? `Allocation of ${paymentName(r.subjectId).startsWith("transaction ") ? "" : "payment "}${paymentName(r.subjectId)}` : `Resolution of ${r.subjectId}`;
 type ResPayload = { exception: { id: string; orderId: string | null; reason: string; nextStep: string }; note: string; evidence: { id: string; body: string; reference: string | null }[]; match: { decision: string } | null };
 
 const amt = (minor: string, currency: string) => <FiatAmount minor={minor} currency={currency} />;
@@ -63,7 +64,7 @@ export default async function ApprovalsPage() {
                 const p = r.payload as AlPayload;
                 return (
                   <div data-testid="allocation-request">
-                    <p>Payment <a href={`/control/merchant/allocations/${encodeURIComponent(p.paymentId)}`}>{p.paymentId}</a> ({amt(p.paymentAmountMinor, p.currency)}) allocated to {p.allocations.length} invoice{p.allocations.length === 1 ? "" : "s"} · rule <Mono>{p.ruleId}</Mono></p>
+                    <p>{paymentName(p.paymentId) === p.paymentId ? "Payment" : "Payment in"} <a href={`/control/merchant/allocations/${encodeURIComponent(p.paymentId)}`}>{paymentName(p.paymentId)}</a> ({amt(p.paymentAmountMinor, p.currency)}) allocated to {p.allocations.length} invoice{p.allocations.length === 1 ? "" : "s"} · rule <Mono>{p.ruleId}</Mono></p>
                     <ul className={s.small}>{p.allocations.map((x) => <li key={x.orderId}><a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a>: {amt(x.amountMinor, p.currency)}</li>)}</ul>
                     <p className={s.small}>{p.explanation}</p>
                   </div>

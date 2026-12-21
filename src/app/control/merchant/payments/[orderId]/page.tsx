@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- plain links on purpose: every page is a full load rendered on the server from the database (as in rc5 Control) */
+import { paymentName } from "@/lib/clearline/merchant/receipt";
 import { Fragment } from "react";
 import type { Metadata } from "next";
 import { can } from "@/server/authz";
@@ -228,9 +229,9 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
           </dl>
           {alloc.state.difference ? <p data-testid="allocation-difference"><Chip tone="warn">{alloc.state.difference.type === "partial_remainder" ? "Partial remainder" : "Over-allocated"}</Chip> {alloc.state.difference.reason}</p> : null}
           <ul className={s.plainList}>{alloc.approved.map((a) => (
-            <li key={a.id}>Payment <a href={`/control/merchant/allocations/${encodeURIComponent(a.paymentId)}`}><Mono>{a.paymentId}</Mono></a>: {a.amount} · rule <Mono>{a.ruleId}</Mono> · approved by a second person</li>
+            <li key={a.id}>{paymentName(a.paymentId) === a.paymentId ? "Payment" : "Payment in"} <a href={`/control/merchant/allocations/${encodeURIComponent(a.paymentId)}`}><Mono>{paymentName(a.paymentId)}</Mono></a>: {a.amount} · rule <Mono>{a.ruleId}</Mono> · approved by a second person</li>
           ))}</ul>
-          {alloc.pending.length ? <p className={s.small}>Not yet approved: {alloc.pending.map((a) => `${a.paymentId} (${a.amount}, ${a.status.replace(/_/g, " ")})`).join("; ")}.</p> : null}
+          {alloc.pending.length ? <p className={s.small}>Not yet approved: {alloc.pending.map((a) => `${paymentName(a.paymentId)} (${a.amount}, ${a.status.replace(/_/g, " ")})`).join("; ")}.</p> : null}
         </section>
       ) : null}
 

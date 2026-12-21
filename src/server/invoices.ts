@@ -6,6 +6,7 @@ import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { policiesFromWire } from "@/lib/clearline/merchant/workbench";
 import { can } from "./authz";
 import * as t from "./db/schema";
+import { allocationCounts } from "./receipts";
 import { AccessDenied, inEntityScope, withTenant, type TenantContext } from "./tenant";
 
 const isFiat = (c: string): c is FiatCurrency => c in FIAT_DECIMALS;
@@ -29,7 +30,7 @@ export async function invoicesList(ctx: TenantContext): Promise<InvoiceRow[]> {
     const networkOf = new Map([...links, ...quotes].map((q) => [q.orderId, q.network]));
     const approved = new Map<string, bigint[]>();
     for (const a of await tx.select({ orderId: t.paymentAllocations.orderId, amount: t.paymentAllocations.amountMinor }).from(t.paymentAllocations)
-      .where(and(eq(t.paymentAllocations.orgId, o), eq(t.paymentAllocations.status, "approved")))) approved.set(a.orderId, [...(approved.get(a.orderId) ?? []), a.amount]);
+      .where(and(eq(t.paymentAllocations.orgId, o), eq(t.paymentAllocations.status, "approved"), allocationCounts(o)))) approved.set(a.orderId, [...(approved.get(a.orderId) ?? []), a.amount]);
     const exceptionOf = new Map((await tx.select({ id: t.reconExceptions.id, orderId: t.reconExceptions.orderId }).from(t.reconExceptions)
       .where(and(eq(t.reconExceptions.orgId, o), sql`${t.reconExceptions.status} <> 'resolved'`))).map((e) => [e.orderId, e.id]));
     return rows.map(({ i, decision }) => {

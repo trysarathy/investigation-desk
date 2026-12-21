@@ -743,6 +743,13 @@
       "when": 1797230000000,
       "tag": "0122_public_demo",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797240000000,
+      "tag": "0123_receipt_allocations",
+      "breakpoints": true
     }
   ]
 }

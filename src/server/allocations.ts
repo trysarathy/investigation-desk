@@ -1,22 +1,27 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   MANUAL_RULE, SPLIT_RULE, checkAllocations, explainAllocations, invoicePaidState, paymentRemainder, suggestSplit, toleranceBand,
   type AllocationRuleId, type OpenInvoice, type TolerancePolicy,
 } from "@/lib/clearline/merchant/allocations";
-import { fmtFiat } from "@/lib/clearline/merchant/amounts";
+import { fmtFiat, fmtToken } from "@/lib/clearline/merchant/amounts";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
+import { parseReceiptId, receiptValue, explainValue, STATED, type ReceiptRate, type ReceiptRef } from "@/lib/clearline/merchant/receipt";
+import { receivedBySymbol, recordedValueOf } from "@/lib/clearline/merchant/received-amount";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
 import { can, type Permission } from "./authz";
 import { Decision, IdempotencyKey, canonical, idempotent, serverAudit } from "./control";
 import { RequestRefused } from "./errors";
+import { openRows } from "./crypto/fields";
 import { recordApprovalStatement } from "./integrity/approval-statement";
 import { stampNow } from "./live-clock";
 import { dataModeOf } from "./mapping-templates";
+import { normRate } from "./merchant-store";
+import { allocationCounts, closedTransfers, invoiceCurrencies, listedToken, receiptRules } from "./receipts";
 import { AccessDenied, requireEntity, withTenant, type TenantContext } from "./tenant";
 
 /**
@@ -24,6 +29,8 @@ import { AccessDenied, requireEntity, withTenant, type TenantContext } from "./t
  * can pay one invoice. Nothing is allocated automatically: the split search (M4.split.sum) only SUGGESTS a set; a maker
  * (Payment Operations or Finance) saves a draft set and submits it; a DIFFERENT Approver approves or rejects it, with a
  * reason, through the existing maker-checker (approval_requests kind 'merchant_allocation', subject = the payment ID).
+ * v4 P3 (0123): a "payment" may also be a receipt, a final transfer to the company's own wallet that no provider record
+ * claims (receipts.ts). Its value is its token amount at a recorded rate, or at one the maker states with its source.
  * Approving a newer set for a payment replaces (status 'removed') its previously approved set. Amounts are integer minor
  * units of the invoice currency (strings at the boundary); nothing here moves or holds money.
  */
@@ -54,13 +61,81 @@ export const AllocationDraft = z.object({
   }).strict()).max(50),
   /** M4.split.sum when the maker kept the engine's suggestion unchanged; otherwise M4.split.manual. */
   ruleId: z.enum([SPLIT_RULE, MANUAL_RULE]).default(MANUAL_RULE),
+  /** Receipts only: the rate the maker used and where it is from. Left out: the workspace's recorded rate is used. */
+  rate: z.object({
+    currency: z.string().trim().length(3),
+    rate: z.string().trim().regex(/^(?=.*[1-9])\d{1,9}(\.\d{1,10})?$/, "Enter the rate as a plain number, for example 0.9998."),
+    source: z.string().trim().min(3, "Say where the rate is from.").max(150),
+  }).strict().optional(),
 }).strict();
 
 interface PaymentFacts {
   paymentId: string; entityId: string; anchorOrderId: string | null; amountMinor: bigint; currency: FiatCurrency; at: string; statusClaim: string;
+  receipt?: ReceiptRef & {
+    symbol: string; decimals: number; baseUnits: bigint; toAddress: string; currencies: FiatCurrency[];
+    /** The rate it is valued at; null until one is recorded or stated (amountMinor is then 0). */
+    rate: ReceiptRate | null; rateNote: string | null;
+    /** Why it cannot be allocated now (not final, claimed by a provider record, used by a closed match). */
+    blocked: string | null;
+  };
 }
 
-async function paymentFacts(tx: Tx, ctx: TenantContext, paymentId: string): Promise<PaymentFacts> {
+/**
+ * A receipt's facts, from the chain alone. Its rate: the maker's (`stated`), else the one its live allocation was made
+ * at, else a recorded one for the currency asked for (or the first of the entity's invoice currencies that has one).
+ */
+async function receiptFacts(tx: Tx, ctx: TenantContext, ref: ReceiptRef, paymentId: string, o: ReceiptOptions): Promise<PaymentFacts> {
+  const org = ctx.orgId;
+  const found = await openRows(tx, org, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, org), eq(t.chainTransfers.network, ref.network),
+    eq(t.chainTransfers.txHash, ref.txHash), eq(t.chainTransfers.logIndex, ref.logIndex), sql`${t.chainTransfers.source} <> 'provider_export'`)));
+  const x = found.find((r) => r.finalised) ?? found[0];
+  const token = x ? listedToken(await tx.select().from(t.tokenConfig), x) : undefined;
+  if (!x || !token) throw new AccessDenied(404, "Not found.");
+  const rules = await receiptRules(tx, org);
+  const named = rules.ordersAt(x), anchorOrderId = named.length === 1 ? named[0] : null;
+  const [inv] = anchorOrderId ? await tx.select({ entityId: t.invoices.entityId }).from(t.invoices).where(and(eq(t.invoices.orgId, org), eq(t.invoices.orderId, anchorOrderId))) : [];
+  const entityId = inv?.entityId ?? x.entityId;
+  if (!entityId) throw new AccessDenied(404, "Not found.");
+  requireEntity(ctx, entityId);
+  const at = x.blockTime.toISOString(), baseUnits = BigInt(x.amountBaseUnits);
+  const [used] = await tx.select({ n: sql<number>`1` }).from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, org), eq(t.chainTransfers.txHash, ref.txHash), eq(t.chainTransfers.logIndex, ref.logIndex),
+    sql`(${t.chainTransfers.txHash}, ${t.chainTransfers.logIndex}) in ${closedTransfers(org)}`)).limit(1);
+  const blocked = !x.finalised ? "The chain does not show this transfer as final, so it cannot be matched now."
+    : used ? "A closed match already uses this transfer, so it cannot pay another invoice."
+    : !rules.unclaimed(x) ? "A provider record claims this transfer. Match that provider payment instead." : null;
+
+  const currencies = ((await invoiceCurrencies(tx, org, [entityId])).get(entityId) ?? []).filter(isFiat);
+  let rate: ReceiptRate | null = null, rateNote: string | null = null;
+  if (o.stated) {
+    if (!isFiat(o.stated.currency)) throw new RequestRefused(422, "RATE_CURRENCY", `${o.stated.currency} is not a supported currency.`);
+    rate = { currency: o.stated.currency, rate: normRate(o.stated.rate), source: `${STATED}${o.stated.source}`, at };
+  } else if (!o.fresh) {
+    const rows = await allocRows(tx, ctx, and(eq(t.paymentAllocations.providerPaymentId, paymentId), inArray(t.paymentAllocations.status, ["draft", "awaiting_approval", "approved"])));
+    const r = rows.find((y) => y.status !== "approved") ?? rows[0];
+    if (r?.valueRate && isFiat(r.currency)) rate = { currency: r.currency, rate: normRate(r.valueRate), source: r.valueRateSource!, at: r.valueRateAt!.toISOString() };
+  }
+  const wanted = o.currency && isFiat(o.currency) ? [o.currency] : currencies;
+  if (!rate) {
+    const [line] = receivedBySymbol([{ symbol: token.symbol, amountBaseUnits: baseUnits, decimals: x.decimals, timestamp: at }]);
+    const rates = (await tx.select().from(t.fxRates).where(eq(t.fxRates.orgId, org))).filter((r) => r.entityId === null || r.entityId === entityId)
+      .map((r) => ({ pair: r.pair, rate: normRate(r.rate), source: r.source, timestamp: r.observedAt.toISOString() }));
+    for (const c of wanted) {
+      const v = recordedValueOf(line, rates, c);
+      if (v.status === "rated") { rate = { currency: c, rate: v.rate, source: v.source, at: v.rateAt }; rateNote = null; break; }
+      rateNote ??= v.reason;
+    }
+  }
+  const currency = rate?.currency ?? wanted[0] ?? "USD";
+  return {
+    paymentId, entityId, anchorOrderId, currency, at, statusClaim: "", amountMinor: rate ? receiptValue(baseUnits, x.decimals, rate) : 0n,
+    receipt: { ...ref, symbol: token.symbol, decimals: x.decimals, baseUnits, toAddress: x.toAddress, currencies, rate, rateNote, blocked },
+  };
+}
+interface ReceiptOptions { currency?: string; stated?: { currency: string; rate: string; source: string }; /** A new draft: never keep an earlier draft's rate. */ fresh?: boolean }
+
+async function paymentFacts(tx: Tx, ctx: TenantContext, paymentId: string, o: ReceiptOptions = {}): Promise<PaymentFacts> {
+  const ref = parseReceiptId(paymentId);
+  if (ref) return receiptFacts(tx, ctx, ref, paymentId, o);
   const [rec] = await tx.select().from(t.providerPaymentRecords).where(and(eq(t.providerPaymentRecords.orgId, ctx.orgId), eq(t.providerPaymentRecords.providerPaymentId, paymentId)));
   if (!rec) throw new AccessDenied(404, "Not found.");
   let anchor: { orderId: string; at: Date | null } | undefined;
@@ -75,6 +150,11 @@ async function paymentFacts(tx: Tx, ctx: TenantContext, paymentId: string): Prom
     throw new RequestRefused(422, "PAYMENT_AMOUNT_UNKNOWN", `Payment ${paymentId} has no credited amount in a supported currency in the provider's file, so it cannot be allocated.`);
   }
   return { paymentId, entityId: inv.entityId, anchorOrderId: anchor.orderId, amountMinor: rec.creditedMinor, currency: cur, at: (anchor.at ?? inv.issuedAt).toISOString(), statusClaim: rec.statusClaim };
+}
+
+/** A receipt is drafted, submitted and approved only while the chain and the provider's records still allow it. */
+function requireOpenReceipt(p: PaymentFacts) {
+  if (p.receipt?.blocked) throw new RequestRefused(409, "RECEIPT_BLOCKED", p.receipt.blocked);
 }
 
 async function policyOf(tx: Tx, ctx: TenantContext, entityId: string): Promise<TolerancePolicy> {
@@ -103,10 +183,18 @@ const allocRows = (tx: Tx, ctx: TenantContext, where: ReturnType<typeof and>) =>
 async function entityInvoices(tx: Tx, ctx: TenantContext, entityId: string, cur: FiatCurrency, excludePayment: string) {
   const invs = await tx.select({ orderId: t.invoices.orderId, amountMinor: t.invoices.amountMinor, currency: t.invoices.currency, status: t.invoices.status, issuedAt: t.invoices.issuedAt })
     .from(t.invoices).where(and(eq(t.invoices.orgId, ctx.orgId), eq(t.invoices.entityId, entityId), eq(t.invoices.currency, cur))).orderBy(asc(t.invoices.issuedAt), asc(t.invoices.orderId));
-  const approved = await allocRows(tx, ctx, and(eq(t.paymentAllocations.entityId, entityId), eq(t.paymentAllocations.status, "approved")));
+  const approved = await allocRows(tx, ctx, and(eq(t.paymentAllocations.entityId, entityId), eq(t.paymentAllocations.status, "approved"), allocationCounts(ctx.orgId)));
   const others = new Map<string, bigint>();
   for (const a of approved) if (a.providerPaymentId !== excludePayment) others.set(a.orderId, (others.get(a.orderId) ?? 0n) + a.amountMinor);
   return { invs: invs.filter((i) => i.amountMinor !== null) as (typeof invs[number] & { amountMinor: bigint })[], others };
+}
+
+/** How a payment is named in a sentence: the provider's own ID, or a receipt's amount and transaction. */
+const nameOf = (p: PaymentFacts) => (p.receipt ? `of ${fmtToken(p.receipt.baseUnits, p.receipt.decimals, p.receipt.symbol)} on ${p.receipt.network} (transaction ${p.receipt.txHash})` : p.paymentId);
+function explain(p: PaymentFacts, ruleId: AllocationRuleId, allocations: { orderId: string; amountMinor: bigint }[], band: bigint): string {
+  const base = explainAllocations({ paymentId: nameOf(p), paymentAmountMinor: p.amountMinor, currency: p.currency, ruleId, allocations, bandMinor: band });
+  const r = p.receipt;
+  return r?.rate ? `${base} ${explainValue(r.baseUnits, r.decimals, r.symbol, r.rate)} No provider record claims this transfer.` : base;
 }
 
 function binding(p: PaymentFacts, rows: Row[], band: bigint) {
@@ -116,7 +204,8 @@ function binding(p: PaymentFacts, rows: Row[], band: bigint) {
     paymentId: p.paymentId, entityId: p.entityId, currency: p.currency, paymentAmountMinor: p.amountMinor.toString(), ruleId,
     allocations: allocations.map((a) => ({ orderId: a.orderId, amountMinor: a.amountMinor.toString() })),
     allocationIds: rows.map((r) => r.id),
-    explanation: explainAllocations({ paymentId: p.paymentId, paymentAmountMinor: p.amountMinor, currency: p.currency, ruleId, allocations, bandMinor: band }),
+    explanation: explain(p, ruleId, allocations, band),
+    ...(p.receipt?.rate ? { receipt: { network: p.receipt.network, txHash: p.receipt.txHash, logIndex: p.receipt.logIndex, token: p.receipt.symbol, baseUnits: p.receipt.baseUnits.toString(), ...p.receipt.rate } } : {}),
     // listMerchantApprovals shows amountMinor/currency and orderId
     amountMinor: allocations.reduce((s, a) => s + a.amountMinor, 0n).toString(), orderId: allocations[0]?.orderId ?? null,
   };
@@ -127,11 +216,18 @@ const view = (r: Row, cur: FiatCurrency) => ({
   createdBy: r.createdBy, approvedBy: r.approvedBy, decisionReason: r.decisionReason, createdAt: r.createdAt.toISOString(), approvedAt: r.approvedAt?.toISOString() ?? null,
 });
 
+/** The currency of an invoice, when it exists: a receipt is valued in the currency of the invoices it is matched to. */
+async function currencyOf(tx: Tx, ctx: TenantContext, orderId: string | undefined): Promise<string | undefined> {
+  if (!orderId) return undefined;
+  const [i] = await tx.select({ c: t.invoices.currency }).from(t.invoices).where(and(eq(t.invoices.orgId, ctx.orgId), eq(t.invoices.orderId, orderId)));
+  return i?.c;
+}
+
 /** The payment page: invoices it covers (approved), the draft or pending set, the split suggestion and the remainder. */
-export async function paymentAllocations(ctx: TenantContext, paymentId: string) {
+export async function paymentAllocations(ctx: TenantContext, paymentId: string, wantedInvoices: string[] = []) {
   require(ctx, "read");
   return tenantRead(ctx, async (tx) => {
-    const p = await paymentFacts(tx, ctx, paymentId);
+    const p = await paymentFacts(tx, ctx, paymentId, { currency: await currencyOf(tx, ctx, wantedInvoices[0]) });
     const policy = await policyOf(tx, ctx, p.entityId);
     const rows = await allocRows(tx, ctx, eq(t.paymentAllocations.providerPaymentId, paymentId));
     const approved = rows.filter((r) => r.status === "approved");
@@ -142,13 +238,15 @@ export async function paymentAllocations(ctx: TenantContext, paymentId: string) 
       orderId: i.orderId, currency: i.currency, issuedAt: i.issuedAt.toISOString(),
       remainingMinor: i.amountMinor - (others.get(i.orderId) ?? 0n) - (ownApproved.get(i.orderId) ?? 0n),
     }));
-    const outcome = approved.length || open.length ? null : suggestSplit({ paymentId, amountMinor: p.amountMinor, currency: p.currency, at: p.at, anchorOrderId: p.anchorOrderId }, openInvoices, policy);
+    const outcome = approved.length || open.length || (p.receipt && (!p.receipt.rate || p.receipt.blocked)) ? null : suggestSplit({ paymentId, amountMinor: p.amountMinor, currency: p.currency, at: p.at, anchorOrderId: p.anchorOrderId }, openInvoices, policy);
     const remainder = paymentRemainder(p.amountMinor, p.currency, approved.map((r) => r.amountMinor), policy);
     const [pending] = await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.subjectKind, KIND), eq(t.approvalRequests.subjectId, paymentId), eq(t.approvalRequests.status, "pending")));
     const label = (await dataModeOf(tx, ctx.orgId)).label;
     return {
       label,
       payment: { paymentId, entityId: p.entityId, anchorOrderId: p.anchorOrderId, currency: p.currency, amountMinor: p.amountMinor.toString(), amount: money(p.amountMinor, p.currency), statusClaim: p.statusClaim },
+      receipt: p.receipt ? { ...p.receipt, baseUnits: p.receipt.baseUnits.toString(), amount: fmtToken(p.receipt.baseUnits, p.receipt.decimals, p.receipt.symbol), at: p.at,
+        rate: p.receipt.rate ? { ...p.receipt.rate, stated: p.receipt.rate.source.startsWith(STATED), source: p.receipt.rate.source.replace(STATED, "") } : null } : null,
       approved: approved.map((r) => view(r, p.currency)),
       open: open.map((r) => view(r, p.currency)),
       explanation: approved.length ? binding(p, approved, remainder.bandMinor).explanation : null,
@@ -173,7 +271,7 @@ export async function invoiceAllocations(ctx: TenantContext, orderId: string) {
     const [inv] = await tx.select().from(t.invoices).where(and(eq(t.invoices.orgId, ctx.orgId), eq(t.invoices.orderId, orderId)));
     if (!inv) throw new AccessDenied(404, "Not found.");
     requireEntity(ctx, inv.entityId);
-    const rows = await allocRows(tx, ctx, eq(t.paymentAllocations.orderId, orderId));
+    const rows = await allocRows(tx, ctx, and(eq(t.paymentAllocations.orderId, orderId), allocationCounts(ctx.orgId)));
     const approved = rows.filter((r) => r.status === "approved");
     const pending = rows.filter((r) => r.status === "draft" || r.status === "awaiting_approval");
     // nothing allocated: the page shows nothing extra (and no policy is needed)
@@ -197,7 +295,10 @@ export async function saveAllocationDraft(ctx: TenantContext, paymentId: string,
   const d = AllocationDraft.parse(input);
   const key = IdempotencyKey.parse(idempotencyKey);
   return tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "allocation_draft", paymentId, ...d }, async () => {
-    const p = await paymentFacts(tx, ctx, paymentId);
+    const wants = await currencyOf(tx, ctx, d.allocations[0]?.orderId);
+    const p = await paymentFacts(tx, ctx, paymentId, { fresh: true, currency: wants, ...(d.rate ? { stated: d.rate } : {}) });
+    if (d.rate && !p.receipt) throw new RequestRefused(422, "RATE_NOT_USED", "This payment's value comes from the provider's record, so no rate is needed.");
+    if (d.allocations.length) requireOpenReceipt(p);
     const policy = await policyOf(tx, ctx, p.entityId);
     const allocations = d.allocations.map((a) => ({ orderId: a.orderId, amountMinor: parseMinor(a.amount, p.currency) }));
     const { invs, others } = await entityInvoices(tx, ctx, p.entityId, p.currency, paymentId);
@@ -209,17 +310,19 @@ export async function saveAllocationDraft(ctx: TenantContext, paymentId: string,
         throw new RequestRefused(422, "UNKNOWN_INVOICE", `Invoice ${a.orderId} is not an invoice of this payment's entity.`);
       }
     }
-    const problems = checkAllocations(p, allocations, byId, others, policy);
+    if (allocations.length && p.receipt && !p.receipt.rate) throw new RequestRefused(422, "RATE_NEEDED", `${p.receipt.rateNote ?? "No rate is recorded for this payment."} State the rate you use and where it is from. One ${p.receipt.symbol} is never assumed to be worth one dollar.`);
+    const problems = checkAllocations({ ...p, paymentId: nameOf(p) }, allocations, byId, others, policy);
     if (problems.length) throw new RequestRefused(422, problems[0].code, problems.map((x) => x.message).join(" "));
     const now = stampNow();
     const prior = await allocRows(tx, ctx, and(eq(t.paymentAllocations.providerPaymentId, paymentId), inArray(t.paymentAllocations.status, ["draft", "awaiting_approval"])));
     if (prior.length) await tx.update(t.paymentAllocations).set({ status: "removed", updatedAt: now }).where(and(eq(t.paymentAllocations.orgId, ctx.orgId), inArray(t.paymentAllocations.id, prior.map((r) => r.id))));
     await tx.update(t.approvalRequests).set({ status: "superseded", closedAt: now }).where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.subjectKind, KIND), eq(t.approvalRequests.subjectId, paymentId), eq(t.approvalRequests.status, "pending")));
     const band = toleranceBand(p.amountMinor, policy);
-    const explanation = explainAllocations({ paymentId, paymentAmountMinor: p.amountMinor, currency: p.currency, ruleId: d.ruleId, allocations, bandMinor: band });
+    const explanation = explain(p, d.ruleId, allocations, band);
     const inserted = allocations.length ? await tx.insert(t.paymentAllocations).values(allocations.map((a) => ({
       orgId: ctx.orgId, entityId: p.entityId, providerPaymentId: paymentId, orderId: a.orderId, amountMinor: a.amountMinor, currency: p.currency,
       ruleId: d.ruleId, explanation, createdBy: ctx.userId, createdAt: now, updatedAt: now,
+      ...(p.receipt?.rate ? { receiptNetwork: p.receipt.network, receiptTxHash: p.receipt.txHash, receiptLogIndex: p.receipt.logIndex, valueRate: p.receipt.rate.rate, valueRateSource: p.receipt.rate.source, valueRateAt: new Date(p.receipt.rate.at) } : {}),
     }))).returning() : [];
     await serverAudit(tx, ctx, "merchant_allocation_drafted", "payment", paymentId,
       allocations.length ? `Draft allocation of payment ${paymentId}: ${explanation}` : `Cleared the draft allocation of payment ${paymentId}.`, { ruleId: d.ruleId, allocationIds: inserted.map((r) => r.id) });
@@ -233,6 +336,7 @@ export async function submitAllocations(ctx: TenantContext, paymentId: string, i
   const key = IdempotencyKey.parse(idempotencyKey);
   return tenantTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "allocation_submit", paymentId }, async () => {
     const p = await paymentFacts(tx, ctx, paymentId);
+    requireOpenReceipt(p);
     const policy = await policyOf(tx, ctx, p.entityId);
     const drafts = await allocRows(tx, ctx, and(eq(t.paymentAllocations.providerPaymentId, paymentId), eq(t.paymentAllocations.status, "draft")));
     if (!drafts.length) throw new RequestRefused(409, "NO_DRAFT", "There is no draft allocation to submit. Save one first.");
@@ -264,6 +368,7 @@ export async function decideAllocation(ctx: TenantContext, requestId: string, in
     if (rows.some((r) => r.createdBy === ctx.userId)) throw new RequestRefused(409, "MAKER_CANNOT_APPROVE", "You made part of this allocation; another approver must decide it.");
     const policy = await policyOf(tx, ctx, p.entityId);
     if (d.decision === "approve") {
+      requireOpenReceipt(p);
       // re-check against what other payments have approved since the request was made
       const { invs, others } = await entityInvoices(tx, ctx, p.entityId, p.currency, p.paymentId);
       const problems = checkAllocations(p, rows.map((r) => ({ orderId: r.orderId, amountMinor: r.amountMinor })), new Map(invs.map((i) => [i.orderId, i])), others, policy);
