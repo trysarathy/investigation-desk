@@ -278,9 +278,11 @@ export async function runJourney(page: Page, info: TestInfo, o: JourneyOptions =
     await page.goto("/control/merchant/provider");
     await switchTo(page, DEMO_USERS.finance);
     await nav(page, "Settings");
+    await page.getByTestId("settings-tabs").getByRole("link", { name: "Matching rules" }).click();
     await expect(page.getByText("Read-only for Finance").first()).toBeVisible();
     await expect(page.getByText(/Band = the larger of 50 bps and SGD 5\.00/)).toBeVisible();
     await expect(page.getByRole("button", { name: /Save policy/i })).toHaveCount(0);
+    await page.getByTestId("settings-tabs").getByRole("link", { name: "Organisation" }).click();
     const theme = page.getByTestId("theme-preview");
     await expect(theme).toContainText("Provider P (demo)");
     await expect(theme).toContainText(DEMO_LABEL);
