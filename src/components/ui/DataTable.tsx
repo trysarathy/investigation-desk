@@ -64,6 +64,9 @@ export interface DataTableProps<T> {
  * filter on the rows already loaded, a column hide menu, hover quick actions, keyboard row navigation (j / k move,
  * Enter opens), and windowing above `virtualizeAbove` rows (fixed row height plus spacer rows) so 10,000 rows scroll.
  */
+/** "1 row", "12 rows": the count beside every table's filter. */
+export const rowCount = (n: number): string => `${n.toLocaleString("en-US")} ${n === 1 ? "row" : "rows"}`;
+
 export function DataTable<T>(props: DataTableProps<T>) {
   const { rows, columns, rowKey, caption, label, rowHref, onOpen, rowActions, filterable = true, filterLabel = "Filter rows", initialSort,
     virtualizeAbove = 200, rowHeight = 32, maxHeight = 600, pageSize, emptyText = "No rows.", className, rowTestId } = props;
@@ -149,7 +152,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       {(filterable || hideable.length > 0) ? (
         <div className={u.dtTools}>
           {filterable ? <input className={u.input} type="search" aria-label={filterLabel} placeholder={`${filterLabel}…`} value={query} onChange={(e) => setQuery(e.target.value)} /> : <span />}
-          <span className={u.dtCount} aria-live="polite">{query ? `${all.length} of ${rows.length} rows` : `${rows.length} rows`}</span>
+          <span className={u.dtCount} aria-live="polite">{query ? `${all.length} of ${rowCount(rows.length)}` : rowCount(rows.length)}</span>
           {hideable.length > 0 ? (
             <div className={u.menuWrap} ref={menuRef}>
               <button type="button" className={u.button} aria-expanded={menuOpen} aria-controls={`${id}-cols`} onClick={() => setMenuOpen((o) => !o)} onKeyDown={(e) => { if (e.key === "Escape") setMenuOpen(false); }}><IconColumns /> Columns</button>
