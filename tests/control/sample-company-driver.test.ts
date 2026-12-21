@@ -175,7 +175,7 @@ describe("the server-side sample company driver", () => {
     expect((await row(org)).finished_at).not.toBeNull();
     expect(await num(sql`select count(*) n from audit_events where org_id = ${org} and action = 'sample_company_finished'`)).toBe(1);
     // the world it built is the documented one (as tests/control/sample-company.test.ts): 90 runs
-    expect(await num(sql`select count(*) n from reconciliation_runs where org_id = ${org}`)).toBe(90);
+    expect(await num(sql`select count(*) n from reconciliation_runs where org_id = ${org}`)).toBe(120);
     expect(await driveSampleCompanies()).toMatchObject({ due: 0 });
     expect((await inviteTargets(operator)).map((t) => t.id)).toContain(org);
     // built: the service account is no longer its Admin; the operator still is

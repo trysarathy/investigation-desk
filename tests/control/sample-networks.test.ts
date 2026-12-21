@@ -9,6 +9,7 @@ import { closeDatabase } from "../../src/server/db/client";
 import * as t from "../../src/server/db/schema";
 import { withTenant } from "../../src/server/tenant";
 import { createOrganization, createUser, grantMembership } from "../../src/server/admin";
+import { sampleChainClientFor } from "../../src/server/sample-company/chain";
 import { loadReconcileInput, writeIngested } from "../../src/server/merchant-store";
 import { reconcile, type ReconcileInput } from "../../src/lib/clearline/merchant";
 import { USDC_BASE } from "../../src/lib/clearline/merchant/chain/networks";
@@ -81,4 +82,11 @@ it("an ordinary workspace matches none of them", async () => {
   const { input, r } = await decisions("live");
   expect(input.networks.filter((n) => n.enabled).map((n) => n.network).sort()).toEqual(["ethereum", "tron"]);
   expect(r.records.filter((m) => m.explanation.decision === "matched" || m.explanation.decision === "matched_with_difference")).toEqual([]);
+});
+
+it("a sample company made from an earlier sample is not read against today's recording", async () => {
+  const ctx = { userId: user, orgId: org.sample };
+  await expect(sampleChainClientFor(ctx)).rejects.toMatchObject({ code: "SAMPLE_OUT_OF_DATE" });
+  await ownerDb().execute(sql`insert into merchant_entities (org_id, id, name, functional_currency, ledger, timezone) values (${org.sample}, 'KB-SG', 'Kestrelbay (fictional)', 'SGD', 'xero', 'Asia/Singapore')`);
+  expect(await sampleChainClientFor(ctx)).toBeTruthy();
 });

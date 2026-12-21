@@ -4,6 +4,6 @@
  */
 export const SAMPLE_COMPANY_MODE = "sample_company" as const;
 export const SAMPLE_COMPANY_LABEL = "Sample · fictional data" as const;
-export const SAMPLE_COMPANY_NAME = "Sample company (fictional)" as const;
+export const SAMPLE_COMPANY_NAME = "Kestrelbay Pte. Ltd. (fictional)" as const;
 /** The note an invited person sees when they land in the sample company. `liveName` is the live organisation's name. */
 export const sampleLandingNote = (liveName: string) => `You're viewing sample data. Switch to ${liveName} for the live workspace.`;

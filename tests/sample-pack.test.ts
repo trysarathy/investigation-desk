@@ -43,7 +43,7 @@ describe("the sample pack", () => {
     expect(() => encodePack({ s: "12n" })).toThrow(/would read back as a number/);
   });
 
-  it("holds 30 days for the three entities, the chain transfers, and the trade cases with exactly the planted findings", async () => {
+  it("holds 60 days for the two entities, the chain transfers, and the trade cases with exactly the planted findings", async () => {
     const base = decodePack<{ entities: { id: string }[]; days: unknown[]; people: { name: string }[]; trade: { cases: { reference: string; expectedFindings: string[] }[] } }>(await SAMPLE_PACK.base());
     expect(base.entities.map((e) => e.id)).toEqual([...SAMPLE_PACK_ENTITY_IDS]);
     expect(base.days.length).toBe(SAMPLE_PACK_DAY_COUNT);
@@ -58,17 +58,20 @@ describe("the sample pack", () => {
     expect(day12.n).toBe(12);
     expect(Object.keys(day12.parts)).toEqual([...SAMPLE_PACK_ENTITY_IDS]);
     const chain = decodePack<{ recording: { transfers?: unknown[] } & Record<string, unknown> }>(await SAMPLE_PACK.chain());
-    expect(JSON.stringify(chain.recording).length).toBeGreaterThan(1000);
+    // about 300 transfers, on the four chains the demo is about (and Polygon, which stays switched off)
+    const transfers = (chain.recording.transfers ?? []) as { network: string }[];
+    expect(transfers.length).toBeGreaterThan(270);
+    expect([...new Set(transfers.map((x) => x.network))].sort()).toEqual(["base", "ethereum", "polygon", "solana", "tron"]);
   });
 });
 
 describe("the build's steps", () => {
-  it("are setup, 30 days × 3 entities, write-offs, assignment, 3 exports and 2 trade cases, named for the screens", () => {
-    expect(SAMPLE_UNITS_TOTAL).toBe(1 + 90 + 1 + 1 + 3 + 2);
+  it("are setup, 60 days × 2 entities, write-offs, assignment, 2 exports and 2 trade cases, named for the screens", () => {
+    expect(SAMPLE_UNITS_TOTAL).toBe(1 + 120 + 1 + 1 + 2 + 2);
     expect(SAMPLE_UNITS[0]).toEqual({ kind: "setup" });
     expect(sampleProgressLabel(0)).toBe("Setting up entities and bank accounts");
-    expect(sampleProgressLabel(1 + 11 * 3)).toBe("Day 12 of 30");
-    expect(sampleProgressLabel(1 + 90)).toBe("Write-offs and approvals");
+    expect(sampleProgressLabel(1 + 11 * 2)).toBe("Day 12 of 60");
+    expect(sampleProgressLabel(1 + 120)).toBe("Write-offs and approvals");
     expect(sampleProgressLabel(SAMPLE_UNITS_TOTAL - 1)).toBe("Trade cases");
     expect(sampleProgressLabel(SAMPLE_UNITS_TOTAL)).toBe("Ready");
   });

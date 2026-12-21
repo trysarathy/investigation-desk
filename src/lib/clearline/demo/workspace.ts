@@ -18,6 +18,12 @@ export const WORKSPACE_ENTITIES: readonly WorldEntitySpec[] = [
   { id: "KB-SG-USD", code: "SU", name: "Kestrelbay Pte. Ltd., USD account", currency: "USD", timeZone: SGT, ledger: "LEDGER-KB-SG", bankAccountId: "KB-USD-OPS-SAMPLE-02", share: 0.35 },
 ];
 
+/** Each entity's bank account as a bank_accounts row: a masked number only, fictional. */
+export const WORKSPACE_BANK_ACCOUNTS: Readonly<Record<string, { name: string; last4: string; bankName: string }>> = {
+  "KB-SG": { name: "KB-SGD-OPS-SAMPLE-01 (SGD operating)", last4: "KB01", bankName: "Fictional Harbour Bank (sample)" },
+  "KB-SG-USD": { name: "KB-USD-OPS-SAMPLE-02 (USD operating)", last4: "KB02", bankName: "Fictional Harbour Bank (sample)" },
+};
+
 /** Invented names, each marked "(sample)" so none can be read as a real customer. */
 const CUSTOMER_NAMES = [
   "Marrowfen", "Tolvane", "Ospreyglen", "Quillharrow", "Brindlemoor", "Saltwick Oru", "Pellamere", "Dunvarrow", "Ferncastle Io", "Larkspindle",
