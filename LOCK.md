@@ -1,1 +1,1 @@
-status: running 2026-12-21T03:22:48Z scheduled-run
+status: free 2026-12-21T03:31:39Z (scheduled-run: #389 and #390 green and mergeable. Opened #391 Exceptions screen, 12 of 14 checks passed, control-db and merchant-e2e running. Opened #392 CSV of the tab, stacked on #391, CI just started. All four trial-merge cleanly in order. Next: check #391/#392 CI, then Exceptions saved views / bulk comment / pagination)
