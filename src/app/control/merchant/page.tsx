@@ -12,6 +12,7 @@ import m from "@/components/merchant/merchant.module.css";
 import { RunReconciliation } from "@/components/merchant/forms";
 import { DateTable, EntityDayTable } from "@/components/merchant/report-tables";
 import { Empty, one, q } from "@/components/merchant/ui";
+import { NoEntity } from "@/components/merchant/no-entity";
 import { SampleLandingNote } from "@/components/control/HeaderOrgSwitcher";
 
 export const metadata: Metadata = { title: "Daily report" };
@@ -56,7 +57,7 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
       <p className={s.lede}>What happened to {sel ? sel.name : "every entity"} on one day, and what still needs a person.</p>
       {ents.length ? <FreshnessStrip provider={fresh.provider} bank={fresh.bank} chain={dataAsOf(scope)} /> : null}
 
-      {ents.length === 0 ? <Empty>No entities are set up for {ctx.orgName} yet. Your provider&rsquo;s onboarding adds them; nothing to report.</Empty> : (
+      {ents.length === 0 ? <NoEntity role={ctx.role} /> : (
         <>
           <form className={`${m.filters}`} method="get" action="/control/merchant" aria-label="Choose entity and date">
             <div className={s.field}>

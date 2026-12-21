@@ -26,6 +26,9 @@ export function onboardingServerEnv(): Record<string, string> {
     CLEARLINE_EMAIL_SENDER: "outbox",
     // v1/self-serve part A: "Create your account" is on in this suite (tests/e2e-onboarding/self-signup.spec.ts)
     CLEARLINE_SELF_SIGNUP: "1",
+    // v4 P3: uploads as on the live app (Vercel): kept in PostgreSQL, sealed with a key (this one is fictional, test only)
+    CLEARLINE_UPLOAD_STORE: "postgres",
+    CLEARLINE_UPLOAD_KEY: Buffer.from("test-only-e2e-upload-key-0000001", "utf8").toString("base64"),
     NEXT_TELEMETRY_DISABLED: "1",
   };
 }

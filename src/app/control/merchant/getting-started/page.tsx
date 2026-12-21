@@ -4,21 +4,34 @@ import g from "@/components/merchant/screens-g2.module.css";
 import { merchantMember } from "@/server/merchant-page";
 import { selfServeOrgOf } from "@/server/self-signup/org";
 import { mfaGraceOf } from "@/server/mfa-gate";
+import { isAppRole, ROLE_LABELS } from "@/server/authz";
 import s from "@/components/control/control.module.css";
-import { gettingStartedFacts, gettingStartedSteps, type StepState } from "@/server/getting-started";
+import m from "@/components/merchant/merchant.module.css";
+import { gettingStartedFacts, gettingStartedSteps, type StepKey, type StepState } from "@/server/getting-started";
 
 export const metadata: Metadata = { title: "How to get started" };
 
 const STATE_LABEL: Record<StepState, string> = { done: "Done", next: "Next", todo: "To do", unknown: "Not visible to your role" };
 
-/** What each checklist step asks, with the screen that does it. */
-const HELP: Record<string, React.ReactNode> = {
-  entity: <>In <Link href="/control/merchant/setup">Setup</Link>, add the legal entity whose payments you reconcile, with its base currency and time zone.</>,
-  team: <>Clearline keeps preparing and approving apart: an Admin manages people but cannot upload or approve. On the <Link href="/control/merchant/admin">Admin page</Link>, invite one person as Finance (uploads and prepares) and a different person as Approver. This step is done when both have accepted their invitation.</>,
-  mfa: <>On the <Link href="/control/security">Security page</Link>, add a passkey or an authenticator app. Admins and Approvers need it before they can work.</>,
-  files: <>On <Link href="/control/merchant/uploads">Uploads</Link>, upload your orders or invoices first, then your provider&apos;s payment export. Check the mapping, validate, confirm, then bring each file into reconciliation.</>,
-  run: <>On <Link href="/control/merchant/runs">Runs</Link>, press &ldquo;Run reconciliation&rdquo; for the entity. Each payment then shows what matched and why.</>,
-  approve: <>Work through <Link href="/control/merchant/exceptions">Exceptions</Link>; an Approver decides each request on <Link href="/control/merchant/approvals">Approvals</Link>. Then export from <Link href="/control/merchant/accounting">Accounting export</Link> or <Link href="/control/merchant/month-end">Month-end</Link>.</>,
+/** The screen that does each step. */
+const ACTION: Record<StepKey, { href: string; label: string }> = {
+  entity: { href: "/control/merchant/setup?step=entities", label: "Add your company" },
+  wallets: { href: "/control/merchant/wallets", label: "Open Wallets" },
+  team: { href: "/control/merchant/admin#invite-h", label: "Invite people" },
+  mfa: { href: "/control/security", label: "Open Security" },
+  invoices: { href: "/control/merchant/uploads", label: "Upload files" },
+  run: { href: "/control/merchant/runs", label: "Open Runs" },
+  review: { href: "/control/merchant/reconciliation", label: "Open Reconciliation" },
+};
+
+const HELP: Record<StepKey, React.ReactNode> = {
+  entity: <>The legal entity whose payments you reconcile, with its currency and time zone. To try the sample files below, use the code <code>ENT-SG-SYN</code> and SGD.</>,
+  wallets: <>Public addresses only, on Ethereum or Tron, up to 50 at a time. Clearline reads USDC and USDT sent to them. It never asks for a private key and cannot move money.</>,
+  team: <>Clearline keeps preparing and approving apart, so an Admin can do neither. Invite one person as Finance and a different person as Approver. Done when both have accepted.</>,
+  mfa: <>A passkey or an authenticator app. Admins and Approvers need it.</>,
+  invoices: <>A CSV or Excel file with an invoice number, amount and currency. Choose &ldquo;Orders or invoices&rdquo;, check the columns, validate, confirm, then press &ldquo;Bring into reconciliation&rdquo;. Then upload your payment provider&rsquo;s export the same way. It names the invoice each payment was for, and Clearline needs that to match. Without it you can still run: payments to your wallets are listed as unidentified, and cannot be matched to an invoice yet.</>,
+  run: <>Clearline reads your wallets and compares every payment with your invoices. Run it again whenever you add a file.</>,
+  review: <>See the results in <Link href="/control/merchant/payments">Transactions</Link> and what needs a person in <Link href="/control/merchant/exceptions">Exceptions</Link>. A payment is never matched by amount alone. Where one needs a person, Finance proposes the match in Reconciliation and an Approver decides in <Link href="/control/merchant/approvals">Approvals</Link>.</>,
 };
 
 const SAMPLES = [
@@ -34,16 +47,17 @@ export default async function GettingStartedPage() {
   const own = ctx.role === "admin" ? await selfServeOrgOf(ctx) : null;
   const welcome = own && own.ownerUserId === ctx.userId ? own : null;
   const grace = mfaGraceOf(ctx);
-  const checklist = gettingStartedSteps(await gettingStartedFacts(ctx), grace != null);
+  const checklist = gettingStartedSteps(await gettingStartedFacts(ctx), grace != null, ctx.role);
   const doneCount = checklist.filter((x) => x.state === "done").length;
   return (
     <>
       <h1 className={s.title}>How to get started</h1>
-      <p className={s.lede}>Pilot: anonymised or sample files only until your data agreement is signed. Clearline is read-only: it never holds, sends or converts money.</p>
+      <p className={s.lede}>From your wallets and invoices to matched payments, in seven steps. Clearline is read-only: it never holds, sends or converts money.</p>
+      <p className={s.small}>Pilot: anonymised or sample files only until your data agreement is signed.</p>
       {welcome ? (
         <section className={s.section} aria-labelledby="welcome" data-testid="self-serve-welcome">
           <h2 className={s.h2} id="welcome">Your organisation is ready</h2>
-          <p>You are its Admin. Start by creating your first entity in <Link href="/control/merchant/setup">Setup</Link>: its base currency is filled in as {welcome.baseCurrency} and its time zone as {welcome.timezone}.</p>
+          <p>You are its Admin. Start with step 1: the base currency is filled in as {welcome.baseCurrency} and its time zone as {welcome.timezone}.</p>
           <p>{grace ? <>Set up two-factor sign-in on the <Link href="/control/security">Security page</Link>: a passkey (Face ID, Touch ID, Windows Hello or a security key) or an authenticator app. You can work without it until {grace.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: welcome.timezone })} ({welcome.timezone}).</> : <>Two-factor sign-in is set up for your account. You can manage it on the <Link href="/control/security">Security page</Link>.</>}</p>
           <p className={s.small}>You can also look around the sample company (fictional data) with the organisation switcher at the top of the page.</p>
         </section>
@@ -52,29 +66,23 @@ export default async function GettingStartedPage() {
         <h2 className={s.h2} id="checklist">Your checklist</h2>
         <p className={s.small} data-testid="start-progress">{doneCount} of {checklist.length} steps done{doneCount === checklist.length ? ": your first reconciliation is complete." : "."}</p>
         <ol className={g.checklist}>
-          {checklist.map((x) => (
+          {checklist.map((x, i) => (
             <li key={x.key} data-state={x.state} data-testid={`start-step-${x.key}`} aria-current={x.state === "next" ? "step" : undefined}>
-              <span className={g.stepTitle}>{x.title}</span>
+              <span className={g.stepTitle}>{i + 1}. {x.title}</span>
               <span className={`${s.tag} ${x.state === "done" ? s.tagVerified : ""}`}>{STATE_LABEL[x.state]}</span>
               <span className={g.stepWho}>{x.who}</span>
               <p className={g.stepHelp}>{HELP[x.key]}</p>
+              {x.state === "next" ? (x.mine
+                ? <p className={g.stepHelp}><Link className={m.cta} href={ACTION[x.key].href} data-testid="start-next">{ACTION[x.key].label}</Link></p>
+                : <p className={g.stepHelp} data-testid="start-waiting"><strong>Waiting for: {x.who}.</strong> Your role ({isAppRole(ctx.role) ? ROLE_LABELS[ctx.role] : ctx.role}) cannot do this step.</p>)
+                : x.state !== "unknown" && x.mine ? <p className={g.stepHelp}><Link href={ACTION[x.key].href}>{ACTION[x.key].label}</Link></p> : null}
             </li>
           ))}
         </ol>
       </section>
-      <section className={s.section} aria-labelledby="steps">
-        <h2 className={s.h2} id="steps">How each step works</h2>
-        <ol className={g.steps}>
-          <li><strong>Sign in</strong> {welcome ? "with the address you signed up with." : "with the link your administrator sent you, and choose a password."}</li>
-          <li><strong>Set up two-factor sign-in.</strong> Admins and Approvers must add a passkey or an authenticator app (Security page) before they can work.</li>
-          <li><strong>Create your entity</strong> (Admin): <Link href="/control/merchant/setup">Setup</Link> → entity name, base currency, time zone, tolerance and provider. There is no wallet list to fill in: the receiving addresses come in with your provider report (each order&rsquo;s deposit address). To try the sample files, create the entity with ID <code>ENT-SG-SYN</code> in SGD.</li>
-          <li><strong>Upload your files</strong> (Finance): <Link href="/control/merchant/uploads">Uploads</Link> → choose the entity and the file type, upload, check the column mapping, validate, and confirm. A bank statement needs a second person to confirm it.</li>
-          <li><strong>Run reconciliation</strong>: <Link href="/control/merchant/runs">Runs</Link> → &ldquo;Run reconciliation&rdquo; for the entity.</li>
-          <li><strong>Review exceptions</strong>: <Link href="/control/merchant/exceptions">Exceptions</Link> → each one has an owner, a reason and a next step. Assign it, add a note, or prepare a write-off.</li>
-          <li><strong>Approve</strong> (Approver, a different person from the one who prepared it): <Link href="/control/merchant/approvals">Approvals</Link>.</li>
-          <li><strong>Export</strong>: <Link href="/control/merchant/accounting">Accounting export</Link> (journal file preview), <Link href="/control/merchant/month-end">Month-end</Link> pack, and <Link href="/control/merchant/evidence">Evidence packs</Link>.</li>
-        </ol>
-        <p className={s.small}>A payment is matched only when the chain transfer, the provider record and your order agree by reference, with exact amounts after typed differences. An amount alone never closes a match; anything uncertain goes to review.</p>
+      <section className={s.section} aria-labelledby="xero">
+        <h2 className={s.h2} id="xero">Using Xero or QuickBooks?</h2>
+        <p className={s.small}>An Admin can connect either one on <Link href="/control/merchant/ledger">Ledger connection</Link>, where this deployment offers it. Invoices read from there are used in the month-end comparison only. They are not matched to payments yet, so upload your invoices as a file as well.</p>
       </section>
       <section className={s.section} aria-labelledby="samples">
         <h2 className={s.h2} id="samples">Download sample files</h2>

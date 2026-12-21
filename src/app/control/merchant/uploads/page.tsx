@@ -8,6 +8,7 @@ import m from "@/components/merchant/merchant.module.css";
 import { UploadForm } from "@/components/merchant/upload-forms";
 import { FlashMessage } from "@/components/control/forms";
 import { Chip, Empty } from "@/components/merchant/ui";
+import { NoEntity } from "@/components/merchant/no-entity";
 import { FILE_TYPE_LABELS, statusLabel } from "@/lib/clearline/upload-words";
 import Link from "next/link";
 import { Mono } from "@/components/ui";
@@ -35,9 +36,12 @@ export default async function UploadsPage() {
         {!usesUploadPipeline(v.dataMode) ? (
           <Empty>This organisation holds sample data ({v.label}). Files are uploaded to your live organisation, where they are shown as &ldquo;Your data&rdquo;.</Empty>
         ) : !mayUpload ? (
-          <p className={s.small} data-testid="read-only-note">Finance or Payment Operations upload files. Your role ({ROLE_LABELS[ctx.role]}) can read the list below.</p>
+          <p className={s.small} data-testid="read-only-note">Finance or Payment Operations upload files. Your role ({ROLE_LABELS[ctx.role]}) can read the list below.{can(ctx.role, "manage_members") ? <> An Admin cannot upload, so that one person never both manages access and prepares the books: <Link href="/control/merchant/admin#invite-h">invite a Finance person</Link>.</> : null}</p>
+        ) : process.env.NODE_ENV === "production" && !process.env.CLEARLINE_UPLOAD_KEY ? (
+          // the store refuses every file without its encryption key: say so before someone picks a file
+          <Empty>File uploads are not switched on for this deployment yet. Your Clearline operator turns them on.</Empty>
         ) : v.entities.length === 0 ? (
-          <Empty>No entities are set up yet, so there is nothing to upload a file for.</Empty>
+          <NoEntity role={ctx.role} />
         ) : (
           <div className={s.panel}><UploadForm entities={v.entities} bankAccounts={v.bankAccounts} /></div>
         )}

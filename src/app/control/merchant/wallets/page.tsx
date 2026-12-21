@@ -16,6 +16,7 @@ import { ChainBadge, networkName } from "@/components/merchant/chain-token";
 import { DepthTable } from "@/components/merchant/DepthTable";
 import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
 import { Empty, one } from "@/components/merchant/ui";
+import { NoEntity } from "@/components/merchant/no-entity";
 import { HashLink, Mono } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Wallets" };
@@ -100,6 +101,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
         ) : null}
       </div>
       {admin !== "open" ? <p className={s.small} data-testid="wallets-admin-note">{ADMIN_NOTE[admin]}</p> : null}
+      {admin === "open" && !shell.entities.length ? <NoEntity role={ctx.role} /> : null}
       <nav aria-label="Wallets by kind" data-testid="wallet-tabs">
         <ul className={m.statusTabs}>
           {WALLET_TABS.map((t) => <li key={t}><a href={t === "listed" ? PATH : `${PATH}?tab=${t}`} aria-current={t === tab ? "page" : undefined} data-testid={`wallet-tab-${t}`}>{WALLET_TAB_LABEL[t]} <span className={m.statusTabCount}>{n(v.rows[t].length)}</span></a></li>)}

@@ -16,6 +16,7 @@ import g from "@/components/merchant/screens-g2.module.css";
 import { JobQueue, QueueRun } from "@/components/merchant/job-queue";
 import { listJobs } from "@/server/job-queue";
 import { Chip, Empty, whenIn } from "@/components/merchant/ui";
+import { NoEntity } from "@/components/merchant/no-entity";
 import { when } from "@/components/control/ui";
 
 export const metadata: Metadata = { title: "Runs" };
@@ -48,7 +49,7 @@ export default async function RunsPage() {
       <section className={s.section} aria-labelledby="schedule-h">
         <h2 className={s.h2} id="schedule-h">Daily schedule</h2>
         <p className={s.small}>Rules in force: <span className={s.mono} data-testid="rule-set-version">{v.ruleSetVersion}</span>. When the rules or an entity&rsquo;s matching policy change, its next pass re-runs the payments nobody has closed.</p>
-        {ents.length === 0 ? <Empty>No entities yet.</Empty> : (
+        {ents.length === 0 ? <NoEntity role={ctx.role} /> : (
           <div className={m.cols2}>{ents.map((e) => {
             const sc = v.schedules.find((x) => x.entityId === e.id);
             return (

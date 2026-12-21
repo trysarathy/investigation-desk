@@ -6,6 +6,7 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
 import { Empty, PendingSignOff, one } from "@/components/merchant/ui";
+import { NoEntity } from "@/components/merchant/no-entity";
 import { FiatAmount } from "@/components/merchant/FiatAmount";
 import { StaticTable } from "@/components/merchant/StaticTable";
 import { Mono, StatusBadge } from "@/components/ui";
@@ -31,7 +32,7 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
   const { ctx, shell } = await merchantMember();
   const sp = await searchParams;
   const pick = pickEntityMonth(shell.entities, one(sp.entity), one(sp.month));
-  if (!pick) return (<><h1 className={s.title}>Close</h1><Empty>No entities are set up yet.</Empty></>);
+  if (!pick) return (<><h1 className={s.title}>Close</h1><NoEntity role={ctx.role} /></>);
   const { entity, month } = pick;
   const [v, cc] = await Promise.all([monthEndView(ctx, entity.id, month, dataAsOf(shell.entities)), closeCockpitView(ctx, entity.id, month)]);
   const invoiceIds = (ids: string[]) => ids.filter((id) => !id.startsWith("EX-") && !id.startsWith("CHAIN-REORG-"));
