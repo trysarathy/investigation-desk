@@ -15,7 +15,7 @@ import g from "@/components/merchant/screens-g2.module.css";
 
 export const metadata: Metadata = { title: "Accounting export" };
 
-const PATTERN: Record<string, string> = { provider_confirmation: "Provider confirmation", approved_writeoff: "Write-off (after approval)", refund: "Refund netted in a settlement", settlement: "Settlement" };
+const PATTERN: Record<string, string> = { provider_confirmation: "Provider confirmation", approved_writeoff: "Write-off (after approval)", refund: "Refund netted in a settlement", settlement: "Settlement", wallet_receipt: "Payment to own wallet" };
 type Line = { side: "debit" | "credit"; account: keyof typeof MERCHANT_ACCOUNTS; amountMinor: string; orderId?: string; batchId?: string; onApproval?: string };
 type Ev = { entryDate: string | null; memo: string; ruleId: string; requiresApprovalOf: string | null };
 

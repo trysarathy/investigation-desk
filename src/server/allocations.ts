@@ -22,6 +22,7 @@ import { stampNow } from "./live-clock";
 import { dataModeOf } from "./mapping-templates";
 import { normRate } from "./merchant-store";
 import { allocationCounts, closedTransfers, explainedReceipts, invoiceCurrencies, listedToken, receiptExceptionId, receiptRules } from "./receipts";
+import { writeReceiptJournals } from "./receipt-journals";
 import { AccessDenied, requireEntity, withTenant, type TenantContext } from "./tenant";
 
 /**
@@ -393,19 +394,25 @@ export async function decideAllocation(ctx: TenantContext, requestId: string, in
     await recordApprovalStatement(tx, ctx, req, dec);
     const status = d.decision === "approve" ? "approved" : "rejected";
     const now = stampNow();
+    let entry = "";
     await tx.update(t.approvalRequests).set({ status, closedAt: now }).where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.id, requestId)));
     if (status === "approved") {
       const old = await allocRows(tx, ctx, and(eq(t.paymentAllocations.providerPaymentId, p.paymentId), eq(t.paymentAllocations.status, "approved")));
       if (old.length) await tx.update(t.paymentAllocations).set({ status: "removed" }).where(and(eq(t.paymentAllocations.orgId, ctx.orgId), inArray(t.paymentAllocations.id, old.map((r) => r.id))));
       await tx.update(t.paymentAllocations).set({ status: "approved", approvedBy: ctx.userId, approvedAt: now, decisionReason: d.reason })
         .where(and(eq(t.paymentAllocations.orgId, ctx.orgId), eq(t.paymentAllocations.approvalRequestId, requestId)));
-      if (p.receipt) await settleReceiptException(tx, ctx, p.receipt, requestId, now);
+      if (p.receipt) {
+        await settleReceiptException(tx, ctx, p.receipt, requestId, now);
+        const j = await writeReceiptJournals(tx, ctx.orgId, p.entityId, p.receipt);
+        entry = j.lockedMonths.length ? ` No journal entry was proposed: ${j.lockedMonths[0]} is closed.` : j.ids.length ? ` Journal entry ${j.ids[0]} proposed, pending sign-off; nothing posted.`
+          : " No journal entry was proposed: the match is not in the company's own currency.";
+      }
     } else {
       await tx.update(t.paymentAllocations).set({ status: "rejected", decisionReason: d.reason }).where(and(eq(t.paymentAllocations.orgId, ctx.orgId), eq(t.paymentAllocations.approvalRequestId, requestId)));
     }
     const pl = req.payload as { explanation?: string };
     await serverAudit(tx, ctx, status === "approved" ? "merchant_allocation_approved" : "merchant_allocation_rejected", "payment", p.paymentId,
-      `${status === "approved" ? "Approved" : "Rejected"} allocation of payment ${p.paymentId} v${req.version} by a second person: ${d.reason}. ${pl.explanation ?? ""}`.trim(), { requestId, payloadSha256: d.payloadSha256 });
+      `${status === "approved" ? "Approved" : "Rejected"} allocation of payment ${p.paymentId} v${req.version} by a second person: ${d.reason}. ${pl.explanation ?? ""}`.trim() + entry, { requestId, payloadSha256: d.payloadSha256 });
     return { status: 200, body: { requestId, paymentId: p.paymentId, status } };
   }));
 }

@@ -47,6 +47,7 @@ export const POSTING_ACCOUNTS: Record<string, { key: string; name: string }> = {
   requote_rate_difference: { key: "RATE_DIFFERENCE", name: "Re-quote / rate difference" },
   sales_refunds: { key: "SALES_REFUNDS", name: "Sales refunds" },
   bank: { key: "BANK", name: "Bank" },
+  own_wallet_clearing: { key: "STABLECOIN_CLEARING_OWN_WALLET", name: "Stablecoin Clearing (own wallet)" },
 };
 
 /** Exact minor units → plain decimal text with the currency's decimals ("596124", SGD → "5961.24"). */

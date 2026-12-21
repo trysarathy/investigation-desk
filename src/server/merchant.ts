@@ -39,6 +39,7 @@ import { MERCHANT_ENGINE_VERSION, RULE_SET_VERSION, closedOrders, errorCodeOf, n
 import { stampAt, stampNow } from "./live-clock";
 import { heldForRun, writeEvidencePlan } from "./evidence-ledger";
 import { RECEIPT_EXCEPTION_PREFIX, explainedReceipts, receiptExceptionId, receiptRules } from "./receipts";
+import { writeReceiptJournals } from "./receipt-journals";
 import { sampleChainClientFor } from "./sample-company/chain";
 import { queueChainChecks, type QueuedChainChecks } from "./chain-check-queue";
 import { countPaymentTabs } from "@/lib/clearline/merchant/payment-tabs";
@@ -368,7 +369,9 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
     .where(and(eq(t.merchantJournalProposals.orgId, ctx.orgId), anyOf(t.merchantJournalProposals.id, journalRows.map((j) => j.id))))).map((x) => [x.id, x]));
   const journalWrites = journalSha.filter((j) => { const o = storedJ.get(j.id); return !o || (o.status === "proposed" && o.sha !== j.contentSha256); });
   await bulkInsert(tx, t.merchantJournalProposals, journalWrites, { onConflict: { target: ["org_id", "id"], set: setExcluded(["entity_id", "pattern", "lines", "currency", "evidence_refs", "content_sha256"]), where: sql`merchant_journal_proposals.status = 'proposed'` } });
-  const keep = journals.map((j) => j.id);
+  // v4 P3: payments to the company's own wallet that two people matched have their entry too
+  const receiptEntries = await writeReceiptJournals(tx, ctx.orgId, entityId);
+  const keep = [...journals.map((j) => j.id), ...receiptEntries.ids];
   const keptOrders = keepIds.filter((o) => isKept(o));
   await tx.update(t.merchantJournalProposals).set({ status: "superseded" }).where(and(eq(t.merchantJournalProposals.orgId, ctx.orgId), eq(t.merchantJournalProposals.entityId, entityId),
     eq(t.merchantJournalProposals.status, "proposed"), keep.length ? sql`not (${anyOf(t.merchantJournalProposals.id, keep)})` : sql`true`,
@@ -392,7 +395,7 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
   const evidence = await writeEvidencePlan(tx, ctx, entityId, runId, result, keptSet);
   const rc = runCounts(effective, exceptions.length, keptCount, notices.length);
   await tx.insert(t.reconciliationRuns).values({ ...runRow, id: runId, status: "changed", finishedAt: stampNow(), ...rc });
-  const counts = { records: result.records.length, newDifferences: newDiffs.length, supersededDifferences: supersede.length, exceptions: exceptions.length, resolvedExceptions: stale.length, newWriteoffs: newWo.length, supersededWriteoffs: oldWo.length, journals: writtenJournals.length, kept: keptCount, notices: notices.length };
+  const counts = { records: result.records.length, newDifferences: newDiffs.length, supersededDifferences: supersede.length, exceptions: exceptions.length, resolvedExceptions: stale.length, newWriteoffs: newWo.length, supersededWriteoffs: oldWo.length, journals: writtenJournals.length + receiptEntries.ids.length, kept: keptCount, notices: notices.length };
   if (opts.timings) opts.timings.write = (opts.timings.write ?? 0) + Math.round(performance.now() - writeStarted);
   await serverAudit(tx, ctx, "merchant_reconciliation_run", "merchant_entity", entityId,
     `Reconciled ${counts.records} payments (engine ${MERCHANT_ENGINE_VERSION}, rules ${run.version}, policy r${policyRevision}, input sha256 ${hash.slice(0, 12)}…): ${counts.exceptions} exceptions, ${counts.newWriteoffs} new write-off proposals, ${counts.journals} journal proposals pending sign-off, ${counts.kept} closed payments kept, ${counts.notices} rule-change notices`,

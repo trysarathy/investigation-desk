@@ -12,7 +12,7 @@ const byId = (id: string) => cat.patterns.find((p) => p.id === id)!;
 const lines = (id: string, i = 0) => byId(id).examples[i].lines.map((l) => [l.side, l.account, l.amount]);
 
 describe("posting-rules catalogue", () => {
-  it("lists every engine journal rule, the drafted FX and token-priced patterns and the §4 receipts cases", () => {
+  it("lists every engine journal rule, the drafted FX and token-priced patterns, own-wallet payments and the §4 receipts cases", () => {
     for (const id of Object.keys(JOURNAL_RULES)) expect(byId(id)?.status).toBe("built_pending_sign_off");
     expect(["FX1", "FX2", "TP.realised_fx"].map((id) => byId(id).status)).toEqual(["drafted_not_built", "drafted_not_built", "drafted_not_built"]);
     expect(cat.patterns.filter((p) => p.group === "receipts").map((p) => p.id)).toEqual(Array.from({ length: 17 }, (_, i) => `C${i + 1}`));
@@ -21,7 +21,7 @@ describe("posting-rules catalogue", () => {
   it("every worked example balances and names its engine code path", () => {
     const ex = cat.patterns.flatMap((p) => p.examples);
     expect(ex.length).toBeGreaterThanOrEqual(14);
-    for (const e of ex) { expect(e.balanced).toBe(true); expect(e.source).toMatch(/src\/lib\/clearline\/merchant\/(journal|fx|revaluation|amounts)\.ts/); }
+    for (const e of ex) { expect(e.balanced).toBe(true); expect(e.source).toMatch(/src\/lib\/clearline\/merchant\/(journal|fx|revaluation|amounts|receipt-journal)\.ts/); }
   });
 
   it("the Document A figures come out of proposeJournals", () => {

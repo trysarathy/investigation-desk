@@ -1,4 +1,6 @@
 import "server-only";
+import { RECEIPT_JOURNAL_PREFIX, receiptJournalId } from "@/lib/clearline/merchant/receipt-journal";
+import { matchedReceipts } from "./receipts";
 import { resultDigest, type ResultDigest } from "@/lib/clearline/exports/result-digest";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
@@ -116,6 +118,8 @@ export async function reconciliationApprovals(tx: Tx, ctx: TenantContext, entity
     .where(and(eq(t.reconExceptions.orgId, ctx.orgId), eq(t.reconExceptions.entityId, entityId), ne(t.reconExceptions.status, "resolved")))).map((r) => r.o));
   const woStatus = new Map(wos.length ? (await tx.select({ id: t.writeoffProposals.id, s: t.writeoffProposals.status }).from(t.writeoffProposals)
     .where(and(eq(t.writeoffProposals.orgId, ctx.orgId), inArray(t.writeoffProposals.id, wos)))).map((r) => [r.id, r.s]) : []);
+  // v4 P3: a payment to the company's own wallet is reconciled by its approved match, while that match counts
+  const matched = evs.some((e) => e.id?.startsWith(RECEIPT_JOURNAL_PREFIX)) ? new Set((await matchedReceipts(tx, ctx.orgId)).map(receiptJournalId)) : new Set<string>();
   const partPaid = (o: string) => {
     const m = decided.get(o);
     const diffs = ((m?.x as { differences?: { type: string }[] } | undefined)?.differences) ?? [];
@@ -124,6 +128,7 @@ export async function reconciliationApprovals(tx: Tx, ctx: TenantContext, entity
   return (ev: ReconEvidence): { approved: boolean; reason?: string } => {
     const os = ev.orderIds ?? [];
     if (!os.length) return { approved: false, reason: "names no payment, so there is no reconciliation to approve" };
+    if (ev.id?.startsWith(RECEIPT_JOURNAL_PREFIX)) return matched.has(ev.id) ? { approved: true } : { approved: false, reason: "belongs to a match that no longer counts" };
     const confirmation = !!ev.id?.startsWith("JP-CONF-") && !ev.requiresApprovalOf && !(ev.lines ?? []).some((l) => l.account === "customer_overpayments");
     if (confirmation && os.length === 1 && partPaid(os[0])) return { approved: true };
     const notMatched = os.filter((o) => !RECONCILED.includes(decided.get(o)?.d ?? ""));

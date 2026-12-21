@@ -750,6 +750,13 @@
       "when": 1797240000000,
       "tag": "0123_receipt_allocations",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1797250000000,
+      "tag": "0124_own_wallet_account",
+      "breakpoints": true
     }
   ]
 }

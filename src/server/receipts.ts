@@ -1,8 +1,9 @@
 import "server-only";
-import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
-import { toFiatMinor } from "@/lib/clearline/merchant/amounts";
+import { fmtToken, toFiatMinor } from "@/lib/clearline/merchant/amounts";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
+import type { MatchedReceipt } from "@/lib/clearline/merchant/receipt-journal";
 import { fullyAllocated } from "@/lib/clearline/merchant/workbench";
 import type { Tx } from "./db/client";
 import { openRows } from "./crypto/fields";
@@ -87,22 +88,34 @@ export const RECEIPT_EXCEPTION_PREFIX = "EX-UR-";
 export const receiptExceptionId = (x: { network: string; txHash: string; logIndex: number }) => `${RECEIPT_EXCEPTION_PREFIX}${x.network}-${x.txHash}-${x.logIndex}`;
 
 /**
- * The unidentified-receipt exceptions that approved matches answer in full: what two people matched covers the whole
- * payment, within the entity's tolerance. A payment matched in part keeps its exception, so the rest is not forgotten.
+ * Every receipt with an approved match that still counts, valued at the rate the Approver approved. `covered`: what two
+ * people matched is the whole payment, within the entity's tolerance.
  */
-export async function explainedReceipts(tx: Tx, orgId: string): Promise<Set<string>> {
-  const a = t.paymentAllocations, out = new Set<string>();
-  const rows = await tx.select().from(a).where(and(eq(a.orgId, orgId), eq(a.status, "approved"), isNotNull(a.receiptNetwork), allocationCounts(orgId)));
-  if (!rows.length) return out;
+export async function matchedReceipts(tx: Tx, orgId: string): Promise<MatchedReceipt[]> {
+  const a = t.paymentAllocations;
+  const rows = await tx.select().from(a).where(and(eq(a.orgId, orgId), eq(a.status, "approved"), isNotNull(a.receiptNetwork), allocationCounts(orgId))).orderBy(asc(a.createdAt), asc(a.orderId));
+  if (!rows.length) return [];
   const policies = new Map((await tx.select().from(t.merchantPolicy).where(eq(t.merchantPolicy.orgId, orgId))).map((p) => [p.entityId, p]));
+  const entities = new Map((await tx.select().from(t.merchantEntities).where(eq(t.merchantEntities.orgId, orgId))).map((e) => [e.id, e]));
+  const tokens = await tx.select().from(t.tokenConfig);
   const moved = await openRows(tx, orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.finalised, true),
     sql`${t.chainTransfers.source} <> 'provider_export'`, inArray(t.chainTransfers.txHash, [...new Set(rows.map((r) => r.receiptTxHash!))]))));
-  for (const x of moved) {
-    const mine = rows.filter((r) => r.receiptNetwork === x.network && r.receiptTxHash === x.txHash && r.receiptLogIndex === x.logIndex);
-    const p = mine.length ? policies.get(mine[0].entityId) : undefined, cur = mine[0]?.currency as FiatCurrency;
-    if (!p || !(cur in FIAT_DECIMALS)) continue;
-    const value = toFiatMinor(BigInt(x.amountBaseUnits), x.decimals, normRate(mine[0].valueRate!), cur);
-    if (fullyAllocated(value, cur, mine.map((r) => r.amountMinor), { tolerancePct: p.toleranceBps, toleranceAbsMinor: p.toleranceAbsMinor, toleranceCombine: p.toleranceCombine as "larger" | "smaller" })) out.add(receiptExceptionId(x));
-  }
-  return out;
+  return moved.flatMap((x): MatchedReceipt[] => {
+    const mine = rows.filter((r) => r.receiptNetwork === x.network && r.receiptTxHash === x.txHash && r.receiptLogIndex === x.logIndex), [m] = mine;
+    const p = m && policies.get(m.entityId), entity = m && entities.get(m.entityId), currency = m?.currency as FiatCurrency, token = listedToken(tokens, x);
+    if (!p || !entity || !token || !(currency in FIAT_DECIMALS)) return [];
+    const units = BigInt(x.amountBaseUnits), rate = normRate(m.valueRate!), valueMinor = toFiatMinor(units, x.decimals, rate, currency);
+    return [{
+      network: x.network, txHash: x.txHash, logIndex: x.logIndex, entity, currency, valueMinor, at: x.blockTime.toISOString(),
+      covered: fullyAllocated(valueMinor, currency, mine.map((r) => r.amountMinor), { tolerancePct: p.toleranceBps, toleranceAbsMinor: p.toleranceAbsMinor, toleranceCombine: p.toleranceCombine as "larger" | "smaller" }),
+      valuation: `${fmtToken(units, x.decimals, token.symbol)} at ${rate} ${currency} per ${token.symbol} (${m.valueRateSource})`,
+      allocations: mine.map((r) => ({ orderId: r.orderId, amountMinor: r.amountMinor })),
+    }];
+  });
 }
+
+/**
+ * The unidentified-receipt exceptions that approved matches answer in full. A payment matched in part keeps its
+ * exception, so the rest is not forgotten.
+ */
+export const explainedReceipts = async (tx: Tx, orgId: string): Promise<Set<string>> => new Set((await matchedReceipts(tx, orgId)).filter((r) => r.covered).map(receiptExceptionId));
