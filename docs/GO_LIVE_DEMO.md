@@ -1,0 +1,52 @@
+# Make the live demo work: what only Aashmiin can set
+
+The live app is the Vercel project **clearline-app** (app.clearlineconnect.org). Claude never changes its settings.
+Names only here: never paste a key into a chat, a document or GitHub. About 20 minutes, plus the build of the sample data.
+
+## 1. Add the settings in Vercel
+
+1. Open vercel.com and sign in. Open the project **clearline-app**.
+2. Open **Settings**, then **Environment Variables** (Vercel sometimes moves menu names).
+3. For each row below: type the name exactly, paste the value, choose **Production**, save. Mark keys as **Sensitive**.
+4. Open **Deployments**, open the newest one, choose **Redeploy**. New settings only work after a redeploy.
+
+If a name is already there, leave it unless the row says to change it.
+
+| Name | Value | What it turns on | Needed for |
+|---|---|---|---|
+| `CLEARLINE_CHAIN_LIVE` | `1` | Real, read-only chain reads. Without it "Try a real wallet" says it is not switched on | Try a real wallet |
+| `ETHEREUM_RPC_URL` | Your Ethereum provider's private web address (it usually contains your key, so mark it Sensitive) | Reading USDC and USDT on Ethereum | Try a real wallet (0x addresses) |
+| `TRONGRID_API_KEY` | Your key from trongrid.io (Sensitive) | Reading USDT on Tron | Try a real wallet (T addresses) |
+| `CLEARLINE_CLIENT_IP_HEADER` | `x-real-ip` | Limits per visitor's network. Vercel sets this header itself and overwrites what a visitor sends ([Vercel docs](https://vercel.com/docs/headers/request-headers), read 22 Dec 2026). Without it, only the per-session and all-visitors limits work | Protecting your chain quota. Do not use this value if another proxy is put in front of Vercel |
+| `CLEARLINE_PLATFORM_CONSOLE` | `1` | The console at `/control/platform`, for platform operators only | Making the sample company (step 2) |
+| `CRON_SECRET` | A long random text (Sensitive) | Background jobs: the sample company is built without a browser tab open | Step 2 |
+
+Optional, later:
+
+| Name | Value | What it turns on |
+|---|---|---|
+| `CLEARLINE_SELF_SIGNUP` | `1` | "Create a workspace" on the sign-in page. It also needs an e-mail sender (`RESEND_API_KEY`, `CLEARLINE_EMAIL_FROM`) or Google sign-in (`CLEARLINE_GOOGLE_CLIENT_ID`, `CLEARLINE_GOOGLE_CLIENT_SECRET`). Read `docs/self-serve/SIGN_UP.md` first |
+| `CLEARLINE_PUBLIC_DEMO` | `0` | Switches the public demo **off**. Leave it out to keep the demo on |
+| `CLEARLINE_CHAIN_BASE` and `BASE_RPC_URL` | `1`, and your Base provider's address (Sensitive) | Base USDC syncing for real workspaces. Not needed for the demo |
+
+**Do not set** `CLEARLINE_XERO_POSTING`: real Xero posting stays off until you sign off F2.
+
+## 2. Prepare the sample company (once)
+
+The public demo shows the finished sample company. Until there is one, "Open demo" says it is still being prepared.
+
+1. Sign in with your own account and open `/control/platform`. If it says "not found", your account is not a platform operator or the console setting is missing.
+2. Find **Sample company (Sample · fictional data)**.
+3. None yet: press **Create sample company**. One made before 21 Dec 2026: press **Reset sample company**. The old one has the earlier 30-day data; the new one is Kestrelbay with 60 days on four chains.
+4. Wait until it says it is finished. You may close the tab if `CRON_SECRET` is set.
+
+Do not upload real files into the sample company. What real people do there is hidden from demo visitors, but it is not the place for them.
+
+## 3. Check it (5 minutes, in a private window)
+
+1. app.clearlineconnect.org → **Open demo**. The strip says "Demo workspace · sample data".
+2. Click through Overview, Transactions, Exceptions, Reconciliation.
+3. **Wallets → Try a real wallet**: paste a public address, choose 1 day, press **Read transfers**. This is the first read of a real chain: compare one transfer with Etherscan or Tronscan before showing a prospect.
+4. **Leave the demo**: the sign-in page comes back.
+
+If something fails, note the page, the time and the words on the screen. Never send a key.
