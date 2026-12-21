@@ -43,13 +43,15 @@ export default async function PaymentAllocationsPage({ params, searchParams }: {
           <p className={s.small}><a href="/control/merchant/reconciliation">← Reconciliation workbench</a></p>
           <h1 className={s.title}>Payment of {r.amount}</h1>
           <p className={s.lede}>This reached your own wallet and no provider record claims it, so you say which invoice it paid. Nothing is matched until a different person with the Approver role approves it, with a reason.</p>
+          <section className={s.section} aria-label="The payment">
           <dl className={m.kv} data-testid="receipt-facts">
             <dt>Chain</dt><dd><ChainBadge network={r.network} /></dd>
             <dt>Transaction</dt><dd><HashLink value={r.txHash} network={r.network} /></dd>
             <dt>Received</dt><dd>{r.at.slice(0, 16).replace("T", " ")} UTC</dd>
-            <dt>Value</dt><dd>{r.rate ? <>{p.amount} <span className={s.small}>at {r.rate.rate} {r.rate.currency} per {r.symbol} · {r.rate.stated ? "stated by the person who prepared this" : "recorded rate"}, {r.rate.source}</span></> : <><Chip tone="warn">Needs a rate</Chip> <span className={s.small}>{r.rateNote ?? "No rate is recorded for this payment."}</span></>}</dd>
+            <dt>Value</dt><dd>{r.rate ? <>{p.amount} <span className={s.small}>at {r.rate.rate} {r.rate.currency} per {r.symbol} · {r.rate.stated ? "stated by the person who prepared this" : "recorded rate"}, {r.rate.source}</span></> : <><Chip tone="amber">Needs a rate</Chip> <span className={s.small}>{r.rateNote ?? "No rate is recorded for this payment."}</span></>}</dd>
           </dl>
-          {r.blocked ? <p role="status" data-testid="receipt-blocked"><Chip tone="warn">Cannot be matched now</Chip> {r.blocked}</p> : null}
+          </section>
+          {r.blocked ? <p role="status" data-testid="receipt-blocked"><Chip tone="amber">Cannot be matched now</Chip> {r.blocked}</p> : null}
         </>
       ) : (
         <>
