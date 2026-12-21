@@ -167,8 +167,35 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page.getByTestId("payment-to").first()).toBeVisible();
     await expect(page.getByTestId("payment-amount").first().locator('[data-testid="payment-usd"], [data-testid="payment-usd-none"]').first()).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/transactions-${info.project.name === "mobile" ? 390 : 1440}.png` });
+    // v4 M3b (mockup 05-exceptions): status tabs, type pill, signed amount, owner, age and the suggested resolution
     await page.goto("/control/merchant/exceptions");
-    await expect(page.getByTestId("exception-minirail").first()).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Exceptions \d+ open/);
+    const exTabs = page.getByTestId("exception-tabs");
+    await expect(exTabs.getByRole("link", { name: /^Open \d/ })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("exception-row")).toHaveCount(Number((await exTabs.getByRole("link", { name: /^Open \d/ }).innerText()).replace(/\D/g, "")));
+    const exRow = page.getByTestId("exception-row").filter({ hasText: EXCEPTION });
+    await expect(exRow.getByTestId("exception-amount")).toHaveText(/^-\d[\d,]*\.\d\d SGD$/);
+    await expect(exRow).toContainText("Ask the customer");
+    await screen(page, info, "exceptions queue");
+    // the selection bar appears with a selection; Preview says what would change, and nothing is sent
+    await expect(page.getByTestId("bulk-assign")).toHaveCount(0);
+    await exRow.getByTestId("exception-select").check();
+    const bar = page.getByTestId("bulk-assign");
+    await expect(bar).toContainText("1 selected");
+    await bar.getByLabel("Assign to").selectOption({ index: 1 });
+    await bar.getByRole("button", { name: "Preview" }).click();
+    await expect(page.getByTestId("bulk-preview")).toContainText(EXCEPTION);
+    await screen(page, info, "exceptions queue, selected");
+    if (shots) await page.screenshot({ path: `${shots}/exceptions-selected-${info.project.name === "mobile" ? 390 : 1440}.png` });
+    await bar.getByRole("button", { name: "Clear selection" }).click();
+    await expect(bar).toHaveCount(0);
+    // the clear line is one of the hidden columns: the Columns menu shows it
+    await expect(async () => { if (!(await page.getByLabel("Clear line", { exact: true }).first().isVisible())) await page.getByRole("region", { name: "Open exceptions table" }).getByRole("button", { name: "Columns" }).click(); await expect(page.getByRole("checkbox", { name: "Clear line" })).toBeVisible({ timeout: 1_000 }); }).toPass();
+    await page.getByRole("checkbox", { name: "Clear line" }).check();
+    await expect(page.getByRole("region", { name: "Open exceptions table" }).getByTestId("exception-minirail").first()).toBeVisible();
+    // filters keep the tab; nothing unassigned to "Me" shows everything by mistake
+    await page.goto("/control/merchant/exceptions?status=all&type=none-such");
+    await expect(page.getByText("No exception matches these filters.")).toBeVisible();
     if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark
       const origin = new URL(page.url()).origin;
       for (const theme of ["light", "dark"] as const) {
@@ -219,6 +246,8 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await decide(page, info, hash, "approve", 2);
     await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
     await expect(page.getByTestId("exception-status")).toHaveText("Resolved");
+    await page.goto("/control/merchant/exceptions?status=resolved");
+    await expect(page.getByTestId("exception-row").filter({ hasText: EXCEPTION }).getByTestId("exception-queue-status")).toHaveText("Resolved");
   });
 
   await test.step("certificate (PDF) and the signed month-end pack from the Close cockpit", async () => {

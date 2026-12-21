@@ -82,7 +82,7 @@ test("Case 1 (SGD, B-1124-001): reconcile, report, the underpayment exception re
   await shot(page, info, "01-daily-report-summary");
 
   await nav(page, "Exceptions");
-  await expect(page.getByRole("region", { name: "Open exceptions table" })).toContainText("SGD 324.00");
+  await expect(page.getByRole("region", { name: "Open exceptions table" })).toContainText("-324.00 SGD");
   await page.getByRole("link", { name: "EX-BK-24823" }).click();
   await expect(page.getByTestId("exception-reason")).toContainText("1,760.00 USDT of 2,000.00 USDT");
   await page.getByLabel("Owner", { exact: true }).selectOption({ label: "Ravi Pillai (fictional) (Payment Operations)" });

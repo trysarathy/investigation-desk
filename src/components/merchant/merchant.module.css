@@ -288,7 +288,7 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 /* v4 M3b (mockup 02-transactions): "Export CSV" in the title row, a link styled as the secondary button */
 .titleRow > a.exportLink { display: inline-flex; align-items: center; text-decoration: none; }
 /* v4 M3b (mockup 02-transactions): the count beside the page title, quieter and in tabular numerals */
-.titleCount { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 6px; }
+.titleCount { font-size: 0.62em; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 6px; }
 
 /* v4 M3b (mockup 02-transactions): compact toolbar row, "+ Filter" disclosure, active-filter chips */
 .txToolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 8px; }

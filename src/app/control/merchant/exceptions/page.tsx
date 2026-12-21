@@ -1,51 +1,91 @@
 import type { Metadata } from "next";
-import { exceptionsView } from "@/server/merchant-ui";
+import { exceptionQueue } from "@/server/exception-queue";
 import { merchantMember } from "@/server/merchant-page";
 import { can } from "@/server/authz";
 import { pageNow } from "@/server/demo-build";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
-import { Empty, age } from "@/components/merchant/ui";
-import { ExceptionsQueue, ReviewQueue } from "@/components/merchant/exceptions-queue";
+import x from "@/components/merchant/exceptions-queue.module.css";
+import { Empty, age, fiat, networkLabel, one, token } from "@/components/merchant/ui";
+import { ExceptionsQueue, ReviewQueue, type QueueRow } from "@/components/merchant/exceptions-queue";
 import { LiveRefresh } from "@/components/ui";
-import { typeFilter, exceptionTypeLabel } from "@/lib/clearline/merchant/close-cockpit";
-import { one } from "@/components/merchant/ui";
+import { exceptionTypeLabel, typeFilter } from "@/lib/clearline/merchant/close-cockpit";
+import { SLA_DAYS, filterQueue, inTab, isClosed, openValue, overSla, queueTab, queueTabs, slaDays, typeTone, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
 
 export const metadata: Metadata = { title: "Exceptions" };
+const PATH = "/control/merchant/exceptions";
+
+function shownAmount(a: QueueAmount): QueueRow["amount"] {
+  if (!a) return null;
+  if (a.kind === "needs_rate") return "needs_rate";
+  if (a.kind === "token") return { text: token(a.base, a.decimals, "").trim(), unit: a.symbol, sort: a.base };
+  const v = BigInt(a.minor), abs = fiat(v < 0n ? -v : v, a.currency).replace(a.currency, "").trim();
+  return { text: `${v < 0n ? "-" : "+"}${abs}`, unit: a.currency, sort: a.minor };
+}
 
 export default async function ExceptionsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, shell } = await merchantMember();
   const sp = await searchParams;
-  const v = await exceptionsView(ctx);
-  const entity = one(sp.entity) ?? null;
-  const type = one(sp.type) ?? null;
-  const inEntity = entity ? v.exceptions.filter((e) => e.entityId === entity) : v.exceptions;
-  const f = typeFilter(inEntity, type);
-  const qs = (t: string | null) => { const q = new URLSearchParams(); if (entity) q.set("entity", entity); if (t) q.set("type", t); const x = q.toString(); return `/control/merchant/exceptions${x ? `?${x}` : ""}`; };
+  const v = await exceptionQueue(ctx);
   const now = pageNow(shell.dataMode); // demo build: the demo clock for a demo organisation, so ages never drift
+  const f = { entity: one(sp.entity) ?? null, type: one(sp.type) ?? null, owner: one(sp.owner) ?? null, sla: one(sp.sla) ?? null };
+  const tab = queueTab(one(sp.status));
+  const filtered = filterQueue(v.exceptions, f, ctx.userId, now);
+  const tabs = queueTabs(filtered, tab);
+  const shown = filtered.filter((e) => inTab(tab, e.queueStatus));
+  const open = v.exceptions.filter((e) => !isClosed(e.queueStatus));
+  const value = openValue(open);
+  const active = Object.values(f).some(Boolean);
+  const href = (status: string) => {
+    const u = new URLSearchParams();
+    if (status !== "open") u.set("status", status);
+    for (const [k, val] of Object.entries(f)) if (val) u.set(k, val);
+    return u.size ? `${PATH}?${u}` : PATH;
+  };
+  const types = typeFilter(v.exceptions, null).chips.sort((a, b) => a.label.localeCompare(b.label));
+  const mayAssign = can(ctx.role, "merchant_investigate");
   return (
     <>
-      <div className={m.titleRow}><h1 className={s.title}>Exceptions</h1><LiveRefresh /></div>
-      <p className={s.lede}>Every open exception has an owner, a plain-English reason and a next step. Open one to assign it, add a note, attach evidence or propose a resolution for a second person to approve.</p>
-      {can(ctx.role, "merchant_export") ? <p className={s.small}>Download: <a href="/api/control/merchant/exports/results?kind=exceptions" data-testid="export-exceptions-csv">open exceptions (CSV)</a> · <a href="/api/control/merchant/exports/results?kind=matched" data-testid="export-matched-csv">matched payments (CSV)</a></p> : null}
-      <section className={s.section} aria-labelledby="open">
-        <h2 className={s.h2} id="open">Open exceptions ({f.rows.length}{type ? ` of ${inEntity.length}` : ""})</h2>
-        {f.chips.length > 1 || type || entity ? (
-          <nav aria-label="Filter exceptions by type" data-testid="type-filter">
-            <ul className={m.typeChips}>
-              <li><a href={qs(null)} aria-current={type ? undefined : "page"} className={m.chip}>All types <span className="tabular-nums">{inEntity.length}</span></a></li>
-              {f.chips.map((c) => <li key={c.type}><a href={qs(c.type)} aria-current={c.current ? "page" : undefined} className={m.chip}>{c.label} <span className="tabular-nums">{c.count}</span></a></li>)}
-            </ul>
-            {entity ? <p className={s.small}>Entity {entity} only. <a href={type ? `/control/merchant/exceptions?type=${encodeURIComponent(type)}` : "/control/merchant/exceptions"}>Show every entity</a>.</p> : null}
-          </nav>
-        ) : null}
-        {f.rows.length === 0 ? <Empty>{type ? `No open exceptions of type “${exceptionTypeLabel(type)}”.` : `No open exceptions${shell.entities.length ? "" : " (no entities yet)"}.`}</Empty> : (
-          <ExceptionsQueue rows={f.rows.map((e) => ({
-            id: e.id, orderId: e.orderId, ownerRole: e.ownerRole, ownerName: e.ownerName, age: age(e.openedAt, now), openedAt: e.openedAt, reason: e.reason, nextStep: e.nextStep,
-            evidenceCount: e.evidenceCount, noteCount: e.noteCount, status: e.status, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type), ownerUserId: e.ownerUserId, rail: e.rail,
-          }))} owners={can(ctx.role, "merchant_investigate") ? v.owners : undefined} />
-        )}
-      </section>
+      <div className={m.titleRow}>
+        <h1 className={s.title}>Exceptions <span className={m.titleCount} data-testid="exceptions-count">{open.length} open{value.totals.map((t) => ` · ${fiat(t.minor, t.currency)}`).join("")}</span></h1>
+        <LiveRefresh />
+        {can(ctx.role, "merchant_export") ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/results?kind=exceptions" download data-testid="export-exceptions-csv">Export open (CSV)</a> : null}
+      </div>
+      <nav aria-label="Exceptions by status" data-testid="exception-tabs">
+        <ul className={m.statusTabs}>
+          {tabs.map((t) => <li key={t.id}><a href={href(t.id)} aria-current={t.current ? "page" : undefined} data-testid={`exception-tab-${t.id}`}>{t.label} <span className={m.statusTabCount}>{t.count.toLocaleString("en-US")}</span></a></li>)}
+        </ul>
+      </nav>
+      {/* a plain GET form, so it works without JavaScript; the tabs keep these filters */}
+      <form className={m.txToolbar} method="get" action={PATH} role="search" aria-label="Filter exceptions" data-testid="type-filter">
+        <div className={m.txChip}><label htmlFor="f-type">Type</label>
+          <select id="f-type" name="type" defaultValue={f.type ?? ""}><option value="">Any</option>
+            {types.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
+            {f.type && !types.some((t) => t.type === f.type) ? <option value={f.type}>{exceptionTypeLabel(f.type)}</option> : null}</select></div>
+        <div className={m.txChip}><label htmlFor="f-owner">Owner</label>
+          <select id="f-owner" name="owner" defaultValue={f.owner ?? ""}><option value="">Any</option><option value="me">Me</option><option value="none">Unassigned</option>
+            {v.owners.map((o) => <option key={o.userId} value={o.userId}>{o.name}</option>)}</select></div>
+        <div className={m.txChip}><label htmlFor="f-sla">Age</label>
+          <select id="f-sla" name="sla" defaultValue={f.sla ?? ""}><option value="">Any</option><option value="over">Over target</option></select></div>
+        <div className={m.txChip}><label htmlFor="f-entity">Entity</label>
+          <select id="f-entity" name="entity" defaultValue={f.entity ?? ""}><option value="">All</option>{shell.entities.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}</select></div>
+        {tab !== "open" ? <input type="hidden" name="status" value={tab} /> : null}
+        <button type="submit" className={`${s.button} ${m.txApply}`}>Apply filters</button>
+        {active ? <a href={tab === "open" ? PATH : `${PATH}?status=${tab}`} className={s.small}>Clear all</a> : null}
+      </form>
+      {shown.length === 0 ? <Empty>{active ? "No exception matches these filters." : tab === "open" ? `No open exceptions${shell.entities.length ? "" : " (no entities yet)"}.` : "Nothing here yet."}</Empty> : (
+        <ExceptionsQueue label={tab === "all" ? "All exceptions" : `${tabs.find((t) => t.current)!.label} exceptions`} rows={shown.map((e) => ({
+          id: e.id, orderId: e.orderId, ownerRole: e.ownerRole, ownerName: e.ownerName, ownerUserId: e.ownerUserId, openedAt: e.openedAt, reason: e.reason, nextStep: e.nextStep,
+          evidenceCount: e.evidenceCount, noteCount: e.noteCount, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type), tone: typeTone(e.type), queueStatus: e.queueStatus,
+          subject: e.receipt ? `${e.receipt.txHash.slice(0, 6)}…${e.receipt.txHash.slice(-4)} · ${networkLabel(e.receipt.network)}` : null,
+          age: isClosed(e.queueStatus) ? null : age(e.openedAt, now), late: overSla(e, now), slaDays: slaDays(e.type), amount: shownAmount(e.amount), rail: e.rail,
+          suggestion: isClosed(e.queueStatus) ? { label: `Closed${e.closedAt ? ` ${e.closedAt.slice(0, 10)}` : ""}`, sentence: e.queueStatus === "written_off" ? "A second person approved the write-off." : "Nothing left to do." } : e.suggestion,
+        }))} owners={mayAssign && (tab === "open" || tab === "investigating") ? v.owners : undefined} />
+      )}
+      <p className={x.foot}>
+        <span>Age targets: underpayments {SLA_DAYS.underpayment} days, unidentified {SLA_DAYS.unidentified} days, others {SLA_DAYS.other} days.{value.withoutValue ? ` ${value.withoutValue} open without a value in your currency (not in the total).` : ""}</span>
+        {can(ctx.role, "merchant_export") ? <a href="/api/control/merchant/exports/results?kind=matched" data-testid="export-matched-csv">Matched payments (CSV)</a> : null}
+      </p>
       <section className={s.section} aria-labelledby="review">
         <h2 className={s.h2} id="review">Suggested for review ({v.needsReview.length})</h2>
         {v.needsReview.length === 0 ? <p>No payment is waiting for a review.</p> : (

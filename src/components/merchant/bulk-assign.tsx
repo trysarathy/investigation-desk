@@ -5,6 +5,7 @@ import { send, serverMessage } from "@/components/control/forms";
 import { isTypingTarget } from "@/components/ui";
 import { isUndoKey, planBulkAssign, undoPlan, type BulkPlan, type BulkRow } from "@/lib/clearline/merchant/bulk-assign";
 import s from "@/components/control/control.module.css";
+import q from "./exceptions-queue.module.css";
 
 /**
  * v3 Step 8: bulk re-assign on the exceptions inbox. Choose an owner, see exactly what would change (and what would
@@ -64,8 +65,10 @@ export function BulkAssign({ rows, selected, owners, onClear }: { rows: BulkRow[
   });
 
   const to = owner ? { userId: owner, name: owners.find((o) => o.userId === owner)?.name ?? null } : { userId: null, name: null };
+  // mockup 05-exceptions: the bar appears with a selection (or when there is something to undo or to report)
+  if (!selected.length && !undo && !message) return null;
   return (
-    <div className={s.panel} data-testid="bulk-assign" aria-label="Bulk actions" role="group">
+    <div className={q.bulk} data-testid="bulk-assign" aria-label="Bulk actions" role="group">
       {undo ? (
         <p className={s.small} role="status" data-testid="bulk-undo">
           Last bulk change: {undo.changes.length} exception{undo.changes.length === 1 ? "" : "s"} re-assigned.{" "}
@@ -73,17 +76,17 @@ export function BulkAssign({ rows, selected, owners, onClear }: { rows: BulkRow[
           <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={busy} onClick={() => { writeUndo(null); setUndo(null); }}>Keep</button>
         </p>
       ) : null}
-      <div className={s.row}>
-        <span className={s.small} aria-live="polite">{selected.length} selected</span>
-        <label className={s.label} htmlFor={id}>Assign selected to</label>
-        <select className={s.select} id={id} value={owner} onChange={(e) => { setOwner(e.target.value); setPlan(null); }}>
+      {selected.length ? <div className={q.bulkRow}>
+        <strong aria-live="polite">{selected.length} selected</strong>
+        <label htmlFor={id}>Assign to</label>
+        <select className={q.bulkSelect} id={id} value={owner} onChange={(e) => { setOwner(e.target.value); setPlan(null); }}>
           <option value="">Unassigned</option>
           {owners.map((o) => <option key={o.userId} value={o.userId}>{o.name} ({o.role === "finance" ? "Finance" : "Payment Operations"})</option>)}
         </select>
-        <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={!selected.length || busy} onClick={() => { setMessage(null); setPlan(planBulkAssign(rows, selected, to)); }}>Preview</button>
-        {selected.length ? <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={busy} onClick={() => { setPlan(null); onClear(); }}>Clear selection</button> : null}
-      </div>
-      {plan ? (
+        <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={busy} onClick={() => { setMessage(null); setPlan(planBulkAssign(rows, selected, to)); }}>Preview</button>
+        <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={busy} onClick={() => { setPlan(null); onClear(); }}>Clear selection</button>
+      </div> : null}
+      {plan && selected.length ? (
         <div data-testid="bulk-preview">
           <p>{plan.summary}</p>
           {plan.changes.length ? <ul>{plan.changes.map((c) => <li key={c.id}><span className={s.mono}>{c.id}</span>: {c.from.name ?? (c.from.userId ? "a former member" : "unassigned")} → {c.to.name ?? "unassigned"}</li>)}</ul> : null}

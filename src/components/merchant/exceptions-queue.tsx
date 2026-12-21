@@ -1,22 +1,33 @@
 "use client";
 
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
-import { DataTable, MiniRail, StatusBadge, isTypingTarget, type Column } from "@/components/ui";
+import { DataTable, MiniRail, isTypingTarget, type Column } from "@/components/ui";
 import type { RailInput } from "@/components/ui/rail";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
+import { QUEUE_STATUS_WORD, type QueueStatus } from "@/lib/clearline/merchant/exception-queue";
 import { BulkAssign } from "./bulk-assign";
+import q from "./exceptions-queue.module.css";
 
 /**
- * The open-exceptions queue: a dense table over the rows the server sent, with client sort and filter. Keyboard:
- * j / k move, Enter opens, "a" opens the selected exception at its Owner control, "e" opens it at "Attach
- * evidence", "x" selects it for a bulk re-assign (owners only; previewed, then undoable). There is no approve shortcut: approving always takes a click and a confirmation.
+ * The exceptions queue (v4 M3b, mockup 05-exceptions): a dense table over the rows the server sent, with client sort and
+ * filter. Keyboard: j / k move, Enter opens, "a" opens the selected exception at its Owner control, "e" opens it at
+ * "Attach evidence", "x" selects it for a bulk re-assign (owners only; previewed, then undoable). There is no approve
+ * shortcut: approving always takes a click and a confirmation.
  */
 export interface QueueRow {
-  id: string; orderId: string | null; ownerRole: string; ownerName: string | null; age: string; openedAt: string; reason: string; nextStep: string;
-  evidenceCount: number; noteCount: number; status: string; pendingResolutionVersion: number | null; typeLabel?: string; ownerUserId?: string | null;
+  id: string; orderId: string | null; ownerRole: string; ownerName: string | null; ownerUserId: string | null; openedAt: string; reason: string; nextStep: string;
+  evidenceCount: number; noteCount: number; pendingResolutionVersion: number | null; typeLabel: string; tone: "review" | "exception";
+  queueStatus: QueueStatus;
+  /** What the exception names when it has no invoice: a shortened hash and its network. */
+  subject: string | null;
+  /** "3 d" for an open row, null once closed; late = past its age target of `slaDays`. */
+  age: string | null; late: boolean; slaDays: number;
+  /** Formatted on the server from exact minor or base units; `sort` keeps the exact number. */
+  amount: { text: string; unit: string; sort: string } | "needs_rate" | null;
+  suggestion: { label: string; sentence: string } | null;
   /** W3: the payment's clear line; null when the exception names no payment. */
-  rail?: RailInput | null;
+  rail: RailInput | null;
 }
 
 const railCell = (rail: RailInput | null | undefined) => (rail ? <span data-testid="exception-minirail"><MiniRail nodes={rail} /></span> : <span className={s.muted}>—</span>);
@@ -25,26 +36,34 @@ const railSort = (rail: RailInput | null | undefined) => (rail ? rail.filter((n)
 export const exceptionHref = (id: string, part?: "assign" | "evidence") => `/control/merchant/exceptions/${encodeURIComponent(id)}${part ? `#${part}` : ""}`;
 const open = (id: string, part?: "assign" | "evidence") => window.location.assign(exceptionHref(id, part));
 
+const initials = (name: string) => name.replace(/\(.*\)/, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+const STATUS_CLASS: Record<QueueStatus, string> = { open: q.neutral, investigating: q.review, resolved: q.matched, written_off: q.neutral };
+
 const COLUMNS: Column<QueueRow>[] = [
-  { id: "exception", header: "Exception", hideable: false, rowHeader: true, sortValue: (r) => r.id, filterValue: (r) => `${r.id} ${r.orderId ?? ""}`,
-    cell: (r) => <><a href={exceptionHref(r.id)} data-exception-id={r.id} className={s.mono}>{r.id}</a>{r.orderId ? <><br /><span className={s.small}>Payment <a href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`} className={s.mono}>{r.orderId}</a></span></> : null}</> },
-  { id: "rail", header: "Clear line", sortValue: (r) => railSort(r.rail), cell: (r) => railCell(r.rail) },
-  { id: "type", header: "Type", sortValue: (r) => r.typeLabel ?? "", filterValue: (r) => r.typeLabel ?? "", cell: (r) => r.typeLabel ?? <span className={s.muted}>—</span> },
-  { id: "owner", header: "Owner", sortValue: (r) => `${r.ownerRole} ${r.ownerName ?? ""}`, cell: (r) => <>{r.ownerRole}<br /><span className={s.small}>{r.ownerName ?? "Unassigned"}</span></> },
-  // oldest first when sorted descending by age: the opening instant sorts ascending
-  { id: "age", header: "Age", sortValue: (r) => r.openedAt, cell: (r) => <span title={r.openedAt} className="tabular-nums">{r.age}</span> },
-  { id: "reason", header: "Reason", sortValue: (r) => r.reason, className: m.wrapCell, cell: (r) => <span className={m.clamp2} title={r.reason}>{r.reason}</span> },
-  { id: "next", header: "Next step", sortValue: (r) => r.nextStep, className: m.wrapCell, cell: (r) => <span className={m.clamp2} title={r.nextStep}>{r.nextStep}</span> },
-  { id: "evidence", header: "Evidence", numeric: true, sortValue: (r) => r.evidenceCount,
-    cell: (r) => <>{r.evidenceCount ? `${r.evidenceCount} attached` : <span className={s.muted}>None</span>}{r.noteCount ? <><br /><span className={s.small}>{r.noteCount} note{r.noteCount === 1 ? "" : "s"}</span></> : null}</> },
-  { id: "status", header: "Status", sortValue: (r) => (r.pendingResolutionVersion ? 2 : r.status === "in_review" ? 1 : 0),
-    filterValue: (r) => (r.pendingResolutionVersion ? "awaiting approval" : r.status === "in_review" ? "In review" : "Open"),
-    cell: (r) => (r.pendingResolutionVersion
-      ? <StatusBadge kind="needs_review" label={`Resolution v${r.pendingResolutionVersion} awaiting approval`} wrap />
-      : <StatusBadge kind="exception" label={r.status === "in_review" ? "In review" : "Open"} />) },
+  { id: "exception", header: "ID", hideable: false, rowHeader: true, sortValue: (r) => r.id, filterValue: (r) => `${r.id} ${r.reason}`,
+    cell: (r) => <a href={exceptionHref(r.id)} data-exception-id={r.id} className={q.id} title={r.id}>{r.id}</a> },
+  { id: "type", header: "Type", sortValue: (r) => r.typeLabel, cell: (r) => <span className={`${q.pill} ${r.tone === "review" ? q.review : q.exception}`} title={r.reason} data-testid="exception-type"><span className={q.dot} aria-hidden="true" />{r.typeLabel}</span> },
+  { id: "payment", header: "Payment / invoice", sortValue: (r) => r.orderId ?? r.subject ?? "",
+    cell: (r) => (r.orderId ? <a href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`} className={s.mono}>{r.orderId}</a> : r.subject ? <span className={s.mono}>{r.subject}</span> : <span className={s.muted}>No invoice</span>) },
+  { id: "amount", header: "Amount", numeric: true, sortValue: (r) => (r.amount && r.amount !== "needs_rate" ? r.amount.sort : null), filterValue: (r) => (r.amount && r.amount !== "needs_rate" ? `${r.amount.text} ${r.amount.unit}` : ""),
+    cell: (r) => <span className={q.amount} data-testid="exception-amount">{r.amount === "needs_rate" ? <span className={s.muted}>needs a rate</span> : r.amount ? <>{r.amount.text} <span className={q.unit}>{r.amount.unit}</span></> : <span className={s.muted}>—</span>}</span> },
+  { id: "owner", header: "Owner", sortValue: (r) => r.ownerName ?? "", filterValue: (r) => r.ownerName ?? "Unassigned",
+    cell: (r) => (r.ownerName ? <span title={r.ownerName}><span className={q.avatar} aria-hidden="true">{initials(r.ownerName)}</span><span className={m.srOnly}>{r.ownerName}</span></span> : <span className={s.muted}>Unassigned</span>) },
+  { id: "status", header: "Status", sortValue: (r) => QUEUE_STATUS_WORD[r.queueStatus],
+    cell: (r) => <><span className={`${q.pill} ${STATUS_CLASS[r.queueStatus]}`} data-testid="exception-queue-status">{QUEUE_STATUS_WORD[r.queueStatus]}</span>{r.pendingResolutionVersion ? <span className={q.sub}>v{r.pendingResolutionVersion} awaits approval</span> : null}</> },
+  // oldest first when sorted ascending: the opening instant; the age target is written out, never colour alone
+  { id: "age", header: "Age", sortValue: (r) => r.openedAt, filterValue: () => "",
+    cell: (r) => (r.age ? <span className={r.late ? q.late : q.age} title={`Opened ${r.openedAt}. Target: ${r.slaDays} days.`} data-testid={r.late ? "exception-late" : undefined}>{r.age}{r.late ? <span className={q.sub}>over {r.slaDays} d target</span> : null}</span> : <span className={s.muted}>—</span>) },
+  { id: "suggestion", header: "Suggested resolution", sortValue: (r) => r.suggestion?.label ?? "",
+    cell: (r) => (r.suggestion ? <span className={q.suggestion} title={`${r.suggestion.label}. ${r.suggestion.sentence}`}>{r.suggestion.label}</span> : <span className={s.muted}>—</span>) },
+  { id: "team", header: "Team", defaultHidden: true, sortValue: (r) => r.ownerRole, cell: (r) => r.ownerRole },
+  { id: "rail", header: "Clear line", defaultHidden: true, sortValue: (r) => railSort(r.rail), cell: (r) => railCell(r.rail) },
+  { id: "reason", header: "Reason", defaultHidden: true, sortValue: (r) => r.reason, className: m.wrapCell, cell: (r) => <span className={m.clamp2} title={r.reason}>{r.reason}</span> },
+  { id: "next", header: "Next step", defaultHidden: true, sortValue: (r) => r.nextStep, className: m.wrapCell, cell: (r) => <span className={m.clamp2} title={r.nextStep}>{r.nextStep}</span> },
+  { id: "evidence", header: "Evidence and notes", defaultHidden: true, numeric: true, sortValue: (r) => r.evidenceCount + r.noteCount, cell: (r) => `${r.evidenceCount} / ${r.noteCount}` },
 ];
 
-export function ExceptionsQueue({ rows, owners }: { rows: QueueRow[]; owners?: { userId: string; name: string; role: string }[] }) {
+export function ExceptionsQueue({ rows, label, owners }: { rows: QueueRow[]; label: string; owners?: { userId: string; name: string; role: string }[] }) {
   const [selected, setSelected] = useState<string[]>([]);
   const bulk = !!owners;
   const columns = useMemo<Column<QueueRow>[]>(() => (bulk ? [{
@@ -63,11 +82,11 @@ export function ExceptionsQueue({ rows, owners }: { rows: QueueRow[]; owners?: {
     else open(id, e.key === "a" ? "assign" : "evidence");
   };
   return (
-    <div role="region" aria-label="Open exceptions table" onKeyDown={onKeyDown} aria-describedby="queue-keys">
-      <p id="queue-keys" className={s.small}>Keys: <kbd>j</kbd> / <kbd>k</kbd> move, <kbd>Enter</kbd> opens, <kbd>a</kbd> assigns, <kbd>e</kbd> adds evidence{bulk ? <>, <kbd>x</kbd> selects for a bulk re-assign, <kbd>⌘/Ctrl+Z</kbd> undoes the last one</> : null}.</p>
-      {bulk ? <BulkAssign rows={rows.map((r) => ({ id: r.id, ownerUserId: r.ownerUserId ?? null, ownerName: r.ownerName }))} selected={selected} owners={owners} onClear={() => setSelected([])} /> : null}
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} label="Open exceptions" onOpen={(r) => open(r.id)} filterLabel="Filter open exceptions"
+    <div role="region" aria-label={`${label} table`} onKeyDown={onKeyDown} aria-describedby="queue-keys">
+      {bulk ? <BulkAssign rows={rows.map((r) => ({ id: r.id, ownerUserId: r.ownerUserId, ownerName: r.ownerName }))} selected={selected} owners={owners} onClear={() => setSelected([])} /> : null}
+      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} label={label} onOpen={(r) => open(r.id)} filterLabel="Search exceptions"
         virtualizeAbove={300} rowHeight={64} rowTestId={() => "exception-row"} />
+      <p id="queue-keys" className={q.keys}>Keys: <kbd>j</kbd> / <kbd>k</kbd> move, <kbd>Enter</kbd> opens, <kbd>a</kbd> assigns, <kbd>e</kbd> adds evidence{bulk ? <>, <kbd>x</kbd> selects for a bulk re-assign, <kbd>⌘/Ctrl+Z</kbd> undoes the last one</> : null}.</p>
     </div>
   );
 }
