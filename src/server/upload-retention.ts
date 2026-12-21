@@ -19,6 +19,9 @@ type Key = { table: string; key: string };
 async function deletable(tx: Db | Tx, orgId: string, uploadId: string): Promise<Map<string, string[]>> {
   const mine = await tx.selectDistinct({ table: t.uploadRowTargets.targetTable, key: t.uploadRowTargets.targetKey }).from(t.uploadRowTargets)
     .where(and(eq(t.uploadRowTargets.orgId, orgId), eq(t.uploadRowTargets.uploadId, uploadId)));
+  // v4 P3 (B101): an invoice a person added from the accounting system's invoices belongs to the upload that brought it in
+  const named = new Set(mine.filter((x) => x.table === "invoices").map((x) => x.key));
+  for (const x of await tx.select({ key: t.invoices.orderId }).from(t.invoices).where(and(eq(t.invoices.orgId, orgId), eq(t.invoices.uploadId, uploadId)))) if (!named.has(x.key)) mine.push({ table: "invoices", key: x.key });
   const kept = new Set<string>();
   for (let i = 0; i < mine.length; i += 500) {
     const chunk = mine.slice(i, i + 500);

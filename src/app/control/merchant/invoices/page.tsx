@@ -4,6 +4,10 @@ import type { ReactNode } from "react";
 import { can } from "@/server/authz";
 import { pageNow } from "@/server/demo-build";
 import { invoicesList } from "@/server/invoices";
+import { ledgerInvoicesToMatch } from "@/server/ledger-matching";
+import { LEFT_OUT_TEXT, type LeftOut } from "@/lib/clearline/merchant/ledger-candidates";
+import { FlashMessage } from "@/components/control/forms";
+import { AddLedgerInvoices } from "@/components/merchant/ledger-invoices";
 import { merchantMember } from "@/server/merchant-page";
 import { INVOICE_STATE_LABEL, filterInvoices, inInvoiceTab, invoiceTab, invoiceTabs, openTotals, type InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
 import s from "@/components/control/control.module.css";
@@ -62,7 +66,7 @@ function row(r: InvoiceRow, now: number, offsetMinutes: number): StaticRow {
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, shell } = await merchantMember();
   const sp = await searchParams;
-  const all = await invoicesList(ctx);
+  const [all, fromLedger] = [await invoicesList(ctx), await ledgerInvoicesToMatch(ctx)];
   const f = { entity: one(sp.entity) ?? null, currency: one(sp.currency) ?? null }, tab = invoiceTab(one(sp.status));
   const filtered = filterInvoices(all, f), rows = filtered.filter((r) => inInvoiceTab(tab, r.state)), open = openTotals(filtered);
   const status = tab === "all" ? null : tab, active = !!(f.entity || f.currency), now = pageNow(shell.dataMode);
@@ -73,6 +77,15 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <h1 className={s.title}>Invoices <span className={m.titleCount} data-testid="invoices-count">{all.length.toLocaleString("en-US")}</span></h1>
         {can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/invoices${q({ status, ...f })}`} download data-testid="export-invoices-csv">Export CSV</a> : null}
       </div>
+      {shell.entities.map((e) => <FlashMessage key={e.id} flashKey={`ledger-invoices:${e.id}`} />)}
+      {fromLedger.map((l) => (
+        <section key={l.entityId} className={s.panel} aria-label={`Invoices from your accounting system, ${l.entityId}`} data-testid="ledger-invoices">
+          <p><strong>{l.ready} open invoice{l.ready === 1 ? "" : "s"} from your accounting system {l.ready === 1 ? "is" : "are"} not matched to payments yet</strong> ({shell.entities.find((e) => e.id === l.entityId)?.name ?? l.entityId}).</p>
+          {Object.keys(l.left).length ? <p className={s.small}>Left out: {(Object.entries(l.left) as [LeftOut, number][]).map(([k, n]) => `${n} ${LEFT_OUT_TEXT[k]}`).join("; ")}.</p> : null}
+          <p className={s.small}>If you also upload an orders file, upload it first, so no invoice is listed twice. Nothing is written to your accounting system.</p>
+          {can(ctx.role, "merchant_upload") ? <AddLedgerInvoices entityId={l.entityId} count={l.ready} /> : <p className={s.small}>Payment Operations or Finance can add them.</p>}
+        </section>
+      ))}
       <nav aria-label="Invoices by status" data-testid="invoice-tabs">
         <ul className={m.statusTabs}>
           {invoiceTabs(filtered, tab).map((t) => <li key={t.id}><a href={`${PATH}${q({ status: t.id === "all" ? null : t.id, ...f })}`} aria-current={t.current ? "page" : undefined} data-testid={`invoice-tab-${t.id}`}>{t.label} <span className={m.statusTabCount}>{t.count.toLocaleString("en-US")}</span></a></li>)}
