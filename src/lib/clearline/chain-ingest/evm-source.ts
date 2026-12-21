@@ -30,12 +30,14 @@ export interface EvmSourceOptions { network: EvmNetwork; rpcUrl: string; tokens:
 
 export class EvmIngestSource implements IngestSource {
   readonly chainId: number;
+  readonly evidence: { source: string; host: string };
   private readonly client: PublicClient;
   private readonly tokens: ReadonlyMap<string, TokenConfig>;
   private nextId = 1;
 
   constructor(private readonly o: EvmSourceOptions) {
     this.chainId = EVM_CHAIN_IDS[o.network];
+    this.evidence = { source: o.request.source, host: new URL(o.rpcUrl).host };
     this.tokens = new Map(o.tokens.filter((t) => t.network === o.network).map((t) => [t.contract.toLowerCase(), t]));
     if (this.tokens.size === 0) throw new Error(`no token is configured on ${o.network}`);
     // no retry and no cache in viem: retries are counted in one place, and a head read must be a new read

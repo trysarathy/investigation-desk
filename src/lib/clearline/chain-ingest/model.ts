@@ -74,6 +74,8 @@ export class StreamMovedError extends Error { constructor() { super("the stream 
 /** Where transfers are read from. One adapter per chain family; EVM is `evm-source.ts`. Read-only by construction. */
 export interface IngestSource {
   readonly chainId: number;
+  /** Where the reads come from, kept with every fact: a host only, never a key. */
+  readonly evidence: { source: string; host: string };
   /** Refuses a source that serves another chain. */
   check(): Promise<void>;
   head(): Promise<bigint>;
