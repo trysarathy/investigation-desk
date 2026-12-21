@@ -277,6 +277,12 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 @media (max-width: 600px) { .statusTabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 0 16px; scrollbar-width: thin; } }
 /* v4 M3b: chain and token marks (a letter in a round tile; the name is always written next to it) */
 .markRow { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* one mark under the other when a payment used several chains or tokens, as the amounts are */
+.markStack { flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 0; }
+/* the ten columns fit a 1440 px screen: slightly tighter cells, and a long status wraps inside its chip */
+.txTable table th, .txTable table td { padding-left: 8px; padding-right: 8px; }
+.txStatus { display: inline-block; max-width: 132px; }
+.txStatus > .chip { white-space: normal; line-height: 16px; border-radius: 10px; }
 .mark { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; line-height: 1; background: var(--cl-border); color: var(--cl-text); flex: none; }
 .markStrong { background: var(--cl-accent); color: var(--cl-bg); }
 
