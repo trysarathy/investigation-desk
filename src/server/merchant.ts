@@ -14,6 +14,7 @@ import { differenceIdsFor, splitDifferences } from "@/lib/clearline/merchant/dif
 import { exceptionRate, exceptionRateCounts } from "@/lib/clearline/merchant/exception-rate";
 import { NEEDS_RATE_STATUS, minorOrNull, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 import { closeCockpit, exceptionType, exceptionTypeLabel } from "@/lib/clearline/merchant/close-cockpit";
+import { duplicateOrders } from "./duplicate-payments";
 import { signedResidual, type AttentionItem } from "@/lib/clearline/merchant/needs-attention";
 import type { StatementLineInput } from "@/lib/clearline";
 import type { Tx } from "./db/client";
@@ -906,16 +907,19 @@ export async function closeCockpitView(ctx: TenantContext, entityId: string, mon
     const ex = (await tx.select().from(t.reconExceptions).where(and(eq(t.reconExceptions.orgId, ctx.orgId), sql`${t.reconExceptions.status} <> 'resolved'`)).orderBy(asc(t.reconExceptions.id)))
       .filter((e) => (e.orderId ? orders.has(e.orderId) : e.entityId === entityId));
     const ruleOf = new Map(recs.map((r) => [r.row.orderId, r.row.ruleId]));
+    const dup = await duplicateOrders(tx, ctx.orgId, recs.map((r) => r.row));
+    const exType = (e: { id: string; orderId: string | null; ownerRole: string }) =>
+      exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) });
     const model = closeCockpit(
       recs.map((r) => ({ orderId: r.row.orderId, decision: r.rec.decision, ruleId: r.row.ruleId, closedByPerson: byPerson.has(r.row.orderId),
         openBalanceMinor: unknownFiat(r.rec.ledger).open ? null : amountToExplain(r.rec.ledger) })),
-      ex.map((e) => ({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole })),
+      ex.map((e) => ({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) })),
     );
     const lastRunAt = recs.map((r) => r.row.computedAt.toISOString()).sort().at(-1) ?? null;
     // v3 D3: the oldest open exception per type, for the age on the "Blockers to close" card
     const oldestOpenedAt: Record<string, string> = {};
     for (const e of ex) {
-      const type = exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole });
+      const type = exType(e);
       const at = e.openedAt.toISOString();
       if (!oldestOpenedAt[type] || at < oldestOpenedAt[type]) oldestOpenedAt[type] = at;
     }
@@ -934,7 +938,7 @@ export async function closeCockpitView(ctx: TenantContext, entityId: string, mon
     };
     const attention: Omit<AttentionItem, "rail">[] = [
       ...ex.map((e) => ({ exceptionId: e.id, orderId: e.orderId, status: (e.status === "in_review" ? "in_review" : "open") as AttentionItem["status"], awaitingApproval: pending.has(e.id),
-        typeLabel: exceptionTypeLabel(exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole })),
+        typeLabel: exceptionTypeLabel(exType(e)),
         owner: e.ownerRole, openedAt: e.openedAt.toISOString(), ...money(e.orderId) })),
       ...recs.filter((r) => r.rec.decision === "suggested_for_review" && !exOrders.has(r.row.orderId)).map((r) => ({ exceptionId: null, orderId: r.row.orderId, status: "review" as const, awaitingApproval: false,
         typeLabel: "Suggested match", owner: (r.rec.explanation as { attention?: { owner?: string } }).attention?.owner ?? "Unassigned", openedAt: r.row.computedAt.toISOString(), ...money(r.row.orderId) })),

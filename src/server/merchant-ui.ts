@@ -1,6 +1,7 @@
 import "server-only";
 import { railFromMatch, railInputOfParts } from "@/lib/clearline/merchant/rail";
 import { exceptionType } from "@/lib/clearline/merchant/close-cockpit";
+import { duplicateOrders } from "./duplicate-payments";
 import { allocationRequestEntities, decideAllocation } from "./allocations";
 import { isFormulaLike } from "@/lib/csv/cell";
 import { createHash } from "node:crypto";
@@ -340,6 +341,7 @@ export async function exceptionsView(ctx: TenantContext) {
     const exOrders = ex.map((e) => e.orderId).filter((x): x is string => !!x);
     const exRecs = exOrders.length ? await tx.select().from(t.matchRecords).where(and(eq(t.matchRecords.orgId, ctx.orgId), inArray(t.matchRecords.orderId, exOrders))) : [];
     const ruleOf = new Map(exRecs.map((r) => [r.orderId, r.ruleId]));
+    const dup = await duplicateOrders(tx, ctx.orgId, exRecs);
     // W3: the clear line per row, from the same match record the payment page reads
     const railOf = new Map(exRecs.map((r) => [r.orderId, railFromMatch(railInputOfParts(partsSummaryOf(r)))]));
     const recs = (await tx.select({ orderId: t.matchRecords.orderId, decision: t.matchRecords.decision, ruleId: t.matchRecords.ruleId, explanation: t.matchRecords.explanation, entityId: t.invoices.entityId, m: t.matchRecords }).from(t.matchRecords)
@@ -350,7 +352,7 @@ export async function exceptionsView(ctx: TenantContext) {
       exceptions: ex.map((e) => ({
         id: e.id, orderId: e.orderId, entityId: inv.find((i) => i.orderId === e.orderId)?.entityId ?? e.entityId, ownerRole: e.ownerRole,
         // v3 Step 8: the same type names as the Close cockpit (close-cockpit.ts), so its rows link straight here
-        type: exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole }),
+        type: exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) }),
         ownerUserId: e.ownerUserId, ownerName: e.ownerUserId ? names.get(e.ownerUserId) ?? "A former member" : null, reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(),
         evidenceCount: notes.filter((n) => n.exceptionId === e.id && n.kind === "evidence").length, noteCount: notes.filter((n) => n.exceptionId === e.id && n.kind === "note").length,
         pendingResolutionVersion: pending.find((p) => p.subjectId === e.id)?.version ?? null,

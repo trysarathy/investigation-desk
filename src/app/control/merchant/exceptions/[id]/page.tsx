@@ -19,6 +19,7 @@ import { ExceptionKeys } from "@/components/merchant/exceptions-queue";
 import { ExceptionOptimism, OwnerName, PendingNotes, PendingProposal } from "@/components/merchant/exception-optimism";
 import { Amount, EvidenceBadge, HashLink, Mono, StatusBadge } from "@/components/ui";
 import { exceptionType } from "@/lib/clearline/merchant/close-cockpit";
+import { isDuplicatePayment } from "@/lib/clearline/merchant/duplicate-payment";
 import { SafetyAlert } from "@/components/ui/SafetyAlert";
 import { safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
@@ -53,7 +54,9 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
   const bank = pay ? (pay.parts.bank as StoredBank) : null;
   const cur = d.match?.ledger.invoice.currency ?? "";
   const tolerance = d.match && d.match.ledger.invoice.amountMinor !== null ? await entityToleranceMinor(ctx, d.match.ledger.invoice.entityId, BigInt(d.match.ledger.invoice.amountMinor)) : null;
-  const fxType = exceptionType({ id: e.id, orderId: e.orderId, ruleId: d.match?.ruleId ?? null, ownerRole: e.ownerRole });
+  // B106: an overpayment made of two identical transfers reads "Duplicate payment", with the same check as the list
+  const duplicate = !!d.match && isDuplicatePayment({ ruleId: d.match.ruleId, ledger: d.match.ledger, transfers: chain?.transfers ?? [], records: provider?.records ?? [] }, tolerance);
+  const fxType = exceptionType({ id: e.id, orderId: e.orderId, ruleId: d.match?.ruleId ?? null, ownerRole: e.ownerRole, duplicate });
   const fix = open ? suggestFix({ type: fxType, amountMinor: fixAmountMinor(fxType, d.match?.ledger, unk.open), currency: cur }) : null;
   const decimals = (FIAT_DECIMALS as Record<string, number>)[cur] ?? 2;
   const suggested = fix?.options.find((o) => o.recommended && o.available && o.id !== "leave_open");
