@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { merchant } from "@/lib/clearline";
 import {
-  BENCH_PRESET_PARAMS, SCENARIOS, TARGET_POLICY, benchWorld, computeTruth, scoreByScenario, scoreRun, smallWorld, toReconcileInput, wilson,
+  BENCH_PRESET_PARAMS, OPT_IN_SCENARIOS, SCENARIOS, TARGET_POLICY, benchWorld, computeTruth, scoreByScenario, scoreRun, smallWorld, toReconcileInput, wilson,
   type ScoredRecord, type SyntheticWorld,
 } from "@/lib/clearline/synthetic";
 
@@ -56,6 +56,6 @@ describe("5,000-payment benchmark (master prompt §11; synthetic, fictional)", (
     expect(s.falseAutoCloses).toBe(0);
     expect(s.falseAttachments).toBe(0);
     expect(s.autoMatchRate).toBeGreaterThanOrEqual(0.9);
-    for (const sc of SCENARIOS) expect(truth.orders.filter((o) => o.scenario === sc).length, sc).toBeGreaterThan(0);
+    for (const sc of SCENARIOS.filter((x) => !OPT_IN_SCENARIOS.has(x))) expect(truth.orders.filter((o) => o.scenario === sc).length, sc).toBeGreaterThan(0);
   }, 60_000);
 });

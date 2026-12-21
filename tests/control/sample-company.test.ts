@@ -348,7 +348,7 @@ describe("an entity's match records before the planner has statistics for the or
       for (const table of ["merchant_entities", "invoices", "match_records"]) await copy(table, `jsonb_build_object('org_id', '${fresh}'::text)`);
       await c.query("insert into organization_memberships (org_id, user_id, role) values ($1, $2, 'admin')", [fresh, operator.userId]);
       const expected = Number((await c.query("select count(*) n from match_records m join invoices i using (org_id, order_id) where m.org_id = $1 and i.entity_id = 'KB-SG'", [fresh])).rows[0].n);
-      expect(expected).toBe(118);
+      expect(expected).toBe(122); // B107: the demo world now carries two double-paid invoices, so KB-SG holds 122
       await c.query("set local session_replication_role = origin");
       await c.query("set local role clearline_runtime");
       await c.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [operator.userId, fresh]);

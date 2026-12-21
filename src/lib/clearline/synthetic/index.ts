@@ -6,7 +6,7 @@ export { SYNTHETIC_LABEL, ALLOWED_REAL_CONTRACTS, USDT_TRON_CONTRACT, USDC_ETH_C
 export { createRng, type Rng } from "./prng";
 export { TARGET_POLICY, RC6_SHIPPED_POLICY, bandFor, toEnginePolicy, withBandRule, type BandRule, type SyntheticPolicy } from "./policy";
 export {
-  generateWorld, transferKey, SCENARIOS, EXTRAS, DEFAULT_MIX, DEFAULT_EXTRAS, DEFAULT_ENTITIES, DEFAULT_BANK_ACCOUNTS,
+  generateWorld, transferKey, SCENARIOS, OPT_IN_SCENARIOS, EXTRAS, DEFAULT_MIX, DEFAULT_EXTRAS, DEFAULT_ENTITIES, DEFAULT_BANK_ACCOUNTS,
   type Scenario, type Extra, type WorldParams, type SyntheticWorld, type WorldOrder, type OrderDesign, type PaymentMeta, type TransferMeta,
 } from "./world";
 export {

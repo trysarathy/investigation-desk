@@ -29,9 +29,15 @@ export const SCENARIOS = [
   "requote_within", "requote_beyond", "rate_difference", "credit_mismatch",
   "partial_open", "partial_completed", "held_by_provider", "unknown_batch",
   "pending_claimed_paid", "pending_claim", "no_chain_transfer", "lookalike_token",
-  "late_settlement", "policy_band_small", "policy_band_large", "unpaid",
+  "late_settlement", "policy_band_small", "policy_band_large", "unpaid", "duplicate_payment",
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
+
+/**
+ * v4 M2 (B107): situations a world carries only when its `mix` names them, so every older world (and its evals) keeps
+ * its exact draws. "duplicate_payment": the customer sent the same payment twice (decision B106).
+ */
+export const OPT_IN_SCENARIOS: ReadonlySet<Scenario> = new Set(["duplicate_payment"]);
 
 /** Transfers that belong to no order, plus refunds (settlement-level events). */
 export const EXTRAS = ["unattributed", "unattributed_amount_coincidence", "disabled_network", "lookalike_unattributed", "refund"] as const;
@@ -44,7 +50,7 @@ export const DEFAULT_MIX: Readonly<Record<Exclude<Scenario, "exact">, number>> =
   requote_within: 0.015, requote_beyond: 0.01, rate_difference: 0.03, credit_mismatch: 0.004,
   partial_open: 0.015, partial_completed: 0.015, held_by_provider: 0.0075, unknown_batch: 0.005,
   pending_claimed_paid: 0.004, pending_claim: 0.004, no_chain_transfer: 0.004, lookalike_token: 0.004,
-  late_settlement: 0.02, policy_band_small: 0.005, policy_band_large: 0.005, unpaid: 0.02,
+  late_settlement: 0.02, policy_band_small: 0.005, policy_band_large: 0.005, unpaid: 0.02, duplicate_payment: 0,
 };
 /** Extras as a share of paymentCount (at least one each). */
 export const DEFAULT_EXTRAS: Readonly<Record<Extra, number>> = {
@@ -345,7 +351,7 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
   for (const s of SCENARIOS) {
     if (s === "exact") continue;
     const units = s === "duplicate_amount" || s === "amount_coincidence" ? 2 : 1; // these come in pairs of orders
-    const c = Math.max(minEach, Math.round((mix[s] * params.paymentCount) / units));
+    const c = OPT_IN_SCENARIOS.has(s) && !(params.mix?.[s as Exclude<Scenario, "exact">]) ? 0 : Math.max(minEach, Math.round((mix[s] * params.paymentCount) / units));
     counts.set(s, c);
     used += c * units;
   }
@@ -376,7 +382,7 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
     }
     return false;
   };
-  const spanOf = (s: Scenario): number => (s === "partial_completed" ? 4 : s === "late_settlement" || s === "duplicate_amount" || s === "amount_coincidence" ? 1 : 0);
+  const spanOf = (s: Scenario): number => (s === "partial_completed" ? 4 : s === "late_settlement" || s === "duplicate_amount" || s === "amount_coincidence" || s === "duplicate_payment" ? 1 : 0);
   const plans: Plan[] = [];
   let key = 0;
   let forcedBoundary = 0;
@@ -724,6 +730,22 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
         if (x.rate !== probeRate) throw new Error("policy scenario: quote rate moved");
         x.o.design.tokenDiff = { type: over ? "overpayment" : "underpayment", amountMinor: tokenPart(x.received, x.rate, cur, x.o.invoice.amountMinor) };
         x.o.design.tags.push("policy_sensitive");
+        break;
+      }
+      case "duplicate_payment": {
+        // The customer pays the invoice in full, then sends the very same payment again from the same wallet a little
+        // later, while the quote is still open (a double click, or a retry after a slow wallet). The provider records each
+        // copy; the second shows as overpaid. Excess = the second copy's credit.
+        const x = standard(plan, { quoted: amountBetween(300, 4_000) });
+        const t2Ms = Math.min(plan.tsMs + r.time.int(1, 3) * MIN_MS, x.qCreated + 29 * MIN_MS, asOfMs - 30 * MIN_MS);
+        const t2 = makeTransfer({ token: x.token, to: x.q.depositAddress, from: x.t.from, amount: x.received, tMs: t2Ms, meta: { entityId: e.id, orderId: x.o.orderId } });
+        x.o.design.transferKeys.push(transferKey(t2));
+        makeRecord({
+          order: x.o, entity: e, ref: { quoteId: x.q.quoteId }, transfer: t2, status: "overpaid", displayed: "Overpaid", received: x.received, credited: x.credited, rate: x.exec,
+          batchId: batchIdFor(e, dateAt(t2Ms, 0)), createdMs: t2Ms, token: x.token, quoted: x.quoted, deposit: x.q.depositAddress, payer: x.t.from,
+        });
+        x.o.design.tokenDiff = { type: "overpayment", amountMinor: x.credited * 2n - x.o.invoice.amountMinor };
+        x.o.design.tags.push("same_payment_twice");
         break;
       }
       case "partial_open": case "partial_completed": {
