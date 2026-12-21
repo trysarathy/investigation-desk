@@ -1,1 +1,1 @@
-status: free 2026-12-21T03:57:45Z (scheduled-run: #389 merged. #391 CI found the Columns menu off screen on phones; fixed and pushed, #392 carries it. CI running on both. #390 ready. Next: check that CI, then Exceptions saved views / bulk comment / pagination)
+status: running 2026-12-21T04:52:49Z scheduled-run
