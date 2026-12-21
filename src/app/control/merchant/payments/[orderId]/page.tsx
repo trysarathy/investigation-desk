@@ -85,7 +85,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
       {safety ? <div className={s.section} data-testid="payment-safety"><SafetyAlert {...safety} /></div> : null}
       <section className={s.section} aria-labelledby="lineage-h">
         <h2 className={s.h2} id="lineage-h">Lineage</h2>
-        <PaymentLineage ctx={ctx} orderId={orderId} d={d} c={c} />
+        <PaymentLineage ctx={ctx} orderId={orderId} d={d} c={c} utcOffsetMinutes={ent?.utcOffsetMinutes ?? 0} />
       </section>
 
       <section className={s.section} aria-labelledby="rail-h" data-testid="payment-rail">

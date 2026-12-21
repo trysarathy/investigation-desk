@@ -208,6 +208,17 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
       await page.screenshot({ path: `${shots}/${info.project.name === "mobile" ? 390 : 1440}-tx-raw-log-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: info.project.name === "mobile" });
     }
+    // v4 M2: a matched payment says why, in facts from its own records, with its confidence
+    await page.goto("/control/merchant/payments?result=matched");
+    await page.getByTestId("payment-open").first().click();
+    await expect(panel.getByTestId("lineage-match")).toContainText("Amount equal · paid to the address issued for this invoice");
+    if (shots) for (const theme of ["dark", "light"] as const) {
+      await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+      await page.screenshot({ path: `${shots}/${info.project.name === "mobile" ? 390 : 1440}-tx-reason-${theme}.jpg`, type: "jpeg", quality: 80 });
+    }
+    await panel.getByRole("link", { name: "Match", exact: true }).click();
+    await expect(panel.getByTestId("match-reason")).toContainText("High confidence. Amount equal");
+    await screen(page, info, "transaction panel: why it matched");
     await page.goto("/control/merchant/payments?open=NO-SUCH-ORDER");
     await expect(panel).toContainText("Payment not found");
     await page.goto("/control/merchant/exceptions");

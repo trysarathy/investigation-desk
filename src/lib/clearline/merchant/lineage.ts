@@ -28,6 +28,8 @@ export interface LineageInput {
   ruleId: string;
   /** Plain-English difference words, e.g. "underpaid USD -12.40". */
   differences: string[];
+  /** Why the payment belongs to this invoice (match-reason.ts), or null when it is not closed. */
+  reason?: string | null;
   journal: LineageJournal | null;
   sync: LineageSync | null;
   /** CLEARLINE_XERO_POSTING: real posting is off until the founder's F2 sign-off. */
@@ -61,7 +63,7 @@ export function buildLineage(x: LineageInput): LineageStep[] {
   const closed = x.decision === "matched" || x.decision === "matched_with_difference";
   const match: LineageStep = { key: "match", title: "Match", state: closed ? "done" : "waiting",
     line: `${x.orderId} · ${DECISION_WORDS[x.decision] ?? x.decision} · ${band} confidence`,
-    detail: [...(x.differences.length ? [x.differences.join(" · ")] : []), `Rule ${x.ruleId}. ${BAND_RULE[band]}`] };
+    detail: [...(x.reason ? [x.reason] : []), ...(x.differences.length ? [x.differences.join(" · ")] : []), `Rule ${x.ruleId}. ${BAND_RULE[band]}`] };
   const j = x.journal;
   const journal: LineageStep = j
     ? { key: "journal", title: "Journal entry", state: "done",

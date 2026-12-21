@@ -9,6 +9,9 @@ import { merchantPaymentDetail } from "@/server/merchant";
 import { paymentContext, type StoredBank, type StoredExplanation, type StoredLedger, type StoredTransfer } from "@/server/merchant-ui";
 import { HashLink, StatusBadge } from "@/components/ui";
 import { NEEDS_A_RATE, differenceNeedsRate } from "@/lib/clearline/merchant/fiat-value";
+import { BAND_RULE } from "@/lib/clearline/merchant/explain";
+import { bandOf } from "@/lib/clearline/merchant/lineage";
+import { matchReasonLine } from "@/lib/clearline/merchant/match-reason";
 import { TX_TABS, matchSteps, txCloseHref, txPanelHref, type Query, type TxTab } from "@/lib/clearline/merchant/tx-panel";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
@@ -41,7 +44,9 @@ export async function TxPanel({ ctx, orderId, tab, query, entities }: {
   const bank = d.parts.bank as StoredBank;
   const ledger = d.parts.ledger as StoredLedger;
   const ex = d.explanation as StoredExplanation;
-  const when = (v: string | null) => whenIn(v, entities.find((e) => e.id === c.entityId) ?? null);
+  const ent = entities.find((e) => e.id === c.entityId) ?? null, offset = ent?.utcOffsetMinutes ?? 0;
+  const when = (v: string | null) => whenIn(v, ent);
+  const why = matchReasonLine({ decision: d.decision, differences: ex.differences.length, transfers: chain.transfers, records: (d.parts.provider as { records: { transferRef?: { network: string; txHash: string } }[] }).records, issuedAt: c.issuedAt, utcOffsetMinutes: offset });
   const tx = chain.transfers[0];
   const more = chain.transfers.length - 1;
   const logs = tab === "raw" ? await chainLogs(ctx, c.entityId, chain.transfers) : [];
@@ -67,7 +72,7 @@ export async function TxPanel({ ctx, orderId, tab, query, entities }: {
         </ul>
       </nav>
       <div data-testid={`tx-panel-${tab}`}>
-        {tab === "lineage" ? <PaymentLineage ctx={ctx} orderId={orderId} d={d} c={c} /> : null}
+        {tab === "lineage" ? <PaymentLineage ctx={ctx} orderId={orderId} d={d} c={c} utcOffsetMinutes={offset} /> : null}
 
         {tab === "details" ? (
           <>
@@ -103,6 +108,7 @@ export async function TxPanel({ ctx, orderId, tab, query, entities }: {
 
         {tab === "match" ? (
           <>
+            <p data-testid="match-reason"><strong>{bandOf(d.decision)} confidence.</strong> {why ?? BAND_RULE[bandOf(d.decision)]}</p>
             <p>Decided at step {d.decidingStep} ({STEP_NAMES[d.decidingStep] ?? "?"}) by rule <span className={s.mono}>{d.ruleId}</span>.</p>
             <ul className={m.txSteps}>{matchSteps(ex.history ?? []).map((x, i) => <li key={i} data-sign={x.word}><span aria-hidden="true">{x.sign}</span><span><span className={m.srOnly}>{x.word}: </span>{x.text}</span></li>)}</ul>
             <h3 className={m.txPanelH}>Differences</h3>
