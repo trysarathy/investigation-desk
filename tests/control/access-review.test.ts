@@ -59,7 +59,7 @@ describe("what the review shows", () => {
     const v = await accessReview(await ctx("admin@straits-demo.example", "sg"));
     expect(v.organisation.kind).toBe("merchant");
     const by = new Map(v.rows.map((r) => [r.email, r]));
-    expect(by.get("finance@straits-demo.example")).toMatchObject({ role: "finance", roleLabel: "Finance", status: "active", entityScope: "all", mfa: "not_enabled", passkeys: 0, invitedBy: null });
+    expect(by.get("finance@straits-demo.example")).toMatchObject({ role: "finance", roleLabel: "Finance (preparer)", status: "active", entityScope: "all", mfa: "not_enabled", passkeys: 0, invitedBy: null });
     expect(by.get("scoped@straits-demo.example")).toMatchObject({ entityScope: ["ENT-SG-02"] });
     expect(by.get("gone@straits-demo.example")).toMatchObject({ status: "revoked" });
     expect(by.get("gone@straits-demo.example")!.revokedAt).not.toBeNull();
@@ -110,7 +110,7 @@ describe("exports for an auditor", () => {
     const text = c.body as string;
     expect(c.contentType).toMatch(/text\/csv/);
     expect(text).toContain("name,email,role,status,entity_scope,second_factor,passkeys,access_granted_at,access_revoked_at,last_sign_in_at,invited_by");
-    expect(text).toContain("scoped@straits-demo.example,Finance,active,ENT-SG-02,Off,0,");
+    expect(text).toContain("scoped@straits-demo.example,Finance (preparer),active,ENT-SG-02,Off,0,");
     expect(text).toContain("'=Former Viewer (fictional)"); // a spreadsheet never runs a name as a formula
     expect(text).toBe(accessReviewCsv({ ...(await accessReview(admin)), generatedAt: text.match(/generated_at,([^\r\n]+)/)![1] }));
     const p = await accessReviewExport(admin, "pdf");

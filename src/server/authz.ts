@@ -20,6 +20,22 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   auditor: "Auditor",
 };
 
+/**
+ * Platform plan E1: the duties the brief names (admin, preparer, approver, viewer), mapped onto the code's finer roles
+ * instead of renaming them (renaming would rewrite every membership and database check). Preparer = Payment
+ * Operations or Finance; the Auditor is a read-only viewer; provider roles belong to a payment provider's console.
+ */
+export const ROLE_DUTY: Record<AppRole, "admin" | "preparer" | "approver" | "viewer" | "provider"> = {
+  admin: "admin", payment_ops: "preparer", finance: "preparer", approver: "approver", viewer: "viewer", auditor: "viewer",
+  provider_admin: "provider", provider_ops: "provider",
+};
+/** The role as people see it: "Finance (preparer)", "Auditor (read-only)", otherwise the role's own label. */
+export function roleLabelWithDuty(r: AppRole): string {
+  if (ROLE_DUTY[r] === "preparer") return `${ROLE_LABELS[r]} (preparer)`;
+  if (r === "auditor") return `${ROLE_LABELS[r]} (read-only)`;
+  return ROLE_LABELS[r];
+}
+
 /** The engine's own role for this member (the engine's checks run on top of the matrix below). */
 export const ENGINE_ROLE: Record<AppRole, ActorRole> = {
   admin: "viewer",
