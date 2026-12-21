@@ -119,6 +119,14 @@ function build(i: SuggestFixInput): SuggestedFix {
           (x) => [{ side: "debit", account: "customer_overpayments", amountMinor: x }, { side: "credit", account: "bank", amountMinor: x, onApproval: "the refund shows on the bank statement" }]),
         leaveOpen(),
       ] };
+    case "M4.tolerance.overpayment.duplicate":
+      // B106: the customer paid the same amount twice, so the usual answer is to refund one copy (outside Clearline)
+      return { ...base, safety: null, options: [
+        withLines(a, { id: "refund_outside", label: "Refund the second payment", sentence: "The customer paid the same amount twice. You send one copy back from your own bank or wallet; Clearline never moves money. The entry posts once the refund shows on your statement.", approval: "approver", pendingSignOff: true, recommended: true },
+          (x) => [{ side: "debit", account: "customer_overpayments", amountMinor: x }, { side: "credit", account: "bank", amountMinor: x, onApproval: "the refund shows on the bank statement" }]),
+        opt({ id: "hold_credit", label: "Hold as customer credit", sentence: "Keep the second payment in Customer overpayments (a liability) against the customer's next invoice, if they agree.", approval: "approver" }),
+        leaveOpen(),
+      ] };
     case "M2.reference.unidentified_receipt":
       return { ...base, safety: null, options: [
         opt({ id: "assign_invoice", label: "Assign to an invoice", sentence: "Pick the invoice from the ranked candidates; the match runs again and proposes the payment entry.", approval: "approver", recommended: true }),

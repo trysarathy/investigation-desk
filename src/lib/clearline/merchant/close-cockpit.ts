@@ -15,6 +15,7 @@
  */
 import type { CompletenessInput } from "@/components/ui/completeness";
 import type { RuleId } from "./rules";
+import { DUPLICATE_PAYMENT_TYPE, OVERPAYMENT_RULES } from "./duplicate-payment";
 
 export interface CockpitRecord {
   orderId: string;
@@ -24,7 +25,8 @@ export interface CockpitRecord {
   openBalanceMinor: string | null;
   closedByPerson: boolean;
 }
-export interface CockpitException { id: string; orderId: string | null; ruleId: string | null; ownerRole: string }
+/** `duplicate`: the overpaid invoice was paid twice with identical transfers (duplicate-payment.ts), so its type reads "Duplicate payment". */
+export interface CockpitException { id: string; orderId: string | null; ruleId: string | null; ownerRole: string; duplicate?: boolean }
 export interface ExceptionGroup { type: string; label: string; count: number; valueMinor: string; valueUnknown: number; owners: string[]; ids: string[]; orderIds: string[] }
 export interface CloseCockpit {
   completeness: CompletenessInput;
@@ -88,13 +90,15 @@ const TYPE_LABELS: Partial<Record<RuleId, string>> = {
 };
 export const REORG_TYPE = "chain.reorg";
 /** Every exception type a finance user can see. */
-export const EXCEPTION_TYPES: readonly string[] = [...Object.keys(TYPE_LABELS), REORG_TYPE];
-export const exceptionTypeLabel = (type: string) => (type === REORG_TYPE ? "Chain reorganisation" : type === "unknown" ? "Not classified" : TYPE_LABELS[type as RuleId] ?? type);
+export const EXCEPTION_TYPES: readonly string[] = [...Object.keys(TYPE_LABELS), DUPLICATE_PAYMENT_TYPE, REORG_TYPE];
+export const exceptionTypeLabel = (type: string) =>
+  type === REORG_TYPE ? "Chain reorganisation" : type === DUPLICATE_PAYMENT_TYPE ? "Duplicate payment" : type === "unknown" ? "Not classified" : TYPE_LABELS[type as RuleId] ?? type;
 
 /** An exception's type: the rule of the decision it belongs to, else what its id says (unidentified receipt, reorg). */
 export function exceptionType(e: CockpitException): string {
   if (e.id.startsWith("CHAIN-REORG-")) return REORG_TYPE;
   if (e.id.startsWith("EX-UR-")) return "M2.reference.unidentified_receipt";
+  if (e.duplicate && e.ruleId && OVERPAYMENT_RULES.has(e.ruleId)) return DUPLICATE_PAYMENT_TYPE;
   return e.ruleId ?? "unknown";
 }
 
