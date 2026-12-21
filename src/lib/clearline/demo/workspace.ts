@@ -35,7 +35,7 @@ const CUSTOMER_NAMES = [
 const MIX: NonNullable<WorldParams["mix"]> = {
   partial_completed: 0.33, partial_open: 0.02, sender_side_fee: 0.05, underpayment_within: 0.02, underpayment_beyond: 0.02, overpayment_within: 0.02, overpayment_beyond: 0.015,
   requote_within: 0.01, requote_beyond: 0.005, rate_difference: 0.03, credit_mismatch: 0.005, duplicate_amount: 0.01, amount_coincidence: 0.01, held_by_provider: 0.005, unknown_batch: 0.005,
-  pending_claimed_paid: 0.005, pending_claim: 0.005, no_chain_transfer: 0.005, lookalike_token: 0.005, late_settlement: 0.02, policy_band_small: 0.005, policy_band_large: 0.005, unpaid: 0.05,
+  pending_claimed_paid: 0.005, pending_claim: 0.005, no_chain_transfer: 0.005, lookalike_token: 0.005, late_settlement: 0.02, policy_band_small: 0.005, policy_band_large: 0.005, unpaid: 0.05, duplicate_payment: 0.01,
 };
 
 export function workspaceParams(firstDay: string): WorldParams {

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { WORKSPACE_DAYS, workspaceData } from "@/lib/clearline/demo/workspace";
 import { reconcile } from "@/lib/clearline/merchant";
 import { ALLOWED_REAL_CONTRACTS, USDC_BASE_CONTRACT, USDC_SOLANA_CONTRACT, computeTruth, eip55Valid, monthWorld, scoreRun, solanaAddressValid, tronChecksumValid } from "@/lib/clearline/synthetic";
+import { isDuplicatePayment } from "@/lib/clearline/merchant/duplicate-payment";
 import { plainJson } from "./plain";
 
 /** v4 M4: the sales demo workspace's data. Sample data, fictional company. */
@@ -52,6 +53,18 @@ describe("the matching engine on it", () => {
     expect(open / records.length).toBeLessThan(0.2);
     for (const rule of ["M4.tolerance.underpayment_beyond_band", "M4.tolerance.overpayment_beyond_band", "M1.identity.lookalike_token", "M2.reference.no_chain_transfer", "M1.finality.pending"]) expect(rules, rule).toContain(rule);
     expect(runs.reduce((n, r) => n + r.transferFindings.length, 0)).toBeGreaterThanOrEqual(10); // payments nobody has identified
+  });
+  it("shows a customer who paid the same invoice twice as a duplicate payment (B106, B107)", () => {
+    const ids = new Set(d.world.orders.filter((o) => o.design.scenario === "duplicate_payment").map((o) => o.orderId));
+    expect(ids.size).toBeGreaterThanOrEqual(1);
+    for (const r of records.filter((x) => ids.has(x.orderId))) {
+      expect(r.explanation.ruleId).toBe("M4.tolerance.overpayment_beyond_band");
+      const transfers = r.chain.transfers.map((t) => ({ network: t.network, tokenContract: t.tokenContract, amountBaseUnits: String(t.amountBaseUnits) }));
+      const recs = r.provider.records.map((p) => ({ creditedMinor: String(p.creditedMinor), receivedBaseUnits: String(p.receivedBaseUnits) }));
+      expect(transfers).toHaveLength(2);
+      // one copy alone pays the invoice to the cent, so it holds even with no tolerance at all
+      expect(isDuplicatePayment({ ruleId: r.explanation.ruleId, ledger: r.ledger as never, transfers, records: recs }, 0n), r.orderId).toBe(true);
+    }
   });
   it("does not call a two-minute-old Base payment final", () => {
     const base = d.inputs[0].networks.find((n) => n.network === "base")!;

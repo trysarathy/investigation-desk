@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { DIFFERENCE_TYPES, RC6_SHIPPED_POLICY, SCENARIOS, SITUATIONS, computeTruth, coverage, monthWorld, type Coverage, type SyntheticTruth, type SyntheticWorld } from "@/lib/clearline/synthetic";
+import { DIFFERENCE_TYPES, OPT_IN_SCENARIOS, RC6_SHIPPED_POLICY, SCENARIOS, SITUATIONS, computeTruth, coverage, monthWorld, type Coverage, type SyntheticTruth, type SyntheticWorld } from "@/lib/clearline/synthetic";
 
 let world: SyntheticWorld;
 let truth: SyntheticTruth;
@@ -23,7 +23,7 @@ describe("synthetic month preset: coverage", () => {
 
   for (const t of DIFFERENCE_TYPES) it(`has ≥1 instance of difference type ${t}`, () => expect(cov.differenceTypes[t]).toBeGreaterThanOrEqual(1));
   for (const s of SITUATIONS) it(`has ≥1 instance of situation ${s}`, () => expect(cov.situations[s]).toBeGreaterThanOrEqual(1));
-  for (const s of SCENARIOS) it(`has ≥1 order built as ${s}`, () => expect(cov.scenarios[s]).toBeGreaterThanOrEqual(1));
+  for (const s of SCENARIOS.filter((x) => !OPT_IN_SCENARIOS.has(x))) it(`has ≥1 order built as ${s}`, () => expect(cov.scenarios[s]).toBeGreaterThanOrEqual(1));
   it("has every engine outcome", () => {
     for (const d of ["matched", "matched_with_difference", "suggested_for_review", "exception"] as const) expect(cov.decisions[d], d).toBeGreaterThanOrEqual(1);
   });
