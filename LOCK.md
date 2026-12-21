@@ -1,1 +1,1 @@
-status: free 2026-12-21T05:37:36Z (scheduled-run: #393 Wallets all check runs green; #394 Exceptions bulk comment + pages and #395 saved views, stacked on #394, CI still running. Next: check their merchant-e2e, then Wallets CSV and pages, then Developers)
+status: running 2026-12-21T05:52:56Z scheduled-run
