@@ -21,7 +21,7 @@ describe("v4 M3b: the Transactions status column", () => {
     expect(txCause("exception", "M1.identity.wrong_network")).toBe("Wrong network");
     expect(txCause("suggested_for_review", "M1.finality.pending")).toBe("Not final yet");
     expect(txCause("exception", "M5.batch.not_tied")).toBe("Batch not tied");
-    expect(txCause("suggested_for_review", "M4.tolerance.writeoff_threshold")).toBe("Needs review");
+    expect(txCause("suggested_for_review", "M9.rule.without_a_name")).toBe("Needs review");
   });
   it("never puts a cause on a matched payment, and never shows a rule id", () => {
     for (const rule of Object.keys(RULES)) {
