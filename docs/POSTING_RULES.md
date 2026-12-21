@@ -75,6 +75,7 @@ account key (`src/lib/clearline/exports/journal-drafts.ts`, `POSTING_ACCOUNTS`).
 | Underpayment write-off *(needed, Q2)* | `UNDERPAYMENT_WRITE_OFF` | `payment_shortfall_expense` | Shortfalls a second person approved (decision 2: the organisation picks the account). |
 | Customer overpayments *(needed, Q4)* | `CUSTOMER_OVERPAYMENTS` | `customer_overpayments` | A liability: money received above the invoice. |
 | Re-quote / rate difference *(needed, Q4)* | `RATE_DIFFERENCE` | `requote_rate_difference` | The provider's conversion against the recorded rate. Kept apart from FX Gain/Loss, as the IAS 21 section below requires. |
+| Stablecoin Clearing (own wallet) *(needed for case 9; pending sign-off)* | `STABLECOIN_CLEARING_OWN_WALLET` | `own_wallet_clearing` | Stablecoins that reached the company's own wallet with no provider in between. Not a bank account (decision 1). Kept apart from Stablecoin Clearing, which must net to zero for every settled batch. |
 | Bank / Sales refunds *(needed, Q4)* | `BANK`, `SALES_REFUNDS` | `bank`, `sales_refunds` | Settlement cash, and refunds netted in a settlement. |
 
 In the file the account code is the org's own Xero code when an active Xero connection has an account map (existing
@@ -132,6 +133,14 @@ already in cents), so the account is mapped and ready but unused.
 Dr Sales refunds 1,215.00 / Cr Stablecoin Clearing 1,215.00, dated with the settlement. (b) An overpayment the business
 returns itself: Dr Customer overpayments 5.00 / Cr Stablecoin Clearing 5.00. A person records (b), because Clearline
 never sends money and does not see that transfer (C13).
+
+**9. Payment to the company's own wallet (pending sign-off, B99).** No provider record claims it; two people matched it to
+the invoice, at a recorded or stated rate (B97).
+Dr Stablecoin Clearing (own wallet) 1,000.00 / Cr Accounts Receivable 1,000.00, dated by block time (§0.3).
+Within the entity's tolerance the whole payment is booked: 999.80 accepted for 1,000.00 adds Dr Underpayment write-off
+0.20, and a small excess is Cr Customer overpayments. Beyond it, only the matched part is booked, and the entry says how
+much is not. A match in another currency than the entity's gets no entry (as FX1). How the balance leaves this account
+when the company converts or spends the tokens is **not covered yet**: an accountant's question, listed with the sign-off.
 
 ### 0.5 Period lock
 - A journal dated **on or before the lock date** is **left out** of the file and listed with its reason. It is never

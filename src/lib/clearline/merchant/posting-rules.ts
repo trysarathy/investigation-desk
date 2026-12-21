@@ -14,6 +14,7 @@ import { case1 } from "./fixtures/case1";
 import { case2Sgd } from "./fixtures/case2";
 import { valueIn } from "./fx";
 import { MERCHANT_ACCOUNTS, proposeJournals, type JournalProposal } from "./journal";
+import { proposeReceiptJournal, type MatchedReceipt } from "./receipt-journal";
 import { reconcile } from "./reconcile";
 import { proposeRevaluations } from "./revaluation";
 import { sha256Hex } from "../sha256";
@@ -30,7 +31,7 @@ export type PatternStatus =
 
 export interface ExampleLine { side: "debit" | "credit"; account: string; accountName: string; amountMinor: string; amount: string; onApproval?: string }
 export interface WorkedExample { title: string; currency: FiatCurrency; entryDate: string | null; source: string; memo: string; lines: ExampleLine[]; balanced: boolean; noEntry?: string }
-export interface PostingPattern { id: string; group: "document_a" | "fx" | "token_priced" | "receipts"; title: string; when: string; debit: string; credit: string; status: PatternStatus; reference: string; engine: string | null; examples: WorkedExample[] }
+export interface PostingPattern { id: string; group: "document_a" | "fx" | "token_priced" | "own_wallet" | "receipts"; title: string; when: string; debit: string; credit: string; status: PatternStatus; reference: string; engine: string | null; examples: WorkedExample[] }
 export interface PostingRulesCatalogue { version: string; sha256: string; patterns: PostingPattern[]; note: string }
 
 type L = { side: "debit" | "credit"; account: string; amountMinor: bigint; onApproval?: string };
@@ -120,6 +121,18 @@ function tokenPriced(): PostingPattern[] {
     examples: [...ex("TP-0001, 1,000 USDT", 1_000_000_000n, "1.3500", "1.3420", "1.3410"), ...ex("TP-0002, 2,500 USDT", 2_500_000_000n, "1.3400", "1.3480", "1.3480")] }];
 }
 
+/** v4 P3 (B99): a payment to the company's own wallet with no provider record, after two people matched it. */
+function ownWallet(): PostingPattern[] {
+  const ex = (title: string, valueMinor: bigint, covered: boolean, allocations: MatchedReceipt["allocations"]) => fromProposal(title, proposeReceiptJournal({
+    network: "tron", txHash: "fict_tron_tx_example", logIndex: 0, entity: { id: NW_SG.id, functionalCurrency: "SGD", utcOffsetMinutes: 480 }, currency: "SGD", valueMinor, covered,
+    at: "2026-11-24T02:05:00.000Z", valuation: `USDT at 1.3500 SGD per USDT (${RATE_DESK})`, allocations })!, "proposeReceiptJournal in src/lib/clearline/merchant/receipt-journal.ts");
+  return [{ id: "J.receipt.approved_match", group: "own_wallet", title: "Payment to the company's own wallet, matched by two people", when: "A final transfer to a listed wallet, which no provider record claims, matched to invoices in the entity's own currency and approved by a second person.",
+    debit: "Stablecoins in own wallet (clearing), at the approved rate", credit: "Accounts receivable (each invoice)", status: "built_pending_sign_off", reference: "docs/POSTING_RULES.md §0.4 case 9", engine: "J.receipt.approved_match", examples: [
+      ex("INV-2001 paid in full: 1,000.00", 100000n, true, [{ orderId: "INV-2001", amountMinor: 100000n }]),
+      ex("999.80 accepted for an invoice of 1,000.00 (within tolerance)", 99980n, true, [{ orderId: "INV-2001", amountMinor: 100000n }]),
+      ex("1,500.00 received, 1,000.00 matched so far: the rest is not booked", 150000n, false, [{ orderId: "INV-2001", amountMinor: 100000n }])] }];
+}
+
 /** docs/POSTING_RULES.md §3–§4 (the earlier USDC-invoice receipts product, src/lib/accounting): listed for completeness. */
 const RECEIPTS: [string, string, string, string][] = [
   ["C1", "Exact payment", "Stablecoin clearing", "Accounts receivable"], ["C2", "Partial payment (via the exceptions queue)", "Stablecoin clearing", "Accounts receivable"],
@@ -140,7 +153,7 @@ let cached: PostingRulesCatalogue | undefined;
 export function postingRulesCatalogue(): PostingRulesCatalogue {
   if (cached) return cached;
   const patterns: PostingPattern[] = [
-    ...documentA(), ...fx(), ...tokenPriced(),
+    ...documentA(), ...fx(), ...tokenPriced(), ...ownWallet(),
     ...RECEIPTS.map(([id, title, debit, credit]): PostingPattern => ({ id, group: "receipts", title, when: `docs/POSTING_RULES.md §4 ${id}`, debit, credit, status: "listed_by_reference", reference: `docs/POSTING_RULES.md §4 ${id} (USDC invoice receipts, src/lib/accounting)`, engine: null, examples: [] })),
   ];
   const note = "Signing records that this version was read and accepted. It approves no journal and posts nothing: every journal still needs its own approval, and nothing is sent to a ledger by this build.";

@@ -14,6 +14,8 @@ import { writeIngested } from "../../src/server/merchant-store";
 import { runReconciliation, updateMerchantPolicy } from "../../src/server/merchant";
 import { decideMerchantApproval } from "../../src/server/merchant-ui";
 import { invoiceAllocations, paymentAllocations, saveAllocationDraft, submitAllocations } from "../../src/server/allocations";
+import { reconciliationApprovals } from "../../src/server/exports";
+import { journalEntries } from "../../src/server/journal";
 import { invoicesList } from "../../src/server/invoices";
 import { reconciliationWorkbench } from "../../src/server/workbench";
 import { receiptId } from "../../src/lib/clearline/merchant/receipt";
@@ -128,6 +130,49 @@ describe("a payment to the company's own wallet with no provider record", () => 
     const fake = await receive("RCPT-FAKE", "7", AT, WALLET, "TFictionalLookAlike");
     expect(await code(saveAllocationDraft(ops, fake, { allocations: [{ orderId: "INV-RC-4", amount: "9.45" }] }, key()))).toBe("ACCESS_404");
     expect(await pick("RCPT-FAKE")()).toMatchObject({ receipt: false, paymentId: null, symbol: "Unlisted token" });
+  });
+
+  describe("and its journal entry", () => {
+    const entry = async (id: string) => (await journalEntries(ops)).find((j) => j.id === `JP-RCPT-${id.split(":").slice(1).join("-")}`);
+    const lines = async (id: string) => (await entry(id))?.lines.map((l) => `${l.side} ${l.account} ${l.amountMinor}${l.orderId ? ` ${l.orderId}` : ""}`);
+    const approved = async (id: string) => { const j = (await entry(id))!; return withTenant({ userId: ops.userId, orgId: ops.orgId }, async (tx) => (await reconciliationApprovals(tx, ops, ENT, [{ id: j.id, orderIds: ["INV-RC-J1"] }]))({ id: j.id, orderIds: ["INV-RC-J1"] }), { read: true }); };
+    let id = "";
+
+    it("is proposed on approval, balanced, dated by block time in the company's zone, and never posted", async () => {
+      id = await receive("RCPT-J", "100", "2026-11-24T02:06:00.000Z"); await invoice("INV-RC-J1", 13_500n); await invoice("INV-RC-J2", 5_000n);
+      const r = await submit(id, "INV-RC-J1", "135.00");
+      expect(await entry(id)).toBeUndefined();
+      await decide(r);
+      expect(await entry(id)).toMatchObject({ status: "proposed", currency: "SGD", date: "2026-11-24", entityId: ENT });
+      expect(await lines(id)).toEqual(["debit own_wallet_clearing 13500", "credit accounts_receivable 13500 INV-RC-J1"]);
+      expect(await approved(id)).toEqual({ approved: true });
+      expect((await own(sql`select posting_rule_status s from merchant_journal_proposals where id like 'JP-RCPT-%' group by 1`)).rows).toEqual([{ s: "pending_sign_off" }]);
+      expect((await own(sql`select 1 from ledger_postings`)).rows).toHaveLength(0);
+    });
+
+    it("stays through a run, follows a newer match, and books only the matched part", async () => {
+      await runReconciliation(ops, ENT, key());
+      expect(await lines(id)).toEqual(["debit own_wallet_clearing 13500", "credit accounts_receivable 13500 INV-RC-J1"]);
+      await decide(await submit(id, "INV-RC-J2", "50.00"));
+      expect(await lines(id)).toEqual(["debit own_wallet_clearing 5000", "credit accounts_receivable 5000 INV-RC-J2"]);
+      expect((await entry(id))!.memo).toContain("SGD 85.00 of it is not matched to any invoice and is not booked");
+    });
+
+    it("goes when the chain takes the transfer back, and comes back with it", async () => {
+      await final(id, false);
+      expect(await approved(id)).toMatchObject({ approved: false });
+      await runReconciliation(ops, ENT, key());
+      expect(await entry(id)).toBeUndefined();
+      await final(id, true);
+      await runReconciliation(ops, ENT, key());
+      expect(await lines(id)).toEqual(["debit own_wallet_clearing 5000", "credit accounts_receivable 5000 INV-RC-J2"]);
+    });
+
+    it("is not proposed for a match in another currency than the company's, and the audit entry says so", async () => {
+      const usd = ((await own(sql`select receipt_tx_hash h from payment_allocations where order_id = 'INV-RC-USD' and status = 'approved'`)).rows[0] as { h: string }).h;
+      expect((await journalEntries(ops)).some((j) => j.id.includes(usd))).toBe(false);
+      expect((await own(sql`select 1 from audit_events where action = 'merchant_allocation_approved' and entity_id like ${`%${usd}%`} and summary like '%not in the company''s own currency%'`)).rows).toHaveLength(1);
+    });
   });
 
   describe("and its \"unidentified receipt\" exception", () => {

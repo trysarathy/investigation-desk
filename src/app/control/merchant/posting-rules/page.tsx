@@ -19,7 +19,7 @@ const STATUS: Record<string, { label: string; tone: "amber" | "info" | "plain" }
   drafted_not_built: { label: "Drafted: not built, nothing proposed", tone: "info" },
   listed_by_reference: { label: "Listed by reference (earlier receipts product)", tone: "plain" },
 };
-const GROUPS: [string, string][] = [["document_a", "Document A: merchant reconciliation"], ["fx", "Other-currency balances (FX)"], ["token_priced", "Token-priced invoices"], ["receipts", "USDC invoice receipts (docs/POSTING_RULES.md §4)"]];
+const GROUPS: [string, string][] = [["document_a", "Document A: merchant reconciliation"], ["fx", "Other-currency balances (FX)"], ["token_priced", "Token-priced invoices"], ["own_wallet", "Payments to your own wallet"], ["receipts", "USDC invoice receipts (docs/POSTING_RULES.md §4)"]];
 
 export default async function PostingRulesPage() {
   const { ctx } = await merchantMember();

@@ -23,6 +23,9 @@ export const MERCHANT_ACCOUNTS = {
   requote_rate_difference: "Re-quote / rate difference",
   payment_processing_fees: "Payment processing fees",
   sales_refunds: "Sales refunds",
+  // v4 P3 (B99, pending sign-off): stablecoins that reached the company's own wallet with no provider in between. Kept
+  // apart from provider_clearing, which must net to zero for every settled batch.
+  own_wallet_clearing: "Stablecoins in own wallet (clearing)",
   bank: "Bank",
   // v1 (decision 9, FX posting rules pending the founder's sign-off): only period-end revaluation proposals use it
   unrealised_fx: "Unrealised FX gain/loss",
@@ -38,7 +41,7 @@ export interface JournalLine {
 export interface JournalProposal {
   label: TestModeLabel;
   id: string;
-  kind: "provider_confirmation" | "approved_writeoff" | "refund" | "settlement" | "fx_revaluation";
+  kind: "provider_confirmation" | "approved_writeoff" | "refund" | "settlement" | "fx_revaluation" | "wallet_receipt";
   status: "proposed";
   postingRuleStatus: "pending_sign_off";
   ruleId: JournalRuleId;

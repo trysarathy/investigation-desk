@@ -77,6 +77,7 @@ export const JOURNAL_RULES = {
   "J.settlement.verified_batch": { text: "Settlement is proposed only for a tied batch whose settlement is verified." },
   "J.settlement.refund_netted": { text: "A refund netted in a verified settlement is its own entry, Dr Sales refunds / Cr Provider clearing (Document A, Case 2)." },
   "J.revaluation.period_end": { text: "v1 (decision 9, pending sign-off): an other-currency balance (receivable from the provider / provider clearing) is revalued at the period-end rate recorded at most 24 h before the period's end; the difference to its carrying value goes to Unrealised FX gain/loss. No rate: no entry, the balance needs a rate. Proposed only, never posted." },
+  "J.receipt.approved_match": { text: "v4 P3 (B99, pending sign-off): a payment to the company's own wallet with no provider record, matched to invoices by two people: Dr Stablecoins in own wallet / Cr AR for what they matched, at the rate they approved. The part nobody has matched is not booked." },
 } as const satisfies Record<string, { text: string }>;
 export type JournalRuleId = keyof typeof JOURNAL_RULES;
 

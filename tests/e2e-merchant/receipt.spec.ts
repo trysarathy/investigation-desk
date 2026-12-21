@@ -78,4 +78,15 @@ test("a payment with no provider record is matched to an invoice by two people, 
     await page.goto("/control/merchant/invoices");
     await expect(page.getByRole("row").filter({ hasText: "INV-DIRECT-1" })).toContainText(/Paid/i);
   });
+
+  await test.step("its journal entry is proposed, balanced and not posted", async () => {
+    await page.goto("/control/merchant/journal");
+    await settled(page);
+    const row = page.getByRole("row").filter({ hasText: "Stablecoins in own wallet (clearing)" }).first();
+    await expect(row).toContainText("670.00");
+    await expect(row).toContainText("Proposed");
+    await expectNoAxeViolations(page, where("receipt journal"));
+    await expectNoOverflow(page, where("receipt journal"));
+    await shot("receipt-journal");
+  });
 });
