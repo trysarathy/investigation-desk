@@ -9,8 +9,15 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { DecisionChip, EvidenceChip } from "@/components/merchant/ui";
 import { FreshnessStrip } from "@/components/merchant/freshness";
-import { LiveRefresh } from "@/components/ui";
-import { BANK_EVIDENCE_SHORT } from "@/lib/clearline/merchant";
+import { BANK_EVIDENCE_SHORT, fmtFiat, type FiatCurrency } from "@/lib/clearline/merchant";
+import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
+import { Mono } from "@/components/ui";
+import { overviewKpis, type ReceivedByChain } from "@/lib/clearline/merchant/overview";
+import { overviewView } from "@/server/overview";
+import { xeroPostingEnabled } from "@/server/ledger-posting";
+import o from "@/components/merchant/overview.module.css";
+import { integrityStatus } from "@/server/integrity/status";
+import { auditBadge } from "@/lib/clearline/integrity/audit-badge";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -25,14 +32,119 @@ const STEPS = [
   { key: "bankLines", title: "Bank line", from: "Your bank statement or feed", what: "The payout arriving in your account. The batch ties only when gross − fees − refunds = net = this line, to the cent.", independent: true },
 ] as const;
 
-export default async function OverviewPage() {
+/** Days between two instants, whole days, for "oldest" (never negative). */
+const ageDays = (fromIso: string, ref: number) => Math.max(0, Math.floor((ref - Date.parse(fromIso)) / 86_400_000));
+
+/**
+ * "Received by chain": stacked bars per local day, one blue shade per chain (tokens --az-viz-1…4). Bar heights use
+ * Number() of the exact decimal strings for geometry only; every number a person reads is the exact string.
+ */
+function ReceivedChart({ r }: { r: ReceivedByChain }) {
+  const H = 160, W = 720, gap = 2;
+  const totals = r.days.map((d) => r.series.reduce((a, s) => a + Number(s.byDay[d] ?? 0), 0));
+  const max = Math.max(0, ...totals);
+  const bw = (W - gap * (r.days.length - 1)) / r.days.length;
+  return (
+    <figure className={o.chart}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="rbc-title" preserveAspectRatio="none" className={o.svg} data-testid="received-chart">
+        <title id="rbc-title">{`Stablecoin received per day in ${r.month}, by chain: ${r.series.map((s) => `${s.label} ${s.total}`).join(", ") || "none"}`}</title>
+        {[0.25, 0.5, 0.75, 1].map((f) => <line key={f} className={o.grid} x1="0" x2={W} y1={H - f * H} y2={H - f * H} />)}
+        {max > 0 ? r.days.map((d, i) => {
+          let y = H;
+          return <g key={d}>{r.series.map((s, k) => {
+            const h = (Number(s.byDay[d] ?? 0) / max) * (H - 4);
+            y -= h;
+            return h > 0 ? <rect key={s.network} className={o[`v${(k % 4) + 1}`]} x={i * (bw + gap)} y={y} width={bw} height={h} /> : null;
+          })}</g>;
+        }) : null}
+      </svg>
+      <figcaption className={o.legend}>
+        {r.series.length ? r.series.map((s, k) => (
+          <span key={s.network} className={o.legendItem}><span className={`${o.swatch} ${o[`v${(k % 4) + 1}`]}`} aria-hidden="true" />{s.label} <Mono>{s.total}</Mono> <span className={o.muted}>· {s.transfers} {s.transfers === 1 ? "transfer" : "transfers"}</span></span>
+        )) : <span className={o.muted}>No on-chain transfers stored for this month yet.</span>}
+      </figcaption>
+    </figure>
+  );
+}
+
+export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ entity?: string; month?: string }> }) {
   const { ctx, shell } = await merchantMember();
-  const [c, fresh] = await Promise.all([overviewCounts(ctx), sourceFreshness(ctx)]);
+  const sp = await searchParams;
+  const picked = shell.kind === "merchant" ? pickEntityMonth(shell.entities, sp.entity, sp.month) : null;
+  const [c, fresh, ov, integ] = await Promise.all([overviewCounts(ctx), sourceFreshness(ctx), picked ? overviewView(ctx, picked.entity.id, picked.month) : Promise.resolve(null),
+    can(ctx.role, "merchant_export") ? integrityStatus(ctx) : Promise.resolve(null)]);
+  // v4 §6: the hash-chained audit log, checked inside the database on every view (roles that may export evidence)
+  const audit = integ ? auditBadge(integ.chain) : null;
+  const cur = (ov?.cockpit.currency ?? "USD") as FiatCurrency;
+  const fmt = (minor: string) => fmtFiat(BigInt(minor), cur);
+  const kpis = ov && picked ? overviewKpis({ cockpit: ov.cockpit, received: ov.received, currency: cur, month: picked.month, entityId: picked.entity.id, postingEnabled: xeroPostingEnabled(), formatMinor: fmt }) : [];
+  const asOf = dataAsOf(shell.entities);
+  const ref = asOf ? Date.parse(asOf) : Date.now();
   const demo = demoBuild() && shell.dataMode === "demo";
   const evaluated = Object.values(c.decisions).reduce((a, x) => a + (x ?? 0), 0);
   return (
     <>
-      <div className={m.titleRow}><h1 className={s.title}>How Clearline works</h1><LiveRefresh /></div>
+      <p className={o.crumb}>Workspace</p>
+      <div className={o.head}>
+        <h1 className={o.h1}>Overview {picked ? <span className={o.c}>{picked.entity.name} · {cur} books</span> : null}</h1>
+        <div className={o.headRight}>{audit ? <a href="/control/merchant/evidence" className={audit.tone === "ok" ? o.stOk : o.stBreak} title={audit.detail} data-testid="audit-verified"><span aria-hidden="true">{audit.tone === "ok" ? "✓" : "!"}</span> {audit.text}<span className={o.sr}>: {audit.detail}</span></a> : null}{picked ? <a className={o.btn} href={`/control/merchant/month-end?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} data-testid="overview-report">Reconciliation report</a> : null}</div>
+      </div>
+      {picked && ov ? (
+        <>
+          <EntityMonthForm action="/control/merchant/overview" entities={shell.entities} entity={picked.entity} month={picked.month} label="Entity and month for the overview" />
+          <ul className={o.kpis} aria-label={`Key figures for ${picked.month}`} data-testid="overview-kpis">
+            {kpis.map((k) => (
+              <li key={k.key} className={o.kpi} data-testid={`kpi-${k.key}`}>
+                <p className={o.kl}>{k.label}</p>
+                <p className={o.kv}>{k.href ? <a href={k.href}>{k.value}</a> : k.value}</p>
+                <p className={o.ks}>{k.sub}</p>
+              </li>
+            ))}
+          </ul>
+          <div className={o.grid2}>
+            <section className={o.card} aria-labelledby="rbc-h">
+              <h2 className={o.hd} id="rbc-h">Received by chain <span className={o.r}>token amounts per day · {picked.month}</span></h2>
+              <ReceivedChart r={ov.received} />
+            </section>
+            <section className={o.card} aria-labelledby="ebt-h">
+              <h2 className={o.hd} id="ebt-h">Exceptions by type <a className={o.r} href="/control/merchant/exceptions">View queue</a></h2>
+              {ov.cockpit.exceptionsByType.length === 0 ? <p className={o.empty} data-testid="overview-no-exceptions">No open exceptions for {picked.month}.</p> : (
+                <table className={o.table} data-testid="overview-exceptions">
+                  <thead><tr><th scope="col">Type</th><th scope="col" className={o.num}>Open</th><th scope="col" className={o.num}>Value ({cur})</th><th scope="col" className={o.num}>Oldest</th></tr></thead>
+                  <tbody>{ov.cockpit.exceptionsByType.map((g) => (
+                    <tr key={g.type}>
+                      <td><a href={`/control/merchant/exceptions?type=${encodeURIComponent(g.type)}`}>{g.label}</a></td>
+                      <td className={o.num}><Mono>{g.count}</Mono></td>
+                      <td className={o.num}><Mono>{fmt(g.valueMinor).replace(`${cur} `, "")}</Mono>{g.valueUnknown ? <span className={o.muted}> +{g.valueUnknown} unknown</span> : null}</td>
+                      <td className={o.num}><Mono>{ov.cockpit.oldestOpenedAt[g.type] ? `${ageDays(ov.cockpit.oldestOpenedAt[g.type], ref)} d` : "–"}</Mono></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              )}
+            </section>
+          </div>
+          <section className={`${o.card} ${o.wide}`} aria-labelledby="con-h">
+            <h2 className={o.hd} id="con-h">Connectors <span className={o.r}>Read-only · Clearline never holds keys or moves funds</span></h2>
+            <div className={o.scroll} tabIndex={0} role="region" aria-label="Connectors table, scrolls sideways">
+              <table className={o.table} data-testid="overview-connectors">
+                <thead><tr><th scope="col">Source</th><th scope="col">Type</th><th scope="col" className={o.num}>Wallets</th><th scope="col" className={o.num}>Last block / file</th><th scope="col">Confirmation depth</th><th scope="col" className={o.num}>Events in {picked.month}</th><th scope="col">Status</th></tr></thead>
+                <tbody>{ov.connectors.map((r) => (
+                  <tr key={r.key} data-testid={`connector-${r.key}`}>
+                    <td>{r.source}</td><td className={o.muted}>{r.type}</td>
+                    <td className={o.num}><Mono>{r.wallets ?? "–"}</Mono></td>
+                    <td className={o.num}><Mono>{r.lastBlock}</Mono></td>
+                    <td className={o.muted}>{r.depth}</td>
+                    <td className={o.num}><Mono>{r.events ?? "–"}</Mono></td>
+                    <td><span className={r.tone === "ok" ? o.stOk : o.stN}>{r.status}</span></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      ) : <p className={o.empty} data-testid="overview-no-entity">No entity with data yet. Upload files or connect a wallet to see this month&rsquo;s figures.</p>}
+
+      <h2 className={s.h2}>How Clearline works</h2>
       <p className={s.lede}>Every stablecoin payment leaves five records in five places. Clearline puts them side by side for each payment, explains every difference in plain English, and asks a person only where the records disagree. It is read-only: it never holds, sends or converts money.</p>
       <FreshnessStrip provider={fresh.provider} bank={fresh.bank} chain={dataAsOf(shell.entities)} />
       {can(ctx.role, "merchant_upload") ? <p><a className={m.cta} href="/control/merchant/uploads" data-testid="overview-upload-files">Upload files</a> <a href="/control/merchant/getting-started">How to get started</a></p> : null}
