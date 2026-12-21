@@ -16,6 +16,7 @@ const some = (v: number, one: string, many = `${one}s`) => `${n(v)} ${v === 1 ? 
 /** 1234567.89 → 1,234,567.89, on the text (never through a float). */
 const grouped = (v: string) => { const [i, f] = v.split("."); return `${i.replace(/\B(?=(\d{3})+$)/g, ",")}${f ? `.${f}` : ""}`; };
 const when = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+const period = (d: number) => (d === 1 ? "24 hours" : `${d} days`);
 const FAILED = "The read did not finish, so nothing is shown. Check your connection and try again.";
 
 const COLUMNS: Column<TryTransfer>[] = [
@@ -39,7 +40,7 @@ function save(r: TryWalletResult) {
 
 export function TryWallet() {
   const [address, setAddress] = useState("");
-  const [days, setDays] = useState<number>(30);
+  const [days, setDays] = useState<number>(7);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TryWalletResult | null>(null);
@@ -68,7 +69,7 @@ export function TryWallet() {
         </div>
         <div className={s.field}>
           <label className={s.label} htmlFor="try-days">Period</label>
-          <select id="try-days" className={s.select} value={days} onChange={(e) => setDays(Number(e.target.value))}>{TRY_DAYS.map((d) => <option key={d} value={d}>Last {d} days</option>)}</select>
+          <select id="try-days" className={s.select} value={days} onChange={(e) => setDays(Number(e.target.value))}>{TRY_DAYS.map((d) => <option key={d} value={d}>{d === 1 ? "Last 24 hours" : `Last ${d} days`}</option>)}</select>
         </div>
         <button className={s.button} type="submit" disabled={busy}>{busy ? "Reading…" : "Read transfers"}</button>
         <p className={w.hint} id="try-hint">{problem ?? (found && "summary" in found ? found.summary : "A public address only. Clearline never asks for a private key or seed phrase and cannot move funds.")}</p>
@@ -85,7 +86,7 @@ function Result({ r }: { r: TryWalletResult }) {
   return (
     <section aria-labelledby="try-h" data-testid="try-result">
       <div className={w.head}>
-        <div role="status"><h2 className={w.h2} id="try-h">{read.length ? `${some(r.total, "transfer")} received in ${r.days} days` : "Nothing could be read"}</h2></div>
+        <div role="status"><h2 className={w.h2} id="try-h">{read.length ? `${some(r.total, "transfer")} received in ${period(r.days)}` : "Nothing could be read"}</h2></div>
         <span className={o.stOk}>Real chain data</span>
         {r.transfers.length ? <button type="button" className={x.linkButton} onClick={() => save(r)}>Export CSV</button> : null}
       </div>
@@ -107,7 +108,7 @@ function Result({ r }: { r: TryWalletResult }) {
           <DataTable rows={r.transfers} columns={COLUMNS} rowKey={(t) => `${t.network}|${t.txHash}|${t.logIndex}`} rowTestId={() => "try-row"} label="Transfers received" filterLabel="Search transfers" pageSize={50} virtualizeAbove={Infinity} />
           <p className={w.next}>Next: to match these to invoices, <Link href="/control/merchant/wallets">list this wallet</Link> and <Link href="/control/merchant/uploads">upload your invoices</Link>.</p>
         </>
-      ) : read.length ? <p className={w.empty}>No USDC or USDT arrived at this address in the last {r.days} days on {read.map((k) => k.name).join(", ")}. Try a longer period or another address.</p> : null}
+      ) : read.length ? <p className={w.empty}>No USDC or USDT arrived at this address in the last {period(r.days)} on {read.map((k) => k.name).join(", ")}. Try a longer period or another address.</p> : null}
     </section>
   );
 }

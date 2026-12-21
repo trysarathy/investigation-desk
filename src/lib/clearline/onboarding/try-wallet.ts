@@ -8,7 +8,8 @@ import { NETWORKS } from "../merchant/config";
 import type { ChainTransferFact, IncomingOutcome } from "../merchant/chain/model";
 import { trimUnits } from "../merchant/overview";
 
-export const TRY_DAYS = [7, 30, 90] as const;
+/** A 90-day read needs about 325 log requests on Ethereum, more than a minute at the free-tier rate, so it is not offered. */
+export const TRY_DAYS = [1, 7, 30] as const;
 export type TryDays = (typeof TRY_DAYS)[number];
 export const isTryDays = (n: unknown): n is TryDays => (TRY_DAYS as readonly unknown[]).includes(n);
 /** The newest transfers sent to the page. Totals always cover every transfer read, and the page says when rows are left out. */
@@ -33,8 +34,8 @@ export const chainName = (n: string): string => NETWORKS.find((x) => x.network =
 /** Why a network could not be read, without the provider's own words (they can name hosts and settings). */
 export function unreadableMessage(network: string, reason: string): string {
   const name = chainName(network);
-  return /narrow the window|took longer than|timed out after|were used up/.test(reason)
-    ? `${name}: this wallet has too many transfers to read within a minute. Choose a shorter period.`
+  return /narrow the window|needed more than|took longer than|timed out after|were used up/.test(reason)
+    ? `${name}: this period could not be read within a minute, so nothing is counted for it. Choose a shorter period.`
     : `${name} could not be read just now. Nothing is counted for it; try again in a minute.`;
 }
 

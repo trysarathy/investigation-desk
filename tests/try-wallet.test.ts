@@ -12,7 +12,7 @@ const rec = (n: number, amount: string, timestamp: string, confirmations = 500) 
 const client = new RecordingChainClient({ label: "Test mode · illustrative data", transfers: [
   rec(1, "9007199254740993000001", "2026-12-10T00:00:00Z"), rec(2, "2500000", "2026-12-20T23:59:00Z", 2), rec(3, "1000000", "2026-10-01T00:00:00Z"),
 ] }, { now: new Date(NOW).toISOString() });
-const run = (body: unknown, c: VerifyChainClient | null = client, limit = yes) => tryWalletResponse(body, c, limit, { now: NOW, env: {} });
+const run = (body: unknown, c: VerifyChainClient | null = client, limit = yes) => tryWalletResponse(body, c, limit, { now: NOW });
 const fact = (i: number, o: Partial<ChainTransferFact> = {}): ChainTransferFact => ({ network: "ethereum", txHash: `0x${i}`, logIndex: 0, tokenContract: USDC_ETHEREUM, symbol: "USDC", from: "0xf", to: ETH, amountBaseUnits: 1n, decimals: 6, blockNumber: 1n, timestamp: "2026-12-10T00:00:00Z", confirmations: 99n, finalised: true, evidence: [], ...o });
 const view = (outcome: IncomingOutcome) => tryWalletResult({ address: ETH, days: 30, from: "a", to: "b", reads: [{ network: "ethereum", outcome }], notRead: [] });
 
@@ -27,7 +27,7 @@ describe("tryWalletResponse", () => {
   });
   it("refuses a bad address, a bad period and extra fields before anything is counted or read", async () => {
     const limit = vi.fn(yes), read = vi.fn(), c = { mode: "live", incoming: read, transfer: read } as unknown as VerifyChainClient;
-    for (const b of [{ address: "hello", days: 30 }, { address: ETH, days: 365 }, { address: ETH }, { address: ETH, days: 30, orgId: "x" }, { address: USDC_ETHEREUM, days: 7 }, null]) expect((await run(b, c, limit)).status).toBe(400);
+    for (const b of [{ address: "hello", days: 30 }, { address: ETH, days: 90 }, { address: ETH }, { address: ETH, days: 30, orgId: "x" }, { address: USDC_ETHEREUM, days: 7 }, null]) expect((await run(b, c, limit)).status).toBe(400);
     expect(limit).not.toHaveBeenCalled();
     expect(read).not.toHaveBeenCalled();
   });
@@ -41,19 +41,18 @@ describe("tryWalletResponse", () => {
     expect([res.status, (await res.json()).error.message]).toEqual([429, TRY_TOO_MANY]);
     expect(read).not.toHaveBeenCalled();
   });
-  it("one chain failing never hides another, and is never shown as no transfers", async () => {
-    const c = { mode: "live", transfer: vi.fn(), incoming: async (n: string) => { if (n === "base") throw new Error("https://key.example/secret"); return client.incoming("ethereum", ETH, 0, NOW); } } as unknown as VerifyChainClient;
-    const res = await tryWalletResponse({ address: ETH, days: 90 }, c, yes, { now: NOW, env: { CLEARLINE_CHAIN_BASE: "1", BASE_RPC_URL: "https://rpc.example" } });
-    const text = await res.text(), r = JSON.parse(text) as TryWalletResult;
-    expect(r.networks.map((k) => [k.name, k.ok])).toEqual([["Ethereum", true], ["Base", false]]);
-    expect(r.networks[1].message).toContain("Nothing is counted");
+  it("a failed read is named, never shown as no transfers, and leaks nothing", async () => {
+    const c = { mode: "live", transfer: vi.fn(), incoming: async () => { throw new Error("https://key.example/secret"); } } as unknown as VerifyChainClient;
+    const text = await (await run({ address: ETH, days: 7 }, c)).text(), r = JSON.parse(text) as TryWalletResult;
+    expect(r.networks).toMatchObject([{ name: "Ethereum", ok: false }]);
+    expect(r.networks[0].message).toContain("Nothing is counted");
     expect(text).not.toContain("secret");
   });
 });
 
-it("reads only the EVM chains that are switched on and have an address to read from", () => {
-  expect(networksToRead("tron", {})).toEqual({ read: ["tron"], notRead: [] });
-  expect(networksToRead("ethereum", { CLEARLINE_CHAIN_BASE: "1", BASE_RPC_URL: "https://rpc.example", CLEARLINE_CHAIN_POLYGON: "1" })).toEqual({ read: ["ethereum", "base"], notRead: ["polygon", "arbitrum_one"] });
+it("reads Ethereum for a 0x address and names the chains it does not read", () => {
+  expect(networksToRead("tron")).toEqual({ read: ["tron"], notRead: [] });
+  expect(networksToRead("ethereum")).toEqual({ read: ["ethereum"], notRead: ["base", "polygon", "arbitrum_one"] });
 });
 
 it("leaves out zero-value spam and a repeated log, and counts look-alikes and unconfirmed transactions apart", () => {
@@ -68,6 +67,7 @@ it("caps the rows, never the totals", () => {
 
 it("explains a wallet that is too busy, without the provider's words", () => {
   expect(unreadableMessage("tron", "more than 50 pages of transfers in the window; narrow the window")).toContain("Choose a shorter period");
+  expect(unreadableMessage("ethereum", "eth_getLogs needed more than 200 requests for this window")).toContain("Choose a shorter period");
   expect(unreadableMessage("ethereum", "ETHEREUM_RPC_URL is not set")).toBe("Ethereum could not be read just now. Nothing is counted for it; try again in a minute.");
 });
 
