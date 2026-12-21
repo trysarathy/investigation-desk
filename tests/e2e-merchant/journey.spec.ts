@@ -184,7 +184,7 @@ test("Case 3 (AED, two chains, two links): the 14.16 write-off proposed by Finan
 
   await signIn(page, "finance@dunehaven-demo.example", info);
   await expect(page.getByTestId("daily-summary")).toContainText("write-off awaiting approval");
-  await nav(page, "Payments");
+  await nav(page, "Transactions");
   await page.getByRole("link", { name: "BK-25102" }).click();
   await expect(page.getByTestId("part-chain")).toContainText("TRON");
   await expect(page.getByTestId("part-chain")).toContainText("Ethereum");

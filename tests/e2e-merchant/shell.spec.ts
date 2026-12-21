@@ -4,7 +4,7 @@ import { MERCHANT_E2E } from "./env";
 import { reconciledDemo } from "./setup";
 
 /*
- * Master prompt v3 §9 app shell (D1): the midnight left sidebar in the spec's sections, the 56 px top bar, the
+ * App shell (D1, v4 sidebar sections WORKSPACE · ACCOUNTING · SETUP): the midnight left sidebar in the spec's sections, the 56 px top bar, the
  * collapsed 64 px rail, the drawer on a phone; axe 0 and no horizontal overflow, light and dark.
  * CLEARLINE_SHELL_SHOTS=<dir> saves the PR screenshots.
  */
@@ -33,7 +33,7 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
     } else {
       await expect(menu).toBeVisible();
       await expect(menu.getByRole("link", { name: "Close", exact: true })).toHaveAttribute("aria-current", "page");
-      for (const label of ["Close", "Payments", "Exceptions", "Batches", "Evidence", "Uploads & mapping", "Accounting export", "Posting rules", "Ledger", "Connect", "Roles & access", "Security", "Settings", "Pilot metrics", "Approvals", "Runs", "Notifications", "Daily report", "Overview", "Get started"])
+      for (const label of ["Overview", "Transactions", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report", "Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping", "Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"])
         await expect(menu.getByRole("link", { name: label, exact: true })).toBeVisible();
       await expect(page.getByTestId("nav-badge-exceptions")).toHaveText(/^\d+$/);
       await expect(page.getByText("Read-only. Clearline never moves money.")).toBeVisible();

@@ -81,27 +81,32 @@ export function merchantActionsFor(ctx: Pick<TenantContext, "role">, nav: readon
   ];
 }
 
-/** Master prompt v3 §9 sidebar: the primary group, then CONNECT and ADMIN. */
+/** v4 brief (approved design, 21 Dec 2026): the sidebar sections WORKSPACE · ACCOUNTING · SETUP. */
 export interface NavSection { title: string | null; items: NavItem[] }
 
-/** The pages each sidebar section lists, in order, with the sidebar's label where it differs from the page's own. */
-const SIDEBAR: { title: string | null; items: { href: string; label?: string }[] }[] = [
-  { title: null, items: [{ href: "/control/merchant/month-end" }, { href: "/control/merchant/payments" }, { href: "/control/merchant/exceptions" }, { href: "/control/merchant/trade" }, { href: "/control/merchant/batches" }, { href: "/control/merchant/evidence" }, { href: "/control/merchant/audit" }] },
-  { title: "Connect", items: [{ href: "/control/merchant/uploads", label: "Uploads & mapping" }, { href: "/control/merchant/accounting" }, { href: "/control/merchant/posting-rules" }, { href: "/control/merchant/ledger" }, { href: "/control/merchant/connect" }, { href: "/control/merchant/setup" }] },
-  { title: "Admin", items: [{ href: "/control/merchant/admin", label: "Roles & access" }, { href: "/control/merchant/access-review" }, { href: "/control/security", label: "Security" }, { href: "/control/merchant/settings" }, { href: "/control/merchant/pilot" }, { href: "/control/merchant/approvals" }, { href: "/control/merchant/runs" }, { href: "/control/merchant/notifications" }, { href: "/control/merchant", label: "Daily report" }, { href: "/control/merchant/overview" }, { href: "/control/merchant/getting-started" }] },
+/**
+ * The pages each sidebar section lists, in order, with the sidebar's label where it differs from the page's own (B57).
+ * A v4 label is used only where an existing page already is that screen (Payments → Transactions, Ledger → Journal,
+ * Connect → Integrations); pages the v4 screens will absorb in M3b keep their own names until then, so nothing is
+ * unreachable and no link promises a screen that is not built yet.
+ */
+const SIDEBAR: { title: string; items: { href: string; label?: string }[] }[] = [
+  { title: "Workspace", items: [{ href: "/control/merchant/overview" }, { href: "/control/merchant/payments", label: "Transactions" }, { href: "/control/merchant/exceptions" }, { href: "/control/merchant/month-end" }, { href: "/control/merchant/batches" }, { href: "/control/merchant/approvals" }, { href: "/control/merchant/trade" }, { href: "/control/merchant/runs" }, { href: "/control/merchant", label: "Daily report" }] },
+  { title: "Accounting", items: [{ href: "/control/merchant/ledger", label: "Journal" }, { href: "/control/merchant/posting-rules" }, { href: "/control/merchant/evidence" }, { href: "/control/merchant/accounting" }, { href: "/control/merchant/pilot" }, { href: "/control/merchant/connect", label: "Integrations" }, { href: "/control/merchant/uploads", label: "Uploads & mapping" }] },
+  { title: "Setup", items: [{ href: "/control/merchant/setup" }, { href: "/control/merchant/settings" }, { href: "/control/merchant/admin", label: "Roles & access" }, { href: "/control/merchant/access-review" }, { href: "/control/merchant/audit" }, { href: "/control/security", label: "Security" }, { href: "/control/merchant/notifications" }, { href: "/control/merchant/getting-started" }] },
 ];
 
 /**
- * The role-filtered nav (merchantNavFor) grouped into the §9 sidebar sections. Filters nothing and adds nothing a role
- * may not see: every page of `items` appears exactly once (a page no section names goes last in Admin), and the one
+ * The role-filtered nav (merchantNavFor) grouped into the v4 sidebar sections. Filters nothing and adds nothing a role
+ * may not see: every page of `items` appears exactly once (a page no section names goes last in Setup), and the one
  * extra link is Security, which every signed-in member already reaches from the header. A provider console keeps one
  * untitled section.
  */
 export function sidebarSections(items: readonly NavItem[], kind: "merchant" | "provider"): NavSection[] {
-  if (kind === "provider") return [{ title: null, items: [...items] }, { title: "Admin", items: [{ href: "/control/security", label: "Security" }] }];
+  if (kind === "provider") return [{ title: null, items: [...items] }, { title: "Setup", items: [{ href: "/control/security", label: "Security" }] }];
   const byHref = new Map(items.map((i) => [i.href, i]));
   const placed = new Set<string>();
-  const sections = SIDEBAR.map((s) => ({
+  const sections: NavSection[] = SIDEBAR.map((s) => ({
     title: s.title,
     items: s.items.flatMap((want) => {
       const have = byHref.get(want.href);
