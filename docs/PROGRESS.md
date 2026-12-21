@@ -35,6 +35,8 @@ The v4 brief and the approved mockups override every older plan below (decision 
 
 - 21 Dec 12:52 SGT run: every earlier v4 PR (#370–#392) is merged. Opened Wallets to `06-wallets-dark` (branch `v4/m3b-wallets`, B72): new page and nav item, four tabs, add and remove a wallet, confirmation-depth table. Lessons: a confirmation inside a closed `<details>` is invisible after the reload, so put a `FlashMessage` with the same key before the form; run vitest and the build one after the other, not together (each call here is limited to 2 minutes). Next: Exceptions part 2 (pagination in the shared table, bulk comment, saved views), then Wallets CSV import and export, then Developers.
 
+- 21 Dec 17:52 SGT run: #398 to #403 all checks green (GitHub Actions), no conflicts, waiting for the founder. Opened the Settings screen (branch `v4/m3b-settings`, B80, base = `v1/integrated`, independent of the others): seven tabs. This was the last M3b screen. Gaps: confirmation depths and exception age targets cannot be edited yet; the audit log has no CSV file yet.
+
 ### Blocked on founder
 - Wallets after setup: today an Admin can add or remove a wallet only until "Finish setup"; afterwards the database refuses it. Should an Admin be able to change wallets at any time (still audited)? Recommended: yes. It needs a small database permission change, so it waits for a yes.
 - F2 (real Xero posting) still open: M6 is built gated, posting stays off.

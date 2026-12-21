@@ -296,7 +296,7 @@ test("live merchant: upload, map, validate, confirm (bank by a second person), r
 
   // 12. The Admin sets retention on the settings page; each upload shows its delete-after date
   await signIn(page, ADMIN, info);
-  await page.goto("/control/merchant/settings");
+  await page.goto("/control/merchant/settings?tab=data");
   await expect(page.getByTestId("retention-days")).toContainText("90 days");
   await page.getByLabel("Keep uploads for (days)").fill("30");
   await page.getByRole("button", { name: "Save retention" }).click();

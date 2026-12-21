@@ -21,7 +21,7 @@ const CARDS: readonly (ConnectCard & { needs: Permission; adminUnscoped?: boolea
   { id: "posting-rules", title: "Chart of accounts and posting rules", what: "Which account each kind of entry uses, and the signed version of the rules.",
     href: "/control/merchant/posting-rules", action: "Open Posting rules", who: "Readable by everyone; signed by an Admin", needs: "read" },
   { id: "policy", title: "Matching policy", what: "Tolerance and the auto-match rule for each entity.",
-    href: "/control/merchant/settings", action: "Open Settings", who: "Readable by everyone", needs: "read" },
+    href: "/control/merchant/settings?tab=rules", action: "Open Settings", who: "Readable by everyone", needs: "read" },
 ];
 
 /** `setup`: this deployment offers the Setup page (merchant-nav.ts shows it under the same condition). */

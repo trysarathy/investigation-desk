@@ -31,6 +31,12 @@ export async function walletsView(ctx: TenantContext, now: number) {
   }, { read: true });
 }
 
+/** The confirmation-depth table alone (Settings): the configuration only, no transfer is loaded. */
+export async function depthsView(ctx: TenantContext) {
+  if (!can(ctx.role, "read")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => depthRows(await tx.select().from(t.networkConfig), process.env), { read: true });
+}
+
 /**
  * Whether this member may change the wallet list here. Nothing is loosened: the same Setup calls do the writing, and the
  * database refuses them for anyone but an Admin with every entity, and once setup is finished (prov_open_admin_org).
