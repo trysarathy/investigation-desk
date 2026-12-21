@@ -1,1 +1,1 @@
-status: free 2026-12-21T08:41:10Z (scheduled-run: #396, #397 merged; #398, #399 green, waiting for founder; opened #400 Invoices and #401 Journal (stacked on #400); check merchant-e2e on #400 and all checks on #401. Next: Reports, Integrations, Settings in v4 style; then v1 matches/exceptions endpoints, webhooks)
+status: running 2026-12-21T08:52:58Z scheduled-run
