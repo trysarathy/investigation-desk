@@ -7,8 +7,8 @@ import * as t from "./db/schema";
  * Retention of normalised data (founder decision 6), run by purgeExpiredUploads with the schema OWNER connection.
  * A row normalised from uploads is deleted when the purged upload refers to it, it came from an upload (it carries an
  * upload_id: never seeded or chain-observed data) and no other upload that is still kept refers to it. The order's
- * reconciliation outputs go with its invoice. Two rc6 tables refuse deletes to everyone (bank_lines immutable,
- * differences append-only): retention disables exactly those two triggers inside its own transaction, which holds
+ * reconciliation outputs go with its invoice. Three tables refuse deletes to everyone (bank_lines immutable, differences
+ * and payment_allocations append-only): retention disables exactly those three triggers inside its own transaction, which holds
  * an exclusive lock on the table until it commits, and re-enables them before committing. The runtime role cannot do
  * this (it does not own the tables). Approval records and audit events are kept (they hold ids and amounts of
  * decisions, never file contents).
@@ -61,6 +61,17 @@ export async function purgeDerivedRows(tx: Db | Tx, u: { orgId: string; id: stri
     await tx.execute(sql`alter table differences disable trigger differences_append_only`);
     count("differences", (await tx.execute(sql`delete from differences where org_id = ${org} and order_id in (${list(orders)}) returning 1`)).rows);
     await tx.execute(sql`alter table differences enable trigger differences_append_only`);
+  }
+  // Matches people made by hand (payment_allocations) point at their invoice and their payment, and refuse deletes to
+  // everyone: they go with either one, and a request about them that still waits is closed. The decisions already made stay.
+  const payments = get("provider_payment_records");
+  if (orders.length || payments.length) {
+    const about = sql.join([...(orders.length ? [sql`order_id in (${list(orders)})`] : []), ...(payments.length ? [sql`provider_payment_id in (${list(payments)})`] : [])], sql` or `);
+    await tx.execute(sql`update approval_requests set status = 'superseded', closed_at = now() where org_id = ${org} and subject_kind = 'merchant_allocation' and status = 'pending'
+      and subject_id in (select provider_payment_id from payment_allocations where org_id = ${org} and (${about}))`);
+    await tx.execute(sql`alter table payment_allocations disable trigger payment_allocations_guard`);
+    count("payment_allocations", (await tx.execute(sql`delete from payment_allocations where org_id = ${org} and (${about}) returning 1`)).rows);
+    await tx.execute(sql`alter table payment_allocations enable trigger payment_allocations_guard`);
   }
   const transfers = get("chain_transfers").map((k) => k.split("|"));
   if (get("provider_payment_records").length) await del("provider_payment_records", sql`provider_payment_id in (${list(get("provider_payment_records"))})`);
