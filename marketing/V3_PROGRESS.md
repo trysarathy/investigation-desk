@@ -4,7 +4,7 @@ Approved design: `docs/design/website-v3/` on `design/website-v3-mockup`. Base f
 
 | # | Item | Branch | PR | State |
 |---|---|---|---|---|
-| 1 | Tokens, fonts, Header, Footer | `site/v3-tokens-header` | see below | open |
+| 1 | Tokens, fonts, Header, Footer | `site/v3-tokens-header` | #452 | open, ready for review |
 | 2 | Homepage as the mockup | `site/v3-home` | | next |
 | 3 | Work-email box and app links | | | todo |
 | 4 | Restyle kept pages, remove old ones, 390 px | | | todo |
