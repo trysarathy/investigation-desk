@@ -1,1 +1,1 @@
-status: free 2026-12-22T08:14:42Z (scheduled-run: #448 P0 merged; #449 green and mergeable. Opened #450 [v4 M7] Ethereum on the continuous reader, migration 0131, B118, branched from #449 so 0130 lands first; local tsc, vitest, control chain-ingest, next build green. Next free: migration 0132, decision B119. Next: Solana/Tron need a non-EVM stream source, or M2 bulk status on Exceptions)
+status: running 2026-12-22T08:52:51Z scheduled-run
