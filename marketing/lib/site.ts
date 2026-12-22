@@ -45,6 +45,13 @@ const envBooking = process.env.NEXT_PUBLIC_BOOKING_URL;
 /** Booking link is pending until the founder supplies one. */
 export const BOOKING_URL: string | undefined = envBooking && envBooking.startsWith("https://") ? envBooking : undefined;
 
+/**
+ * The contact form renders only when a real Formspree ID is configured; otherwise email only, no fake success.
+ * Lives here, not in the "use client" ContactForm, so server pages (privacy) read the real boolean.
+ */
+export const FORMSPREE_ID = process.env.NEXT_PUBLIC_FORMSPREE_ID;
+export const FORM_ENABLED = !!FORMSPREE_ID && FORMSPREE_ID !== "FORM_ID" && /^[a-zA-Z0-9]+$/.test(FORMSPREE_ID);
+
 export const mailto = (subject: string) => "mailto:" + EMAIL + "?subject=" + encodeURIComponent(subject);
 
 /** Every internal route, used by nav, sitemap and tests. */

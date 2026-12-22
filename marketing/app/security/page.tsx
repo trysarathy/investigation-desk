@@ -1,4 +1,4 @@
-import { ButtonLink, PageHero, Section } from "@/components/Shared";
+import { Arrow, PageHead, Rows } from "@/components/V3Page";
 import { mailto } from "@/lib/site";
 import { pageMeta } from "@/lib/meta";
 
@@ -28,21 +28,36 @@ const NOT_BUILT: [string, string][] = [
 
 export default function Security() {
   return (
-    <main id="main">
-      <PageHero eyebrow="Security" title={<>What is built, <em>and what is not.</em></>}
-        actions={<ButtonLink href={mailto("Security question")} main>Ask a security question</ButtonLink>}>
+    <main id="main" className="v3-page v3-dark">
+      <PageHead eyebrow="Security" title={<>What is built, <em>and what is not.</em></>}
+        actions={<a className="v3-btn v3-btn-amber" href={mailto("Security question")} data-cta="main">Ask a security question <Arrow /></a>}>
         <p>Clearline matches stablecoin payments to invoices. It never holds money or keys. Here is exactly what protects your data today, and the gaps we have not closed yet.</p>
-      </PageHero>
-      <Section tone="white">
-        <h2 className="h2">Built</h2>
-        <div className="list-rows prose">
-          {BUILT.map(([t, d], i) => <div key={t}><span className="idx">{String(i + 1).padStart(2, "0")}</span><div><h3 className="h3">{t}</h3><p>{d}</p></div></div>)}
+        <ul className="p3-chips" aria-label="Clearline never">
+          {["holds keys", "moves funds", "signs transactions", "posts without approval"].map(t => <li key={t}><b aria-hidden="true">×</b> {t}</li>)}
+        </ul>
+      </PageHead>
+
+      <section className="p3-section" aria-labelledby="built">
+        <div className="v3-wrap p3-two">
+          <div>
+            <p className="v3-eyebrow">Today</p>
+            <h2 id="built" className="v3-serif" style={{ marginTop: 18 }}>Built</h2>
+            <p className="p3-sub">What protects your data in the product today.</p>
+          </div>
+          <Rows rows={BUILT} />
         </div>
-        <h2 className="h2" style={{ marginTop: 40 }}>Not built yet</h2>
-        <div className="list-rows prose">
-          {NOT_BUILT.map(([t, d], i) => <div key={t}><span className="idx">{String(i + 1).padStart(2, "0")}</span><div><h3 className="h3">{t}</h3><p>{d}</p></div></div>)}
+      </section>
+
+      <section className="p3-section" aria-labelledby="not-built">
+        <div className="v3-wrap p3-two">
+          <div>
+            <p className="v3-eyebrow">Gaps</p>
+            <h2 id="not-built" className="v3-serif" style={{ marginTop: 18 }}>Not built yet</h2>
+            <p className="p3-sub">We say so plainly rather than let you assume it.</p>
+          </div>
+          <Rows rows={NOT_BUILT} gap />
         </div>
-      </Section>
+      </section>
     </main>
   );
 }
