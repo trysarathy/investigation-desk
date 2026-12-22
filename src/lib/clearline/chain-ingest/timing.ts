@@ -20,6 +20,14 @@
  *   https://docs.arbitrum.io/how-arbitrum-works/reference/finality-and-reorgs. 20 minutes, like Base, and the node's
  *   own `finalized` block must also be reached (finalized_tag in networks.ts).
  *
+ * Ethereum, checked on 22 Dec 2026 (ethereum.org), decision B118:
+ * - "Time in proof-of-stake Ethereum is divided into slots (12 seconds) and epochs (32 slots)":
+ *   https://ethereum.org/developers/docs/consensus-mechanisms/pos/. One block at most per slot; a missed slot only makes
+ *   the real block time LONGER, which makes these block counts cover more time (safer), so 12 s is both ends.
+ * - "each checkpoint is finalized about two epochs after it is proposed":
+ *   https://ethereum.org/developers/docs/consensus-mechanisms/pos/gasper/. Two epochs = 64 slots = 12.8 minutes; the
+ *   node's own `finalized` block must also be reached (sync.ts always reads it).
+ *
  * Safety: the measured time is clamped to the documented range, and anything that cannot be measured counts as the
  * FASTEST documented block time, which gives the deepest wait. The depth here only adds to the network's own floor
  * (network_config, raised by the environment); the reader still also needs the node's own finalised block.
@@ -34,10 +42,11 @@ export interface NetworkTiming {
   finalAfterMs: number;
 }
 
-/** The networks read continuously (B117). Polygon waits: no block time could be read in Polygon's own docs. */
+/** The networks read continuously (B117, B118). Polygon waits: no block time could be read in Polygon's own docs. */
 export const NETWORK_TIMING = {
   base: { fastestMs: 200, slowestMs: 2_000, finalAfterMs: 20 * 60_000 },
   arbitrum_one: { fastestMs: 125, slowestMs: 250, finalAfterMs: 20 * 60_000 },
+  ethereum: { fastestMs: 12_000, slowestMs: 12_000, finalAfterMs: 2 * 32 * 12_000 },
 } as const satisfies Record<string, NetworkTiming>;
 
 /** The times the reader works in, whatever the block speed. */

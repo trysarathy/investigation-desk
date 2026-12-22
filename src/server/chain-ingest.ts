@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { EVM_CHAIN_IDS, EvmIngestSource } from "@/lib/clearline/chain-ingest/evm-source";
+import { EVM_CHAIN_IDS, EvmIngestSource, streamTokens } from "@/lib/clearline/chain-ingest/evm-source";
 import { type IngestCommit, IngestReadError, type IngestSource, type IngestStore, type RawTransferLog, type StoredTransfer, StreamMovedError, type StreamState } from "@/lib/clearline/chain-ingest/model";
 import { blockBefore, syncStream } from "@/lib/clearline/chain-ingest/sync";
 import { NETWORK_TIMING, type ReadSizes, measureBlockTimeMs, readSizes } from "@/lib/clearline/chain-ingest/timing";
@@ -152,22 +152,28 @@ export interface ChainSyncOptions {
   /** Tests only: where each network is read from. */ sources?: Partial<Record<StreamNetwork, IngestSource>>;
 }
 
-/** The networks the continuous reader follows, all through the one EVM adapter (B117). */
-export const STREAM_NETWORKS = ["base", "arbitrum_one"] as const satisfies readonly (keyof typeof NETWORK_TIMING)[];
+/** The networks the continuous reader follows, all through the one EVM adapter (B117, B118). */
+export const STREAM_NETWORKS = ["base", "arbitrum_one", "ethereum"] as const satisfies readonly (keyof typeof NETWORK_TIMING)[];
 export type StreamNetwork = (typeof STREAM_NETWORKS)[number];
 const isStreamNetwork = (n: string): n is StreamNetwork => (STREAM_NETWORKS as readonly string[]).includes(n);
 
 /**
  * One network through viem, or null when it is off. Live chain reads, the network's own switch (CLEARLINE_CHAIN_BASE,
  * CLEARLINE_CHAIN_ARBITRUM_ONE) and its RPC address (BASE_RPC_URL, ARBITRUM_ONE_RPC_URL) must all be set; refused in
- * tests and CI.
+ * tests and CI. Ethereum has no network switch (its per-check reads are on whenever ETHEREUM_RPC_URL is set, rc7), so
+ * following it continuously needs its own switch, CLEARLINE_CHAIN_STREAM_ETHEREUM=1 (B118): setting a key that already
+ * works for chain checks never starts the continuous reader by itself.
  */
+export function streamSwitchOn(network: StreamNetwork, env: Env): boolean {
+  return networkFlagOn(network, env) && (network !== "ethereum" || env.CLEARLINE_CHAIN_STREAM_ETHEREUM === "1");
+}
+
 function evmSource(network: StreamNetwork, env: Env, clock: () => number, deadline: number): IngestSource | null {
   const spec = NETWORK_READ_SPECS[network], rpcUrl = env[spec.primaryEnv];
-  if (env.CLEARLINE_CHAIN_LIVE !== "1" || !networkFlagOn(network, env) || !rpcUrl) return null;
+  if (env.CLEARLINE_CHAIN_LIVE !== "1" || !streamSwitchOn(network, env) || !rpcUrl) return null;
   assertLiveChainAllowed(env);
   const http = fetchTransport({ timeoutMs: 3_000, policy: merchantChainPolicy(env) });
-  return new EvmIngestSource({ network, rpcUrl, tokens: spec.tokens, request: {
+  return new EvmIngestSource({ network, rpcUrl, tokens: streamTokens(network), request: {
     // no request starts after the pass's time is up
     transport: (r) => { if (clock() >= deadline) throw new TransportError("timeout", "the pass is over"); return http(r); },
     limiter: new RateLimiter(DEFAULT_RATE_LIMITS["evm-rpc"], systemRuntime), retry: { ...DEFAULT_RETRY, maxAttempts: 2, maxRetryAfterMs: 1_000 }, rt: systemRuntime,

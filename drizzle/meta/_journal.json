@@ -799,6 +799,13 @@
       "when": 1797310000000,
       "tag": "0130_arbitrum_streams",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1797320000000,
+      "tag": "0131_ethereum_streams",
+      "breakpoints": true
     }
   ]
 }

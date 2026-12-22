@@ -15,12 +15,24 @@
  *   it when a provider refuses.
  */
 import { type PublicClient, createPublicClient, custom, getAddress, parseAbiItem } from "viem";
+import { TOKENS } from "../merchant/config";
 import { type EvmNetwork } from "../merchant/chain/ethereum";
+import { NETWORK_READ_SPECS } from "../merchant/chain/networks";
 import { type RequestContext, resilientRequest } from "../merchant/chain/resilience";
 import type { TokenConfig } from "../merchant/types";
 import { type BlockRef, type Hex, IngestReadError, type IngestSource, type IngestedTransfer, RangeTooLargeError } from "./model";
 
 export const EVM_CHAIN_IDS: Readonly<Record<EvmNetwork, number>> = { ethereum: 1, polygon: 137, base: 8453, arbitrum_one: 42161 };
+
+/**
+ * The tokens the continuous reader asks for on a network. Ethereum's come from the rc7 list in ../merchant/config.ts
+ * (USDC 0xA0b8…eB48 is Circle's published Ethereum address, checked again on 22 Dec 2026 at
+ * https://developers.circle.com/stablecoins/usdc-contract-addresses; USDT is the address the per-check reader already
+ * uses); the flagged networks' come from networks.ts. Handing over still keeps only the workspace's own token_config.
+ */
+export function streamTokens(network: EvmNetwork): readonly TokenConfig[] {
+  return network === "ethereum" ? TOKENS.filter((k) => k.network === "ethereum") : NETWORK_READ_SPECS[network].tokens;
+}
 
 const READ_METHODS: ReadonlySet<string> = new Set(["eth_chainId", "eth_blockNumber", "eth_getBlockByNumber", "eth_getLogs"]);
 const TRANSFER = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
