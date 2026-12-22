@@ -11,8 +11,9 @@ describe("exact amounts in /v1", () => {
   });
   it("an unknown amount is null, never zero", () => {
     const m = apiMatch({ orderId: "A-1", entityId: "E", decision: "exception", ruleId: "R", settled: false, decidedAt: new Date(0), reason: "x", invoiceMinor: null, creditedMinor: null, openMinor: null, currency: "SGD",
-      differences: [{ type: "price_token_mismatch", amountMinor: null, currency: "SGD" }], transfers: [] });
+      differences: [{ type: "price_token_mismatch", amountMinor: null, currency: "SGD" }], transfers: [], facts: [] });
     expect([m.invoice_amount, m.credited_amount, m.open_amount, m.differences[0].amount]).toEqual([null, null, null, null]);
+    expect(m.reason_facts).toEqual([]);
   });
   it("a receipt no invoice claims is in its token's units, due by its type's age target", () => {
     const e = apiException({ id: "EX-UR-tron-ab-0", orderId: null, entityId: "E", type: "M2.reference.unidentified_receipt", queueStatus: "open", amount: { kind: "token", base: "12340000", decimals: 6, symbol: "USDT" }, receipt: { network: "tron", txHash: "ab", logIndex: 0 },

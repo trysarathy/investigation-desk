@@ -16,6 +16,8 @@ export function decimalMinor(minor: string, currency: string): string {
 
 export interface MatchSource {
   orderId: string; entityId: string; decision: string; ruleId: string; settled: boolean; decidedAt: Date; reason: string;
+  /** v4 M2: the facts behind a closed match, as the screens show them (matchReasons); empty when it is not closed. */
+  facts: readonly string[];
   invoiceMinor: string | null; currency: string; creditedMinor: string | null; openMinor: string | null;
   differences: readonly { type: string; amountMinor: string | null; currency: string }[];
   transfers: readonly { network: string; txHash: string; logIndex: number }[];
@@ -23,7 +25,7 @@ export interface MatchSource {
 export function apiMatch(m: MatchSource) {
   const money = (v: string | null) => (v === null ? null : decimalMinor(v, m.currency));
   return {
-    id: m.orderId, invoice_id: m.orderId, entity_id: m.entityId, status: m.decision, confidence: bandOf(m.decision).toLowerCase(), reason: m.reason, rule_id: m.ruleId,
+    id: m.orderId, invoice_id: m.orderId, entity_id: m.entityId, status: m.decision, confidence: bandOf(m.decision).toLowerCase(), reason: m.reason, reason_facts: [...m.facts], rule_id: m.ruleId,
     currency: m.currency, invoice_amount: money(m.invoiceMinor), credited_amount: money(m.creditedMinor), open_amount: money(m.openMinor),
     differences: m.differences.map((d) => ({ type: d.type, amount: d.amountMinor === null ? null : decimalMinor(d.amountMinor, d.currency), currency: d.currency })),
     /** The ids GET /transfers returns. */
