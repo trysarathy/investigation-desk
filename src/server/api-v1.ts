@@ -3,12 +3,13 @@ import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { API_KEY_RE, type ApiScope } from "@/lib/clearline/api-keys";
 import { apiTransfer, decodeCursor, encodeCursor, type ApiTransfer } from "@/lib/clearline/api-v1/transfers";
-import { apiException, apiMatch, decodeKey, encodeKey, type ApiException, type ApiMatch } from "@/lib/clearline/api-v1/records";
+import { allocationMatchSource, apiException, apiMatch, decodeKey, encodeKey, type ApiException, type ApiMatch } from "@/lib/clearline/api-v1/records";
 import { EXCEPTION_TYPES } from "@/lib/clearline/merchant/close-cockpit";
 import type { MatchRecord } from "@/lib/clearline/merchant";
 import { explainMatch } from "@/lib/clearline/merchant/explain";
 import { matchReasons } from "@/lib/clearline/merchant/match-reason";
 import { differenceNeedsRate, minorOrNull, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
+import { allocationOnlyInvoices, approvedAllocationStates, type ApprovedAllocationState } from "./allocations";
 import { hashApiKey } from "./api-keys";
 import { clientIp } from "./client-ip";
 import { openRows } from "./crypto/fields";
@@ -90,7 +91,7 @@ function pageQuery<T extends z.ZodType<{ cursor?: string }>>(schema: T, params: 
 
 type MatchRow = typeof t.matchRecords.$inferSelect;
 /** The stored decision as the public match. The reason is the engine's own sentence; an amount with no recorded rate is null. */
-function matchOf(m: MatchRow, entityId: string, issuedAt: Date, utcOffsetMinutes: number): ApiMatch {
+function matchOf(m: MatchRow, entityId: string, issuedAt: Date, utcOffsetMinutes: number, approved: ApprovedAllocationState | null = null): ApiMatch {
   const p = partsOf(m), l = p.ledger, unknown = unknownFiat(l), diffs = p.explanation.differences;
   const unvalued = diffs.filter((d) => differenceNeedsRate(d.type, l));
   const sentence = explainMatch({ orderId: m.orderId, chain: p.chain, ledger: { ...l, invoice: { ...l.invoice, amountMinor: BigInt(l.invoice.amountMinor) } },
@@ -102,6 +103,7 @@ function matchOf(m: MatchRow, entityId: string, issuedAt: Date, utcOffsetMinutes
     reason: m.decision === "matched_with_difference" && unvalued.length ? `Matched to ${m.orderId} with a difference within your policy: ${diffs.map((d) => d.reason).join("; ")}` : sentence,
     invoiceMinor: minorOrNull(unknown.invoice, l.invoice.amountMinor), creditedMinor: minorOrNull(unknown.invoice, l.creditedMinor), openMinor: minorOrNull(unknown.open, l.openBalanceMinor),
     differences: diffs.map((d) => ({ type: d.type, amountMinor: minorOrNull(differenceNeedsRate(d.type, l), d.amountMinor), currency: d.currency })), transfers: p.chain.transfers,
+    approved,
   });
 }
 
@@ -111,12 +113,24 @@ export async function apiMatches(ctx: TenantContext, params: URLSearchParams): P
   const m = t.matchRecords, i = t.invoices, id = sql`${m.orderId} collate "C"`;
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
     const e = t.merchantEntities;
-    const rows = await tx.select({ m, entityId: i.entityId, issuedAt: i.issuedAt, offset: e.utcOffsetMinutes }).from(m).innerJoin(i, and(eq(i.orgId, m.orgId), eq(i.orderId, m.orderId)))
+    const rows = await tx.select({ m, entityId: i.entityId, issuedAt: i.issuedAt, offset: e.utcOffsetMinutes, amountMinor: i.amountMinor, currency: i.currency }).from(m).innerJoin(i, and(eq(i.orgId, m.orgId), eq(i.orderId, m.orderId)))
       .innerJoin(e, and(eq(e.orgId, i.orgId), eq(e.id, i.entityId)))
       .where(and(eq(m.orgId, ctx.orgId), q.status ? eq(m.decision, q.status) : undefined, q.entity_id ? eq(i.entityId, q.entity_id) : undefined, after ? gt(id, after[0]) : undefined))
       .orderBy(asc(id)).limit(q.limit + 1);
-    const page = rows.slice(0, q.limit);
-    return { data: page.filter((r) => inEntityScope(ctx, r.entityId)).map((r) => matchOf(r.m, r.entityId, r.issuedAt, r.offset)), next_cursor: rows.length > q.limit ? encodeKey([page.at(-1)!.m.orderId]) : null };
+    // B123: invoices only people matched (no run record) are listed too, in the same id order
+    const byHand = q.status && q.status !== "matched" && q.status !== "matched_with_difference" && q.status !== "suggested_for_review" ? []
+      : await allocationOnlyInvoices(tx, ctx, { after: after ? after[0] : null, limit: q.limit + 1, entityId: q.entity_id });
+    const approved = await approvedAllocationStates(tx, ctx, [...rows.map((r) => ({ orderId: r.m.orderId, entityId: r.entityId, amountMinor: r.amountMinor, currency: r.currency })), ...byHand]);
+    // ids first, so a row dropped below (scope, status, nothing counted any more) never hides the next page
+    const all = [...rows.map((r) => ({ id: r.m.orderId, entityId: r.entityId, out: () => [matchOf(r.m, r.entityId, r.issuedAt, r.offset, approved.get(r.m.orderId) ?? null)] })),
+      ...byHand.map((inv) => ({ id: inv.orderId, entityId: inv.entityId, out: () => {
+        const a = approved.get(inv.orderId);
+        if (!a || inv.amountMinor === null || !inv.currency) return [];
+        const src = allocationMatchSource({ ...inv, amountMinor: inv.amountMinor, currency: inv.currency }, a);
+        return !q.status || src.decision === q.status ? [apiMatch(src)] : [];
+      } }))].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+    const page = all.slice(0, q.limit);
+    return { data: page.filter((r) => inEntityScope(ctx, r.entityId)).flatMap((r) => r.out()), next_cursor: all.length > q.limit ? encodeKey([page.at(-1)!.id]) : null };
   }, { read: true });
 }
 

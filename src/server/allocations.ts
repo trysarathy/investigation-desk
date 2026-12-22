@@ -23,6 +23,7 @@ import { dataModeOf } from "./mapping-templates";
 import { normRate } from "./merchant-store";
 import { allocationCounts, closedTransfers, explainedReceipts, invoiceCurrencies, listedToken, receiptExceptionId, receiptRules } from "./receipts";
 import { writeReceiptJournals } from "./receipt-journals";
+import { queueWebhooks } from "./webhooks";
 import { AccessDenied, requireEntity, withTenant, type TenantContext } from "./tenant";
 
 /**
@@ -290,6 +291,44 @@ export async function invoiceAllocations(ctx: TenantContext, orderId: string) {
   });
 }
 
+/** What two people approved on each invoice, for /v1/matches (B123): the same paid state as the invoice page. */
+export interface ApprovedAllocationState {
+  status: "paid" | "part_paid" | "over_allocated"; paidMinor: string; remainingMinor: string; paymentIds: string[]; approvedAt: Date; ruleId: string;
+  transfers: { network: string; txHash: string; logIndex: number }[];
+}
+export async function approvedAllocationStates(tx: Tx, ctx: TenantContext, invs: readonly { orderId: string; entityId: string; amountMinor: bigint | null; currency: string | null }[]): Promise<Map<string, ApprovedAllocationState>> {
+  const out = new Map<string, ApprovedAllocationState>();
+  const priced = invs.filter((i) => i.amountMinor !== null && isFiat(i.currency));
+  if (!priced.length) return out;
+  const rows = await allocRows(tx, ctx, and(inArray(t.paymentAllocations.orderId, priced.map((i) => i.orderId)), eq(t.paymentAllocations.status, "approved"), allocationCounts(ctx.orgId)));
+  const policies = new Map<string, TolerancePolicy | null>();
+  for (const inv of priced) {
+    const mine = rows.filter((r) => r.orderId === inv.orderId);
+    if (!mine.length) continue;
+    if (!policies.has(inv.entityId)) policies.set(inv.entityId, await policyOf(tx, ctx, inv.entityId).catch(() => null));
+    const policy = policies.get(inv.entityId);
+    if (!policy) continue;
+    const s = invoicePaidState(inv.amountMinor!, inv.currency as FiatCurrency, mine.map((r) => r.amountMinor), policy);
+    if (s.status === "open") continue;
+    out.set(inv.orderId, {
+      status: s.status, paidMinor: s.paidMinor.toString(), remainingMinor: s.remainingMinor.toString(), paymentIds: [...new Set(mine.map((r) => r.providerPaymentId))],
+      approvedAt: new Date(Math.max(...mine.map((r) => (r.approvedAt ?? r.createdAt).getTime()))), ruleId: mine.some((r) => r.ruleId === MANUAL_RULE) ? MANUAL_RULE : SPLIT_RULE,
+      transfers: mine.flatMap((r) => (r.receiptNetwork && r.receiptTxHash && r.receiptLogIndex !== null ? [{ network: r.receiptNetwork, txHash: r.receiptTxHash, logIndex: r.receiptLogIndex }] : [])),
+    });
+  }
+  return out;
+}
+
+/** Invoices that only people matched (approved allocations, no run record), by invoice id after `after`: /v1/matches lists them too. */
+export async function allocationOnlyInvoices(tx: Tx, ctx: TenantContext, o: { after: string | null; limit: number; entityId?: string }) {
+  const i = t.invoices, a = t.paymentAllocations, id = sql`${i.orderId} collate "C"`;
+  return tx.select({ orderId: i.orderId, entityId: i.entityId, amountMinor: i.amountMinor, currency: i.currency }).from(i)
+    .where(and(eq(i.orgId, ctx.orgId), o.entityId ? eq(i.entityId, o.entityId) : undefined, o.after ? sql`${id} > ${o.after}` : undefined,
+      sql`not exists (select 1 from match_records m where m.org_id = ${i.orgId} and m.order_id = ${i.orderId})`,
+      sql`exists (select 1 from payment_allocations where ${a.orgId} = ${i.orgId} and ${a.orderId} = ${i.orderId} and ${a.status} = 'approved' and ${allocationCounts(ctx.orgId)})`))
+    .orderBy(asc(id)).limit(o.limit);
+}
+
 /** Replace the payment's draft set (add, remove or change allocations). Supersedes a pending request for it. */
 export async function saveAllocationDraft(ctx: TenantContext, paymentId: string, input: z.input<typeof AllocationDraft>, idempotencyKey: string) {
   require(ctx, "merchant_investigate");
@@ -401,6 +440,8 @@ export async function decideAllocation(ctx: TenantContext, requestId: string, in
       if (old.length) await tx.update(t.paymentAllocations).set({ status: "removed" }).where(and(eq(t.paymentAllocations.orgId, ctx.orgId), inArray(t.paymentAllocations.id, old.map((r) => r.id))));
       await tx.update(t.paymentAllocations).set({ status: "approved", approvedBy: ctx.userId, approvedAt: now, decisionReason: d.reason })
         .where(and(eq(t.paymentAllocations.orgId, ctx.orgId), eq(t.paymentAllocations.approvalRequestId, requestId)));
+      // v4 M5 (B123): a match two people approved is sent like a run's match; /v1/matches shows it as approved_allocations
+      await queueWebhooks(tx, (wants) => wants("payment.matched") ? [...new Set(rows.map((r) => r.orderId))].map((orderId) => ({ type: "payment.matched" as const, record: orderId, entity: p.entityId, status: "approved_allocation" })) : []);
       if (p.receipt) {
         await settleReceiptException(tx, ctx, p.receipt, requestId, now);
         const j = await writeReceiptJournals(tx, ctx.orgId, p.entityId, p.receipt);
