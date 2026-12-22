@@ -32,10 +32,10 @@ export interface LedgerSession {
 }
 
 export class LedgerWriteRefused extends Error {
-  constructor(readonly code: "NO_DRAFTS" | "NOT_DRAFT" | "AMOUNT_PRECISION", message: string) { super(message); }
+  constructor(readonly code: "NO_DRAFTS" | "NOT_DRAFT" | "AMOUNT_PRECISION" | "NOT_XERO" | "BAD_ID" | "NOT_REVERSIBLE", message: string) { super(message); }
 }
 
-async function call(s: LedgerSession, method: "GET" | "PUT", path: string, opts: { body?: unknown; idempotencyKey?: string } = {}): Promise<Record<string, unknown>> {
+async function call(s: LedgerSession, method: "GET" | "PUT" | "POST", path: string, opts: { body?: unknown; idempotencyKey?: string } = {}): Promise<Record<string, unknown>> {
   (s.limiter ?? sharedLimiter).take(s.config.provider, s.tenantId);
   const headers: Record<string, string> = { Authorization: `Bearer ${await s.accessToken()}`, Accept: "application/json" };
   if (s.config.provider === "xero") headers["xero-tenant-id"] = s.tenantId;
@@ -55,7 +55,7 @@ async function call(s: LedgerSession, method: "GET" | "PUT", path: string, opts:
   if (!res.ok) {
     // A write Xero refused as invalid (400): pass on Xero's own validation messages (they name the field, e.g. an
     // account code that cannot take payments), never the rest of the body.
-    const why = method === "PUT" && res.status === 400 ? await validationMessages(res) : "";
+    const why = method !== "GET" && res.status === 400 ? await validationMessages(res) : "";
     throw new LedgerCallFailed("error", res.status, `The ledger answered ${res.status} to ${method} ${path.split("?")[0]}${why ? `: ${why}` : "."}`);
   }
   const j = await res.json();
@@ -274,6 +274,61 @@ export async function putPayment(s: LedgerSession, p: XeroPaymentRequest, idempo
   const id = ((r.Payments as Record<string, unknown>[] | undefined) ?? [])[0]?.PaymentID;
   if (typeof id !== "string" || !id) throw new LedgerCallFailed("error", 200, "Xero returned no payment id; check the invoice in Xero before retrying.");
   return id;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reversal (v4 M6, decision B114): taking back a record Clearline wrote to Xero. Nothing calls these yet; the screen,
+// the second-person approval and the posting log come next, behind CLEARLINE_XERO_POSTING like posting itself.
+// Checked 22 Dec 2026 in Xero's own documentation (pages rendered in a browser) and Xero's OpenAPI file:
+//  - developer.xero.com/documentation/api/accounting/payments, "POST Payments": "Use this method to delete (reverse)
+//    payments to invoices, credit notes, prepayments & overpayments. Note that payments created via batch payments
+//    and receipts are not supported. Payments cannot be modified, only created and deleted." Example: POST
+//    /Payments/{PaymentID} with { "Status": "DELETED" }. OpenAPI: operation deletePayment, body PaymentDelete, with
+//    the Idempotency-Key header.
+//  - developer.xero.com/documentation/api/accounting/types, "Manual Journal Status Codes": DRAFT, POSTED, DELETED
+//    "A Deleted Draft ManualJournal", VOIDED "A Voided Posted ManualJournal". So a draft is deleted, a posted one voided.
+//  - developer.xero.com/documentation/api/accounting/manualjournals, "POST ManualJournals": "create or update a manual
+//    journal"; Narration and JournalLines are mandatory for a PUT / POST request, so the update sends them back as
+//    Xero holds them, unchanged, with the new Status. OpenAPI: operation updateManualJournal,
+//    POST /ManualJournals/{ManualJournalID}, with the Idempotency-Key header.
+//  - github.com/XeroAPI/Xero-OpenAPI, xero_accounting.yaml (master, read 22 Dec 2026).
+// ---------------------------------------------------------------------------------------------
+
+const XERO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function reversible(s: LedgerSession, id: string) {
+  if (s.config.provider !== "xero") throw new LedgerWriteRefused("NOT_XERO", "Clearline takes back records in Xero only; it never wrote any to QuickBooks Online.");
+  if (!XERO_ID.test(id)) throw new LedgerWriteRefused("BAD_ID", "This is not a Xero record id; nothing was sent.");
+}
+
+/** Delete (reverse) one payment Clearline applied in Xero. Resolves only when Xero answers that it is DELETED. */
+export async function deleteXeroPayment(s: LedgerSession, paymentId: string, idempotencyKey: string): Promise<"DELETED"> {
+  reversible(s, paymentId);
+  const r = await call(s, "POST", `/Payments/${paymentId}`, { body: { Status: "DELETED" }, idempotencyKey });
+  const p = ((r.Payments as Record<string, unknown>[] | undefined) ?? [])[0] ?? {};
+  if (p.Status !== "DELETED") throw new LedgerCallFailed("error", 200, "Xero did not confirm the payment as deleted; check the invoice in Xero before trying again.");
+  return "DELETED";
+}
+
+export interface JournalReversal { status: "DELETED" | "VOIDED"; already: boolean }
+
+/**
+ * Take back one manual journal in Xero: a DRAFT is deleted, a POSTED one (a person posted Clearline's draft in Xero)
+ * is voided. Already deleted or voided: nothing is sent. Any other status (e.g. ARCHIVED) is refused, nothing sent.
+ */
+export async function reverseXeroJournal(s: LedgerSession, journalId: string, idempotencyKey: string): Promise<JournalReversal> {
+  reversible(s, journalId);
+  const got = ((await call(s, "GET", `/ManualJournals/${journalId}`)).ManualJournals as Record<string, unknown>[] | undefined)?.[0];
+  if (!got || got.ManualJournalID !== journalId) throw new LedgerCallFailed("error", 200, "Xero did not return this manual journal; check it in Xero.");
+  if (got.Status === "DELETED" || got.Status === "VOIDED") return { status: got.Status, already: true };
+  const target = got.Status === "DRAFT" ? "DELETED" : got.Status === "POSTED" ? "VOIDED" : null;
+  if (!target) throw new LedgerWriteRefused("NOT_REVERSIBLE", `This manual journal is ${String(got.Status ?? "unknown").toLowerCase()} in Xero; Clearline takes back only a draft or posted journal. Nothing was sent.`);
+  const lines = Array.isArray(got.JournalLines) ? got.JournalLines as Record<string, unknown>[] : [];
+  if (lines.length < 2) throw new LedgerCallFailed("error", 200, "Xero returned this journal without its lines; nothing was sent. Check it in Xero.");
+  const body = { ManualJournals: [{ ManualJournalID: journalId, Narration: got.Narration, JournalLines: lines, Status: target }] };
+  const r = await call(s, "POST", `/ManualJournals/${journalId}`, { body, idempotencyKey });
+  const m = ((r.ManualJournals as Record<string, unknown>[] | undefined) ?? [])[0] ?? {};
+  if (m.Status !== target) throw new LedgerCallFailed("error", 200, `Xero did not confirm the journal as ${target.toLowerCase()}; check it in Xero before trying again.`);
+  return { status: target, already: false };
 }
 
 export interface XeroAccount { code: string; name: string; type: string; enablePayments: boolean }
