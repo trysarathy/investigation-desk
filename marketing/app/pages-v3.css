@@ -77,3 +77,21 @@ body:has(.v3-page), body:has(.v3-home) { background: var(--v3-black); }
   .p3-card { padding: 22px 20px; }
   .p3-actions .v3-btn { width: 100%; }
 }
+
+/* Code blocks and endpoint rows (developers), as the mockup's .code: ink card, hairline bar, mono */
+.p3-inline, .p3-ep code { font: 400 .92em/1.4 var(--font-mono), monospace; color: var(--v3-white); overflow-wrap: anywhere; }
+.p3-code-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 40px; }
+.p3-code { background: var(--v3-ink); border: 1px solid var(--v3-line2); border-radius: 16px; overflow: hidden; min-width: 0; }
+.p3-code-bar { padding: 14px 20px; border-bottom: 1px solid var(--v3-line); font: 400 12px/1 var(--font-mono), monospace; color: var(--v3-white); }
+.p3-code pre { margin: 0; padding: 22px 20px; font: 400 13px/1.75 var(--font-mono), monospace; color: var(--v3-code); overflow-x: auto; white-space: pre; }
+.p3-ep { grid-template-columns: 44px 1fr; }
+.p3-scope { margin-left: 10px; font: 400 12px/1 var(--font-mono), monospace; color: var(--v3-muted); white-space: nowrap; }
+@media (max-width: 900px) { .p3-code-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .p3-code pre { font-size: 12px; padding: 18px 16px; } .p3-scope { display: block; margin: 6px 0 0; } }
+.p3-code pre:focus-visible { outline-offset: -3px; border-radius: 0 0 14px 14px; } /* inside overflow:hidden, so draw the ring inward */
+
+/* Founder head (about) */
+.p3-founder { display: grid; grid-template-columns: 144px 1fr; gap: 40px; align-items: end; }
+.p3-founder-photo { width: 144px; height: 180px; object-fit: cover; border-radius: 12px; border: 1px solid var(--v3-line2); display: block; }
+.p3-founder h1 { font-size: 64px; }
+@media (max-width: 640px) { .p3-founder { grid-template-columns: 1fr; gap: 24px; } .p3-founder-photo { width: 120px; height: 150px; } .p3-founder h1 { font-size: 40px; } }
