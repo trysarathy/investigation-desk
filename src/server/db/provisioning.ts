@@ -67,6 +67,8 @@ export type ProvFunction =
   | "prov_sample_create" | "prov_sample_companies" | "prov_sample_people" | "prov_sample_lease" | "prov_sample_progress"
   // fix/sample-company-server-build (drizzle/0108): the server-side driver and its recorded failures
   | "prov_sample_due" | "prov_sample_failed" | "prov_sample_failures"
+  // v4 P0 (drizzle/0129): recovering a stuck sample company
+  | "prov_sample_retire" | "prov_sample_repair"
   // v1/self-serve part A (drizzle/0101): self sign-up creates the person's own organisation
   | "prov_selfserve_signup"
   // v4 P1 (drizzle/0122): the public demo's read-only visitor

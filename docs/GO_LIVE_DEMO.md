@@ -39,8 +39,12 @@ The public demo shows the finished sample company. Until there is one, "Open dem
 
 1. Sign in with your own account and open `/control/platform`. If it says "not found", your account is not a platform operator or the console setting is missing.
 2. Find **Sample company (Sample · fictional data)**.
-3. None yet: press **Create sample company**. One made before 21 Dec 2026: press **Reset sample company**. The old one has the earlier 30-day data; the new one is Kestrelbay with 60 days on four chains.
-4. Wait until it says it is finished. You may close the tab if `CRON_SECRET` is set.
+3. Which button to press:
+   - **None yet:** press **Create sample company**.
+   - **It says "Still being prepared … (0 of 98 steps)"** (one made before 21 Dec 2026, with the earlier 30-day data) **or it says "Preparation stopped …":** press **Start a fresh sample company**. A new one (Kestrelbay, 60 days, four chains, 127 steps) is built; when it is ready it takes the old one's place and you are its Admin. The old one is retired, nothing is deleted. Do not press "Continue building" on the 98-step one: it can never finish and now says so.
+   - **You only want the unfinished one gone:** press **Retire this one**, then **Create sample company**.
+   - **It says "Ready" and you want new data:** press **Reset sample company**.
+4. Wait until it says it is finished (it can take a while: the server builds it in short steps). You may close the tab if `CRON_SECRET` is set: the server keeps building. If a step stops, the red line under the company says which check failed, in plain words.
 
 Do not upload real files into the sample company. What real people do there is hidden from demo visitors, but it is not the place for them.
 

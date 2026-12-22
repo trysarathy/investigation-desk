@@ -374,7 +374,7 @@ describe("reset", () => {
     await db.execute(sql`insert into organization_memberships (org_id, user_id, role, entity_scoped) values (${first}, ${guestId}, 'viewer', true)`);
     await db.execute(sql`insert into membership_entity_scopes (org_id, user_id, entity_id, granted_by) values (${first}, ${guestId}, 'KB-SG', ${operator.userId})`);
     // refused while the first is being reset already, and for a company that is not a sample company
-    await refused(resetSampleCompany(operator, { orgId: s.orgs.a }), /only a finished, current sample company/);
+    await refused(resetSampleCompany(operator, { orgId: s.orgs.a }), /only a current sample company can be replaced/);
     // v1/email-access (Parts B + C, drizzle/0099): a person invited to the sample company who has not accepted yet
     await invitePerson(operator, { email: "late-guest@sample-visit.example", organisations: [{ orgId: first, role: "viewer" }] });
     expect((await inviteTargets(operator)).map((t) => t.id)).toContain(first);
