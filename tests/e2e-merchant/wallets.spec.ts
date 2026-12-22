@@ -76,6 +76,9 @@ test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", 
     await page.goto("/control/merchant/wallets");
     await expect(page.getByTestId("wallet-row").filter({ hasText: "Collections – Base" })).toContainText(/39,481,877.*25 blocks.*Synced/);
     await expect(page.getByTestId("wallet-row").filter({ hasText: "Payouts – Base" })).toContainText("Rate-limited · retrying at");
+    // B110: the top bar says it in one line and links here (hidden on a phone, where the bar has no room)
+    await expect(page.getByTestId("sync-status")).toHaveText("1 chain needs attention");
+    await expect(page.getByTestId("sync-status")).toHaveAttribute("href", "/control/merchant/wallets");
     for (const [path, name, id] of [["wallets", "wallets-sync", ""], ["connect", "integrations-sync", "source-base"], ["overview", "overview-sync", "connector-base"]]) {
       await page.goto(`/control/merchant/${path}`);
       if (id) await expect(page.getByTestId(id)).toContainText(/39,481,877.*25 blocks.*Rate-limited/); // the worst wallet speaks for the chain

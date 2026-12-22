@@ -1,9 +1,9 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
-import type { SyncRecord } from "@/lib/clearline/merchant/sync-view";
+import { topBarSync, type SyncRecord, type TopBarSync } from "@/lib/clearline/merchant/sync-view";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
-import { inEntityScope, type TenantContext } from "./tenant";
+import { inEntityScope, withTenant, type TenantContext } from "./tenant";
 
 /**
  * v4 M1: how far each active wallet has been read by the continuous reader, for the Overview, Integrations and Wallets
@@ -25,4 +25,9 @@ export async function syncRecords(tx: Tx, ctx: TenantContext, entityId?: string)
       tried: x ? { at: x.triedAt.getTime(), nextAt: x.nextTryAt.getTime(), error: x.error } : null,
     };
   });
+}
+
+/** v4 M3a: the top bar's one line (topBarSync), for every wallet the member may see. Read-only. */
+export async function topBarSyncOf(ctx: TenantContext): Promise<TopBarSync | null> {
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => topBarSync(await syncRecords(tx, ctx), Date.now()), { read: true });
 }

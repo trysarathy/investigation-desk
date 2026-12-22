@@ -1,7 +1,7 @@
 /** v4 M1: what the screens say about the continuous chain reader. Fictional data; pure. */
 import { describe, expect, it } from "vitest";
 import { connectorRows } from "@/lib/clearline/merchant/overview";
-import { STALE_MS, lagWords, networkSync, syncView, type SyncRecord } from "@/lib/clearline/merchant/sync-view";
+import { STALE_MS, lagWords, networkSync, syncView, topBarSync, type SyncRecord } from "@/lib/clearline/merchant/sync-view";
 import { walletViews } from "@/lib/clearline/merchant/wallets-view";
 
 const NOW = Date.parse("2027-01-05T10:00:00Z"), MIN = 60_000;
@@ -61,4 +61,21 @@ describe("on the screens", () => {
     expect(v.listed.map((r) => [r.lastBlock, r.lag, r.status])).toEqual([[1_975, 25, "Synced"], [null, null, "No transfers read yet"]]);
   });
   it("counts blocks in words", () => { expect([0, 1, 2_500, null].map(lagWords)).toEqual(["0 blocks", "1 block", "2,500 blocks", "–"]); });
+});
+
+describe("the top bar line (B110)", () => {
+  it("says nothing of its own before the reader has tried a wallet", () => { expect(topBarSync([], NOW)).toBeNull(); });
+  it("says all wallets are synced, with the newest try", () => {
+    expect(topBarSync([rec(1_990n, { at: NOW - 20_000 }), rec(1_995n, { id: "w2", network: "ethereum", at: NOW - 3 * MIN })], NOW)).toEqual({ text: "All wallets synced · just now", tone: "ok" });
+    expect(topBarSync([rec(1_990n, { at: NOW - 2 * MIN - 5_000 })], NOW)).toEqual({ text: "All wallets synced · 2 min ago", tone: "ok" });
+  });
+  it("never says synced while one wallet is still catching up", () => {
+    expect(topBarSync([rec(1_990n), rec(1_200n, { id: "w2" })], NOW)).toEqual({ text: "Wallets catching up", tone: "neutral" });
+    expect(topBarSync([rec(1_990n), { ...rec(null, { id: "w2" }), tried: null }], NOW)?.tone).toBe("neutral");
+  });
+  it("counts chains, not wallets, that need attention, and that wins over catching up", () => {
+    const bad = [rec(1_990n, { error: "rate_limited" }), rec(1_990n, { id: "w2", error: "timed_out" }), rec(1_200n, { id: "w3", network: "ethereum" })];
+    expect(topBarSync(bad, NOW)).toEqual({ text: "1 chain needs attention", tone: "warn" });
+    expect(topBarSync([...bad, rec(1_990n, { id: "w4", network: "ethereum", at: NOW - STALE_MS - MIN, nextAt: NOW - STALE_MS - MIN })], NOW)).toEqual({ text: "2 chains need attention", tone: "warn" });
+  });
 });
