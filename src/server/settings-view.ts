@@ -47,3 +47,15 @@ export function auditActor(e: { actorUserId: string | null; source: string }, na
   if (!e.actorUserId) return `Clearline (${e.source})`;
   return names.get(e.actorUserId) ?? `Not a member (${e.actorUserId})`;
 }
+
+/** One audit event as the CSV export reads it: the screen's fields plus the hash chain (ids only, never summaries or details). */
+export interface AuditCsvEvent {
+  seq: number; at: string; actorUserId: string | null; source: string; action: string; entityType: string | null; entityId: string | null;
+  chainIndex: number | null; prevHash: string | null; hash: string | null; hashAlg: string | null;
+}
+export const AUDIT_CSV_HEADER = ["seq", "at_utc", "actor", "actor_user_id", "source", "action", "subject_type", "subject_id", "chain_index", "prev_hash", "hash", "hash_alg"] as const;
+/** v4 M3b Settings > Audit log "Export CSV": the header, then one row per event in the order given (newest first). */
+export function auditCsvRows(events: readonly AuditCsvEvent[], names: ReadonlyMap<string, string>): (string | number)[][] {
+  return [[...AUDIT_CSV_HEADER], ...events.map((e) => [e.seq, e.at, auditActor(e, names), e.actorUserId ?? "", e.source, e.action, e.entityType ?? "", e.entityId ?? "",
+    e.chainIndex ?? "", e.prevHash ?? "", e.hash ?? "", e.hashAlg ?? ""])];
+}

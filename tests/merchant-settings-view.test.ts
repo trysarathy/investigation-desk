@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { can } from "@/server/authz";
-import { auditActor, dutyRows, gmtOffset, settingsTab, settingsTabsFor } from "@/server/settings-view";
+import { AUDIT_CSV_HEADER, auditActor, auditCsvRows, dutyRows, gmtOffset, settingsTab, settingsTabsFor } from "@/server/settings-view";
 
 // v4 M3b Settings
 describe("settings tabs", () => {
@@ -39,4 +39,17 @@ it("names who acted, and never invents a name", () => {
   expect(auditActor({ actorUserId: "u1", source: "ui" }, names)).toBe("Mei Tan");
   expect(auditActor({ actorUserId: "u9", source: "ui" }, names)).toBe("Not a member (u9)");
   expect(auditActor({ actorUserId: null, source: "worker" }, names)).toBe("Clearline (worker)");
+});
+
+describe("audit log CSV rows", () => {
+  it("has the header, the actor in words, and empty cells (never 'null') for what an entry lacks", () => {
+    const names = new Map([["u1", "Mei Tan (fictional)"]]);
+    const rows = auditCsvRows([
+      { seq: 9, at: "2026-12-01T02:03:04.000Z", actorUserId: "u1", source: "server", action: "match_approved", entityType: "order", entityId: "BK-1", chainIndex: 9, prevHash: "ab", hash: "cd", hashAlg: "sha256" },
+      { seq: 8, at: "2026-12-01T01:00:00.000Z", actorUserId: null, source: "engine", action: "run_completed", entityType: null, entityId: null, chainIndex: null, prevHash: null, hash: null, hashAlg: null },
+    ], names);
+    expect(rows[0]).toEqual([...AUDIT_CSV_HEADER]);
+    expect(rows[1]).toEqual([9, "2026-12-01T02:03:04.000Z", "Mei Tan (fictional)", "u1", "server", "match_approved", "order", "BK-1", 9, "ab", "cd", "sha256"]);
+    expect(rows[2]).toEqual([8, "2026-12-01T01:00:00.000Z", "Clearline (engine)", "", "engine", "run_completed", "", "", "", "", "", ""]);
+  });
 });

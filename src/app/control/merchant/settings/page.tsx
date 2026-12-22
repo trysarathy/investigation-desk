@@ -282,6 +282,7 @@ async function AuditLog({ ctx, before }: Pick<Member, "ctx"> & { before: number 
       <div className={x.sectionHead}>
         <h2 id="audit-h">Audit log</h2>
         <p>Newest first, 50 per page. Entries are only ever added, and each one carries the hash of the one before it.</p>
+        {log.events.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href="/api/control/merchant/exports/audit-log" download data-testid="export-audit-csv">Export CSV</a> : null}
       </div>
       <p className={s.small} data-testid="audit-check"><span className={badge.tone === "ok" ? o.stOk : o.stBreak}><span aria-hidden="true">{badge.tone === "ok" ? "✓" : "!"}</span>&nbsp;{badge.text}</span> {badge.detail}</p>
       {log.events.length === 0 ? <Empty>No audit events.</Empty> : (

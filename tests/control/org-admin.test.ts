@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
 import { closeOwner, ownerDb, resetAndSeed } from "./harness";
 import { liveCtx, seedLiveMerchants, useTestStorage, type LiveSeed } from "./upload-harness";
 import { liveKey, pushFile, seedSgLive, type LiveSg } from "./live-data";
@@ -16,7 +17,7 @@ import { closeDatabase } from "../../src/server/db/client";
 import * as t from "../../src/server/db/schema";
 import { AccessDenied, type TenantContext } from "../../src/server/tenant";
 import { RequestRefused } from "../../src/server/errors";
-import { auditLogPage, listOrgUsers, revokeUserSessions } from "../../src/server/org-admin";
+import { auditLogCsv, auditLogPage, listOrgUsers, revokeUserSessions } from "../../src/server/org-admin";
 import { DeletionRefused, deleteMerchant, planMerchantDeletion } from "../../src/server/merchant-deletion";
 import { uploadPreview } from "../../src/server/uploads";
 import type { Mapping } from "../../src/lib/clearline/mapping";
@@ -94,6 +95,27 @@ describe("organisation Admin", () => {
     const mine = new Set((await ownerDb().select({ seq: t.auditEvents.seq }).from(t.auditEvents).where(eq(t.auditEvents.orgId, adminA.orgId))).map((x) => Number(x.seq)));
     for (const e of [...p1.events, ...p2.events]) expect(mine.has(e.seq)).toBe(true);
     await refused(auditLogPage(live.fin), "ACCESS_403");
+  });
+
+  it("Export CSV holds every event of this organisation only, newest first, with the hash chain and never a summary; the export is audited", async () => {
+    const mine = await ownerDb().select().from(t.auditEvents).where(eq(t.auditEvents.orgId, adminA.orgId)).orderBy(desc(t.auditEvents.seq));
+    const r = await auditLogCsv(adminA);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("seq,at_utc,actor,actor_user_id,source,action,subject_type,subject_id,chain_index,prev_hash,hash,hash_alg");
+    expect(r.rows).toBe(mine.length);
+    expect(lines.slice(1).map((l) => Number(l.split(",")[0]))).toEqual(mine.map((e) => Number(e.seq)));
+    const first = lines[1].split(",");
+    expect(first[10]).toBe(mine[0].hash);
+    expect(first[9]).toBe(mine[0].prevHash ?? "");
+    expect(mine[0].hash).toMatch(/^[0-9a-f]{64}$/);
+    for (const e of mine) if (e.summary.length > 12) expect(r.body).not.toContain(e.summary);
+    const other = await ownerDb().select({ hash: t.auditEvents.hash }).from(t.auditEvents).where(eq(t.auditEvents.orgId, s.orgs.b)).limit(5);
+    for (const o of other) if (o.hash) expect(r.body).not.toContain(o.hash);
+    expect(r.sha256).toBe(createHash("sha256").update(r.body).digest("hex"));
+    const [rec] = await ownerDb().select().from(t.auditEvents).where(and(eq(t.auditEvents.orgId, adminA.orgId), eq(t.auditEvents.action, "audit_log_exported"))).orderBy(desc(t.auditEvents.seq)).limit(1);
+    expect(rec.actorUserId).toBe(adminA.userId);
+    expect(rec.details).toMatchObject({ format: "csv", counts: { rows: mine.length }, sha256: r.sha256 });
+    await refused(auditLogCsv(live.fin), "ACCESS_403");
   });
 });
 
