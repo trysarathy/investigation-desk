@@ -14,6 +14,25 @@ export function decimalMinor(minor: string, currency: string): string {
   return `${v < 0n ? "-" : ""}${formatUnits(v < 0n ? -v : v, d)}`;
 }
 
+export interface ApprovedSource {
+  status: "paid" | "part_paid" | "over_allocated"; paidMinor: string; remainingMinor: string; paymentIds: readonly string[]; approvedAt: Date; ruleId: string;
+  transfers: readonly { network: string; txHash: string; logIndex: number }[];
+}
+/**
+ * v4 M5 (B123): an invoice no run decided but two people matched by hand. Paid within tolerance is a match (with a
+ * difference when a remainder is left inside the tolerance); part paid or over allocated is for a person to review.
+ */
+export function allocationMatchSource(inv: { orderId: string; entityId: string; amountMinor: bigint; currency: string }, a: ApprovedSource): MatchSource {
+  const rest = BigInt(a.remainingMinor);
+  const decision = a.status !== "paid" ? "suggested_for_review" : rest === 0n ? "matched" : "matched_with_difference";
+  const paid = `${decimalMinor(a.paidMinor, inv.currency)} ${inv.currency}`;
+  const reason = a.status === "paid" ? `Matched to ${inv.orderId} by hand: one person proposed ${paid} and a different Approver approved it.`
+    : a.status === "part_paid" ? `Two people approved ${paid} of ${inv.orderId}; the rest is still open.` : `Two people approved ${paid} on ${inv.orderId}, more than the invoice: a person must look.`;
+  return {
+    orderId: inv.orderId, entityId: inv.entityId, decision, ruleId: a.ruleId, settled: false, decidedAt: a.approvedAt, reason, facts: a.status === "paid" ? ["Approved by a second person"] : [],
+    invoiceMinor: inv.amountMinor.toString(), currency: inv.currency, creditedMinor: a.paidMinor, openMinor: (rest > 0n ? rest : 0n).toString(), differences: [], transfers: a.transfers, approved: a,
+  };
+}
 export interface MatchSource {
   orderId: string; entityId: string; decision: string; ruleId: string; settled: boolean; decidedAt: Date; reason: string;
   /** v4 M2: the facts behind a closed match, as the screens show them (matchReasons); empty when it is not closed. */
@@ -21,6 +40,8 @@ export interface MatchSource {
   invoiceMinor: string | null; currency: string; creditedMinor: string | null; openMinor: string | null;
   differences: readonly { type: string; amountMinor: string | null; currency: string }[];
   transfers: readonly { network: string; txHash: string; logIndex: number }[];
+  /** v4 M5 (B123): what two people approved on this invoice (allocations), when anything; the run's own decision is `decision`. */
+  approved?: ApprovedSource | null;
 }
 export function apiMatch(m: MatchSource) {
   const money = (v: string | null) => (v === null ? null : decimalMinor(v, m.currency));
@@ -31,6 +52,7 @@ export function apiMatch(m: MatchSource) {
     /** The ids GET /transfers returns. */
     transfer_ids: m.transfers.map((x) => `${x.network}:${x.txHash}:${x.logIndex}`),
     settled: m.settled, decided_at: m.decidedAt.toISOString(),
+    approved_allocations: m.approved ? { status: m.approved.status, amount: decimalMinor(m.approved.paidMinor, m.currency), payment_ids: [...m.approved.paymentIds], approved_at: m.approved.approvedAt.toISOString() } : null,
   };
 }
 export type ApiMatch = ReturnType<typeof apiMatch>;

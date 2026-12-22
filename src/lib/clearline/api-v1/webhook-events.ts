@@ -3,7 +3,7 @@
  * the browser (webhooks.ts signs, so it is not). sync.completed joins the list when accounting sync exists (M6).
  */
 export const WEBHOOK_EVENT_HELP = {
-  "payment.matched": "A run matched a payment to its invoice",
+  "payment.matched": "A run, or two people, matched a payment to its invoice",
   "exception.created": "A run found something that needs a person",
 } as const;
 
