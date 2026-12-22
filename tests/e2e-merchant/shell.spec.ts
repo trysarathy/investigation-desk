@@ -43,6 +43,11 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
     }
     await expect(page.getByTestId("data-as-of")).toBeAttached();
     await expect(page.getByTestId("workspace-sample-tag")).toHaveText("Sample data"); // fictional e2e workspace
+    // v4 M3a (B132): the bell in the top bar (01-overview-dark), the member's own unread count
+    const bell = page.getByRole("banner").getByTestId("top-bell");
+    await expect(bell).toBeVisible();
+    await expect(bell).toHaveAccessibleName(/^Notifications, (none|\d+) unread$/);
+    await expect(bell).toHaveAttribute("href", "/control/merchant/notifications");
     await expectNoAxeViolations(page, `month-end shell ${theme}`);
     await expectNoOverflow(page, `month-end shell ${theme}`);
     if (shots) await page.screenshot({ path: `${shots}/shell-${phone ? 390 : 1440}-${theme}.png` });
