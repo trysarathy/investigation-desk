@@ -62,3 +62,21 @@ export function networkSync(records: readonly SyncRecord[], now: number): Record
 }
 
 export const lagWords = (lag: number | null | undefined) => (lag === null || lag === undefined ? "–" : `${lag.toLocaleString("en-US")} ${lag === 1 ? "block" : "blocks"}`);
+
+export interface TopBarSync { text: string; tone: SyncView["tone"] }
+/**
+ * v4 M3a (mockup 01-overview, top bar "All connectors synced · 1 min ago"): one line for the whole workspace, from the
+ * continuous chain reader's own records (B110). It names wallets, not "connectors": the accounting system is not read
+ * continuously, so saying every connector is synced would not be true. null when the reader has never tried a wallet
+ * of this workspace (the top bar then keeps "Data as of").
+ */
+export function topBarSync(records: readonly SyncRecord[], now: number): TopBarSync | null {
+  if (!records.length) return null;
+  const views = Object.values(networkSync(records, now));
+  const warn = views.filter((v) => v.tone === "warn").length;
+  if (warn) return { text: `${warn} ${warn === 1 ? "chain needs" : "chains need"} attention`, tone: "warn" };
+  if (views.some((v) => v.tone === "neutral")) return { text: "Wallets catching up", tone: "neutral" };
+  const last = Math.max(...records.map((r) => r.tried?.at ?? 0));
+  const mins = Math.max(0, Math.floor((now - last) / 60_000));
+  return { text: `All wallets synced · ${mins === 0 ? "just now" : `${mins} min ago`}`, tone: "ok" };
+}

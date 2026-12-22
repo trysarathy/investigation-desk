@@ -51,6 +51,10 @@
 .orgName { margin: 0; font-size: 13px; color: var(--side-muted, var(--cl-on-brand-muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .fresh { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--side-muted, var(--cl-on-brand-muted)); white-space: nowrap; }
 .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex: none; }
+.dotWarn { background: var(--cl-st-review-line); }
+.syncLink { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; }
+.syncLink:hover { text-decoration: underline; }
+.syncLink:focus-visible { outline: 2px solid var(--cl-on-brand); outline-offset: 2px; border-radius: 4px; }
 .dotNone { background: transparent; border: 1.5px solid var(--side-muted, var(--cl-on-brand-muted)); }
 
 .avatarMenu { position: relative; }

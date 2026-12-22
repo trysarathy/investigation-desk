@@ -16,6 +16,7 @@ import { sampleStatus } from "@/server/sample-company/shell";
 import { DemoBar } from "@/components/merchant/DemoBar";
 import { HeaderOrgSwitcher } from "@/components/control/HeaderOrgSwitcher";
 import { mfaGraceOf } from "@/server/mfa-gate";
+import { topBarSyncOf } from "@/server/chain-sync-status";
 import { WorkspaceNotices } from "@/components/self-serve/Workspace";
 import { supportContact, workspaceNotice } from "@/server/self-serve/workspace";
 import m from "@/components/merchant/merchant.module.css";
@@ -57,6 +58,8 @@ export default async function MerchantLayout({ children }: { children: ReactNode
   const sections = demo ? all.map((g) => ({ ...g, items: g.items.filter((i) => i.href !== "/control/security" && i.href !== "/control/merchant/getting-started") })) : all;
   const openEx = shell.kind === "merchant" ? await openExceptionCount(ctx) : null;
   const asOf = dataAsOf(shell.entities);
+  // v4 M3a (B110): the reader's own state when it has tried a wallet here; otherwise the newest stored transfer
+  const sync = shell.kind === "merchant" ? await topBarSyncOf(ctx) : null;
   const label = shell.kind === "provider" ? "Provider console" : "Merchant reconciliation";
   const brand = t.fromProvider
     ? <><span className={sh.logoChip} role="img" aria-label={t.logoAlt} data-testid="brand-logo">{t.logoText}</span><p className={sh.wordmark} data-testid="brand-name">{t.name}</p></>
@@ -75,7 +78,7 @@ export default async function MerchantLayout({ children }: { children: ReactNode
           {shell.kind === "merchant" ? <CommandPalette pages={nav} actions={merchantActionsFor(ctx, nav)} searchUrl="/api/control/merchant/search" buttonClassName={m.brandButton} /> : <CommandPalette pages={nav} buttonClassName={m.brandButton} />}
         </div>
         <div className={sh.topRight}>
-          {shell.kind === "merchant" ? <p className={sh.fresh} data-testid="data-as-of"><span className={asOf ? sh.dot : `${sh.dot} ${sh.dotNone}`} aria-hidden="true" />{asOf ? <>Data as of <time dateTime={asOf}>{asOfLabel(asOf, shell.entities[0]?.timezone)}</time></> : "No data loaded yet"}</p> : null}
+          {shell.kind === "merchant" ? <p className={sh.fresh} data-testid="data-as-of">{sync ? <a className={sh.syncLink} href="/control/merchant/wallets" data-testid="sync-status" data-tone={sync.tone}><span className={sync.tone === "ok" ? sh.dot : sync.tone === "warn" ? `${sh.dot} ${sh.dotWarn}` : `${sh.dot} ${sh.dotNone}`} aria-hidden="true" />{sync.text}</a> : <><span className={asOf ? sh.dot : `${sh.dot} ${sh.dotNone}`} aria-hidden="true" />{asOf ? <>Data as of <time dateTime={asOf}>{asOfLabel(asOf, shell.entities[0]?.timezone)}</time></> : "No data loaded yet"}</>}</p> : null}
           <span className={sh.hideSmall}><LiveRefresh /></span>
           <ThemeToggle className={m.brandIcon} />
           <AvatarMenu initials={initialsOf(ctx.name)}>
