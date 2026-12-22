@@ -20,6 +20,7 @@ export const IconCopy = ({ size }: P) => svg(<><rect x="5.2" y="5.2" width="8.3"
 export const IconExternal = ({ size }: P) => svg(<><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5" /><path d="M11.5 9.5v3.2c0 .5-.4.8-.8.8H3.3c-.5 0-.8-.3-.8-.8V5.3c0-.4.3-.8.8-.8h3.2" /></>, size);
 export const IconSun = ({ size }: P) => svg(<><circle cx="8" cy="8" r="3" /><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1" /></>, size);
 export const IconMoon = ({ size }: P) => svg(<path d="M13.3 10.2A5.8 5.8 0 0 1 5.8 2.7a5.8 5.8 0 1 0 7.5 7.5z" />, size);
+export const IconBell = ({ size }: P) => svg(<><path d="M4 6.2a4 4 0 0 1 8 0c0 4.6 2 6 2 6H2s2-1.4 2-6" /><path d="M6.9 14a1.3 1.3 0 0 0 2.2 0" /></>, size);
 export const IconSearch = ({ size }: P) => svg(<><circle cx="7" cy="7" r="4.5" /><path d="M10.4 10.4l3.6 3.6" /></>, size);
 export const IconRefresh = ({ size }: P) => svg(<><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" /><path d="M13.5 2.5v3.2h-3.2" /></>, size);
 export const IconSort = ({ dir, size }: P & { dir: "asc" | "desc" | "none" }) =>

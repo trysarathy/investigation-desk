@@ -67,6 +67,10 @@
 .menuRow { margin: 0; }
 .menuCount { display: inline-block; margin-left: 6px; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--cl-tint); color: var(--cl-text); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 
+/* v4 M3a (B132): bell with the member's unread count, as in 01-overview-dark; white on --cl-danger is 6.57:1 */
+.bell { position: relative; width: 30px; height: 30px; color: var(--on-brand) !important; text-decoration: none; }
+.bellBadge { position: absolute; top: -4px; right: -6px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--cl-danger); color: var(--cl-on-action); font-size: 10px; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+
 .menuButton { display: none; }
 .drawerClose { display: none; }
 .scrim { display: none; }

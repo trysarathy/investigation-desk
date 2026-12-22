@@ -7,6 +7,9 @@ import { SignOutButton } from "@/components/control/forms";
 import { AvatarMenu, LogoA, MenuToggle, Sidebar } from "@/components/merchant/Sidebar";
 import { merchantActionsFor, merchantNavFor, sidebarSections } from "@/server/merchant-nav";
 import { dataAsOf, openExceptionCount } from "@/server/merchant-ui";
+import { bellOf } from "@/lib/clearline/merchant/bell";
+import { IconBell } from "@/components/ui/icons";
+import u from "@/components/ui/ui.module.css";
 import { CommandPalette, LiveRefresh, ShortcutSheet, ThemeToggle } from "@/components/ui";
 import { NavPendingFrame } from "@/components/ui/NavPending";
 import { DEMO_LEAVE_PATH, isDemoVisitor } from "@/lib/clearline/public-demo";
@@ -60,6 +63,7 @@ export default async function MerchantLayout({ children }: { children: ReactNode
   const asOf = dataAsOf(shell.entities);
   // v4 M3a (B110): the reader's own state when it has tried a wallet here; otherwise the newest stored transfer
   const sync = shell.kind === "merchant" ? await topBarSyncOf(ctx) : null;
+  const bell = shell.kind === "merchant" ? bellOf(unread) : null;
   const label = shell.kind === "provider" ? "Provider console" : "Merchant reconciliation";
   const brand = t.fromProvider
     ? <><span className={sh.logoChip} role="img" aria-label={t.logoAlt} data-testid="brand-logo">{t.logoText}</span><p className={sh.wordmark} data-testid="brand-name">{t.name}</p></>
@@ -80,6 +84,7 @@ export default async function MerchantLayout({ children }: { children: ReactNode
         <div className={sh.topRight}>
           {shell.kind === "merchant" ? <p className={sh.fresh} data-testid="data-as-of">{sync ? <a className={sh.syncLink} href="/control/merchant/wallets" data-testid="sync-status" data-tone={sync.tone}><span className={sync.tone === "ok" ? sh.dot : sync.tone === "warn" ? `${sh.dot} ${sh.dotWarn}` : `${sh.dot} ${sh.dotNone}`} aria-hidden="true" />{sync.text}</a> : <><span className={asOf ? sh.dot : `${sh.dot} ${sh.dotNone}`} aria-hidden="true" />{asOf ? <>Data as of <time dateTime={asOf}>{asOfLabel(asOf, shell.entities[0]?.timezone)}</time></> : "No data loaded yet"}</>}</p> : null}
           <span className={sh.hideSmall}><LiveRefresh /></span>
+          {bell ? <a className={`${u.iconButton} ${m.brandIcon} ${sh.bell}`} href="/control/merchant/notifications" aria-label={bell.label} title={bell.label} data-testid="top-bell"><IconBell size={16} />{bell.badge ? <span className={sh.bellBadge} aria-hidden="true" data-testid="top-bell-count">{bell.badge}</span> : null}</a> : null}
           <ThemeToggle className={m.brandIcon} />
           <AvatarMenu initials={initialsOf(ctx.name)}>
             <p className={sh.menuRow} data-testid="signed-in-as">Signed in as <strong>{ctx.name}</strong> ({ctx.email}) · {ROLE_LABELS[ctx.role]}{ctx.entityScope !== null ? <span data-testid="entity-scope"> for {ctx.entityScope.length ? ctx.entityScope.join(", ") : "no entity"} only</span> : null}</p>
