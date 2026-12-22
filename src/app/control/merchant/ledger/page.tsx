@@ -9,8 +9,9 @@ import { Chip, Empty, one } from "@/components/merchant/ui";
 import { Mono } from "@/components/ui";
 import g from "@/components/merchant/screens-g2.module.css";
 import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
-import { AccountMapForm, ChooseTenantForm, ConnectButton, DisconnectButton, DraftJournalButton, PostToXeroButton, ReadInvoicesForm } from "@/components/merchant/ledger-forms";
+import { AccountMapForm, ChooseTenantForm, ConnectButton, DisconnectButton, DraftJournalButton, PostToXeroButton, ReadInvoicesForm, RetryReversalButton, ReverseInXeroForm } from "@/components/merchant/ledger-forms";
 import { listLedgerPostings, xeroChartOfAccounts, xeroPostingEnabled } from "@/server/ledger-posting";
+import { reversalStates } from "@/server/ledger-reversal";
 import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant";
 import { FiatAmount } from "@/components/merchant/FiatAmount";
 
@@ -50,7 +51,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const live = conns.filter((c) => c.status !== "disconnected");
   const drafts = await listLedgerDrafts(ctx);
   const signed = await postingRulesSigned(ctx.orgId, ctx.userId);
-  const mayConnect = can(ctx.role, "ledger_connect"), mayRead = can(ctx.role, "merchant_upload"), mayPrepare = can(ctx.role, "accounting_prepare");
+  const mayConnect = can(ctx.role, "ledger_connect"), mayRead = can(ctx.role, "merchant_upload"), mayPrepare = can(ctx.role, "accounting_prepare"), mayDecide = can(ctx.role, "decide_approval");
   const pick = pickEntityMonth(shell.entities, one(sp.entity), one(sp.month));
   const xero = live.find((c) => c.provider === "xero" && c.status === "active");
   const postingOn = xeroPostingEnabled();
@@ -60,6 +61,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const accounts = Object.entries(LEDGER_ACCOUNTS).map(([key, label]) => ({ key, label: LABEL[key] ?? label, hint: HINT[key] }));
   const chart = xero && mayPrepare ? await xeroChartOfAccounts(ctx, xero.id) : null;
   const postings = await listLedgerPostings(ctx);
+  const reversals = await reversalStates(ctx);
   const postingOf = (id: string) => (xero ? postings.find((x) => x.proposalId === id && x.connectionId === xero.id) : undefined);
   return (
     <>
@@ -124,12 +126,15 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
             <tbody>{postings.map((x) => (
               <tr key={x.id}>
                 <td><Mono>{x.proposalId}</Mono></td>
-                <td><Chip tone={POST_STATUS[x.status].tone}>{POST_STATUS[x.status].label}</Chip></td>
+                <td><Chip tone={POST_STATUS[x.status].tone}>{POST_STATUS[x.status].label}</Chip>{x.status === "posted" && x.reversal.length ? <span className={s.small}> {x.reversal.length} of {x.parts.filter((p) => p.externalId).length} taken back</span> : null}</td>
                 <td>{x.parts.length ? <ul className={s.plainList}>{x.parts.map((p) => <li key={`${p.kind}-${p.ref}`}>{p.kind === "payment" ? `Payment of ${p.ref}` : "Manual journal (draft in Xero)"} {p.amount}: {p.externalId ? <Mono>{p.externalId}</Mono> : "not yet"}</li>)}</ul> : "Nothing"}</td>
                 <td>{x.error ?? ""}</td>
                 <td>{x.attempts}</td>
                 <td>{x.updatedAt.slice(0, 16).replace("T", " ")} UTC</td>
-                <td>{postingOn && mayPrepare && x.status !== "posted" && x.status !== "sending" && live.some((c) => c.id === x.connectionId && c.status === "active") ? <PostToXeroButton connectionId={x.connectionId} proposalId={x.proposalId} retry /> : null}</td>
+                <td>{postingOn && mayPrepare && !["posted", "sending", "reversed"].includes(x.status) && live.some((c) => c.id === x.connectionId && c.status === "active") ? <PostToXeroButton connectionId={x.connectionId} proposalId={x.proposalId} retry /> : null}
+                  {x.status === "posted" && reversals.get(x.id) === "pending" ? <Chip tone="amber">Reversal waiting for approval</Chip> : null}
+                  {postingOn && x.status === "posted" && reversals.get(x.id) === "approved" && (mayPrepare || mayDecide) ? <RetryReversalButton postingId={x.id} proposalId={x.proposalId} /> : null}
+                  {postingOn && mayPrepare && x.status === "posted" && !reversals.has(x.id) ? <ReverseInXeroForm postingId={x.id} proposalId={x.proposalId} /> : null}</td>
               </tr>))}</tbody>
           </table></div>)}
       </section>

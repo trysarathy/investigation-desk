@@ -138,6 +138,42 @@ export function PostToXeroButton({ connectionId, proposalId, retry }: { connecti
   );
 }
 
+/** v4 M6 (B115): ask for a posted journal to be taken back out of Xero. A different Approver decides it on Approvals. */
+export function ReverseInXeroForm({ postingId, proposalId }: { postingId: string; proposalId: string }) {
+  const x = useMutation(`ledger-reverse:${postingId}`);
+  const id = useId();
+  return (
+    <details data-testid={`reverse-${proposalId}`}><summary>Reverse in Xero</summary>
+      <form autoComplete="off" onSubmit={(ev) => {
+        ev.preventDefault();
+        const reason = String(new FormData(ev.currentTarget).get("reason") ?? "").trim();
+        void x.run("POST", `${API}/reverse`, { postingId, reason }, () => `Asked to reverse ${proposalId} in Xero. Nothing is sent until a different Approver approves it on Approvals.`);
+      }}>
+        <div className={s.field}>
+          <label className={s.label} htmlFor={`${id}-reason`}>Why should {proposalId} come back out of Xero?</label>
+          <input className={s.input} id={`${id}-reason`} name="reason" required minLength={3} maxLength={1000} />
+        </div>
+        <Submit busy={x.busy} variant="secondary">Ask to reverse</Submit>
+        <Result outcome={x.outcome} />
+      </form>
+    </details>
+  );
+}
+
+/** v4 M6 (B115): an approved reversal that stopped part way; sends only what Xero has not taken back yet. */
+export function RetryReversalButton({ postingId, proposalId }: { postingId: string; proposalId: string }) {
+  const x = useMutation(`ledger-reverse-retry:${postingId}`);
+  return (
+    <form autoComplete="off" onSubmit={(ev) => {
+      ev.preventDefault();
+      void x.run("POST", `${API}/reverse/retry`, { postingId }, () => `${proposalId} is reversed in Xero.`);
+    }}>
+      <Submit busy={x.busy} variant="secondary">Retry reversal</Submit>
+      <Result outcome={x.outcome} />
+    </form>
+  );
+}
+
 export function DraftJournalButton({ connectionId, proposalId }: { connectionId: string; proposalId: string }) {
   const x = useMutation(`ledger-draft:${proposalId}`);
   return (
