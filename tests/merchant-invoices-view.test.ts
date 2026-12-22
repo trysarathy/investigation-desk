@@ -82,5 +82,9 @@ describe("the orders file's own due date (B129)", () => {
     expect(withOwnDue({ customer: null, dueOn: null }, "2026-11-20")).toEqual({ customer: null, dueOn: "2026-11-20" });
     expect(withOwnDue({ customer: null, dueOn: null }, null)).toEqual({ customer: null, dueOn: null });
     expect(withOwnDue({ customer: null, dueOn: null }, "20/11/2026")).toEqual({ customer: null, dueOn: null });
+    // B131: the customer the orders file names, only when the accounting system has none
+    expect(withOwnDue({ customer: "A (sample)", dueOn: null }, null, "B (sample)")).toEqual({ customer: "A (sample)", dueOn: null });
+    expect(withOwnDue({ customer: null, dueOn: null }, null, "B (sample)")).toEqual({ customer: "B (sample)", dueOn: null });
+    expect(withOwnDue({ customer: null, dueOn: null }, null, "   ")).toEqual({ customer: null, dueOn: null });
   });
 });

@@ -80,6 +80,8 @@ export interface Invoice {
   price?: InvoiceTokenPrice;
   /** v4 M3b (B129): the due date the orders file gives, YYYY-MM-DD. Shown only (Invoices, Aging); the engine never reads it. */
   dueOn?: string;
+  /** v4 M3b (B131): the customer the orders file names. Shown only (Invoices); the engine never reads it. */
+  customer?: string;
 }
 export interface InvoiceTokenPrice { token: TokenRef; baseUnits: bigint }
 

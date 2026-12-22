@@ -166,6 +166,8 @@ export const invoices = pgTable("invoices", {
   priceNetwork: text("price_network"), priceTokenContract: text("price_token_contract"), priceTokenAmount: baseUnits("price_token_amount"),
   /** v4 M3b (0134, B129): the due date the orders file gives (YYYY-MM-DD); NULL when it gives none (never guessed). */
   dueOn: date("due_on"),
+  /** v4 M3b (0135, B131): the customer the orders file names; NULL when it names none. Sealed copy in customerEnc (field encryption). */
+  customer: text("customer"), customerEnc: text("customer_enc"),
   ...fromUpload(),
 }, (t) => [
   primaryKey({ columns: [t.orgId, t.orderId] }),

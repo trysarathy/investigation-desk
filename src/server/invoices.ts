@@ -23,6 +23,9 @@ export async function invoicesList(ctx: TenantContext): Promise<InvoiceRow[]> {
     const rows = (await tx.select({ i: t.invoices, decision: t.matchRecords.decision }).from(t.invoices)
       .leftJoin(t.matchRecords, and(eq(t.matchRecords.orgId, t.invoices.orgId), eq(t.matchRecords.orderId, t.invoices.orderId)))
       .where(eq(t.invoices.orgId, o)).orderBy(desc(t.invoices.issuedAt), desc(t.invoices.orderId))).filter((r) => inEntityScope(ctx, r.i.entityId));
+    // B131: the customer an orders file names is sealed at rest; open it (a copy that disagrees with its plaintext is refused)
+    const opened = await openRows(tx, o, "invoices", rows.map((r) => r.i));
+    rows.forEach((r, n) => { r.i = opened[n]; });
     const pols = await tx.select().from(t.merchantPolicy).where(eq(t.merchantPolicy.orgId, o));
     const policies = policiesFromWire(Object.fromEntries(pols.map((p) => [p.entityId, { bps: p.toleranceBps, absMinor: p.toleranceAbsMinor.toString(), combine: p.toleranceCombine as "larger" | "smaller" }])));
     const tokens = await tx.select().from(t.tokenConfig);
@@ -44,7 +47,7 @@ export async function invoicesList(ctx: TenantContext): Promise<InvoiceRow[]> {
         orderId: i.orderId, entityId: i.entityId, issuedAt: i.issuedAt.toISOString(), currency: i.currency, amountMinor: i.amountMinor?.toString() ?? null,
         token: tok && i.priceTokenAmount !== null ? { base: i.priceTokenAmount.toString(), decimals: tok.decimals, symbol: tok.symbol, network: tok.network } : null,
         openMinor: s.openMinor?.toString() ?? null, state: s.state, hasPayment: decision !== null, exceptionId: exceptionOf.get(i.orderId) ?? null, network: networkOf.get(i.orderId) ?? i.priceNetwork ?? null,
-        ...withOwnDue(facts(i.entityId, i.orderId), i.dueOn),
+        ...withOwnDue(facts(i.entityId, i.orderId), i.dueOn, i.customer),
       };
     });
   }, { read: true });
