@@ -1,1 +1,1 @@
-status: running 2026-12-22T17:10:57Z scheduled-run (opened #466)
+status: free 2026-12-22T17:38:18Z (scheduled-run: #464 and #465 green, waiting for merge. Opened #466 [v4 M3b] Invoices Customer + Due from the accounting system, days overdue, B127, no migration; all checks green. Next free: migration 0134, decision B128. Next: due date + customer on the orders file and sample company, then Reports aging from due date.)
