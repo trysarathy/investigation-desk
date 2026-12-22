@@ -14,6 +14,9 @@ is one address on one network. Read-only: four RPC methods, all reads.
 - A source that has fewer blocks than we already read is **behind**, not changed: nothing is rolled back.
 - Base, checked 21 Dec 2026: a block about every 200 ms, posted to Ethereum after about 2 minutes, final there after
   about 20 (https://docs.base.org/base-chain/network-information/transaction-finality).
+- Sizes by time (B109, `timing.ts`): each pass measures the block time from the chain and keeps 10 seconds behind the
+  newest block, reads 10 minutes of chain at a time (at most 10,000 blocks) and waits at least 20 minutes before a
+  transfer can be final. Base at 200 ms: 50, 3,000 and 6,000 blocks; at 2 s: 5, 300 and 600.
 - Storage (migration 0120): `chain_streams` holds the position, `chain_events` every transfer with its raw log. One saved
   change is one database transaction: position, transfers and audit entries together. A transfer that moved to another
   block has two rows, the old one marked rolled back; the database allows one live row only. Nothing is deleted.

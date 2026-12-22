@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { MAX_SPAN_BLOCKS, NETWORK_TIMING, measureBlockTimeMs, readSizes } from "@/lib/clearline/chain-ingest/timing";
+
+const base = NETWORK_TIMING.base;
+
+/** A chain whose block n is at `startMs + n * stepMs`, with timestamps cut to whole seconds like an EVM node's. */
+const chain = (head: bigint, stepMs: number, more: { missing?: bigint; backwards?: boolean } = {}) => ({
+  head: async () => head,
+  block: async (n: bigint) => {
+    if (n === more.missing || n > head) return null;
+    const ms = 1_760_000_000_000 + Number(n) * stepMs * (more.backwards ? -1 : 1);
+    return { number: n, hash: `0x${n.toString(16)}` as `0x${string}`, timestampMs: Math.floor(ms / 1000) * 1000 };
+  },
+});
+
+describe("v4 M1: the reader sizes its reads by time (B109)", () => {
+  it("measures 200 ms and 2 s blocks from whole-second timestamps", async () => {
+    expect(await measureBlockTimeMs(chain(5_000_000n, 200), base)).toBeCloseTo(200, 0);
+    expect(await measureBlockTimeMs(chain(5_000_000n, 2_000), base)).toBe(2_000);
+  });
+
+  it("keeps a measurement inside the documented range", async () => {
+    expect(await measureBlockTimeMs(chain(5_000_000n, 50), base)).toBe(200);
+    expect(await measureBlockTimeMs(chain(5_000_000n, 12_000), base)).toBe(2_000);
+  });
+
+  it("counts as the fastest (the deepest wait) whatever it cannot measure", async () => {
+    expect(await measureBlockTimeMs(chain(0n, 2_000), base)).toBe(200);
+    expect(await measureBlockTimeMs(chain(5_000_000n, 2_000, { missing: 4_999_000n }), base)).toBe(200);
+    expect(await measureBlockTimeMs(chain(5_000_000n, 2_000, { backwards: true }), base)).toBe(200);
+    // a young chain: compares what it has
+    expect(await measureBlockTimeMs(chain(300n, 2_000), base)).toBe(2_000);
+  });
+
+  it("turns the same times into different block counts", () => {
+    // 200 ms: 10 s behind = 50 blocks, 10 min per read = 3,000 blocks, 20 min to final = 6,000 blocks
+    expect(readSizes(200, base, 1)).toEqual({ headLag: 50n, maxSpan: 3_000n, finalDepth: 6_000 });
+    // 2 s: the same times in a tenth of the blocks
+    expect(readSizes(2_000, base, 1)).toEqual({ headLag: 5n, maxSpan: 300n, finalDepth: 600 });
+  });
+
+  it("never waits less than the configured depth, and never asks for more than the widest provider span", () => {
+    expect(readSizes(200, base, 9_000).finalDepth).toBe(9_000);
+    expect(readSizes(2_000, base, 64).finalDepth).toBe(600);
+    expect(readSizes(1, { fastestMs: 1, slowestMs: 10, finalAfterMs: 1_000 }, 1).maxSpan).toBe(MAX_SPAN_BLOCKS);
+    expect(readSizes(1, { fastestMs: 1, slowestMs: 10, finalAfterMs: 1_000 }, 1).headLag).toBeGreaterThanOrEqual(2n);
+  });
+
+  it("refuses impossible input", () => {
+    expect(() => readSizes(0, base, 1)).toThrow();
+    expect(() => readSizes(200, base, 0)).toThrow();
+    expect(() => readSizes(Number.NaN, base, 1)).toThrow();
+  });
+});

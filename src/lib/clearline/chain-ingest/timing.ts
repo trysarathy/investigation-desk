@@ -1,0 +1,78 @@
+/**
+ * v4 M1: size the continuous reader by TIME, not by block count (decision B109). A block count means different things
+ * when a network changes speed: Base announced a move from one block every 2 s to five a second ("Denim"), so 2,000
+ * blocks are either about 67 minutes or under 7. The reader therefore measures the block time from the chain itself
+ * and turns fixed times into block counts.
+ *
+ * Checked on 22 Dec 2026 (Base docs):
+ * - Denim "moves Base block production from one canonical block every two seconds to five complete canonical blocks
+ *   per second": https://docs.base.org/upgrades/denim/overview. So Base's block time is between 200 ms and 2 s.
+ * - A Base transaction is in a batch posted to Ethereum after about 2 minutes and that batch is final on Ethereum after
+ *   about 20 minutes (older than 2 epochs, 64 L1 blocks):
+ *   https://docs.base.org/specifications/transactions/transaction-finality
+ *
+ * Safety: the measured time is clamped to the documented range, and anything that cannot be measured counts as the
+ * FASTEST documented block time, which gives the deepest wait. The depth here only adds to the network's own floor
+ * (network_config, raised by the environment); the reader still also needs the node's own finalised block.
+ */
+import type { IngestSource } from "./model";
+
+export interface NetworkTiming {
+  /** Documented block time range, in milliseconds. */
+  fastestMs: number;
+  slowestMs: number;
+  /** How long after its block a transfer may be called final, before the node's own finalised block is also checked. */
+  finalAfterMs: number;
+}
+
+/** Only Base is read continuously today. */
+export const NETWORK_TIMING = {
+  base: { fastestMs: 200, slowestMs: 2_000, finalAfterMs: 20 * 60_000 },
+} as const satisfies Record<string, NetworkTiming>;
+
+/** The times the reader works in, whatever the block speed. */
+export const READ_TIMES = {
+  /** Stay this far behind the newest block: not every node behind one address has it yet. */
+  headLagMs: 10_000,
+  /** One log read covers at most this much chain time. Providers that refuse a span get a smaller one (sync.ts). */
+  spanMs: 10 * 60_000,
+  /** Blocks compared when measuring: enough that whole-second timestamps still give a block time within 1%. */
+  sampleBlocks: 1_000n,
+} as const;
+
+/** Largest span asked for at all: the widest documented provider limit we found (QuickNode paid, evm-source.ts). */
+export const MAX_SPAN_BLOCKS = 10_000n;
+
+/**
+ * The block time from the chain: (time of the head - time of a block `sampleBlocks` lower) / blocks between. Clamped to
+ * the network's documented range; the fastest one when it cannot be measured (too few blocks, a block missing, clocks
+ * that run backwards).
+ */
+export async function measureBlockTimeMs(source: Pick<IngestSource, "head" | "block">, timing: NetworkTiming, sampleBlocks = READ_TIMES.sampleBlocks): Promise<number> {
+  const clamp = (ms: number) => Math.min(Math.max(ms, timing.fastestMs), timing.slowestMs);
+  const head = await source.head();
+  const blocks = head < sampleBlocks ? head : sampleBlocks;
+  if (blocks < 1n) return timing.fastestMs;
+  const [top, low] = await Promise.all([source.block(head), source.block(head - blocks)]);
+  if (!top || !low || top.timestampMs <= low.timestampMs) return timing.fastestMs;
+  return clamp((top.timestampMs - low.timestampMs) / Number(blocks));
+}
+
+export interface ReadSizes { headLag: bigint; maxSpan: bigint; finalDepth: number }
+
+const blocksIn = (ms: number, blockTimeMs: number) => Math.ceil(ms / blockTimeMs);
+
+/**
+ * Block counts for one run. `floorDepth` is the network's configured depth (never lowered here); the time rule can
+ * only raise it.
+ */
+export function readSizes(blockTimeMs: number, timing: NetworkTiming, floorDepth: number): ReadSizes {
+  if (!(blockTimeMs > 0) || !Number.isInteger(floorDepth) || floorDepth < 1) throw new Error("readSizes: impossible input");
+  const bt = Math.min(Math.max(blockTimeMs, timing.fastestMs), timing.slowestMs);
+  const span = BigInt(blocksIn(READ_TIMES.spanMs, bt));
+  return {
+    headLag: BigInt(Math.max(blocksIn(READ_TIMES.headLagMs, bt), 2)),
+    maxSpan: span > MAX_SPAN_BLOCKS ? MAX_SPAN_BLOCKS : span,
+    finalDepth: Math.max(floorDepth, blocksIn(timing.finalAfterMs, bt)),
+  };
+}

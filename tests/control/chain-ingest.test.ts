@@ -134,9 +134,10 @@ describe("the scheduled pass", () => {
     await rows(sql`update organizations set data_mode = 'sample' where id = ${seed.orgs.sg}`);
     expect(await pass(chain, T0)).toMatchObject({ wallets: 0 });
     await rows(sql`update organizations set data_mode = 'live' where id = ${seed.orgs.sg}`);
-    // the pass stays 25 blocks behind the newest one: "too-new" waits
-    chain.grow(60).pay(chain.head - 30, "scheduled", 11n).pay(chain.head - 5, "too-new", 12n);
-    expect(await pass(chain, T0)).toMatchObject({ wallets: 1, added: 1, handedOver: 0, failed: 0, stoppedForTime: false }); // Base is off here: nothing goes to matching
+    // the pass stays 10 seconds behind the newest block (B109). This chain makes a block a second: 10 blocks, so
+    // "too-new" (5 blocks deep) waits and "almost" (12 deep) does not
+    chain.grow(60).pay(chain.head - 30, "scheduled", 11n).pay(chain.head - 12, "almost", 13n).pay(chain.head - 5, "too-new", 12n);
+    expect(await pass(chain, T0)).toMatchObject({ wallets: 1, added: 2, handedOver: 0, failed: 0, stoppedForTime: false }); // Base is off here: nothing goes to matching
     expect(await tried()).toMatchObject({ failures: 0, error: null });
     expect(await pass(chain, T0 + 10_000)).toMatchObject({ wallets: 0 }); // not due again yet
     expect(await pass(chain, T0 + 55_000)).toMatchObject({ wallets: 1, added: 0 });
