@@ -22,6 +22,18 @@ export const OPENAPI_URL = PRODUCT_DEMO_URL + "/clearline/docs/openapi.yaml";
 /** Detailed Funding Desk prototype. Sandbox payments link to advances via the engine's tested projection. */
 export const FUNDING_DESK_URL = PRODUCT_DEMO_URL + "/mentor-demo";
 
+/**
+ * The Clearline app (website v3). Every link from the site into the app comes from APP_LINKS.
+ * Paths are the app's real routes on branch v1/integrated (src/app/control): sign-in, self sign-up
+ * (sign-in/create-account, exists while CLEARLINE_SELF_SIGNUP=1) and the public read-only demo (P1, #420).
+ */
+export const APP_URL = "https://app.clearlineconnect.org";
+export const APP_LINKS = {
+  signIn: APP_URL + "/control/sign-in",
+  signUp: APP_URL + "/control/sign-in/create-account",
+  demo: APP_URL + "/control/demo",
+} as const;
+
 const envSite = process.env.NEXT_PUBLIC_SITE_URL;
 /** Canonical site origin for metadata, sitemap and robots. */
 export const SITE_URL: string = (envSite && envSite.startsWith("https://") ? envSite : "https://clearline-marketing.vercel.app").replace(/\/+$/, "");

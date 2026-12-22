@@ -42,7 +42,7 @@ test("every page has a main landmark and exactly one marked main CTA", () => {
 
 test("no banned stage words in copy: live, production, production-ready, enterprise-ready", () => {
   for (const f of copySources) {
-    const s = read(f).replace(/aria-live="[a-z]+"/g, "").replace(/not a shared production ledger/gi, ""); // the engine's own negative disclaimer is allowed
+    const s = read(f).replace(/aria-live="[a-z]+"/g, "").replace(/not a shared production ledger/gi, "").replace(/\blive demo\b/gi, ""); // the engine's own negative disclaimer, and "live demo" (founder-approved v3 copy, 22 Dec 2026), are allowed
     for (const re of [/\blive\b/i, /\bproduction\b/i, /production-ready/i, /enterprise-ready/i])
       assert.equal(re.test(s), false, f + " contains " + re);
   }
@@ -279,7 +279,7 @@ test("old palette hexes are gone from site code", () => {
 });
 
 test("no raw colours outside the token file (OG image excepted: it cannot read CSS variables)", () => {
-  for (const f of sources.filter(f => !f.endsWith("tokens.css") && !f.endsWith("opengraph-image.tsx") && !f.endsWith("layout.tsx")))
+  for (const f of sources.filter(f => !f.endsWith("tokens.css") && !f.endsWith("site-v3.css") && !f.endsWith("opengraph-image.tsx") && !f.endsWith("layout.tsx")))
     assert.equal(/#[0-9A-Fa-f]{6}\b/.test(read(f).replace(/^\s*\/\/.*$/gm, "")), false, f + " has a raw hex colour; use a token");
 });
 
@@ -418,4 +418,51 @@ test("security page says what is built and what is not, and claims no audit", ()
 test("the replay demo link comes from the one product-demo constant", () => {
   assert.match(read("lib/site.ts"), /export const REPLAY_URL = PRODUCT_DEMO_URL \+ "\/clearline\/replay"/);
   assert.match(read("app/page.tsx"), /REPLAY_URL/);
+});
+
+// ---- Website v3 (approved by Aashmiin, 22 Dec 2026; docs/design/website-v3/ on design/website-v3-mockup) ----
+test("v3: palette tokens are the approved hexes, and no blue, green or purple, gradient or glow is added", () => {
+  const css = read("app/site-v3.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const want = { black: "#060709", ink: "#0C0E12", line: "#1A1D23", line2: "#262A31", white: "#F4F1EA", muted: "#8B9099", amber: "#FFB020", coral: "#E5484D", paper: "#F4F1EA" };
+  for (const [k, v] of Object.entries(want)) assert.match(css, new RegExp("--v3-" + k + ":\\s*" + v + "\\b"), k);
+  const rootBlock = css.match(/:root \{([\s\S]*?)\n\}/)[1];
+  assert.equal(/#[0-9A-Fa-f]{6}/.test(css.replace(rootBlock, "")), false, "raw hex outside the v3 :root block");
+  assert.equal(/gradient|box-shadow|text-shadow|drop-shadow/.test(css), false, "no gradients or glows");
+  for (const h of [...css.matchAll(/#([0-9A-Fa-f]{6})/g)].map(m => m[1])) {
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    if (max - min < 24) continue; // greys
+    assert.ok(r === max, "#" + h + " is not a warm colour (blue, green or purple)");
+  }
+});
+
+test("v3: text pairs meet WCAG AA, computed from the hexes", () => {
+  const css = read("app/site-v3.css");
+  const v = n => css.match(new RegExp("--v3-" + n + ":\\s*(#[0-9A-Fa-f]{6})"))[1];
+  for (const [fg, bg] of [["white", "black"], ["muted", "black"], ["amber", "black"], ["coral", "black"], ["white", "ink"], ["muted", "ink"], ["amber-ink", "amber"], ["btn-white-ink", "white"], ["paper-ink", "paper"], ["paper-muted", "paper"]])
+    assert.ok(ratio(v(fg), v(bg)) >= 4.5, fg + " on " + bg + " is " + ratio(v(fg), v(bg)).toFixed(2));
+});
+
+test("v3: fonts come from next/font/google", () => {
+  const layout = read("app/layout.tsx");
+  assert.match(layout, /from "next\/font\/google"/);
+  for (const f of ["Instrument_Serif", "Inter", "JetBrains_Mono"]) assert.match(layout, new RegExp("\\b" + f + "\\("), f);
+  assert.equal(/@fontsource/.test(layout), false);
+});
+
+test("v3: header nav and every app link come from APP_LINKS in lib/site.ts", () => {
+  const header = read("components/Header.tsx");
+  for (const label of ["Product", "How it works", "Security", "Developers", "Early access"]) assert.match(header, new RegExp('label: "' + label + '"'), label);
+  assert.match(header, />Sign in</); assert.match(header, />Get started</);
+  assert.match(read("lib/site.ts"), /export const APP_URL = "https:\/\/app\.clearlineconnect\.org"/);
+  assert.match(read("lib/site.ts"), /signIn: APP_URL \+ "\/control\/sign-in"/);
+  for (const f of copySources.filter(f => f !== "lib/site.ts")) assert.equal(/app\.clearlineconnect\.org/.test(read(f)), false, f + " hard-codes an app URL");
+});
+
+test("v3: no prices and no 'free' anywhere on the site (founder, 22 Dec 2026: we are in demo)", () => {
+  for (const f of copySources) {
+    const s = read(f);
+    assert.equal(/(US|S|SG)?\$\s?\d|\/\s?month|per month|\bpricing\b|\bprices?\b/i.test(s.replace(/\$\{/g, "")), false, f + " mentions a price");
+    assert.equal(/\bfree\b/i.test(s.replace(/Free balance net of restricted amounts/, "")), false, f + " says free");
+  }
 });
