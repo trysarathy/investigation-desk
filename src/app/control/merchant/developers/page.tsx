@@ -15,6 +15,7 @@ import { ActionButton } from "@/components/onboarding/forms";
 import { AddWebhookForm, CreateApiKeyForm, RotateApiKey } from "@/components/merchant/ApiKeyForms";
 import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
 import { Empty } from "@/components/merchant/ui";
+import { DeveloperTabs } from "@/components/merchant/developer-tabs";
 import { Mono } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Developers" };
@@ -40,7 +41,7 @@ function row(k: ApiKeyRow): StaticRow {
     scopes: k.scopes.map((x) => <span key={x} className={d.scopeChip}>{x}</span>),
     status: <span className={k.status === "active" ? o.stOk : o.stN}>{API_KEY_STATUS[k.status]}</span>,
     created: <>{day(k.createdAt)}<span className={w.sub}>{k.createdBy}</span></>,
-    used: k.lastUsedAt ? <Mono>{minute(k.lastUsedAt)}</Mono> : "Never",
+    used: k.lastUsedAt ? <><Mono>{k.lastUsedAt.slice(11, 16)} UTC</Mono><span className={w.sub}>{day(k.lastUsedAt)}</span></> : "Never",
     expires: k.status === "stopping" ? minute(k.expiresAt) : day(k.expiresAt),
     change: works ? (
       <div className={d.actions}>
@@ -126,6 +127,7 @@ export default async function DevelopersPage() {
           </details>
         ) : null}
       </div>
+      {manage ? <DeveloperTabs current="keys" keys={working} hooks={hooks?.endpoints.length ?? 0} /> : null}
       {!manage ? <p className={s.small} data-testid="api-keys-note">An Admin with access to every entity manages API keys.</p> : (
         <section aria-labelledby="keys-h" className={d.keys}>
           <h2 className={s.h2} id="keys-h">API keys <span className={m.titleCount} data-testid="api-keys-count">{working}</span></h2>
@@ -133,7 +135,7 @@ export default async function DevelopersPage() {
             : <div role="region" aria-label="API keys table"><StaticTable columns={COLUMNS} rows={keys.map(row)} label="API keys" filterLabel="Search keys" /></div>}
         </section>
       )}
-      {hooks ? <div className={d.hooks}><Endpoints hooks={hooks} /><Deliveries hooks={hooks} /></div> : null}
+      {hooks ? <div className={d.hooks} id="webhooks"><Endpoints hooks={hooks} /><Deliveries hooks={hooks} /></div> : null}
       <div className={w.cards}>
         <section className={o.card} aria-labelledby="ro-h">
           <h2 className={o.hd} id="ro-h">Read-only by design</h2>

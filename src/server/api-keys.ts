@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { API_KEY_DAYS, API_SCOPES, apiKeyMode, apiKeyStatus, type ApiKeyStatus } from "@/lib/clearline/api-keys";
 import { can } from "./authz";
@@ -102,4 +102,18 @@ export async function revokeApiKey(ctx: TenantContext, input: unknown, idempoten
     await serverAudit(tx, ctx, "api_key_revoked", "api_key", keyId, "An Admin revoked an API key", { keyId });
     return { status: 200, body: { id: keyId, revoked: true } };
   }));
+}
+
+export type ApiLogRow = { id: number; at: string; keyName: string; key: string; method: string; path: string; status: number; durationMs: number };
+export const API_LOG_LIMIT = 200;
+/** The Developers "Logs" tab (drizzle/0133, B121): the newest requests made with this organisation's keys, last 30 days. */
+export async function listApiRequests(ctx: TenantContext, limit = API_LOG_LIMIT): Promise<ApiLogRow[]> {
+  requireAdmin(ctx);
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const l = t.apiRequestLog, k = t.apiKeys;
+    const rows = await tx.select({ l, name: k.name, prefix: k.prefix, last4: k.last4 }).from(l)
+      .innerJoin(k, and(eq(k.orgId, l.orgId), eq(k.id, l.keyId)))
+      .where(eq(l.orgId, ctx.orgId)).orderBy(desc(l.at), desc(l.id)).limit(limit);
+    return rows.map(({ l: r, name, prefix, last4 }) => ({ id: r.id, at: r.at.toISOString(), keyName: name, key: `${prefix}…${last4}`, method: r.method, path: r.path, status: r.status, durationMs: r.durationMs }));
+  }, { read: true });
 }
