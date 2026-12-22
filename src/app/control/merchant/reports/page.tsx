@@ -101,7 +101,7 @@ function Files({ entity, month }: { entity: EntitySummary; month: string }) {
   const file = (path: string, format: string) => `${api}/${path}${q({ ...scope, format })}`;
   const rows: { name: string; what: string; links: [string, string][] }[] = [
     { name: "Evidence pack", what: "Every payment of the month with its chain proof, provider record, bank line, approvals and audit trail.", links: [["PDF", file("evidence", "pdf")], ["CSV", file("evidence", "csv")], ["JSON", file("evidence", "json")], ["Signed ZIP", file("evidence", "signed")]] },
-    { name: "Month-end pack", what: "Batch bridges, receivables, exceptions by age, write-offs, journals and cross-section checks.", links: [["PDF", file("exports/month-end", "pdf")], ["Excel", file("exports/month-end", "xlsx")], ["ZIP", file("exports/month-end", "zip")], ["Signed ZIP", file("exports/month-end", "signed")]] },
+    { name: "Month-end pack", what: "Batch bridges, receivables, exceptions by age, write-offs, journals and cross-section checks.", links: [["PDF", file("exports/month-end", "pdf")], ["Excel", file("exports/month-end", "xlsx")], ["CSV", file("exports/month-end", "csv")], ["ZIP", file("exports/month-end", "zip")], ["Signed ZIP", file("exports/month-end", "signed")]] },
   ];
   return (
     <>

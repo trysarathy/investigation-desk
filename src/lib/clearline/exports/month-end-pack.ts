@@ -7,6 +7,7 @@
  */
 import { plainAmount } from "./journal-drafts";
 import { certificateLines, certificateVerdict } from "./certificate";
+import { csvCell, csvValue } from "../../csv/cell";
 import { BANK_EVIDENCE_RANK, BANK_EVIDENCE_SHORT, type BankEvidenceLevel } from "../merchant/types";
 
 type Minor = string;
@@ -147,6 +148,56 @@ export async function monthEndXlsx(m: MonthEndPackModel, checks: PackCheck[]): P
   sheet("Evidence index", ["Order", "Decision", "Bank evidence level", "Bank evidence", "Settled", "Chain transfers", "Provider records", "Evidence pack"],
     m.evidence.map((e) => [e.orderId, e.decision, e.bankEvidence, e.bankEvidenceLabel, e.settled ? "yes" : "no", e.chainTransfers, e.providerRecords, e.packPath]));
   return new Uint8Array(await wb.xlsx.writeBuffer());
+}
+
+// ---------------------------------------------------------------------------------------------
+// CSV (v4 M6, decision B112)
+// ---------------------------------------------------------------------------------------------
+
+/** The CSV's columns: one table for the whole pack, so an auditor can filter it by `section` in any spreadsheet. */
+export const MONTH_END_CSV_COLUMNS = ["section", "ref", "order_id", "date", "currency", "amount", "status", "person", "detail"] as const;
+
+/**
+ * v4 M6 (brief §6 "evidence pack export (PDF + CSV) per period"): the same model as the PDF and the XLSX, as ONE CSV.
+ * Every row names its section (summary, check, bridge, receivable, exception, writeoff, fx, journal_line, evidence,
+ * source, chain_check). Amounts are exact decimals from the minor units (never through a float) and are written as
+ * numbers; every other cell goes through the one CSV cell writer, so nothing can run as a spreadsheet formula. Lines
+ * end with CRLF (RFC 4180). A file only: nothing is posted, approved or sent anywhere.
+ */
+export function monthEndCsv(m: MonthEndPackModel, checks: PackCheck[]): string {
+  const cur = m.entity.currency;
+  const amt = (minor: Minor | null | undefined, c: string) => (minor === null || minor === undefined ? "" : plainAmount(B(minor), c));
+  const out: string[][] = [];
+  const row = (section: string, r: Partial<Record<(typeof MONTH_END_CSV_COLUMNS)[number], string | number>>) =>
+    out.push(MONTH_END_CSV_COLUMNS.map((k) => (k === "section" ? section : k === "amount" ? csvValue(String(r.amount ?? "")) : csvCell(r[k] === undefined ? "" : String(r[k])))));
+  row("summary", { ref: "organisation", detail: m.organisation });
+  row("summary", { ref: "entity", detail: `${m.entity.name} (${m.entity.id})`, currency: cur });
+  row("summary", { ref: "month", date: m.month });
+  row("summary", { ref: "generated", date: m.generatedAt });
+  row("summary", { ref: "exception_ages_as_of", date: m.agesAsOf });
+  row("summary", { ref: "marking", detail: `${m.label} · ${m.marking}` });
+  row("summary", { ref: "posting_rules", status: m.postingRules.signed ? "signed" : "not_signed", person: m.postingRules.signedBy ?? "", date: m.postingRules.signedAt ?? "",
+    detail: m.postingRules.signed ? `Version ${m.postingRules.version}` : `Version ${m.postingRules.version} not signed: every journal is a draft` });
+  row("summary", { ref: "nothing_posted", detail: "Files only. Nothing was posted to any ledger, approved or paid." });
+  for (const c of checks) row("check", { ref: c.id, status: c.agrees ? "agrees" : "differs", detail: `${c.description}: ${c.left} | ${c.right}` });
+  for (const b of m.bridges) row("bridge", { ref: b.batchId, date: b.providerDay, currency: b.currency, amount: amt(b.netMinor, b.currency), status: b.settled ? "settled" : "not_settled",
+    detail: `gross ${amt(b.grossMinor, b.currency)}; fees ${amt(b.feesMinor, b.currency)}; refunds ${amt(b.refundsMinor, b.currency)}; bank line ${b.bankLineId || "none"}${b.bankLine ? ` (${b.bankLine})` : ""}; ${b.tied ? "tied" : "not tied"}; ${b.bankEvidenceLabel}; ${b.payments} payment(s)` });
+  for (const r of m.receivable) row("receivable", { ref: r.batchId, order_id: r.orderIds.join(" "), currency: r.currency, amount: amt(r.creditedMinor, r.currency), status: "open", detail: r.reason });
+  for (const e of m.exceptions) row("exception", { ref: e.id, order_id: e.orderId, date: e.openedAt, status: e.bucket, person: [e.ownerRole, e.owner].filter(Boolean).join(": "), detail: `${e.reason} Next: ${e.nextStep} Age ${e.ageDays} day(s).` });
+  for (const w of m.writeoffs) row("writeoff", { ref: w.id, order_id: w.orderId, date: w.decidedAt, currency: w.currency, amount: amt(w.amountMinor, w.currency), status: w.status,
+    person: `prepared by ${w.preparedBy || "-"}; approved by ${w.approvedBy || "-"}` });
+  if (m.fx.available) {
+    for (const i of m.fx.items) row("fx", { ref: i.ref, currency: i.currency, amount: amt(i.foreignMinor, i.currency), status: i.status,
+      detail: i.status === "needs_rate" ? `needs a rate: ${i.note}` : `closing ${cur} ${amt(i.closingMinor, cur) || "-"}; carrying ${i.carryingMinor === null ? "not known" : `${cur} ${amt(i.carryingMinor, cur)}`}; difference ${i.differenceMinor === null ? "-" : `${cur} ${amt(i.differenceMinor, cur)}`}` });
+    for (const r of m.fx.rates) row("fx", { ref: `rate ${r.pair}`, date: r.asOf, status: "rate_on_file", detail: `${r.rate} (${r.source})` });
+  } else row("fx", { status: "not_available", detail: m.fx.reason });
+  for (const j of m.journals) for (const l of j.lines) row("journal_line", { ref: j.id, date: j.entryDate, currency: cur, amount: amt(l.amountMinor, cur), status: j.label,
+    detail: `${l.side} ${l.accountName} (${l.account}); pattern ${j.pattern}${(l.onApproval ?? j.requiresApprovalOf) ? `; waits for ${l.onApproval ?? j.requiresApprovalOf}` : ""}` });
+  for (const e of m.evidence) row("evidence", { ref: e.packPath, order_id: e.orderId, status: e.decision,
+    detail: `${e.bankEvidenceLabel}; ${e.settled ? "settled" : "not settled"}; ${e.chainTransfers} chain transfer(s); ${e.providerRecords} provider record(s)` });
+  for (const s of m.sources ?? []) row("source", { ref: s.fileType, date: s.lastLoadedAt, detail: `${s.files} file(s) loaded` });
+  for (const c of m.chainChecks ?? []) row("chain_check", { ref: c.purpose, status: c.status, detail: `${c.count} check(s)` });
+  return [MONTH_END_CSV_COLUMNS.join(","), ...out.map((r) => r.join(","))].join("\r\n") + "\r\n";
 }
 
 // ---------------------------------------------------------------------------------------------

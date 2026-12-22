@@ -6,7 +6,7 @@ import { BANK_EVIDENCE_SHORT, MERCHANT_ACCOUNTS, reconcile, type BankEvidenceLev
 import { endOfLocalDay } from "@/lib/clearline/merchant/fx";
 import { proposeRevaluations, type ForeignBalance } from "@/lib/clearline/merchant/revaluation";
 import { DRAFT_MARKING } from "@/lib/clearline/exports/journal-drafts";
-import { monthEndChecks, monthEndPdf, monthEndXlsx, type MonthEndPackModel, type PackJournalLine } from "@/lib/clearline/exports/month-end-pack";
+import { monthEndChecks, monthEndCsv, monthEndPdf, monthEndXlsx, type MonthEndPackModel, type PackJournalLine } from "@/lib/clearline/exports/month-end-pack";
 import { postingRulesCatalogue } from "@/lib/clearline/merchant/posting-rules";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
@@ -18,11 +18,11 @@ import { journalSignOffLabel } from "./posting-rules";
 import { AccessDenied, requireEntity, type TenantContext, withTenant } from "./tenant";
 
 /**
- * v1 phase 4: the month-end pack as a PDF or an XLSX (src/lib/clearline/exports/month-end-pack.ts), built from the
+ * v1 phase 4: the month-end pack as a PDF or an XLSX (v4 M6: or one CSV, B112) (src/lib/clearline/exports/month-end-pack.ts), built from the
  * database in one transaction. Finance, an Approver or an Admin (merchant_export), like every merchant export; the
  * export is audited with ids, counts and the file's SHA-256 only. Nothing is posted.
  */
-export const MonthEndFormat = z.enum(["pdf", "xlsx"]);
+export const MonthEndFormat = z.enum(["pdf", "xlsx", "csv"]);
 const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const lastDay = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
@@ -137,11 +137,11 @@ export async function monthEndPackFile(ctx: TenantContext, entityId: string, mon
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
     const model = await monthEndPackModel(tx, ctx, entityId, m);
     const checks = monthEndChecks(model);
-    const body = f === "pdf" ? await monthEndPdf(model, checks) : await monthEndXlsx(model, checks);
+    const body = f === "pdf" ? await monthEndPdf(model, checks) : f === "csv" ? new TextEncoder().encode(monthEndCsv(model, checks)) : await monthEndXlsx(model, checks);
     const digest = sha256(body);
     const counts = { bridges: model.bridges.length, receivable: model.receivable.length, openExceptions: model.exceptions.length, writeoffs: model.writeoffs.length, journals: model.journals.length, payments: model.evidence.length, checksAgree: checks.filter((c) => c.agrees).length, checks: checks.length };
     await serverAudit(tx, ctx, "merchant_month_end_pack_exported", "merchant_entity", entityId, `Month-end pack (${f}) for ${entityId} ${m}: ${counts.journals} journal(s), ${counts.openExceptions} open exception(s), ${counts.checksAgree}/${counts.checks} checks agree (sha256 ${digest.slice(0, 12)}…)`,
       { month: m, format: f, sha256: digest, counts });
-    return { body, sha256: digest, model, checks, fileName: `clearline-month-end-${ctx.orgSlug}-${entityId}-${m}.${f}`, contentType: f === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+    return { body, sha256: digest, model, checks, fileName: `clearline-month-end-${ctx.orgSlug}-${entityId}-${m}.${f}`, contentType: f === "pdf" ? "application/pdf" : f === "csv" ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
   });
 }
