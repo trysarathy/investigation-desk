@@ -79,3 +79,17 @@ describe("v4 M7: Ethereum on the same rule (B118)", () => {
     expect(readSizes(12_000, eth, 100)).toMatchObject({ finalDepth: 100 });
   });
 });
+
+describe("v4 M7: Polygon PoS on the same rule (B119)", () => {
+  const pol = NETWORK_TIMING.polygon;
+  it("measures 2-second blocks and counts anything it cannot measure as 1 a second", async () => {
+    expect(await measureBlockTimeMs(chain(80_000_000n, 2_000), pol)).toBeCloseTo(2_000, 0);
+    expect(await measureBlockTimeMs(chain(80_000_000n, 500), pol)).toBe(1_000); // faster than documented: clamped
+    expect(await measureBlockTimeMs(chain(0n, 2_000), pol)).toBe(1_000);
+  });
+  it("waits 5 minutes before a transfer can be final, never less than the configured 128 confirmations", () => {
+    expect(readSizes(1_000, pol, 128)).toEqual({ headLag: 10n, maxSpan: 600n, finalDepth: 300 });
+    expect(readSizes(2_000, pol, 128)).toEqual({ headLag: 5n, maxSpan: 300n, finalDepth: 150 });
+    expect(readSizes(2_000, pol, 500)).toMatchObject({ finalDepth: 500 });
+  });
+});

@@ -806,6 +806,13 @@
       "when": 1797320000000,
       "tag": "0131_ethereum_streams",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1797330000000,
+      "tag": "0132_polygon_streams",
+      "breakpoints": true
     }
   ]
 }

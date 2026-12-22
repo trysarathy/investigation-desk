@@ -24,6 +24,12 @@ is one address on one network. Read-only: four RPC methods, all reads.
   depth, plus the node's finalised block. Reads 50 blocks (10 minutes) at a time. Tokens: USDC (Circle's address, checked
   again 22 Dec 2026) and USDT from `merchant/config.ts`. Ethereum's per-check reads are on whenever `ETHEREUM_RPC_URL` is
   set, so the continuous reader has its own switch `CLEARLINE_CHAIN_STREAM_ETHEREUM=1`.
+- Polygon PoS (B119, checked 22 Dec 2026): "1 to 2 second block times" and deterministic finality "in 2 to 5 seconds"
+  through milestones, with the `finalized` tag giving the newest final block
+  (https://docs.polygon.technology/pos/concepts/finality/finality). The reader waits 5 minutes (60 times the documented
+  worst case) AND the node's finalised block, never less than the configured 128 confirmations: 300 blocks at 1 s, 150
+  at 2 s. Token: USDC 0x3c49…3359 (Circle's published address, checked again 22 Dec 2026). Same adapter; its own switch
+  `CLEARLINE_CHAIN_POLYGON` and `POLYGON_RPC_URL`.
 - Sizes by time (B109, `timing.ts`): each pass measures the block time from the chain and keeps 10 seconds behind the
   newest block, reads 10 minutes of chain at a time (at most 10,000 blocks) and waits at least 20 minutes before a
   transfer can be final. Base at 200 ms: 50, 3,000 and 6,000 blocks; at 2 s: 5, 300 and 600.

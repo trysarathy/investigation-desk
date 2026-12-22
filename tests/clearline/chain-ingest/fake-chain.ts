@@ -28,7 +28,7 @@ export class FakeChain {
   readonly rt = fakeRuntime();
 
   /** Base unless said otherwise; an Arbitrum One chain answers with its own chain id and USDC contract (B117). */
-  constructor(length: number, readonly network: "base" | "arbitrum_one" | "ethereum" = "base") {
+  constructor(length: number, readonly network: "base" | "arbitrum_one" | "ethereum" | "polygon" = "base") {
     this.chainId = EVM_CHAIN_IDS[network];
     this.blocks = Array.from({ length }, () => ({ fork: "a", txs: [] }));
   }
