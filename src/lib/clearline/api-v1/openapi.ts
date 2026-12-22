@@ -32,6 +32,16 @@ const EXCEPTION = {
   transfer_id: nstr, owner_role: str, assigned: { type: "boolean" }, reason: str, next_step: str, suggested_resolution: nstr,
   opened_at: { ...str, format: "date-time" }, due_at: { ...str, format: "date-time", description: "Opened time plus the age target for its type, as set for its entity in Settings (default: underpayments 3 days, unidentified payments 5, others 3)" }, closed_at: { ...nstr, format: "date-time" },
 };
+const INVOICE_STATUS = ["open", "part_paid", "review", "exception", "paid", "paid_difference", "overpaid", "void"];
+const INVOICE = {
+  id: { ...str, description: "The invoice id, as in GET /matches invoice_id" }, entity_id: str, status: { ...str, enum: INVOICE_STATUS, description: "As the Invoices screen says it" },
+  customer: { ...nstr, description: "From the invoice or its copy in the accounting system; null when neither names one" },
+  issued_at: { ...str, format: "date-time" }, due_on: { ...nstr, description: "A date (YYYY-MM-DD) from the accounting system or the orders file; null when there is none" },
+  currency: str, amount: amount, open_amount: { ...amount, description: "What is still owed after matched and approved payments; null when not known" },
+  token_amount: { type: ["object", "null"], description: "Set for an invoice priced in a token", required: ["value", "symbol", "network"], properties: { value: str, symbol: str, network: str } },
+  network: { ...nstr, description: "The network the payment request named, when one did" }, has_payment: { type: "boolean", description: "A payment record exists for it" },
+  exception_id: { ...nstr, description: "The open exception on it, as GET /exceptions returns its id" },
+};
 export const OPENAPI_V1 = {
   openapi: "3.1.0",
   info: { title: "Clearline API", version: "1.0.0", description: "Read-only. No endpoint moves funds, approves a match or changes the books." },
@@ -56,6 +66,8 @@ export const OPENAPI_V1 = {
       parameters: [{ name: "status", in: "query", schema: { ...str, enum: MATCH_STATUS } }, entity, ...paging], responses: list("Match") } },
     "/exceptions": { get: { operationId: "listExceptions", summary: "Exceptions, oldest first, closed ones included", description: "Needs the scope exceptions:read. Notes and people's names are not returned.",
       parameters: [{ name: "status", in: "query", schema: { ...str, enum: EXCEPTION_STATUS } }, { name: "type", in: "query", schema: str, description: "A type as returned, e.g. M2.reference.unidentified_receipt" }, entity, ...paging], responses: list("Exception") } },
+    "/invoices": { get: { operationId: "listInvoices", summary: "Invoices, newest first, with their status and open amount", description: "Needs the scope invoices:read. Read-only: no endpoint changes an invoice.",
+      parameters: [{ name: "status", in: "query", schema: { ...str, enum: INVOICE_STATUS } }, entity, ...paging], responses: list("Invoice") } },
   },
   components: {
     securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "Authorization: Bearer cl_live_… (or cl_test_…)" } },
@@ -63,6 +75,7 @@ export const OPENAPI_V1 = {
       Transfer: { type: "object", required: Object.keys(TRANSFER), properties: TRANSFER },
       Match: { type: "object", required: Object.keys(MATCH), properties: MATCH },
       Exception: { type: "object", required: Object.keys(EXCEPTION), properties: EXCEPTION },
+      Invoice: { type: "object", required: Object.keys(INVOICE), properties: INVOICE },
       Error: { type: "object", required: ["error"], properties: { error: { type: "object", required: ["code", "message"], properties: { code: str, message: str } } } },
     },
   },

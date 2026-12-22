@@ -3,7 +3,7 @@ import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { API_KEY_RE, apiLogPath, type ApiScope } from "@/lib/clearline/api-keys";
 import { apiTransfer, decodeCursor, encodeCursor, type ApiTransfer } from "@/lib/clearline/api-v1/transfers";
-import { allocationMatchSource, apiException, apiMatch, decodeKey, encodeKey, type ApiException, type ApiMatch } from "@/lib/clearline/api-v1/records";
+import { allocationMatchSource, apiException, apiInvoice, apiMatch, decodeKey, encodeKey, type ApiException, type ApiInvoice, type ApiMatch } from "@/lib/clearline/api-v1/records";
 import { EXCEPTION_TYPES } from "@/lib/clearline/merchant/close-cockpit";
 import type { MatchRecord } from "@/lib/clearline/merchant";
 import { explainMatch } from "@/lib/clearline/merchant/explain";
@@ -16,6 +16,7 @@ import { openRows } from "./crypto/fields";
 import { database } from "./db/client";
 import * as t from "./db/schema";
 import { exceptionQueue } from "./exception-queue";
+import { invoicesList } from "./invoices";
 import { json } from "./http";
 import { partsOf } from "./merchant-ui";
 import { count, LIMITS, underLimit } from "./rate-limit";
@@ -99,6 +100,8 @@ export async function apiTransfers(ctx: TenantContext, params: URLSearchParams):
 const Paged = z.object({ limit: Query.shape.limit, cursor: Query.shape.cursor });
 const MatchQuery = Paged.extend({ status: z.enum(["matched", "matched_with_difference", "suggested_for_review", "exception"]).optional(), entity_id: z.string().min(1).max(64).optional() }).strict();
 const ExceptionQuery = Paged.extend({ status: z.enum(["open", "investigating", "resolved", "written_off"]).optional(), type: z.string().refine((v) => EXCEPTION_TYPES.includes(v)).optional(), entity_id: z.string().min(1).max(64).optional() }).strict();
+const INVOICE_STATES = ["open", "part_paid", "review", "exception", "paid", "paid_difference", "overpaid", "void"] as const;
+const InvoiceQuery = Paged.extend({ status: z.enum(INVOICE_STATES).optional(), entity_id: z.string().min(1).max(64).optional() }).strict();
 /** The checked query, and the last key of the page before (null on the first page). */
 function pageQuery<T extends z.ZodType<{ cursor?: string }>>(schema: T, params: URLSearchParams, names: string, keys: number): { q: z.output<T>; after: string[] | null } {
   const q = schema.safeParse(Object.fromEntries(params));
@@ -161,4 +164,19 @@ export async function apiExceptions(ctx: TenantContext, params: URLSearchParams)
     && (!after || (e.openedAt.localeCompare(after[0]) || e.id.localeCompare(after[1])) > 0));
   const page = rows.slice(0, q.limit), last = page.at(-1);
   return { data: page.map(apiException), next_cursor: rows.length > q.limit && last ? encodeKey([last.openedAt, last.id]) : null };
+}
+
+/**
+ * B133: one page of invoices, newest first (issued time, then id, both descending), the same rows, status words and open
+ * amounts as the Invoices screen. The member's entity scope is kept (invoicesList); the cursor is the last row's key.
+ */
+export async function apiInvoices(ctx: TenantContext, params: URLSearchParams): Promise<{ data: ApiInvoice[]; next_cursor: string | null }> {
+  const { q, after } = pageQuery(InvoiceQuery, params, "status, entity_id", 2);
+  // code-point order in both keys, so the cursor never depends on a database collation
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const newerFirst = (x: { issuedAt: string; orderId: string }, y: { issuedAt: string; orderId: string }) => cmp(y.issuedAt, x.issuedAt) || cmp(y.orderId, x.orderId);
+  const rows = (await invoicesList(ctx)).filter((i) => (!q.status || i.state === q.status) && (!q.entity_id || i.entityId === q.entity_id)
+    && (!after || newerFirst({ issuedAt: after[0], orderId: after[1] }, i) < 0)).sort(newerFirst);
+  const page = rows.slice(0, q.limit), last = page.at(-1);
+  return { data: page.map(apiInvoice), next_cursor: rows.length > q.limit && last ? encodeKey([last.issuedAt, last.orderId]) : null };
 }

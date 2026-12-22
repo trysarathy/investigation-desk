@@ -834,6 +834,13 @@
       "when": 1797360000000,
       "tag": "0135_invoice_customer",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1797370000000,
+      "tag": "0136_api_scope_invoices",
+      "breakpoints": true
     }
   ]
 }
