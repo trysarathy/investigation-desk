@@ -31,6 +31,10 @@ test("Settings: every tab, a saved rule in the audit log, and what Finance sees"
     const row = page.getByTestId("audit-row").filter({ hasText: "ENT-SG-01" }).first();
     await expect(row).toContainText("policy");
     await expect(row).not.toContainText("Not a member");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-audit-csv").click()]);
+    expect(download.suggestedFilename()).toMatch(/^clearline-audit-log-.+\.csv$/);
+    const file = await (await import("node:fs/promises")).readFile((await download.path())!, "utf8");
+    expect(file.split("\r\n")[0]).toBe("seq,at_utc,actor,actor_user_id,source,action,subject_type,subject_id,chain_index,prev_hash,hash,hash_alg");
   });
 
   for (const [tab, text] of [["org", "Straits Demo"], ["members", "Approve or reject"], ["entities", "GMT+8"], ["rules", "ENT-SG-01"], ["depths", "finalized checkpoint"], ["data", "days"], ["audit", "Audit log verified"]] as const) {
@@ -56,6 +60,7 @@ test("Settings: every tab, a saved rule in the audit log, and what Finance sees"
     await expect(page.getByTestId("settings-org")).toBeVisible();
     await expect(page.getByTestId("settings-tabs")).not.toContainText("Audit log");
     await expect(page.getByTestId("audit-check")).toHaveCount(0);
+    expect((await page.request.get("/api/control/merchant/exports/audit-log")).status()).toBe(403);
     await page.goto(`${PATH}?tab=rules`);
     await expect(page.getByText("Read-only for Finance").first()).toBeVisible();
     await expect(page.getByRole("button", { name: /Save policy/ })).toHaveCount(0);

@@ -6,6 +6,9 @@ import { can, isAppRole, ROLE_LABELS } from "./authz";
 import { IdempotencyKey, idempotent, serverAudit } from "./control";
 import { RequestRefused } from "./errors";
 import { AccessDenied, type TenantContext, withTenant } from "./tenant";
+import { createHash } from "node:crypto";
+import { draftCell } from "@/lib/clearline/exports/journal-drafts";
+import { auditCsvRows, type AuditCsvEvent } from "./settings-view";
 import { auditorAccessRows, type AuditorAccessRow } from "@/lib/clearline/merchant/auditor-access";
 
 /**
@@ -158,4 +161,34 @@ export async function auditLogPage(ctx: TenantContext, query: z.input<typeof Aud
       nextBefore: rows.length > q.pageSize ? Number(page.at(-1)!.seq) : null,
     };
   }, { read: true });
+}
+
+const AUDIT_CSV_BATCH = 5000;
+/**
+ * v4 M3b Settings > Audit log "Export CSV" (Admin only, like the screen): every event of the organisation, newest first,
+ * with the same ids-only fields as the screen plus each entry's place in the hash chain (chain index, previous hash,
+ * hash, algorithm), never summaries or details. The export is itself audited with the row count and the file's SHA-256.
+ */
+export async function auditLogCsv(ctx: TenantContext) {
+  requireAdmin(ctx);
+  const [events, users] = await Promise.all([
+    withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+      const out: AuditCsvEvent[] = [];
+      for (let before: number | null = null; ;) {
+        const rows = await tx.select({ seq: t.auditEvents.seq, at: t.auditEvents.at, actorUserId: t.auditEvents.actorUserId, source: t.auditEvents.source, action: t.auditEvents.action,
+          entityType: t.auditEvents.entityType, entityId: t.auditEvents.entityId, chainIndex: t.auditEvents.chainIndex, prevHash: t.auditEvents.prevHash, hash: t.auditEvents.hash, hashAlg: t.auditEvents.hashAlg })
+          .from(t.auditEvents).where(and(eq(t.auditEvents.orgId, ctx.orgId), ...(before !== null ? [lt(t.auditEvents.seq, before)] : []))).orderBy(desc(t.auditEvents.seq)).limit(AUDIT_CSV_BATCH);
+        for (const r of rows) out.push({ ...r, seq: Number(r.seq), at: r.at.toISOString(), chainIndex: r.chainIndex === null ? null : Number(r.chainIndex) });
+        if (rows.length < AUDIT_CSV_BATCH) return out;
+        before = Number(rows.at(-1)!.seq);
+      }
+    }, { read: true }),
+    listOrgUsers(ctx),
+  ]);
+  const names = new Map(users.map((u) => [u.userId, u.name]));
+  const body = auditCsvRows(events, names).map((r) => r.map((v) => draftCell(String(v))).join(",")).join("\r\n") + "\r\n";
+  const digest = createHash("sha256").update(body).digest("hex");
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "audit_log_exported", "organization", ctx.orgId, `Audit log CSV: ${events.length} event(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", counts: { rows: events.length }, newestSeq: events[0]?.seq ?? null, sha256: digest }));
+  return { body, sha256: digest, rows: events.length, fileName: `clearline-audit-log-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
