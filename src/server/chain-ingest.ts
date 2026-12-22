@@ -152,14 +152,14 @@ export interface ChainSyncOptions {
   /** Tests only: where each network is read from. */ sources?: Partial<Record<StreamNetwork, IngestSource>>;
 }
 
-/** The networks the continuous reader follows, all through the one EVM adapter (B117, B118). */
-export const STREAM_NETWORKS = ["base", "arbitrum_one", "ethereum"] as const satisfies readonly (keyof typeof NETWORK_TIMING)[];
+/** The networks the continuous reader follows, all through the one EVM adapter (B117, B118, B119). */
+export const STREAM_NETWORKS = ["base", "arbitrum_one", "ethereum", "polygon"] as const satisfies readonly (keyof typeof NETWORK_TIMING)[];
 export type StreamNetwork = (typeof STREAM_NETWORKS)[number];
 const isStreamNetwork = (n: string): n is StreamNetwork => (STREAM_NETWORKS as readonly string[]).includes(n);
 
 /**
  * One network through viem, or null when it is off. Live chain reads, the network's own switch (CLEARLINE_CHAIN_BASE,
- * CLEARLINE_CHAIN_ARBITRUM_ONE) and its RPC address (BASE_RPC_URL, ARBITRUM_ONE_RPC_URL) must all be set; refused in
+ * CLEARLINE_CHAIN_ARBITRUM_ONE, CLEARLINE_CHAIN_POLYGON) and its RPC address (BASE_RPC_URL, ARBITRUM_ONE_RPC_URL, POLYGON_RPC_URL) must all be set; refused in
  * tests and CI. Ethereum has no network switch (its per-check reads are on whenever ETHEREUM_RPC_URL is set, rc7), so
  * following it continuously needs its own switch, CLEARLINE_CHAIN_STREAM_ETHEREUM=1 (B118): setting a key that already
  * works for chain checks never starts the continuous reader by itself.

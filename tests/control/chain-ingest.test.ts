@@ -211,6 +211,31 @@ describe("the scheduled pass", () => {
     await rows(sql`update entity_wallets set status = 'removed', removed_at = now() where id = ${ethWallet}`);
   });
 
+  it("reads a Polygon wallet from the Polygon source only, and the database takes only a real 0x address for it", async () => {
+    // B119: same adapter, its own network switch (CLEARLINE_CHAIN_POLYGON) and source. Fictional chain, never the network.
+    const at = T0 + 50 * 3_600_000;
+    const pol = new FakeChain(80, "polygon");
+    await refused(rows(sql`insert into entity_wallets (org_id, entity_id, network, address, label) values (${seed.orgs.sg}, ${entity}, 'polygon', ${"0x" + "0".repeat(40)}, 'zero (fictional)')`), /entity_wallets_address_chk/);
+    await refused(rows(sql`insert into entity_wallets (org_id, entity_id, network, address, label) values (${seed.orgs.sg}, ${entity}, 'polygon', 'TJRabPrwbZy45sbavfcjinPJC18kjpRTv8', 'tron-shaped (fictional)')`), /entity_wallets_address_chk/);
+    const polWallet = String((await rows(sql`insert into entity_wallets (org_id, entity_id, network, address, label) values (${seed.orgs.sg}, ${entity}, 'polygon', ${WALLET}, 'Receipts, Polygon (fictional)') returning id`))[0].id);
+    const polTried = async () => (await rows(sql`select failures from chain_stream_tries where wallet_id = ${polWallet}`))[0];
+    // only Base is on: the Polygon wallet is not touched at all
+    expect(await runDueChainSyncs(jobsDb(), { sources: { base: chain.source() }, clock: () => at, deadline: at + 1 })).toMatchObject({ failed: 0 });
+    expect(await polTried()).toBeUndefined();
+    // with its own source it is read at chain 137; the payment is 30 blocks deep, past the 10 blocks kept behind the head
+    await syncStream(pol.source(), await pgIngestStore(ops, polWallet, 137), { address: WALLET, startBlock: 10n, finalDepth: 20, headLag: 2n, maxSpan: 16n });
+    pol.grow(60).pay(pol.head - 30, "pol-paid", 9_000_000n);
+    expect(await runDueChainSyncs(jobsDb(), { sources: { polygon: pol.source() }, clock: () => at + 3_600_000, deadline: at + 3_600_001 })).toMatchObject({ wallets: 1, added: 1, failed: 0 });
+    expect(await polTried()).toMatchObject({ failures: 0 });
+    const [e] = await rows(sql`select chain_id::int as c, amount_base_units::text as a, lower(token_contract) as k from chain_events where wallet_id = ${polWallet}`);
+    expect(e).toEqual({ c: 137, a: "9000000", k: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359" });
+    await refused(pgIngestStore(ops, polWallet, BASE), /not read from chain 8453/);
+    // the setup path still refuses a Polygon wallet until the founder turns it on
+    const def = String((await rows(sql`select pg_get_functiondef('prov_add_entity_wallet(text,text,text,text)'::regprocedure) as d`))[0].d);
+    expect(def).toContain("network is ethereum or tron");
+    await rows(sql`update entity_wallets set status = 'removed', removed_at = now() where id = ${polWallet}`);
+  });
+
   it("starts no wallet when the time is up, and none for a removed wallet", async () => {
     const at = T0 + 90 * 3_600_000;
     expect(await pass(chain, at, { deadline: at })).toMatchObject({ wallets: 0, stoppedForTime: true });

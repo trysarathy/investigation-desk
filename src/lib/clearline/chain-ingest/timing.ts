@@ -28,6 +28,13 @@
  *   https://ethereum.org/developers/docs/consensus-mechanisms/pos/gasper/. Two epochs = 64 slots = 12.8 minutes; the
  *   node's own `finalized` block must also be reached (sync.ts always reads it).
  *
+ * Polygon PoS, checked on 22 Dec 2026 (Polygon docs), decision B119:
+ * - "deterministic finality is now achieved in 2 to 5 seconds" after Heimdall v2, "thanks to 1 to 2 second block
+ *   times", and "Milestones typically finalize a transaction within 2 to 5 seconds"; the `finalized` tag of
+ *   eth_getBlockByNumber gives "the most recently finalized block": https://docs.polygon.technology/pos/concepts/finality/finality.
+ *   So the block time is between 1 s and 2 s. The reader waits 5 minutes (60 times the documented worst case, because
+ *   Polygon had deep reorgs before milestones) AND the node's own `finalized` block.
+ *
  * Safety: the measured time is clamped to the documented range, and anything that cannot be measured counts as the
  * FASTEST documented block time, which gives the deepest wait. The depth here only adds to the network's own floor
  * (network_config, raised by the environment); the reader still also needs the node's own finalised block.
@@ -42,11 +49,12 @@ export interface NetworkTiming {
   finalAfterMs: number;
 }
 
-/** The networks read continuously (B117, B118). Polygon waits: no block time could be read in Polygon's own docs. */
+/** The networks read continuously (B117, B118, B119). */
 export const NETWORK_TIMING = {
   base: { fastestMs: 200, slowestMs: 2_000, finalAfterMs: 20 * 60_000 },
   arbitrum_one: { fastestMs: 125, slowestMs: 250, finalAfterMs: 20 * 60_000 },
   ethereum: { fastestMs: 12_000, slowestMs: 12_000, finalAfterMs: 2 * 32 * 12_000 },
+  polygon: { fastestMs: 1_000, slowestMs: 2_000, finalAfterMs: 5 * 60_000 },
 } as const satisfies Record<string, NetworkTiming>;
 
 /** The times the reader works in, whatever the block speed. */
