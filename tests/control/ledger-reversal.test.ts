@@ -21,7 +21,7 @@ import { postJournalToXero } from "../../src/server/ledger-posting";
 import { decideLedgerReversal, requestLedgerReversal, runLedgerReversal } from "../../src/server/ledger-reversal";
 import { journalDraftFile } from "../../src/server/exports";
 import { runReconciliation, updateMerchantPolicy } from "../../src/server/merchant";
-import { merchantShell } from "../../src/server/merchant-ui";
+import { decideMerchantApproval, listMerchantApprovals, merchantShell } from "../../src/server/merchant-ui";
 import { LEDGER_LIMITS, LedgerRateLimiter } from "../../src/lib/accounting/connect/rate-limit";
 import { startXeroStandin, type Standin } from "../../scripts/ledger/standin-server";
 
@@ -167,10 +167,10 @@ describe("reversing a Xero posting (v4 M6, B115)", () => {
     await expect(decideLedgerReversal(live.fin, req.requestId, { decision: "approve", reason: "ok by me", payloadSha256: req.payloadSha256 }, key(), deps())).rejects.toMatchObject({ status: 403 });
     await refusedWith(decideLedgerReversal(live.approver, req.requestId, { decision: "approve", reason: "Checked in Xero", payloadSha256: "0".repeat(64) }, key(), deps()), "VERSION_MISMATCH");
     const d = await decideLedgerReversal(live.approver, req.requestId, { decision: "approve", reason: "Checked in Xero", payloadSha256: req.payloadSha256 }, key(), deps());
-    expect(d).toMatchObject({ status: "approved", posting: { status: "reversed", reversalError: null } });
+    expect(d.body).toMatchObject({ status: "approved", posting: { status: "reversed", reversalError: null } });
     expect(xero.sent("POST")).toEqual([expect.objectContaining({ path: `/Payments/${payId}`, key: expect.stringMatching(/^cl-xp-[0-9a-f]{40}-p0-rv$/), body: { Status: "DELETED" } })]);
     expect(xero.payments.get(payId)).toBe("DELETED");
-    expect(d.posting!.reversal).toEqual([expect.objectContaining({ ledgerStatus: "DELETED" })]);
+    expect(d.body.posting!.reversal).toEqual([expect.objectContaining({ ledgerStatus: "DELETED" })]);
     // final: never posted again, never asked again, a second run sends nothing
     await refusedWith(postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, deps()), "POSTING_REVERSED");
     await refusedWith(requestLedgerReversal(live.fin, { postingId: p.id, reason: "again" }, key(), deps()), "NOT_POSTED");
@@ -185,8 +185,10 @@ describe("reversing a Xero posting (v4 M6, B115)", () => {
     const p = await post(await confirmation());
     xero.calls = [];
     const req = (await requestLedgerReversal(live.fin, { postingId: p.id, reason: "Not sure" }, key(), deps())).body;
-    const d = await decideLedgerReversal(live.approver, req.requestId, { decision: "reject", reason: "It is right", payloadSha256: req.payloadSha256 }, key(), deps());
-    expect(d).toMatchObject({ status: "rejected", posting: null });
+    // it waits on the Approvals screen, and that screen's one decision endpoint decides it
+    expect((await listMerchantApprovals(live.approver)).requests.find((r) => r.id === req.requestId)).toMatchObject({ kind: "ledger_reversal", status: "pending", payload: { proposalId: p.proposalId } });
+    const d = await decideMerchantApproval(live.approver, req.requestId, { decision: "reject", reason: "It is right", payloadSha256: req.payloadSha256 }, key());
+    expect(d.body).toMatchObject({ status: "rejected" });
     expect(xero.sent("POST")).toHaveLength(0);
     const [row] = await ownerDb().select().from(t.ledgerPostings).where(and(eq(t.ledgerPostings.orgId, live.fin.orgId), eq(t.ledgerPostings.id, p.id)));
     expect(row.status).toBe("posted");
@@ -200,7 +202,7 @@ describe("reversing a Xero posting (v4 M6, B115)", () => {
     xero.calls = [];
     xero.failNext.add("POST /ManualJournals/:id");
     const d = await decideLedgerReversal(live.approver, req.requestId, { decision: "approve", reason: "Agreed", payloadSha256: req.payloadSha256 }, key(), deps());
-    expect(d.posting).toMatchObject({ status: "posted", reversal: [], reversalError: { code: "XERO_REFUSED", message: expect.stringContaining("Retry reversal") } });
+    expect(d.body.posting).toMatchObject({ status: "posted", reversal: [], reversalError: { code: "XERO_REFUSED", message: expect.stringContaining("Retry reversal") } });
     const first = xero.sent("POST")[0];
     expect(first.body).toMatchObject({ ManualJournals: [{ ManualJournalID: mjId, Status: "VOIDED" }] });
     const r = await runLedgerReversal(live.fin, p.id, deps());

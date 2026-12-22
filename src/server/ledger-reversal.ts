@@ -67,8 +67,9 @@ export async function requestLedgerReversal(ctx: TenantContext, input: z.input<t
 /** A different Approver approves or rejects the exact request. An approval then sends the take-back requests to Xero. */
 export async function decideLedgerReversal(ctx: TenantContext, requestId: string, input: z.infer<typeof Decision>, idempotencyKey: string, deps: PostingDeps = {}) {
   need(ctx, "decide_approval", "deciding approvals");
-  enabled(deps);
   const d = Decision.parse(input), key = IdempotencyKey.parse(idempotencyKey);
+  if (d.decision === "approve") enabled(deps); // a rejection sends nothing, so it is allowed with posting off
+
   const decided = await inTx(ctx, (tx) => idempotent(tx, ctx, key, { op: "ledger_reversal_decide", requestId, ...d }, async () => {
     const [req] = await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.id, requestId))).for("update");
     if (!req || req.subjectKind !== KIND) throw new AccessDenied(404, "Not found.");
@@ -85,8 +86,8 @@ export async function decideLedgerReversal(ctx: TenantContext, requestId: string
     await serverAudit(tx, ctx, `ledger_reversal_${status}`, "merchant_journal_proposal", pl.proposalId, `${status === "approved" ? "Approved" : "Rejected"} reversing the Xero posting of ${pl.proposalId}, decided by a second person: ${d.reason}`, { requestId, postingId: pl.postingId, payloadSha256: d.payloadSha256 });
     return { status: 200, body: { requestId, status, postingId: pl.postingId } };
   }));
-  if (decided.body.status !== "approved") return { ...decided.body, posting: null };
-  return { ...decided.body, posting: await runLedgerReversal(ctx, decided.body.postingId, deps) };
+  const posting = decided.body.status === "approved" ? await runLedgerReversal(ctx, decided.body.postingId, deps) : null;
+  return { status: decided.status, replayed: decided.replayed, body: { ...decided.body, posting } };
 }
 
 /** Send what is not taken back yet (also "Retry reversal"). Needs an approved request; returns the posting with any error. */
@@ -135,4 +136,14 @@ export async function runLedgerReversal(ctx: TenantContext, postingId: string, d
     return out;
   });
   return { ...postingView(row), reversalError: null };
+}
+
+/** For the posting log: the reversal request of each posting that has one open or approved. */
+export async function reversalStates(ctx: TenantContext): Promise<Map<string, "pending" | "approved">> {
+  if (!can(ctx.role, "read")) return new Map();
+  const rows = await inTx(ctx, (tx) => tx.select({ id: t.approvalRequests.subjectId, status: t.approvalRequests.status }).from(t.approvalRequests)
+    .where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.subjectKind, KIND))).orderBy(desc(t.approvalRequests.version)).limit(500), true);
+  const out = new Map<string, "pending" | "approved">();
+  for (const r of rows) if (!out.has(r.id) && (r.status === "pending" || r.status === "approved")) out.set(r.id, r.status);
+  return out;
 }
