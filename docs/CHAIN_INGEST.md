@@ -30,6 +30,15 @@ is one address on one network. Read-only: four RPC methods, all reads.
   worst case) AND the node's finalised block, never less than the configured 128 confirmations: 300 blocks at 1 s, 150
   at 2 s. Token: USDC 0x3c49…3359 (Circle's published address, checked again 22 Dec 2026). Same adapter; its own switch
   `CLEARLINE_CHAIN_POLYGON` and `POLYGON_RPC_URL`.
+- TRON (B122, checked 22 Dec 2026, source only, not in the scheduled pass yet): `tron-source.ts` reads TRC-20 USDT
+  through TRON's own Ethereum-style JSON-RPC (`/jsonrpc`), so the same `syncStream` follows it. TRON's docs
+  (https://tronprotocol.github.io/documentation-en/api/json-rpc/): block queries take `latest` / `earliest` / `finalized`,
+  log filters take 20-byte hex addresses only, and there is no method that sends a transaction; `eth_getLogs` allows
+  5,000 blocks per call by default (hosted gateways may differ), so a refusal halves the span as on every network.
+  Chain id 0x2b6653dc (728126428). Facts keep the per-check reader's forms (id without 0x, base58 addresses, place of
+  the log in its transaction, found from the receipt), so one transfer stays one fact whichever reader saw it first.
+  Before it joins the pass: one live read must confirm the receipt order matches `wallet/gettransactioninfobyid`, and
+  the wait (TRON's 19-block solidification is still marked [ASSUMPTION] in `merchant/config.ts`) must be checked.
 - Sizes by time (B109, `timing.ts`): each pass measures the block time from the chain and keeps 10 seconds behind the
   newest block, reads 10 minutes of chain at a time (at most 10,000 blocks) and waits at least 20 minutes before a
   transfer can be final. Base at 200 ms: 50, 3,000 and 6,000 blocks; at 2 s: 5, 300 and 600.
