@@ -1,6 +1,6 @@
 /** A small fictional chain behind a JSON-RPC transport, so the tests go through the real viem adapter. */
 import { createHash } from "node:crypto";
-import { EvmIngestSource } from "@/lib/clearline/chain-ingest/evm-source";
+import { EVM_CHAIN_IDS, EvmIngestSource } from "@/lib/clearline/chain-ingest/evm-source";
 import { NETWORK_READ_SPECS } from "@/lib/clearline/merchant/chain";
 import { DEFAULT_RETRY, RateLimiter, fakeRuntime } from "@/lib/clearline/merchant/chain/resilience";
 import { type HttpTransport, Secrets } from "@/lib/clearline/merchant/chain/transport";
@@ -16,7 +16,7 @@ export const RPC_URL = "https://rpc.example.test/v2/secret-key-123456";
 interface Tx { name: string; amount: bigint; to?: string; contract?: string; logIndex?: number }
 
 export class FakeChain {
-  chainId = 8453;
+  chainId: number;
   finalizedAt: number | null = 0;
   maxSpan = Infinity;
   /** Transactions the source leaves out of eth_getLogs (a node that is behind). */
@@ -27,7 +27,11 @@ export class FakeChain {
   private blocks: { fork: string; txs: Tx[] }[];
   readonly rt = fakeRuntime();
 
-  constructor(length: number) { this.blocks = Array.from({ length }, () => ({ fork: "a", txs: [] })); }
+  /** Base unless said otherwise; an Arbitrum One chain answers with its own chain id and USDC contract (B117). */
+  constructor(length: number, readonly network: "base" | "arbitrum_one" = "base") {
+    this.chainId = EVM_CHAIN_IDS[network];
+    this.blocks = Array.from({ length }, () => ({ fork: "a", txs: [] }));
+  }
   get head() { return this.blocks.length - 1; }
   grow(n: number) { for (let i = 0; i < n; i++) this.blocks.push({ fork: this.blocks[this.head].fork, txs: [] }); return this; }
   pay(block: number, name: string, amount: bigint, more: Partial<Tx> = {}) { this.blocks[block].txs.push({ name, amount, ...more }); return this; }
@@ -51,7 +55,7 @@ export class FakeChain {
     if (to - from + 1 > this.maxSpan) throw new Error(`eth_getLogs is limited to a ${this.maxSpan} block range`);
     const out: unknown[] = [];
     for (let n = from; n <= Math.min(to, this.head); n++) for (const t of this.blocks[n].txs) {
-      const contract = (t.contract ?? USDC).toLowerCase(), dest = topic(t.to ?? WALLET);
+      const contract = (t.contract ?? NETWORK_READ_SPECS[this.network].tokens[0].contract).toLowerCase(), dest = topic(t.to ?? WALLET);
       if (this.hidden.has(t.name) || !f.address.map((a) => a.toLowerCase()).includes(contract) || dest !== f.topics[2].toLowerCase()) continue;
       out.push({ address: contract, topics: [SIGNATURE, topic(PAYER), dest], data: "0x" + t.amount.toString(16).padStart(64, "0"), blockNumber: hex(n), blockHash: this.hash(n), transactionHash: h(`tx:${t.name}`), transactionIndex: "0x0", logIndex: hex(t.logIndex ?? 0), removed: false });
     }
@@ -69,7 +73,7 @@ export class FakeChain {
   };
 
   source() {
-    return new EvmIngestSource({ network: "base", rpcUrl: RPC_URL, tokens: NETWORK_READ_SPECS.base.tokens, request: {
+    return new EvmIngestSource({ network: this.network, rpcUrl: RPC_URL, tokens: NETWORK_READ_SPECS[this.network].tokens, request: {
       transport: this.transport, limiter: new RateLimiter({ capacity: 1000, refillPerSec: 1000 }, this.rt), retry: DEFAULT_RETRY, rt: this.rt, secrets: new Secrets(Secrets.fromUrl(RPC_URL)), source: "evm-rpc",
     } });
   }

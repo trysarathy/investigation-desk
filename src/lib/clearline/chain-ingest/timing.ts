@@ -11,6 +11,15 @@
  *   about 20 minutes (older than 2 epochs, 64 L1 blocks):
  *   https://docs.base.org/specifications/transactions/transaction-finality
  *
+ * Arbitrum One, checked on 22 Dec 2026 (Arbitrum docs), decision B117:
+ * - "On Arbitrum One, `B` is 250ms" (nominal block time), and under load "up to a cap of 8 blocks per second" (125 ms):
+ *   https://docs.arbitrum.io/how-arbitrum-works/deep-dives/sequencer. Its blocks are not slower than nominal when the
+ *   chain is busy; when it is quieter, a slower real block only makes these block counts cover MORE time (safer).
+ * - The `finalized` tag is reached after "Time to post the batch, plus Ethereum finality" (Ethereum: "~2 epochs, ~13
+ *   min"), and is the tag recommended for crediting deposits:
+ *   https://docs.arbitrum.io/how-arbitrum-works/reference/finality-and-reorgs. 20 minutes, like Base, and the node's
+ *   own `finalized` block must also be reached (finalized_tag in networks.ts).
+ *
  * Safety: the measured time is clamped to the documented range, and anything that cannot be measured counts as the
  * FASTEST documented block time, which gives the deepest wait. The depth here only adds to the network's own floor
  * (network_config, raised by the environment); the reader still also needs the node's own finalised block.
@@ -25,9 +34,10 @@ export interface NetworkTiming {
   finalAfterMs: number;
 }
 
-/** Only Base is read continuously today. */
+/** The networks read continuously (B117). Polygon waits: no block time could be read in Polygon's own docs. */
 export const NETWORK_TIMING = {
   base: { fastestMs: 200, slowestMs: 2_000, finalAfterMs: 20 * 60_000 },
+  arbitrum_one: { fastestMs: 125, slowestMs: 250, finalAfterMs: 20 * 60_000 },
 } as const satisfies Record<string, NetworkTiming>;
 
 /** The times the reader works in, whatever the block speed. */

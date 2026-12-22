@@ -14,6 +14,10 @@ is one address on one network. Read-only: four RPC methods, all reads.
 - A source that has fewer blocks than we already read is **behind**, not changed: nothing is rolled back.
 - Base, checked 21 Dec 2026: a block about every 200 ms, posted to Ethereum after about 2 minutes, final there after
   about 20 (https://docs.base.org/base-chain/network-information/transaction-finality).
+- Arbitrum One (B117, checked 22 Dec 2026): a block every 250 ms, up to 8 a second under load
+  (https://docs.arbitrum.io/how-arbitrum-works/deep-dives/sequencer); `finalized` = batch posted plus Ethereum finality,
+  about 13 minutes (https://docs.arbitrum.io/how-arbitrum-works/reference/finality-and-reorgs). Same adapter, same
+  20-minute wait plus the node's finalised block; its own switch `CLEARLINE_CHAIN_ARBITRUM_ONE` and `ARBITRUM_ONE_RPC_URL`.
 - Sizes by time (B109, `timing.ts`): each pass measures the block time from the chain and keeps 10 seconds behind the
   newest block, reads 10 minutes of chain at a time (at most 10,000 blocks) and waits at least 20 minutes before a
   transfer can be final. Base at 200 ms: 50, 3,000 and 6,000 blocks; at 2 s: 5, 300 and 600.

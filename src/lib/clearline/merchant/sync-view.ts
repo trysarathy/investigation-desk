@@ -3,7 +3,7 @@
  * words. Pure: stored position and last try in, no clock. "Synced" is said only when the reader is at the newest block
  * it reads (it stays a few blocks behind the newest one on purpose) and has tried in the last minutes.
  */
-import { NETWORK_TIMING, readSizes } from "../chain-ingest/timing";
+import { NETWORK_TIMING, type NetworkTiming, readSizes } from "../chain-ingest/timing";
 
 export interface SyncRecord {
   walletId: string; network: string;
@@ -20,7 +20,7 @@ export const SYNCED_WITHIN_BLOCKS = 50;
  * documented speed, is still "Synced" (Base: 100 blocks).
  */
 export function syncedWithinBlocks(network: string): number {
-  const t = (NETWORK_TIMING as Record<string, (typeof NETWORK_TIMING)["base"] | undefined>)[network];
+  const t = (NETWORK_TIMING as Record<string, NetworkTiming | undefined>)[network];
   return t ? Number(2n * readSizes(t.fastestMs, t, 1).headLag) : SYNCED_WITHIN_BLOCKS;
 }
 /** Passes run every minute; after this long without a try the reader itself has stopped. */

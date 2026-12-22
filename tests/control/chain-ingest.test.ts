@@ -159,6 +159,33 @@ describe("the scheduled pass", () => {
     expect(await tried()).toMatchObject({ failures: 0, error: null });
   });
 
+  it("reads an Arbitrum One wallet from the Arbitrum One source only, and leaves it waiting while that network is off", async () => {
+    // B117: one adapter, one stream per wallet on its own network. Fictional chain, never the network.
+    const at = T0 + 30 * 3_600_000;
+    const arb = new FakeChain(80, "arbitrum_one");
+    const arbWallet = String((await rows(sql`insert into entity_wallets (org_id, entity_id, network, address, label) values (${seed.orgs.sg}, ${entity}, 'arbitrum_one', ${WALLET}, 'Receipts, Arbitrum One (fictional)') returning id`))[0].id);
+    const arbTried = async () => (await rows(sql`select failures from chain_stream_tries where wallet_id = ${arbWallet}`))[0];
+    // only Base is on: the Arbitrum One wallet is not touched at all
+    expect(await runDueChainSyncs(jobsDb(), { sources: { base: chain.source() }, clock: () => at, deadline: at + 1 })).toMatchObject({ failed: 0 });
+    expect(await arbTried()).toBeUndefined();
+    // with its own source it is read, at chain 42161. The stream starts at block 10 (this fictional chain is older than
+    // the workspace's invoices); the payment is 60 blocks deep, past the 10 seconds kept behind the newest block (40
+    // blocks at 250 ms)
+    await syncStream(arb.source(), await pgIngestStore(ops, arbWallet, 42161), { address: WALLET, startBlock: 10n, finalDepth: 20, headLag: 2n, maxSpan: 16n });
+    arb.grow(120).pay(arb.head - 60, "arb-paid", 5_000_000n);
+    const arbPass = (when: number) => runDueChainSyncs(jobsDb(), { sources: { arbitrum_one: arb.source() }, clock: () => when, deadline: when + 1 });
+    expect(await arbPass(at + 3_600_000)).toMatchObject({ wallets: 1, added: 1, failed: 0 });
+    expect(await arbTried()).toMatchObject({ failures: 0 });
+    const [e] = await rows(sql`select chain_id::int as c, amount_base_units::text as a from chain_events where wallet_id = ${arbWallet}`);
+    expect(e).toEqual({ c: 42161, a: "5000000" });
+    // a store never takes a source of another chain
+    await refused(pgIngestStore(ops, arbWallet, BASE), /not read from chain 8453/);
+    // the setup path still refuses an Arbitrum One wallet until the founder turns it on
+    const def = String((await rows(sql`select pg_get_functiondef('prov_add_entity_wallet(text,text,text,text)'::regprocedure) as d`))[0].d);
+    expect(def).toContain("network is ethereum or tron");
+    await rows(sql`update entity_wallets set status = 'removed', removed_at = now() where id = ${arbWallet}`);
+  });
+
   it("starts no wallet when the time is up, and none for a removed wallet", async () => {
     const at = T0 + 90 * 3_600_000;
     expect(await pass(chain, at, { deadline: at })).toMatchObject({ wallets: 0, stoppedForTime: true });
