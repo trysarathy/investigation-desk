@@ -1,1 +1,1 @@
-status: running 2026-12-22T15:52:49Z scheduled-run
+status: free 2026-12-22T16:33:32Z (scheduled-run: merged v1/integrated into #462 and #464 (docs only); both now all green. Opened #465 [v4 M3b] Wallets Export CSV + pages of 50, B126, no migration; all checks green except merchant-e2e still running at handoff (wallets.spec passed locally desktop+phone). Next free: migration 0134, decision B127. Next: invoice due date + customer name on Invoices (aging from due date).)
