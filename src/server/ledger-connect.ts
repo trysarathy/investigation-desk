@@ -24,6 +24,7 @@ import type { Tx } from "./db/client";
 import * as t from "./db/schema";
 import { can, type Permission } from "./authz";
 import { serverAudit } from "./control";
+import { queueSyncCompleted } from "./webhooks";
 import { RequestRefused } from "./errors";
 import { dataModeOf } from "./mapping-templates";
 import { AccessDenied, membershipsFor, requireUnscoped, resolveTenant, withTenant, type TenantContext } from "./tenant";
@@ -540,11 +541,11 @@ export async function draftJournalToLedger(ctx: TenantContext, input: z.input<ty
       if (prior.status === "drafted") return { replay: prior } as const;
       if (prior.status === "sending" && now - prior.updatedAt.getTime() < STALE_SEND_MS) throw new RequestRefused(409, "LEDGER_DRAFT_IN_PROGRESS", "This journal is being sent to the ledger now.");
       await tx.update(t.ledgerJournalDrafts).set({ status: "sending", attempts: prior.attempts + 1, failure: null }).where(and(eq(t.ledgerJournalDrafts.orgId, ctx.orgId), eq(t.ledgerJournalDrafts.id, prior.id)));
-      return { send: { id: prior.id, request, idem, version } } as const;
+      return { send: { id: prior.id, request, idem, version, entityId: p.entityId } } as const;
     }
     const [row] = await tx.insert(t.ledgerJournalDrafts).values({ orgId: ctx.orgId, connectionId: conn.id, ledgerTenantId: conn.tenantId!, entityId: p.entityId, proposalId: p.id, idempotencyKey: idem, requestSha256: requestSha, postingRulesVersion: version, status: "sending", createdBy: ctx.userId })
       .returning({ id: t.ledgerJournalDrafts.id });
-    return { send: { id: row.id, request, idem, version } } as const;
+    return { send: { id: row.id, request, idem, version, entityId: p.entityId } } as const;
   }).catch((e: unknown) => {
     // the database's one-way-into-Xero guard (drizzle/0107): this journal was posted to Xero a moment ago
     if (sendOnce(e)) throw new RequestRefused(409, "JOURNAL_POSTED", "This journal was sent to Xero by Post to Xero just now; it is not written again as a draft.");
@@ -552,12 +553,13 @@ export async function draftJournalToLedger(ctx: TenantContext, input: z.input<ty
   });
   if ("refused" in prep && prep.refused) throw new RequestRefused(409, prep.refused.code, prep.refused.message);
   if ("replay" in prep && prep.replay) return { status: 200, body: { draftId: prep.replay.id, externalId: prep.replay.externalId, status: "drafted", replayed: true } };
-  const send = (prep as { send: { id: string; request: DraftJournalRequest; idem: string; version: string } }).send;
+  const send = (prep as { send: { id: string; request: DraftJournalRequest; idem: string; version: string; entityId: string } }).send;
   const finish = (status: "drafted" | "failed", externalId: string | null, failure: string | null) => tenantTx(ctx, async (tx) => {
     await tx.update(t.ledgerJournalDrafts).set({ status, externalId, failure }).where(and(eq(t.ledgerJournalDrafts.orgId, ctx.orgId), eq(t.ledgerJournalDrafts.id, send.id)));
     await serverAudit(tx, ctx, status === "drafted" ? "ledger_journal_drafted" : "ledger_journal_draft_failed", "merchant_journal_proposal", v.proposalId,
       status === "drafted" ? `Journal written to ${conn.provider} as a DRAFT (posting rules ${send.version}).` : `Writing the draft journal to ${conn.provider} failed; nothing was drafted.`,
       { connectionId: conn.id, draftId: send.id, idempotencyKey: send.idem, externalId, postingRulesVersion: send.version });
+    await queueSyncCompleted(tx, send.id, send.entityId, status);
   });
   try {
     const s = await ledgerSession(ctx, conn.id, deps);

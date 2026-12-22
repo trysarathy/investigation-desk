@@ -91,6 +91,16 @@ export async function queueWebhooks(tx: Tx, events: (wants: (type: WebhookEvent)
   return n;
 }
 
+/**
+ * v4 M6 (B125): `sync.completed`, queued in the same transaction that writes the outcome of a write into the accounting
+ * system: a posting (posted, partly posted, failed, refused), a draft journal (drafted, failed) or a reversal (reversed).
+ * The body carries the log row's id and that status only; nothing is sent while Xero posting is off (CLEARLINE_XERO_POSTING),
+ * because then nothing is written to Xero at all.
+ */
+export type SyncOutcome = "posted" | "partly_posted" | "failed" | "refused" | "reversed" | "drafted";
+export const queueSyncCompleted = (tx: Tx, record: string, entity: string | null, status: SyncOutcome) =>
+  queueWebhooks(tx, (wants) => (wants("sync.completed") ? [{ type: "sync.completed", record, entity, status }] : []));
+
 export const WEBHOOK_PASS_MS = 9_000, WEBHOOK_TIMEOUT_MS = 5_000;
 const BATCH = 20;
 export interface WebhookPass { sent: number; failed: number; organisations: number; stoppedForTime: boolean }

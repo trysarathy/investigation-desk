@@ -1,10 +1,11 @@
 /**
  * v4 M5 (mockup 07-developers): the events a person can choose today, and what each try's result reads as. No I/O, safe in
- * the browser (webhooks.ts signs, so it is not). sync.completed joins the list when accounting sync exists (M6).
+ * the browser (webhooks.ts signs, so it is not). sync.completed is sent when a write into Xero finishes (M6, B125).
  */
 export const WEBHOOK_EVENT_HELP = {
   "payment.matched": "A run matched a payment to its invoice",
   "exception.created": "A run found something that needs a person",
+  "sync.completed": "A posting, draft journal or reversal in Xero finished",
 } as const;
 
 const ERRORS: Record<string, string> = {
