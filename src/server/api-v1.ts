@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { API_KEY_RE, type ApiScope } from "@/lib/clearline/api-keys";
+import { API_KEY_RE, apiLogPath, type ApiScope } from "@/lib/clearline/api-keys";
 import { apiTransfer, decodeCursor, encodeCursor, type ApiTransfer } from "@/lib/clearline/api-v1/transfers";
 import { apiException, apiMatch, decodeKey, encodeKey, type ApiException, type ApiMatch } from "@/lib/clearline/api-v1/records";
 import { EXCEPTION_TYPES } from "@/lib/clearline/merchant/close-cockpit";
@@ -31,6 +31,8 @@ const fail = (status: number, code: string, message: string, headers: Record<str
 const tooMany = (scope: "api_key_use" | "api_key_refused_ip") => fail(429, "RATE_LIMITED", "Too many requests. Try again later.", { "Retry-After": String(LIMITS[scope].windowSeconds) });
 
 export async function apiV1(req: Request, scope: ApiScope, run: (ctx: TenantContext, query: URLSearchParams) => Promise<unknown>): Promise<Response> {
+  const started = Date.now();
+  let keyId: string | null = null, res: Response;
   try {
     const ip = clientIp(req.headers);
     if (!(await underLimit("api_key_refused_ip", ip))) return tooMany("api_key_refused_ip");
@@ -38,16 +40,33 @@ export async function apiV1(req: Request, scope: ApiScope, run: (ctx: TenantCont
     const found = API_KEY_RE.test(key) ? (await database().execute(sql`select key_id, org_slug, user_id, scopes from app_use_api_key(${hashApiKey(key)})`)).rows[0] : undefined;
     if (!found) { await count("api_key_refused_ip", ip); return fail(401, "INVALID_API_KEY", "Send a working API key as Authorization: Bearer <key>.", { "WWW-Authenticate": "Bearer" }); }
     const k = found as { key_id: string; org_slug: string; user_id: string; scopes: string[] };
-    if (!(await underLimit("api_key_use", k.key_id))) return tooMany("api_key_use");
-    await count("api_key_use", k.key_id);
-    if (!k.scopes.includes(scope)) return fail(403, "SCOPE_REQUIRED", `This key does not have the scope ${scope}.`);
-    const ctx = await resolveTenant({ userId: k.user_id, name: "API key", email: "" }, k.org_slug);
-    return json(200, await run(ctx, new URL(req.url).searchParams));
+    keyId = k.key_id;
+    if (!(await underLimit("api_key_use", k.key_id))) res = tooMany("api_key_use");
+    else {
+      await count("api_key_use", k.key_id);
+      if (!k.scopes.includes(scope)) res = fail(403, "SCOPE_REQUIRED", `This key does not have the scope ${scope}.`);
+      else {
+        const ctx = await resolveTenant({ userId: k.user_id, name: "API key", email: "" }, k.org_slug);
+        res = json(200, await run(ctx, new URL(req.url).searchParams));
+      }
+    }
   } catch (e) {
-    if (e instanceof ApiRefused) return fail(e.status, e.code, e.message);
-    console.error("clearline-control: api v1 error", e instanceof Error ? e.name : typeof e);
-    return fail(500, "INTERNAL", "Something went wrong. Nothing was changed.");
+    if (e instanceof ApiRefused) res = fail(e.status, e.code, e.message);
+    else {
+      console.error("clearline-control: api v1 error", e instanceof Error ? e.name : typeof e);
+      res = fail(500, "INTERNAL", "Something went wrong. Nothing was changed.");
+    }
   }
+  if (keyId) await logRequest(keyId, req, res.status, Date.now() - started);
+  return res;
+}
+
+/** The Developers "Logs" tab (drizzle/0133, B121): the key's organisation, the path without its query, status and time. Never fails the request. */
+async function logRequest(keyId: string, req: Request, status: number, ms: number) {
+  const path = apiLogPath(new URL(req.url).pathname);
+  if (!path) return;
+  try { await database().execute(sql`select app_log_api_request(${keyId}::uuid, ${req.method === "HEAD" ? "HEAD" : "GET"}, ${path}, ${status}::int, ${Math.round(ms)}::int)`); }
+  catch (e) { console.error("clearline-control: api v1 log not written", e instanceof Error ? e.name : typeof e); }
 }
 
 const Query = z.object({ network: z.string().regex(/^[a-z0-9_-]{1,40}$/).optional(), limit: z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.number().min(1).max(200)).default(50), cursor: z.string().min(1).max(400).optional() }).strict();

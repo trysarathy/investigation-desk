@@ -33,7 +33,8 @@
  * and for 0122 (v4 P1, public demo: RESTRICTIVE SELECT policies only, which hide real people and what they made from the demo visitor, and EXECUTE on
  * public_demo_may_see, which they call; no table grant; 0 removed), and for 0125 (v4 P3: the entity_scope policy of approval_requests also
  * covers the kind merchant_rate, by the entity in its payload; the same policy, reworded; no new grant), and for 0128 (v4 M6: the same
- * policy also covers ledger_reversal, by the entity in its payload; no new grant);
+ * policy also covers ledger_reversal, by the entity in its payload; no new grant), and for 0133 (v4 M5 Logs tab: api_request_log SELECT, its
+ * five policies, EXECUTE on app_log_api_request; no table write; 0 removed);
  * tests/control/provisioning.test.ts compares it with the fully migrated database. Regenerate it ONLY when a reviewed migration intentionally changes the runtime grants:
  *   CLEARLINE_TEST_OWNER_URL=... npx tsx tests/control/runtime-grants.ts > tests/control/fixtures/runtime-grants.json
  */

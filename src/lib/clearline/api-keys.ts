@@ -25,3 +25,15 @@ export function apiKeyStatus(k: { expiresAt: string; revokedAt: string | null; r
   if (Date.parse(k.expiresAt) <= now) return "expired";
   return k.replacedBy ? "stopping" : "active";
 }
+
+/** The Logs tab (B121): "/api/control/v1/transfers" → "/v1/transfers". Anything else (openapi.json, unknown) is not recorded. */
+export function apiLogPath(pathname: string): string | null {
+  const m = /^\/api\/control(\/v1\/[a-z_]{1,40})\/?$/.exec(pathname);
+  return m ? m[1] : null;
+}
+/** A status in plain words for the Logs tab; the number is shown beside it. */
+export function apiLogResult(status: number): { label: string; ok: boolean } {
+  if (status >= 200 && status < 300) return { label: "OK", ok: true };
+  const words: Record<number, string> = { 400: "Bad parameter", 401: "Key refused", 403: "Scope missing", 429: "Rate limited", 500: "Server error" };
+  return { label: words[status] ?? (status >= 500 ? "Server error" : "Refused"), ok: false };
+}

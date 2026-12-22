@@ -1,4 +1,4 @@
-import { integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, integer, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { organizations, users } from "./schema";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -21,4 +21,16 @@ export const apiKeys = pgTable("api_keys", {
   lastUsedAt: ts("last_used_at"),
   replacedBy: uuid("replaced_by"),
   revokedAt: ts("revoked_at"),
+}, (t) => [primaryKey({ columns: [t.orgId, t.id] })]);
+
+/** v4 M5 (drizzle/0133, B121): one row per /v1 request with a working key, kept 30 days. Written only by app_log_api_request. */
+export const apiRequestLog = pgTable("api_request_log", {
+  orgId: uuid("org_id").notNull().references(() => organizations.id),
+  id: bigint("id", { mode: "number" }).notNull(),
+  keyId: uuid("key_id").notNull(),
+  at: ts("at").notNull().defaultNow(),
+  method: text("method").notNull(),
+  path: text("path").notNull(),
+  status: smallint("status").notNull(),
+  durationMs: integer("duration_ms").notNull(),
 }, (t) => [primaryKey({ columns: [t.orgId, t.id] })]);
