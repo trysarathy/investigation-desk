@@ -71,7 +71,7 @@ function minorOf(text: string, cur: string): bigint {
 export const postingKey = (orgId: string, tenantId: string, proposalId: string) => `cl-xp-${sha256(`${orgId}|${tenantId}|${proposalId}`).slice(0, 40)}`;
 
 /** Wait out a 429 (Xero's Retry-After, or Clearline's own limiter) up to MAX_WAIT_S, MAX_TRIES times; then give up. */
-async function withRetry<T>(deps: PostingDeps, fn: () => Promise<T>): Promise<T> {
+export async function withLedgerRetry<T>(deps: PostingDeps, fn: () => Promise<T>): Promise<T> {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   for (let attempt = 1; ; attempt++) {
     try { return await fn(); } catch (e) {
@@ -83,7 +83,7 @@ async function withRetry<T>(deps: PostingDeps, fn: () => Promise<T>): Promise<T>
 }
 
 /** Plain English for anything a posting attempt threw. */
-function plain(e: unknown, part?: LedgerPostingPart): { code: string; message: string } {
+export function plainLedgerError(e: unknown, part?: LedgerPostingPart): { code: string; message: string } {
   const what = part ? (part.kind === "payment" ? `the payment for invoice ${part.ref}` : "the manual journal") : "Xero";
   if (e instanceof Refusal || e instanceof PlanRefused) return { code: e.code, message: e.message };
   if (e instanceof RateLimited) return { code: "XERO_RATE_LIMITED", message: `Xero is limiting how often Clearline may call it. Nothing more was sent; press Retry in ${e.retryAfterSeconds} seconds.` };
@@ -120,6 +120,8 @@ export async function postJournalToXero(ctx: TenantContext, input: z.input<typeo
     requireEntity(ctx, p.entityId);
     const [prior] = await tx.select().from(t.ledgerPostings).where(and(eq(t.ledgerPostings.orgId, ctx.orgId), eq(t.ledgerPostings.ledgerTenantId, tenantId), eq(t.ledgerPostings.proposalId, p.id))).for("update");
     if (prior?.status === "posted") return { replay: prior } as const;
+    // v4 M6 (B115): taken back out of Xero; a correction is a new journal, never this one sent again
+    if (prior?.status === "reversed") throw new RequestRefused(409, "POSTING_REVERSED", "This journal was posted to Xero and then reversed. Clearline does not send it again; make a new journal for the correction.");
     if (prior?.status === "sending" && Date.now() - prior.updatedAt.getTime() < STALE_SEND_MS) throw new RequestRefused(409, "POSTING_IN_PROGRESS", "This journal is being posted to Xero now. Wait a minute, then refresh.");
     if (prior && prior.connectionId !== conn.id) throw new Refusal("POSTED_THROUGH_OTHER_CONNECTION", "This journal was sent to this Xero organisation through an earlier connection. Check it in Xero; Clearline will not send it again.");
     try {
@@ -172,7 +174,7 @@ export async function postJournalToXero(ctx: TenantContext, input: z.input<typeo
   let invoices: Map<string, XeroInvoiceRef>;
   try {
     s = await ledgerSession(ctx, conn.id, deps);
-    settings = await withRetry(deps, () => readPostingSettings(s));
+    settings = await withLedgerRetry(deps, () => readPostingSettings(s));
     if (s.config.env === "sandbox" && !settings.isDemoCompany) throw new Refusal("NOT_DEMO_COMPANY", "This Xero organisation is not a Demo Company. In this build Clearline posts only to the Xero Demo Company.");
     if (settings.baseCurrency !== p.currency || ent.functionalCurrency !== p.currency) throw new Refusal("CURRENCY_MISMATCH", `Xero's base currency is ${settings.baseCurrency || "unknown"} but entity ${ent.id} keeps its books in ${ent.functionalCurrency}. Clearline converts nothing; nothing was posted.`);
     if (!settings.timezone) throw new Refusal("TIMEZONE_UNKNOWN", "Clearline does not recognise the Xero organisation's timezone, so it cannot be sure of the posting date. Nothing was posted.");
@@ -180,7 +182,7 @@ export async function postJournalToXero(ctx: TenantContext, input: z.input<typeo
     const lock = [settings.periodLockDate, settings.endOfYearLockDate].filter((d): d is string => !!d).sort().at(-1) ?? null;
     if (lock && ev.entryDate! <= lock) throw new Refusal("PERIOD_LOCKED", `The journal is dated ${ev.entryDate}, on or before Xero's lock date ${lock}. Clearline never moves the date: unlock the period in Xero, or post a correction in an open period.`);
     const pending = parts0.filter((x) => x.kind === "payment" && !x.externalId);
-    invoices = await withRetry(deps, () => findInvoicesByNumber(s, [...new Set(pending.map((x) => x.ref))]));
+    invoices = await withLedgerRetry(deps, () => findInvoicesByNumber(s, [...new Set(pending.map((x) => x.ref))]));
     for (const x of pending) {
       const inv = invoices.get(x.ref);
       if (!inv) throw new Refusal("INVOICE_NOT_IN_XERO", `Invoice ${x.ref} is not in this Xero organisation. Nothing was posted.`);
@@ -191,7 +193,7 @@ export async function postJournalToXero(ctx: TenantContext, input: z.input<typeo
     }
   } catch (e) {
     if (e instanceof LedgerCallFailed && e.kind === "reconnect") await markReconnect(ctx, conn.id, e.message);
-    const c = plain(e);
+    const c = plainLedgerError(e);
     return fail(e instanceof Refusal ? "refused" : "failed", c);
   }
 
@@ -214,12 +216,12 @@ export async function postJournalToXero(ctx: TenantContext, input: z.input<typeo
   for (const [i, x] of parts.entries()) {
     if (x.externalId) continue;
     try {
-      const r = await withRetry(deps, () => poster.post(requests[i]));
+      const r = await withLedgerRetry(deps, () => poster.post(requests[i]));
       x.externalId = r.externalId;
       await tenantTx(ctx, (tx) => tx.update(t.ledgerPostings).set({ parts }).where(and(eq(t.ledgerPostings.orgId, ctx.orgId), eq(t.ledgerPostings.id, row.id))));
     } catch (e) {
       if (e instanceof LedgerCallFailed && e.kind === "reconnect") await markReconnect(ctx, conn.id, e.message);
-      return fail(parts.some((y) => y.externalId) ? "partly_posted" : "failed", plain(e, x), parts);
+      return fail(parts.some((y) => y.externalId) ? "partly_posted" : "failed", plainLedgerError(e, x), parts);
     }
   }
   return record(ctx, conn.id, tenantId, key, p.id, p.entityId, prior, { status: "posted", code: null, message: null, parts, requestSha, version });
@@ -281,8 +283,10 @@ function view(r: typeof t.ledgerPostings.$inferSelect, replayed: boolean) {
     id: r.id, proposalId: r.proposalId, entityId: r.entityId, connectionId: r.connectionId, status: r.status, errorCode: r.errorCode, error: r.error,
     parts: (r.parts ?? []).map((x) => ({ kind: x.kind, ref: x.ref, amount: x.amount, externalId: x.externalId })), attempts: r.attempts,
     postingRulesVersion: r.postingRulesVersion, createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(), postedAt: r.postedAt?.toISOString() ?? null, replayed,
+    reversal: (r.reversal ?? []).map((x) => ({ idempotencyKey: x.idempotencyKey, ledgerStatus: x.ledgerStatus, at: x.at })), reversedAt: r.reversedAt?.toISOString() ?? null,
   };
 }
+export const postingView = (r: typeof t.ledgerPostings.$inferSelect) => view(r, false);
 export type LedgerPostingView = ReturnType<typeof view>;
 
 /** The posting log: newest first, for the entities this member may see (entity scope applies in the database). */
