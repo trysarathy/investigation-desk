@@ -30,3 +30,14 @@
 .docTable td:last-child { min-width: 260px; color: var(--cl-muted); }
 .docTable tbody th[scope="row"] { vertical-align: top; padding-top: 8px; }
 .events { margin: 0; padding-left: 32px; }
+/* the tabs under the title (mockup: API keys 3 · Webhooks 2 · Logs) */
+.tabs { margin: 10px 0 0; border-bottom: 1px solid var(--cl-border); }
+.tabs ul { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; padding: 0; list-style: none; }
+.tab { display: inline-flex; align-items: center; min-height: 36px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--cl-muted); font-size: 14px; text-decoration: none; }
+.tab:hover { color: var(--cl-text); }
+.tab[aria-current="page"] { color: var(--cl-text); border-bottom-color: var(--cl-accent); font-weight: 500; }
+.tab:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
+.tabCount { margin-left: 4px; color: var(--cl-muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+.tab.tab, .tab.tab:hover { text-decoration: none; }
+/* the request log keeps words whole; a narrow screen scrolls the table sideways inside its own region */
+.logs table th, .logs table td { white-space: nowrap; overflow-wrap: normal; word-break: normal; }

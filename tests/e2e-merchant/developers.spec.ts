@@ -51,10 +51,34 @@ test("Developers: create a key, see it once, rotate it, revoke it", async ({ pag
     expect((await (await page.request.get("/api/control/v1/openapi.json")).json()).openapi).toBe("3.1.0");
   });
 
+  await test.step("Logs tab: each request with the key, its answer in words, never the key or the query", async () => {
+    await page.getByTestId("dev-tab-logs").click();
+    await expect(page.getByTestId("dev-tab-logs")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("api-log-row")).toHaveCount(3); // the session-only call had no key, so it is not listed
+    await expect(page.getByTestId("api-log-row").first()).toContainText("GET /v1/exceptions");
+    await expect(page.getByTestId("api-log-row").first()).toContainText("403 · Scope missing");
+    await expect(page.getByTestId("api-log-row").filter({ hasText: "GET /v1/transfers" })).toContainText("200 · OK");
+    const html = await page.content();
+    expect(html).not.toContain(key);
+    expect(html).not.toContain("limit=2");
+    for (const theme of ["dark", "light"] as const) {
+      await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+      await expectNoAxeViolations(page, where(`api logs, ${theme}`));
+      await expectNoOverflow(page, where(`api logs, ${theme}`));
+      if (dir) await page.screenshot({ path: `${dir}/${info.project.name === "mobile" ? 390 : 1440}-api-logs-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: true });
+    }
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    await page.getByTestId("dev-tab-keys").click();
+    await expect(page.getByTestId("dev-tab-keys")).toHaveAttribute("aria-current", "page");
+  });
+
   await test.step("rotate: a new key, and the old one is stopping", async () => {
     await settled(page);
     // the actions are on screen without scrolling the table sideways on a desktop
-    if (info.project.name === "desktop") await expect(row("Active").getByText("Rotate")).toBeInViewport({ ratio: 1 });
+    if (info.project.name === "desktop") {
+      await expect(row("Active").getByText("Rotate")).toBeInViewport({ ratio: 1 });
+    }
     await row("Active").getByText("Rotate").click();
     await page.getByRole("button", { name: "Make the new key" }).click();
     expect(await page.getByTestId("one-time-key-value").inputValue()).not.toBe(key);
@@ -85,6 +109,9 @@ test("Developers: create a key, see it once, rotate it, revoke it", async ({ pag
     await expect(page.getByTestId("api-keys-note")).toBeVisible();
     await expect(page.getByTestId("create-key")).toHaveCount(0);
     await expect(page.locator('a[href="/control/merchant/developers"]')).toHaveCount(0);
+    await page.goto("/control/merchant/developers/logs");
+    await expect(page.getByTestId("api-logs-note")).toBeVisible();
+    await expect(page.getByTestId("api-log-row")).toHaveCount(0);
   });
 });
 

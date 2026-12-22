@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import { merchantMember } from "@/server/merchant-page";
+import { API_LOG_LIMIT, listApiKeys, listApiRequests, managesApiKeys } from "@/server/api-keys";
+import { webhooksView } from "@/server/webhooks";
+import { apiLogResult } from "@/lib/clearline/api-keys";
+import s from "@/components/control/control.module.css";
+import m from "@/components/merchant/merchant.module.css";
+import o from "@/components/merchant/overview.module.css";
+import w from "@/components/merchant/wallets.module.css";
+import d from "@/components/merchant/developers.module.css";
+import { DeveloperTabs } from "@/components/merchant/developer-tabs";
+import { Mono } from "@/components/ui";
+
+export const metadata: Metadata = { title: "API logs" };
+
+/**
+ * v4 M5 (mockup 07-developers, the "Logs" tab; B121): every /v1 request made with one of this organisation's keys, newest
+ * first, kept 30 days (drizzle/0133). Only the path is kept: no query string, no key, no caller address. A request with no
+ * working key belongs to no organisation, so it is not here. Same reader as the key list: an Admin with every entity.
+ */
+export default async function ApiLogsPage() {
+  const { ctx } = await merchantMember();
+  const manage = managesApiKeys(ctx);
+  const [rows, keys, hooks] = manage ? await Promise.all([listApiRequests(ctx), listApiKeys(ctx), webhooksView(ctx)]) : [[], [], null];
+  const working = keys.filter((k) => k.status === "active" || k.status === "stopping").length;
+  const refused = rows.filter((r) => !apiLogResult(r.status).ok).length;
+  return (
+    <>
+      <p className={o.crumb}>Setup / Developers</p>
+      <div className={w.head}>
+        <h1 className={s.title}>Developers <span className={m.titleCount}>API v1 · read-only scopes</span></h1>
+      </div>
+      {!manage ? <p className={s.small} data-testid="api-logs-note">An Admin with access to every entity sees the API request log.</p> : (
+        <>
+          <DeveloperTabs current="logs" keys={working} hooks={hooks?.endpoints.length ?? 0} />
+          <section className={`${o.card} ${d.keys} ${d.logs}`} aria-labelledby="logs-h" data-testid="api-logs">
+            <h2 className={o.hd} id="logs-h">API requests <span className={o.r}>{rows.length ? `${refused} refused · ` : ""}latest {API_LOG_LIMIT} · last 30 days · UTC</span></h2>
+            {rows.length === 0 ? <p className={o.empty} data-testid="api-logs-empty">No request yet. Each call made with one of your API keys is listed here, with its answer and how long it took.</p> : (
+              <div className={o.scroll} role="region" aria-label="API requests table" tabIndex={0}><table className={o.table}>
+                <thead><tr><th scope="col">Time</th><th scope="col">Key</th><th scope="col">Request</th><th scope="col">Response</th><th scope="col" className={o.num}>Duration</th></tr></thead>
+                <tbody>{rows.map((r) => {
+                  const res = apiLogResult(r.status);
+                  return (
+                    <tr key={r.id} data-testid="api-log-row">
+                      <td><Mono>{r.at.slice(11, 19)}</Mono><span className={w.sub}>{r.at.slice(0, 10)}</span></td>
+                      <td>{r.keyName}<span className={w.sub}><Mono>{r.key}</Mono></span></td>
+                      <td><Mono>{r.method} {r.path}</Mono></td>
+                      <td><span className={res.ok ? o.stOk : o.stBreak}>{r.status} · {res.label}</span></td>
+                      <td className={o.num}><Mono>{r.durationMs} ms</Mono></td>
+                    </tr>
+                  );
+                })}</tbody>
+              </table></div>
+            )}
+          </section>
+          <p className={`${s.small} ${d.keys}`}>Only the path is kept, never the query, the key or the caller&apos;s address. Requests sent without a working key belong to no organisation and are not listed.</p>
+        </>
+      )}
+    </>
+  );
+}
