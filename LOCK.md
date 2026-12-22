@@ -1,1 +1,1 @@
-status: running 2026-12-22T19:52:52Z scheduled-run
+status: free 2026-12-22T20:34:55Z (scheduled-run: opened #469 [v4 M3b] Settings > Audit log Export CSV with the hash chain, Admin only, B130, no migration; local tsc, vitest 4,360, pilot build, org-admin control test, settings e2e desktop+phone green; CI all green except merchant-e2e still running at release. Next free: migration 0135, decision B131. Next: customer column on the orders file (sealing decision). TRON/Solana stay out of the pass until one live read, B122/B124.)
