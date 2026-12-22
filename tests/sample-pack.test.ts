@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { makeSamplePack, PACK_DIR } from "../scripts/sample/make-sample-pack";
+import { makeSamplePack, PACK_DIR, sampleDueOn, SAMPLE_TERMS_DAYS } from "../scripts/sample/make-sample-pack";
 import { decodePack, encodePack } from "../src/lib/clearline/sample/pack-codec";
 import { SAMPLE_PACK, SAMPLE_PACK_DAY_COUNT, SAMPLE_PACK_ENTITY_IDS, SAMPLE_PACK_TRADE_CASES } from "../src/lib/clearline/sample/pack";
 import { SAMPLE_UNITS, SAMPLE_UNITS_TOTAL, sampleProgressLabel } from "../src/lib/clearline/sample/units";
@@ -75,4 +75,27 @@ describe("the build's steps", () => {
     expect(sampleProgressLabel(SAMPLE_UNITS_TOTAL - 1)).toBe("Trade cases");
     expect(sampleProgressLabel(SAMPLE_UNITS_TOTAL)).toBe("Ready");
   });
+});
+
+describe("due dates in the sample (B129)", () => {
+  it("are 30 days after the local issue day", () => {
+    expect(SAMPLE_TERMS_DAYS).toBe(30);
+    expect(sampleDueOn("2026-10-22T15:30:00.000Z", 480)).toBe("2026-11-21"); // 23:30 on the 22nd in Singapore
+    expect(sampleDueOn("2026-10-22T16:30:00.000Z", 480)).toBe("2026-11-22"); // 00:30 on the 23rd in Singapore
+    expect(sampleDueOn("2026-10-22T15:59:00.000Z", 0)).toBe("2026-11-21");
+    expect(sampleDueOn("2026-02-28T00:00:00.000Z", 0)).toBe("2026-03-30");
+  });
+
+  it("every fiat invoice of every day carries one, and some are past due by the window's last day", async () => {
+    const dues: string[] = [];
+    let last = "";
+    for (let d = 1; d <= SAMPLE_PACK_DAY_COUNT; d++) {
+      const day = decodePack<{ day: string; parts: Record<string, { invoices?: { orderId: string; dueOn?: string }[] }> }>(await SAMPLE_PACK.days[d - 1]());
+      last = day.day;
+      for (const p of Object.values(day.parts)) for (const i of p.invoices ?? []) { expect(i.dueOn, i.orderId).toMatch(/^\d{4}-\d{2}-\d{2}$/); dues.push(i.dueOn!); }
+    }
+    expect(dues.length).toBeGreaterThan(100);
+    expect(dues.filter((d) => d < last).length).toBeGreaterThan(0);
+    expect(dues.filter((d) => d >= last).length).toBeGreaterThan(0);
+  }, 60_000);
 });

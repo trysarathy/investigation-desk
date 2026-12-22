@@ -10,7 +10,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, check, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 import { organizations, users } from "./schema";
 
@@ -164,6 +164,8 @@ export const invoices = pgTable("invoices", {
   issuedAt: ts("issued_at").notNull(),
   /** v1: a token price, a configured (network, contract) and base units. Immutable once written (0040 trigger). */
   priceNetwork: text("price_network"), priceTokenContract: text("price_token_contract"), priceTokenAmount: baseUnits("price_token_amount"),
+  /** v4 M3b (0134, B129): the due date the orders file gives (YYYY-MM-DD); NULL when it gives none (never guessed). */
+  dueOn: date("due_on"),
   ...fromUpload(),
 }, (t) => [
   primaryKey({ columns: [t.orgId, t.orderId] }),

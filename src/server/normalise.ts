@@ -189,7 +189,7 @@ async function invoiceRow(c: Ctx, v: Record<string, MappedValue>, row: number): 
     : [r.entityId, r.amountMinor ?? null, r.currency, r.priceNetwork, r.priceTokenContract, String(r.priceTokenAmount)]);
   const outcome = await put(c, t.invoices, "invoices", orderId, {
     orgId: c.orgId, orderId, entityId: c.entityId, ...price, currency: v.currency as string, status: v.status === "void" ? "void" : "open",
-    issuedAt: new Date(str(v.issued_at) ?? c.u.createdAt), ...c.prov(row),
+    issuedAt: new Date(str(v.issued_at) ?? c.u.createdAt), dueOn: str(v.due_on) ?? null, ...c.prov(row),
   }, async () => (await c.tx.select().from(t.invoices).where(and(eq(t.invoices.orgId, c.orgId), eq(t.invoices.orderId, orderId))))[0],
   facts, targets);
   return { outcome, targets };

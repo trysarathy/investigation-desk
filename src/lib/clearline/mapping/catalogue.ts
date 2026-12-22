@@ -95,6 +95,8 @@ export const CATALOGUE: Readonly<Record<FileType, readonly FieldDef[]>> = {
     CURRENCY,
     f("status", "Invoice status", "status", false, ["status", "invoice status", "state"]),
     f("issued_at", "Issued at", "datetime", false, ["issued at", "invoice date", "created at", "date", "order date"], { allowMultiple: true }),
+    // v4 M3b (B129): optional; shown on Invoices and used by Reports > Aging, never by matching
+    f("due_on", "Due date", "date", false, ["due date", "due", "payment due", "due on"]),
     f("price_token_amount", "Token price (priced in a token)", "token_amount", false, ["token price", "price in token", "crypto price", "price token amount", "token invoice amount"]),
     f("network", "Price network", "network", false, ["network", "chain", "blockchain", "price network"], { allowConstant: true }),
     f("token_symbol", "Price token symbol", "token_symbol", false, ["price token", "token symbol", "price asset", "price coin"]),
