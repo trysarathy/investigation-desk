@@ -30,11 +30,11 @@ describe("API docs are built only from the OpenAPI description", () => {
     expect(scopeOf("Needs the scope matches:read. More.")).toBe("matches:read");
     expect(scopeOf("No scope here")).toBeNull();
   });
-  it("marks webhook events that are not sent yet, and states the retry schedule from the sender's constants", () => {
+  it("lists every webhook event with what sends it, and states the retry schedule from the sender's constants", () => {
     expect(webhookEventDocs()).toEqual([
       { name: "payment.matched", description: "A run, or two people, matched a payment to its invoice", sent: true },
       { name: "exception.created", description: "A run found something that needs a person", sent: true },
-      { name: "sync.completed", description: "Not sent yet: it comes with the accounting sync.", sent: false },
+      { name: "sync.completed", description: "A posting, draft journal or reversal in Xero finished", sent: true },
     ]);
     expect(WEBHOOK_DOC.header).toBe("Clearline-Signature");
     expect(WEBHOOK_DOC.retries).toBe("7 attempts at most, waiting 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours, 15 hours after each failure");

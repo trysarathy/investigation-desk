@@ -12,6 +12,7 @@ import { closeOwner, ownerDb, resetAndSeed } from "./harness";
 import { seedLiveMerchants, useTestStorage, type LiveSeed } from "./upload-harness";
 import { liveKey, seedSgLive, sgChain, type LiveSg } from "./live-data";
 import { signPostingRules } from "./posting-rules-sign";
+import { listenTo, queued } from "./webhook-listen";
 import { closeDatabase } from "../../src/server/db/client";
 import * as t from "../../src/server/db/schema";
 import type { TenantContext } from "../../src/server/tenant";
@@ -154,6 +155,7 @@ describe("reversing a Xero posting (v4 M6, B115)", () => {
 
   it("Finance asks, a different Approver approves; only then is the payment deleted in Xero, and the posting is reversed for good", async () => {
     const id = await confirmation();
+    await listenTo(live.fin.orgId, live.admin.userId, ["sync.completed"]); // B125: the posting and its reversal are each told once
     const p = await post(id);
     const payId = p.parts[0].externalId!;
     xero.calls = [];
@@ -177,6 +179,7 @@ describe("reversing a Xero posting (v4 M6, B115)", () => {
     xero.calls = [];
     expect((await runLedgerReversal(live.approver, p.id, deps())).status).toBe("reversed");
     expect(xero.sent("POST")).toHaveLength(0);
+    expect((await queued(live.fin.orgId, "sync.completed")).filter((x) => x.record === p.id)).toEqual([{ record: p.id, entity: live.entityId, status: "posted" }, { record: p.id, entity: live.entityId, status: "reversed" }]);
     const audit = await ownerDb().select({ a: t.auditEvents.action }).from(t.auditEvents).where(and(eq(t.auditEvents.orgId, live.fin.orgId), eq(t.auditEvents.entityId, id)));
     expect(audit.map((x) => x.a)).toEqual(expect.arrayContaining(["ledger_reversal_requested", "ledger_reversal_approved", "ledger_posting_reversed"]));
   });

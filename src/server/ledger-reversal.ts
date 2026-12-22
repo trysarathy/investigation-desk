@@ -6,6 +6,7 @@ import { LedgerCallFailed } from "@/lib/accounting/connect/providers";
 import { XeroPoster } from "@/lib/accounting/post/poster";
 import { can } from "./authz";
 import { Decision, IdempotencyKey, canonical, idempotent, serverAudit } from "./control";
+import { queueSyncCompleted } from "./webhooks";
 import type { Tx } from "./db/client";
 import * as t from "./db/schema";
 import type { LedgerReversalEntry } from "./db/ledger-connect-schema";
@@ -133,6 +134,7 @@ export async function runLedgerReversal(ctx: TenantContext, postingId: string, d
     if (cur.status === "reversed") return cur;
     const [out] = await tx.update(t.ledgerPostings).set({ status: "reversed", reversedAt: stampNow() }).where(and(eq(t.ledgerPostings.orgId, ctx.orgId), eq(t.ledgerPostings.id, p.id))).returning();
     await serverAudit(tx, ctx, "ledger_posting_reversed", "merchant_journal_proposal", p.proposalId, `Reversed in Xero: ${out.reversal.length} record(s) taken back.`, { postingId: p.id, externalIds: (out.parts ?? []).map((y) => y.externalId).filter(Boolean) });
+    await queueSyncCompleted(tx, out.id, out.entityId, "reversed");
     return out;
   });
   return { ...postingView(row), reversalError: null };

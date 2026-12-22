@@ -13,6 +13,7 @@ import { closeOwner, ownerDb, resetAndSeed } from "./harness";
 import { seedLiveMerchants, useTestStorage, type LiveSeed } from "./upload-harness";
 import { liveKey, seedSgLive, sgChain, type LiveSg } from "./live-data";
 import { signPostingRules } from "./posting-rules-sign";
+import { listenTo, queued } from "./webhook-listen";
 import { closeDatabase } from "../../src/server/db/client";
 import * as t from "../../src/server/db/schema";
 import type { TenantContext } from "../../src/server/tenant";
@@ -411,5 +412,54 @@ describe("Post to Xero (mocked Xero)", () => {
     const chart = await xeroChartOfAccounts(live.fin, connId, deps());
     expect(chart).toEqual([{ code: "090", name: "Stablecoin Clearing (fictional)", type: "BANK", enablePayments: true }, { code: "404", name: "Bank fees", type: "EXPENSE", enablePayments: false }]);
     expect(await xeroChartOfAccounts(live.viewer, connId, deps())).toBeNull();
+  });
+});
+
+describe("sync.completed (B125): a receiver is told when a write into Xero finishes", () => {
+  const syncs = () => queued(live.fin.orgId, "sync.completed");
+  beforeAll(async () => { await listenTo(live.fin.orgId, live.admin.userId, ["sync.completed"]); });
+
+  it("a posting is told once, with the log row's id and its status; posting again tells nothing new", async () => {
+    const before = (await syncs()).length;
+    const id = await nextConfirmation();
+    const r = await postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, deps());
+    expect(r.status).toBe("posted");
+    expect((await syncs()).slice(before)).toEqual([{ record: r.id, entity: live.entityId, status: "posted" }]);
+    expect((await postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, deps())).replayed).toBe(true);
+    expect((await syncs()).length).toBe(before + 1);
+    // nothing about the money in what is queued: the receiver reads the record with its own key
+    const row = (await ownerDb().execute(sql`select * from webhook_deliveries where org_id = ${live.fin.orgId} and record_id = ${r.id}`)).rows[0] as Record<string, unknown>;
+    expect(Object.values(row).map(String).join(" ")).not.toMatch(/xinv-|pay-|SGD/);
+  });
+
+  it("a refusal is told once however often it is pressed; a failure is told too", async () => {
+    const all = await ownerDb().select().from(t.merchantJournalProposals).where(and(eq(t.merchantJournalProposals.orgId, live.fin.orgId), eq(t.merchantJournalProposals.entityId, live.entityId)));
+    const notApproved = all.find((j) => j.status !== "superseded" && !approved.includes(j.id) && (j.evidenceRefs as { entryDate?: string }).entryDate)!;
+    await neverSent(notApproved.id);
+    const before = (await syncs()).length;
+    const a = await postJournalToXero(live.fin, { connectionId: connId, proposalId: notApproved.id }, deps());
+    await postJournalToXero(live.fin, { connectionId: connId, proposalId: notApproved.id }, deps());
+    expect((await syncs()).slice(before)).toEqual([{ record: a.id, entity: live.entityId, status: "refused" }]);
+    const id = await nextConfirmation();
+    xero.queued.set("PUT /Payments", [res(400, { Message: "A validation exception occurred (fictional)" })]);
+    const f = await postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, deps());
+    expect(f.status).toBe("failed");
+    expect((await syncs()).slice(before + 1)).toEqual([{ record: f.id, entity: live.entityId, status: "failed" }]);
+  });
+
+  it("a draft journal written to Xero is told as drafted, with the draft's id", async () => {
+    const id = settlement();
+    await neverSent(id);
+    const before = (await syncs()).length;
+    const d = await draftJournalToLedger(live.fin, { connectionId: connId, proposalId: id }, deps());
+    expect(d.status).toBe(201);
+    expect((await syncs()).slice(before)).toEqual([{ record: d.body.draftId, entity: live.entityId, status: "drafted" }]);
+  });
+
+  it("while posting is off nothing is written to Xero, so nothing is told", async () => {
+    const before = (await syncs()).length;
+    const id = await nextConfirmation();
+    await refusedWith(postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, { ...deps(), xeroPosting: false }), "POSTING_DISABLED");
+    expect((await syncs()).length).toBe(before);
   });
 });

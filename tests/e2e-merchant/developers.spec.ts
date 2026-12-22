@@ -126,7 +126,7 @@ test("API docs: every endpoint, its scope and fields, for any member; axe and no
   for (const [url, scope] of [["/api/control/v1/transfers", "transfers:read"], ["/api/control/v1/matches", "matches:read"], ["/api/control/v1/exceptions", "exceptions:read"]]) {
     await expect(page.getByTestId("api-doc-endpoint").filter({ hasText: url })).toContainText(scope);
   }
-  await expect(page.getByTestId("api-doc-events")).toContainText("sync.completed: Not sent yet");
+  await expect(page.getByTestId("api-doc-events")).toContainText("sync.completed: A posting, draft journal or reversal in Xero finished");
   expect(await page.content()).not.toMatch(/cl_(live|test)_[0-9a-f]{8,}/); // examples never carry a key
   for (const theme of ["dark", "light"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);

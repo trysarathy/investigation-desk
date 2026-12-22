@@ -16,6 +16,7 @@ import * as t from "./db/schema";
 import type { LedgerPostingPart } from "./db/schema";
 import { can } from "./authz";
 import { serverAudit } from "./control";
+import { queueSyncCompleted } from "./webhooks";
 import { RequestRefused } from "./errors";
 import { reconciliationApprovals } from "./exports";
 import { ledgerSession, markReconnect, sendOnce, signedPostingRulesVersion, xeroPostingEnabled, type LedgerDeps } from "./ledger-connect";
@@ -272,6 +273,8 @@ async function record(ctx: TenantContext, connectionId: string, tenantId: string
       await serverAudit(tx, ctx, `ledger_posting_${o.status}`, "merchant_journal_proposal", proposalId,
         o.status === "posted" ? `Posted to Xero: ${(o.parts ?? []).length} record(s).` : `Posting to Xero ${o.status.replace("_", " ")}: ${o.code}.`,
         { connectionId, postingId: out.id, idempotencyKey: key, code: o.code, externalIds: (out.parts ?? []).map((x: LedgerPostingPart) => x.externalId).filter(Boolean) });
+      // v4 M6 (B125): once per outcome; pressing again for the same refusal tells the receiver nothing new
+      if (!(cur && cur.status === o.status && cur.errorCode === o.code)) await queueSyncCompleted(tx, out.id, entityId, o.status as Exclude<typeof o.status, "sending">);
     }
     return out;
   });
