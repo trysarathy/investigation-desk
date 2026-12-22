@@ -27,7 +27,7 @@ const HINT: Record<string, string> = {
 };
 const POST_STATUS: Record<string, { label: string; tone: "ok" | "amber" | "warn" | "plain" }> = {
   posted: { label: "Posted", tone: "ok" }, sending: { label: "Sending", tone: "amber" }, refused: { label: "Not posted", tone: "warn" },
-  failed: { label: "Failed", tone: "warn" }, partly_posted: { label: "Partly posted", tone: "warn" },
+  failed: { label: "Failed", tone: "warn" }, partly_posted: { label: "Partly posted", tone: "warn" }, reversed: { label: "Reversed in Xero", tone: "plain" },
 };
 const STATUS: Record<string, { label: string; tone: "ok" | "amber" | "warn" | "plain" }> = {
   active: { label: "Connected", tone: "ok" }, choose_tenant: { label: "Choose the organisation", tone: "amber" },

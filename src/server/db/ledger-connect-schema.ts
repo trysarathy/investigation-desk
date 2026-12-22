@@ -82,7 +82,7 @@ export const ledgerJournalDrafts = pgTable("ledger_journal_drafts", {
 }, (t) => [primaryKey({ columns: [t.orgId, t.id], name: "ledger_journal_drafts_pk" })]);
 
 /** feat/xero-part2 (drizzle/0107): the posting log. What Clearline posted to Xero for one journal proposal. */
-export const LEDGER_POSTING_STATUSES = ["refused", "sending", "posted", "failed", "partly_posted"] as const;
+export const LEDGER_POSTING_STATUSES = ["refused", "sending", "posted", "failed", "partly_posted", "reversed"] as const;
 export type LedgerPostingStatus = (typeof LEDGER_POSTING_STATUSES)[number];
 export interface LedgerPostingPart {
   kind: "payment" | "manual_journal";
@@ -115,4 +115,8 @@ export const ledgerPostings = pgTable("ledger_postings", {
   postedAt: ts("posted_at"),
   /** Set once the posting reached "sending" (Xero may hold a record of it); never cleared. drizzle/0107. */
   sentToXero: boolean("sent_to_xero").notNull().default(false),
+  /** v4 M6 (drizzle/0128): one entry per record Xero confirmed as taken back; never changed once written. */
+  reversal: jsonb("reversal").$type<LedgerReversalEntry[]>().notNull().default([]),
+  reversedAt: ts("reversed_at"),
 }, (t) => [primaryKey({ columns: [t.orgId, t.id], name: "ledger_postings_pk" })]);
+export interface LedgerReversalEntry { idempotencyKey: string; ledgerStatus: "DELETED" | "VOIDED"; at: string }

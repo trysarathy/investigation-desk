@@ -21,8 +21,9 @@ export const metadata: Metadata = { title: "Approvals" };
 
 type WoPayload = { amountMinor: string; currency: string; orderId: string; differences: { id: string; type: string; amountMinor: string; reason: string }[]; matchDecision: string | null };
 type AlPayload = { paymentId: string; currency: string; paymentAmountMinor: string; ruleId: string; explanation: string; allocations: { orderId: string; amountMinor: string }[] };
-const titleOf = (r: { kind: string; amount: string | null; subjectId: string }) =>
-  r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : r.kind === "merchant_allocation" ? `Allocation of ${paymentName(r.subjectId).startsWith("transaction ") ? "" : "payment "}${paymentName(r.subjectId)}` : r.kind === "merchant_rate" ? `Exchange rate ${/[A-Z]{3,4}\/[A-Z]{3}/.exec(r.subjectId)?.[0] ?? ""}` : `Resolution of ${r.subjectId}`;
+const titleOf = (r: { kind: string; amount: string | null; subjectId: string; payload?: unknown }) =>
+  r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : r.kind === "merchant_allocation" ? `Allocation of ${paymentName(r.subjectId).startsWith("transaction ") ? "" : "payment "}${paymentName(r.subjectId)}` : r.kind === "merchant_rate" ? `Exchange rate ${/[A-Z]{3,4}\/[A-Z]{3}/.exec(r.subjectId)?.[0] ?? ""}` : r.kind === "ledger_reversal" ? `Reverse in Xero: ${(r.payload as { proposalId?: string } | undefined)?.proposalId ?? "journal"}` : `Resolution of ${r.subjectId}`;
+type RvPayload = { proposalId: string; reason: string; records: { kind: string; ref: string; externalId: string }[] };
 type ResPayload = { exception: { id: string; orderId: string | null; reason: string; nextStep: string }; note: string; evidence: { id: string; body: string; reference: string | null }[]; match: { decision: string } | null };
 
 const amt = (minor: string, currency: string) => <FiatAmount minor={minor} currency={currency} />;
@@ -48,7 +49,7 @@ export default async function ApprovalsPage() {
         <h2 className={s.h2} id="pending">Awaiting a decision ({pending.length})</h2>
         {pending.length === 0 ? <Empty>Nothing is waiting for approval.</Empty> : pending.map((r) => {
           const mine = r.requestedBy === ctx.userId;
-          const what = r.kind === "merchant_writeoff" ? "write-off" : r.kind === "merchant_allocation" ? "allocation" : r.kind === "merchant_rate" ? "rate" : "resolution";
+          const what = r.kind === "merchant_writeoff" ? "write-off" : r.kind === "merchant_allocation" ? "allocation" : r.kind === "merchant_rate" ? "rate" : r.kind === "ledger_reversal" ? "reversal" : "resolution";
           return (
             <ApprovalCard key={r.id} requestId={r.id} labelledBy={`req-${r.id}`} decide={!mine && mayDecide ? { payloadSha256: r.payloadSha256, version: r.version, what } : null}>
               <h3 className={s.h3} id={`req-${r.id}`}>{titleOf(r)} · version {r.version}</h3>
@@ -76,6 +77,14 @@ export default async function ApprovalsPage() {
                   <div data-testid="rate-request">
                     <p>Record <strong>{rateText(p.pair, p.rate)}</strong> for {e?.name ?? p.entityId}, from {whenIn(p.observedAt, e)}. Source: {p.source}.</p>
                     <p className={s.small}>It values payments received in the 24 hours after that time. Check it against the source: a recorded rate is not changed later.</p>
+                  </div>
+                );
+              })() : r.kind === "ledger_reversal" ? (() => {
+                const p = r.payload as RvPayload;
+                return (
+                  <div data-testid="reversal-request">
+                    <p>Take journal <Mono>{p.proposalId}</Mono> back out of Xero: {p.records.map((x) => x.kind === "payment" ? `delete the payment of ${x.ref}` : "delete or void the manual journal").join(", ")}. Reason: {p.reason}</p>
+                    <p className={s.small}>Approving sends this to Xero at once. A reversed journal is not posted again; a correction is a new journal.</p>
                   </div>
                 );
               })() : (() => {

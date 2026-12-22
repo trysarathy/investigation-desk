@@ -30,6 +30,7 @@ import { DEMO_DATA_LABEL, SAMPLE_COMPANY_LABEL, labelUsesUploadPipeline, type Da
 import { AccessDenied, inEntityScope, requireEntity, type TenantContext, withTenant } from "./tenant";
 import { RequestRefused } from "./errors";
 import { decideRate } from "./rates";
+import { decideLedgerReversal } from "./ledger-reversal";
 import { stampNow } from "./live-clock";
 import { NETWORKS } from "@/lib/clearline/merchant/config";
 import { finalityPolicyFor, finalityStateLabel, finalityStateOf, verificationLabel } from "@/lib/clearline/merchant/chain/finality";
@@ -537,6 +538,7 @@ export async function decideMerchantApproval(ctx: TenantContext, requestId: stri
   if (kind === "merchant_resolution") return decideMerchantResolution(ctx, requestId, input, idempotencyKey);
   if (kind === "merchant_allocation") return decideAllocation(ctx, requestId, input, idempotencyKey); // feat/split-payments
   if (kind === "merchant_rate") return decideRate(ctx, requestId, input, idempotencyKey); // v4 P3 (B100)
+  if (kind === "ledger_reversal") return decideLedgerReversal(ctx, requestId, input, idempotencyKey); // v4 M6 (B115)
   throw new AccessDenied(404, "Not found.");
 }
 
@@ -552,6 +554,7 @@ async function subjectEntities(tx: Tx, ctx: TenantContext, reqs: { subjectKind: 
     .where(and(eq(t.reconExceptions.orgId, ctx.orgId), inArray(t.reconExceptions.id, ex)))) out.set(`merchant_resolution|${r.id}`, r.entityId);
   const al = [...new Set(reqs.filter((r) => r.subjectKind === "merchant_allocation").map((r) => r.subjectId))];
   for (const [id, entityId] of await allocationRequestEntities(tx, ctx, al)) out.set(`merchant_allocation|${id}`, entityId);
+  for (const r of reqs) if (r.subjectKind === "ledger_reversal") out.set(`ledger_reversal|${r.subjectId}`, (r.payload as { entityId: string }).entityId);
   for (const r of reqs) if (r.subjectKind === "merchant_rate") out.set(`merchant_rate|${r.subjectId}`, (r.payload as { entityId: string }).entityId);
   return out;
 }
@@ -559,7 +562,7 @@ async function subjectEntities(tx: Tx, ctx: TenantContext, reqs: { subjectKind: 
 export async function listMerchantApprovals(ctx: TenantContext) {
   require(ctx, "read");
   return tenantRead(ctx, async (tx) => {
-    const all = await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), inArray(t.approvalRequests.subjectKind, ["merchant_writeoff", "merchant_resolution", "merchant_allocation", "merchant_rate"]))).orderBy(desc(t.approvalRequests.createdAt)).limit(200);
+    const all = await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), inArray(t.approvalRequests.subjectKind, ["merchant_writeoff", "merchant_resolution", "merchant_allocation", "merchant_rate", "ledger_reversal"]))).orderBy(desc(t.approvalRequests.createdAt)).limit(200);
     // v1 phase 1.3: a scoped member sees only requests about their entities (the database's entity_scope agrees)
     const subjectEntity = await subjectEntities(tx, ctx, all);
     const reqs = all.filter((r) => inEntityScope(ctx, subjectEntity.get(`${r.subjectKind}|${r.subjectId}`)));
@@ -577,7 +580,7 @@ export async function listMerchantApprovals(ctx: TenantContext) {
         const st = statements.get(r.id);
         const pl = r.payload as { orderId?: string; exception?: { orderId: string | null }; amountMinor?: string; currency?: string };
         return {
-          id: r.id, kind: r.subjectKind as "merchant_writeoff" | "merchant_resolution" | "merchant_allocation" | "merchant_rate", subjectId: r.subjectId, orderId: pl.orderId ?? pl.exception?.orderId ?? null, version: r.version, status: r.status,
+          id: r.id, kind: r.subjectKind as "merchant_writeoff" | "merchant_resolution" | "merchant_allocation" | "merchant_rate" | "ledger_reversal", subjectId: r.subjectId, orderId: pl.orderId ?? pl.exception?.orderId ?? null, version: r.version, status: r.status,
           requestedBy: r.requestedBy, requestedByName: who(r.requestedBy), payloadSha256: r.payloadSha256, payload: r.payload, createdAt: r.createdAt.toISOString(), closedAt: r.closedAt?.toISOString() ?? null,
           amount: pl.amountMinor && pl.currency ? money(pl.amountMinor, pl.currency) : null,
           decisions: decisions.filter((d) => d.requestId === r.id).map((d) => ({ decision: d.decision, by: who(d.decidedBy), reason: d.reason, at: d.createdAt.toISOString() })),
