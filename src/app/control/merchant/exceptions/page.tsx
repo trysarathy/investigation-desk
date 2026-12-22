@@ -11,7 +11,7 @@ import { ExceptionsQueue, ReviewQueue, type QueueRow } from "@/components/mercha
 import { SavedViews } from "@/components/merchant/saved-views";
 import { LiveRefresh } from "@/components/ui";
 import { exceptionTypeLabel, typeFilter } from "@/lib/clearline/merchant/close-cockpit";
-import { SLA_DAYS, filterQueue, inTab, isClosed, openValue, overSla, queueTab, queueTabs, slaDays, typeTone, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
+import { ageTargetsLine, filterQueue, inTab, isClosed, openValue, overSla, queueTab, queueTabs, typeTone, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
 
 export const metadata: Metadata = { title: "Exceptions" };
 const PATH = "/control/merchant/exceptions";
@@ -83,12 +83,12 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
           id: e.id, orderId: e.orderId, ownerRole: e.ownerRole, ownerName: e.ownerName, ownerUserId: e.ownerUserId, openedAt: e.openedAt, reason: e.reason, nextStep: e.nextStep,
           evidenceCount: e.evidenceCount, noteCount: e.noteCount, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type), tone: typeTone(e.type), queueStatus: e.queueStatus,
           subject: e.receipt ? `${e.receipt.txHash.slice(0, 6)}…${e.receipt.txHash.slice(-4)} · ${networkLabel(e.receipt.network)}` : null,
-          age: isClosed(e.queueStatus) ? null : age(e.openedAt, now), late: overSla(e, now), slaDays: slaDays(e.type), amount: shownAmount(e.amount), rail: e.rail,
+          age: isClosed(e.queueStatus) ? null : age(e.openedAt, now), late: overSla(e, now), slaDays: e.targetDays, amount: shownAmount(e.amount), rail: e.rail,
           suggestion: isClosed(e.queueStatus) ? { label: `Closed${e.closedAt ? ` ${e.closedAt.slice(0, 10)}` : ""}`, sentence: e.queueStatus === "written_off" ? "A second person approved the write-off." : "Nothing left to do." } : e.suggestion,
         }))} owners={mayAssign && (tab === "open" || tab === "investigating") ? v.owners : undefined} />
       )}
       <p className={x.foot}>
-        <span>Age targets: underpayments {SLA_DAYS.underpayment} days, unidentified {SLA_DAYS.unidentified} days, others {SLA_DAYS.other} days.{value.withoutValue ? ` ${value.withoutValue} open without a value in your currency (not in the total).` : ""}</span>
+        <span data-testid="age-targets">{ageTargetsLine(v.ageTargets)}{can(ctx.role, "manage_policy") ? <> <a href="/control/merchant/settings?tab=rules">Change in Settings</a></> : null}{value.withoutValue ? ` ${value.withoutValue} open without a value in your currency (not in the total).` : ""}</span>
         {can(ctx.role, "merchant_export") ? <a href="/api/control/merchant/exports/results?kind=matched" data-testid="export-matched-csv">Matched payments (CSV)</a> : null}
       </p>
       <section className={s.section} aria-labelledby="review">

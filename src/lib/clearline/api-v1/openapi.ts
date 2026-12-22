@@ -25,7 +25,7 @@ const EXCEPTION = {
   id: str, invoice_id: { ...nstr, description: "null for a payment no invoice claims" }, entity_id: nstr, type: str, type_label: str, status: { ...str, enum: EXCEPTION_STATUS },
   amount: { type: ["object", "null"], description: "Signed: negative is short of the invoice, positive is over it, or a payment no invoice claims", required: ["value", "currency"], properties: { value: str, currency: { ...str, description: "A currency code, or the token's symbol" } } },
   transfer_id: nstr, owner_role: str, assigned: { type: "boolean" }, reason: str, next_step: str, suggested_resolution: nstr,
-  opened_at: { ...str, format: "date-time" }, due_at: { ...str, format: "date-time", description: "The age target for its type" }, closed_at: { ...nstr, format: "date-time" },
+  opened_at: { ...str, format: "date-time" }, due_at: { ...str, format: "date-time", description: "Opened time plus the age target for its type, as set for its entity in Settings (default: underpayments 3 days, unidentified payments 5, others 3)" }, closed_at: { ...nstr, format: "date-time" },
 };
 export const OPENAPI_V1 = {
   openapi: "3.1.0",

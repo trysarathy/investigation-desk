@@ -306,6 +306,36 @@ export function PolicyForm({ entityId, revision, current }: { entityId: string; 
   );
 }
 
+/** v4 M2 (B108): an entity's exception age targets, saved as a new revision of its matching policy (Admin only). */
+type Targets = { underpayment: number; unidentified: number; other: number };
+const TARGET_FIELDS: readonly { key: keyof Targets; name: string; label: string }[] = [
+  { key: "underpayment", name: "under", label: "Underpayments" }, { key: "unidentified", name: "unid", label: "Unidentified payments" }, { key: "other", name: "other", label: "Every other type" },
+];
+export function AgeTargetsForm({ entityId, revision, current }: { entityId: string; revision: number; current: Targets }) {
+  const x = useMutation(`targets:${entityId}`);
+  const id = useId();
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <form className={s.form} autoComplete="off" data-testid={`age-targets-form-${entityId}`} onSubmit={(ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.currentTarget);
+      const v = TARGET_FIELDS.map((t) => Number(String(f.get(t.name) ?? "").trim()));
+      if (v.some((n) => !Number.isInteger(n) || n < 1 || n > 90)) { setErr("Each age target is a whole number of days from 1 to 90."); return; }
+      setErr(null);
+      void x.run("POST", `${API}/policy/${encodeURIComponent(entityId)}`, { patch: { ageTargetUnderpaymentDays: v[0], ageTargetUnidentifiedDays: v[1], ageTargetOtherDays: v[2] }, expectedRevision: revision },
+        (r) => `Saved: the age targets of ${entityId} are in revision ${String(r?.revision ?? "?")} of its policy. The Exceptions screen uses them now.`);
+    }}>
+      {TARGET_FIELDS.map((t) => (
+        <div className={s.field} key={t.key}><label className={s.label} htmlFor={`${id}-${t.name}`}>{t.label} (days)</label>
+          <input className={s.input} id={`${id}-${t.name}`} name={t.name} inputMode="numeric" pattern="[0-9]*" required defaultValue={current[t.key]} /></div>
+      ))}
+      <div><Submit busy={x.busy}>Save age targets for {entityId}</Submit></div>
+      <LocalError message={err} />
+      <Result outcome={x.outcome} />
+    </form>
+  );
+}
+
 export function InviteForm({ merchantOrgId }: { merchantOrgId: string }) {
   const x = useMutation(`invite:${merchantOrgId}`);
   const id = useId();

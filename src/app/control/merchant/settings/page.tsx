@@ -12,7 +12,7 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import x from "@/components/control/screens.module.css";
 import g from "@/components/merchant/screens-g2.module.css";
-import { GrantForm, PolicyForm } from "@/components/merchant/forms";
+import { AgeTargetsForm, GrantForm, PolicyForm } from "@/components/merchant/forms";
 import { Chip, Empty, fiat, one, whenIn } from "@/components/merchant/ui";
 import o from "@/components/merchant/overview.module.css";
 import w from "@/components/merchant/wallets.module.css";
@@ -173,6 +173,26 @@ async function Rules({ ctx, shell }: Member) {
                 <dt>Imported bank lines</dt><dd>{p.allowImportedBankLinesAsVerified ? <Chip tone="warn">may verify settlement</Chip> : "never verify settlement alone"}</dd>
               </dl>
               {isAdmin ? <PolicyForm entityId={p.entityId} revision={p.revision} current={p} /> : null}
+            </article>
+          ))}</div>
+        )}
+      </section>
+
+      <section className={x.section} aria-labelledby="targets-h" data-testid="age-targets-settings">
+        <div className={x.sectionHead}>
+          <h2 id="targets-h">Exception age targets</h2>
+          <p>How many days an exception may stay open before the Exceptions screen marks it over target. Saving makes a new revision of the entity&rsquo;s policy; matching does not change.</p>
+        </div>
+        {v.policies.length === 0 ? <Empty>No entities yet.</Empty> : (
+          <div className={x.grid2}>{v.policies.map((p) => (
+            <article className={x.card} key={p.entityId} aria-labelledby={`tgt-${p.entityId}`}>
+              <div className={x.cardHead}><h3 id={`tgt-${p.entityId}`}>{p.name} <span className={x.mono}>{p.entityId}</span></h3></div>
+              <dl className={x.kv} data-testid="age-targets">
+                <dt>Underpayments</dt><dd><span className={x.mono}>{p.ageTargets.underpayment}</span> {p.ageTargets.underpayment === 1 ? "day" : "days"}</dd>
+                <dt>Unidentified payments</dt><dd><span className={x.mono}>{p.ageTargets.unidentified}</span> {p.ageTargets.unidentified === 1 ? "day" : "days"}</dd>
+                <dt>Every other type</dt><dd><span className={x.mono}>{p.ageTargets.other}</span> {p.ageTargets.other === 1 ? "day" : "days"}</dd>
+              </dl>
+              {isAdmin ? <AgeTargetsForm entityId={p.entityId} revision={p.revision} current={p.ageTargets} /> : <p className={x.note}>Your Admin sets these.</p>}
             </article>
           ))}</div>
         )}

@@ -36,6 +36,8 @@ export type ApiMatch = ReturnType<typeof apiMatch>;
 export interface ExceptionSource {
   id: string; orderId: string | null; entityId: string | null; type: string; queueStatus: QueueStatus; amount: QueueAmount; receipt: { network: string; txHash: string; logIndex: number } | null;
   ownerRole: string; ownerUserId: string | null; reason: string; nextStep: string; openedAt: string; closedAt: string | null; suggestion: { sentence: string } | null;
+  /** The entity's own age target for this type (B108); the default targets when absent. */
+  targetDays?: number;
 }
 export function apiException(e: ExceptionSource) {
   const a = e.amount;
@@ -45,7 +47,7 @@ export function apiException(e: ExceptionSource) {
     amount: a === null || a.kind === "needs_rate" ? null : a.kind === "fiat" ? { value: decimalMinor(a.minor, a.currency), currency: a.currency } : { value: trimUnits(formatUnits(BigInt(a.base), a.decimals)), currency: a.symbol },
     transfer_id: e.receipt ? `${e.receipt.network}:${e.receipt.txHash}:${e.receipt.logIndex}` : null,
     owner_role: e.ownerRole, assigned: e.ownerUserId !== null, reason: e.reason, next_step: e.nextStep, suggested_resolution: e.suggestion?.sentence ?? null,
-    opened_at: e.openedAt, due_at: new Date(Date.parse(e.openedAt) + slaDays(e.type) * 86_400_000).toISOString(), closed_at: e.closedAt,
+    opened_at: e.openedAt, due_at: new Date(Date.parse(e.openedAt) + (e.targetDays ?? slaDays(e.type)) * 86_400_000).toISOString(), closed_at: e.closedAt,
   };
 }
 export type ApiException = ReturnType<typeof apiException>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterQueue, inTab, ledgerAmount, openValue, overSla, queueStatus, queueTab, queueTabs, receiptOf, slaDays, typeTone } from "../src/lib/clearline/merchant/exception-queue";
+import { ageTargetsLine, ageTargetsOf, filterQueue, inTab, ledgerAmount, openValue, overSla, queueStatus, queueTab, queueTabs, receiptOf, slaDays, typeTone } from "../src/lib/clearline/merchant/exception-queue";
 
 const NOW = Date.parse("2026-12-10T00:00:00.000Z"), DAY = 86_400_000;
 const base = { status: "open", noteCount: 0, evidenceCount: 0, pendingResolution: false, writtenOff: false };
@@ -32,6 +32,21 @@ describe("exception queue (v4 M3b)", () => {
     expect(at(UNDER, 3, 1)).toBe(true);
     expect(at(RECEIPT, 4)).toBe(false);
     expect(overSla({ type: UNDER, openedAt: new Date(NOW - 90 * DAY).toISOString(), queueStatus: "resolved" }, NOW)).toBe(false);
+  });
+
+  it("uses an entity's own age targets when it has them (B108)", () => {
+    const mine = ageTargetsOf({ ageTargetUnderpaymentDays: 1, ageTargetUnidentifiedDays: 10, ageTargetOtherDays: 7 });
+    expect([slaDays(UNDER, mine), slaDays(RECEIPT, mine), slaDays("M5.batch.not_tied", mine)]).toEqual([1, 10, 7]);
+    expect(ageTargetsOf(null)).toEqual({ underpayment: 3, unidentified: 5, other: 3 });
+    const opened = new Date(NOW - 2 * DAY).toISOString();
+    // two days old: over a 1-day target, inside the default 3 days
+    expect(overSla({ type: UNDER, openedAt: opened, queueStatus: "open", targetDays: slaDays(UNDER, mine) }, NOW)).toBe(true);
+    expect(overSla({ type: UNDER, openedAt: opened, queueStatus: "open" }, NOW)).toBe(false);
+    expect(filterQueue([{ ownerUserId: null, type: UNDER, entityId: "E1", openedAt: opened, queueStatus: "open" as const, targetDays: 1 }],
+      { entity: null, type: null, owner: null, sla: "over" }, "u1", NOW)).toHaveLength(1);
+    expect(ageTargetsLine([])).toBe("Age targets: underpayments 3 days, unidentified 5 days, others 3 days.");
+    expect(ageTargetsLine([mine, mine])).toBe("Age targets: underpayments 1 day, unidentified 10 days, others 7 days.");
+    expect(ageTargetsLine([mine, ageTargetsOf(null)])).toBe("Age targets differ by entity; each row shows its own.");
   });
 
   it("filters by owner, type, entity and age; an unknown value matches nothing", () => {

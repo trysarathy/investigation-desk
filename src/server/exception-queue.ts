@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { exceptionType } from "@/lib/clearline/merchant/close-cockpit";
-import { ledgerAmount, queueStatus, receiptOf, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
+import { ageTargetsOf, ledgerAmount, queueStatus, receiptOf, slaDays, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
 import { unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 import { fixAmountMinor, suggestFix } from "@/lib/clearline/merchant/suggest-fix";
 import { openRows } from "./crypto/fields";
@@ -33,7 +33,11 @@ export async function exceptionQueue(ctx: TenantContext) {
     const symbol = new Map((await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract, symbol: t.tokenConfig.symbol }).from(t.tokenConfig)).map((k) => [`${k.network}|${k.contract.toLowerCase()}`, k.symbol]));
     const orders = [...new Set(rows.map((x) => x.e.orderId).filter((id): id is string => !!id))];
     const dup = await duplicateOrders(tx, o, orders.length ? await tx.select().from(r).where(and(eq(r.orgId, o), inArray(r.orderId, orders))) : []);
-    return { rows, writtenOff, xfers, symbol, dup };
+    // v4 M2 (B108): each entity's age targets, from its policy
+    const targets = new Map((await tx.select({ entityId: t.merchantPolicy.entityId, ageTargetUnderpaymentDays: t.merchantPolicy.ageTargetUnderpaymentDays,
+      ageTargetUnidentifiedDays: t.merchantPolicy.ageTargetUnidentifiedDays, ageTargetOtherDays: t.merchantPolicy.ageTargetOtherDays })
+      .from(t.merchantPolicy).where(eq(t.merchantPolicy.orgId, o))).filter((p) => inEntityScope(ctx, p.entityId)).map((p) => [p.entityId, ageTargetsOf(p)]));
+    return { rows, writtenOff, xfers, symbol, dup, targets };
   });
   const open = new Map(view.exceptions.map((x) => [x.id, x]));
   const exceptions = extra.rows.map(({ e, ruleId, ledger, invoiceEntity, ownerName }) => {
@@ -42,8 +46,10 @@ export async function exceptionQueue(ctx: TenantContext) {
     const at = receiptOf(e.id), x = at ? extra.xfers.find((y) => y.network === at.network && y.txHash === at.txHash && y.logIndex === at.logIndex) : undefined;
     const amount: QueueAmount = x ? { kind: "token", base: x.amountBaseUnits.toString(), decimals: x.decimals, symbol: extra.symbol.get(`${x.network}|${x.tokenContract.toLowerCase()}`) ?? "unknown token" } : at ? null : ledgerAmount(l, unknownFiat(l).open);
     const fix = suggestFix({ type, amountMinor: fixAmountMinor(type, l, unknownFiat(l).open), currency: l?.invoice.currency ?? "" }).options.find((f) => f.recommended);
+    const entityId = invoiceEntity ?? e.entityId;
     return {
-      id: e.id, orderId: e.orderId, entityId: invoiceEntity ?? e.entityId, type, amount, receipt: at,
+      id: e.id, orderId: e.orderId, entityId, type, amount, receipt: at,
+      targetDays: slaDays(type, (entityId ? extra.targets.get(entityId) : undefined) ?? undefined),
       ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: e.ownerUserId ? v?.ownerName ?? ownerName ?? "A former member" : null,
       openedAt: e.openedAt.toISOString(), closedAt: e.closedAt?.toISOString() ?? null, reason: e.reason, nextStep: e.nextStep,
       queueStatus: queueStatus({ status: e.status, noteCount: v?.noteCount ?? 0, evidenceCount: v?.evidenceCount ?? 0, pendingResolution: !!v?.pendingResolutionVersion, writtenOff: !!e.orderId && extra.writtenOff.has(e.orderId) }),
@@ -51,5 +57,5 @@ export async function exceptionQueue(ctx: TenantContext) {
       suggestion: fix ? { label: fix.label, sentence: fix.sentence } : null,
     };
   }).sort((a, b) => a.openedAt.localeCompare(b.openedAt) || a.id.localeCompare(b.id));
-  return { exceptions, needsReview: view.needsReview, owners: view.owners };
+  return { exceptions, needsReview: view.needsReview, owners: view.owners, ageTargets: [...extra.targets.values()] };
 }
