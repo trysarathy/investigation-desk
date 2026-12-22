@@ -10,14 +10,14 @@
   --v3-line: #1A1D23;       /* hairlines */
   --v3-line2: #262A31;      /* stronger hairlines, ghost buttons */
   --v3-white: #F4F1EA;      /* text on black: 17.9:1 */
-  --v3-muted: #8B9099;      /* secondary text on black: 6.5:1 */
+  --v3-muted: #8B9099;      /* secondary text on black: 6.3:1 */
   --v3-dim: #5D626B;        /* small print / labels on black: 3.3:1, large or non-essential text only */
-  --v3-amber: #FFB020;      /* accent: 11.2:1 on black; button label #14100A on amber 10.4:1 */
+  --v3-amber: #FFB020;      /* accent: 11.0:1 on black; button label #14100A on amber 10.4:1 */
   --v3-amber-ink: #14100A;
-  --v3-coral: #E5484D;      /* problems only: 5.0:1 on black */
+  --v3-coral: #E5484D;      /* problems only: 5.2:1 on black */
   --v3-paper: #F4F1EA;      /* light section */
   --v3-paper-ink: #121317;  /* 16.4:1 on paper */
-  --v3-paper-muted: #5E6068;/* 5.7:1 on paper */
+  --v3-paper-muted: #5E6068;/* 5.6:1 on paper */
   --v3-paper-line: #DDD8CC;
   --v3-btn-white-ink: #0B0C0F;
 
@@ -39,7 +39,7 @@
 .v3-btn-amber:hover, .v3-btn-white:hover { filter: brightness(.94); }
 .v3-btn-ghost:hover { border-color: var(--v3-muted); }
 
-/* Focus: amber outline on black (11.2:1), ink outline on paper. */
+/* Focus: amber outline on black (11.0:1), ink outline on paper. */
 .v3-dark :focus-visible { outline: 2px solid var(--v3-amber); outline-offset: 3px; border-radius: 6px; }
 .skip-link:focus-visible { outline: 2px solid var(--v3-amber); outline-offset: 3px; }
 .v3-paper :focus-visible { outline: 2px solid var(--v3-paper-ink); outline-offset: 3px; }
