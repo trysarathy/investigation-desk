@@ -367,9 +367,11 @@ export async function reportCsv(ctx: TenantContext, r: { report: "aging"; entity
   const money = (minor: string | null, currency: string) => (minor === null ? "" : baseUnitsToDecimal(minor, FIAT_DECIMALS[currency as FiatCurrency] ?? 2));
   let rows: unknown[][];
   if (r.report === "aging") {
-    const aged = agingReport(r.entity ? all.filter((i) => i.entityId === r.entity) : all, pageNow(shell.dataMode));
-    rows = [["invoice", "entity", "issued_at", "status", "days_since_issued", "age_band", "still_open", "currency"],
-      ...aged.invoices.map((i) => [i.row.orderId, i.row.entityId, i.row.issuedAt, INVOICE_STATE_LABEL[i.row.state], i.days, AGE_BUCKETS[i.bucket].replace("–", "-"), money(i.row.openMinor, i.row.currency), i.row.currency])];
+    const offset = new Map(shell.entities.map((e) => [e.id, e.utcOffsetMinutes]));
+    const aged = agingReport(r.entity ? all.filter((i) => i.entityId === r.entity) : all, pageNow(shell.dataMode), (id) => offset.get(id) ?? 0);
+    // B128: due_on is empty when the accounting system gives no due date; days_past_due then counts from the issue date
+    rows = [["invoice", "entity", "issued_at", "due_on", "status", "days_past_due", "age_band", "still_open", "currency"],
+      ...aged.invoices.map((i) => [i.row.orderId, i.row.entityId, i.row.issuedAt, i.from === "due" ? i.row.dueOn : "", INVOICE_STATE_LABEL[i.row.state], i.days, AGE_BUCKETS[i.bucket].replace("–", "-"), money(i.row.openMinor, i.row.currency), i.row.currency])];
   } else {
     const line = (c: string, label: string, l: { count: number; invoicedMinor: string; settledMinor: string; openMinor: string; unstated: number }) =>
       [r.entity, r.month, c, label, l.count, money(l.invoicedMinor, c), money(l.settledMinor, c), money(l.openMinor, c), l.unstated];

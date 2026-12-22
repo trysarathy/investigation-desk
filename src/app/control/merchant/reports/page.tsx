@@ -60,17 +60,19 @@ const AGED: StaticColumn[] = [
   { id: "invoice", header: "Invoice", sortable: true, hideable: false, rowHeader: true },
   { id: "entity", header: "Entity", sortable: true },
   { id: "issued", header: "Issued", sortable: true },
-  { id: "days", header: "Days", numeric: true, sortable: true },
+  { id: "due", header: "Due", sortable: true },
+  { id: "days", header: "Days past due", numeric: true, sortable: true },
   { id: "status", header: "Status", sortable: true },
   { id: "open", header: "Still open", numeric: true, sortable: true },
 ];
 
 function Aging({ rows, now, entities }: { rows: InvoiceRow[]; now: number; entities: EntitySummary[] }) {
-  const { lines, invoices: aged } = agingReport(rows, now), offset = new Map(entities.map((e) => [e.id, e.utcOffsetMinutes]));
+  const offset = new Map(entities.map((e) => [e.id, e.utcOffsetMinutes]));
+  const { lines, invoices: aged } = agingReport(rows, now, (id) => offset.get(id) ?? 0), noDue = aged.filter((a) => a.from === "issued").length;
   if (!aged.length) return <Empty>Nothing is open.</Empty>;
   return (
     <>
-      <Card id="aging-h" title="Still open, by age" note="days since the invoice was issued">
+      <Card id="aging-h" title="Still open, by days past due" note="each entity's own calendar">
         <table className={o.table} data-testid="aging-table">
           <thead><tr><th scope="col">Entity</th><th scope="col">Currency</th><th scope="col" className={o.num}>Invoices</th>{AGE_BUCKETS.map((b) => <th key={b} scope="col" className={o.num}>{b}</th>)}<th scope="col" className={o.num}>Total open</th><th scope="col" className={o.num}>No stated amount</th></tr></thead>
           <tbody>{lines.map((l) => (
@@ -80,17 +82,19 @@ function Aging({ rows, now, entities }: { rows: InvoiceRow[]; now: number; entit
           ))}</tbody>
         </table>
       </Card>
-      <p className={s.small}>Age counts from the issue date. Your invoice files do not give Clearline a due date yet, so this is not &ldquo;days overdue&rdquo;.</p>
+      <p className={s.small} data-testid="aging-due-note">Days past due count from the due date in your accounting system.{noDue ? <> {invoices(noDue)} {noDue === 1 ? "has" : "have"} no due date there, so {noDue === 1 ? "it is" : "they are"} taken as due on the day {noDue === 1 ? "it was" : "they were"} issued.</> : null}</p>
       <h2 className={s.h2}>{invoices(aged.length)} still open</h2>
-      <StaticTable columns={AGED} label="Open invoices by age" filterLabel="Search open invoices" initialSort={{ id: "days", dir: "desc" }} pageSize={50} rows={aged.map(({ row: r, days }) => ({
+      <StaticTable columns={AGED} label="Open invoices by days past due" filterLabel="Search open invoices" initialSort={{ id: "days", dir: "desc" }} pageSize={50} rows={aged.map(({ row: r, days, from }) => ({
         key: r.orderId, testId: "aged-invoice",
         cells: {
           invoice: r.hasPayment ? <a className={s.mono} href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`}>{r.orderId}</a> : <span className={s.mono}>{r.orderId}</span>,
-          entity: r.entityId, issued: <span className={`${s.mono} ${s.muted}`}>{localDay(r.issuedAt, offset.get(r.entityId) ?? 0)}</span>, days,
+          entity: r.entityId, issued: <span className={`${s.mono} ${s.muted}`}>{localDay(r.issuedAt, offset.get(r.entityId) ?? 0)}</span>,
+          due: from === "due" ? <span className={s.mono}>{r.dueOn}</span> : <span className={s.muted}>No due date</span>,
+          days: days > 0 ? <span className={x.late}>{days}</span> : <span className={s.muted}>Not yet due</span>,
           status: <span className={`${x.pill} ${INVOICE_TONE[r.state]}`}><span className={x.dot} aria-hidden="true" />{INVOICE_STATE_LABEL[r.state]}</span>,
           open: r.openMinor === null ? <span className={s.muted}>{r.token ? "Priced in token" : "Not stated"}</span> : <>{bare(r.openMinor, r.currency)} <span className={x.unit}>{r.currency}</span></>,
         },
-        sort: { invoice: r.orderId, entity: r.entityId, issued: r.issuedAt, days, status: INVOICE_STATE_LABEL[r.state], open: r.openMinor },
+        sort: { invoice: r.orderId, entity: r.entityId, issued: r.issuedAt, due: r.dueOn ?? "", days, status: INVOICE_STATE_LABEL[r.state], open: r.openMinor },
       }))} />
     </>
   );

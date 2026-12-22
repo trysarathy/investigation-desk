@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
-import { ageBucket, ageInDays, agingReport, issuedIn, reconciliationReport, reportTab } from "@/lib/clearline/merchant/reports-view";
+import { ageBucket, agingReport, daysPastDue, issuedIn, reconciliationReport, reportTab } from "@/lib/clearline/merchant/reports-view";
 
 const row = (over: Partial<InvoiceRow>): InvoiceRow => ({ orderId: "INV-1", entityId: "E1", issuedAt: "2026-11-01T00:00:00.000Z", currency: "SGD", amountMinor: "100000", token: null, openMinor: "100000", state: "open", hasPayment: false, exceptionId: null, network: null, customer: null, dueOn: null, ...over });
 const NOW = Date.parse("2026-12-01T00:00:00.000Z");
@@ -31,18 +31,30 @@ describe("reconciliation report", () => {
   });
 });
 
-describe("aging", () => {
-  it("bands on whole days, with 30, 60 and 90 in the younger band", () => {
-    expect([0, 30, 31, 60, 61, 90, 91].map(ageBucket)).toEqual([0, 0, 1, 1, 2, 2, 3]);
-    expect(ageInDays("2026-11-01T00:00:00.001Z", NOW)).toBe(29);
-    expect(ageInDays("2026-12-05T00:00:00.000Z", NOW)).toBe(0);
+describe("aging (B128: days past due)", () => {
+  it("bands on whole days past due, with 0 or less not yet due and 30, 60 and 90 in the younger band", () => {
+    expect([-5, 0, 1, 30, 31, 60, 61, 90, 91].map(ageBucket)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4]);
   });
-  it("lists what is open per entity and currency, oldest first, and leaves out paid and void", () => {
-    const a = agingReport([row({}), row({ orderId: "old", issuedAt: "2026-08-01T00:00:00.000Z", openMinor: "5" }), row({ orderId: "usd", currency: "USD", openMinor: null }), row({ orderId: "paid", state: "paid", openMinor: "0" }), row({ orderId: "over", state: "overpaid", openMinor: "0" }), row({ orderId: "void", state: "void", openMinor: null })], NOW);
-    expect(a.invoices.map((i) => i.row.orderId)).toEqual(["old", "INV-1", "usd"]);
+  it("counts from the accounting system's due date on the entity's calendar, else from the issue date", () => {
+    expect(daysPastDue({ issuedAt: "2026-10-01T00:00:00.000Z", dueOn: "2026-11-30" }, "2026-12-01", 0)).toEqual({ days: 1, from: "due" });
+    expect(daysPastDue({ issuedAt: "2026-10-01T00:00:00.000Z", dueOn: "2026-12-15" }, "2026-12-01", 0)).toEqual({ days: -14, from: "due" });
+    // issued 30 Nov 20:00 UTC is 1 Dec in Singapore (UTC+8): due on receipt, not yet late there
+    expect(daysPastDue({ issuedAt: "2026-11-30T20:00:00.000Z", dueOn: null }, "2026-12-01", 480)).toEqual({ days: 0, from: "issued" });
+    expect(daysPastDue({ issuedAt: "2026-11-30T20:00:00.000Z", dueOn: null }, "2026-12-01", 0)).toEqual({ days: 1, from: "issued" });
+    expect(daysPastDue({ issuedAt: "2026-11-01T00:00:00.000Z", dueOn: "30/11/2026" }, "2026-12-01", 0).from).toBe("issued"); // not a date: not used
+    expect(daysPastDue({ issuedAt: "2024-01-01T00:00:00.000Z", dueOn: "2024-02-28" }, "2024-03-01", 0).days).toBe(2); // leap day counted
+  });
+  it("today is each entity's own date", () => {
+    const late = Date.parse("2026-12-01T17:00:00.000Z"); // 2 Dec 01:00 in Singapore, still 1 Dec in UTC
+    const a = agingReport([row({ entityId: "SG", dueOn: "2026-12-01" }), row({ entityId: "UK", dueOn: "2026-12-01" })], late, (id) => (id === "SG" ? 480 : 0));
+    expect(a.invoices.map((i) => [i.row.entityId, i.days, i.bucket])).toEqual([["SG", 1, 1], ["UK", 0, 0]]);
+  });
+  it("lists what is open per entity and currency, most overdue first, and leaves out paid and void", () => {
+    const a = agingReport([row({ dueOn: "2026-12-31" }), row({ orderId: "old", issuedAt: "2026-08-01T00:00:00.000Z", openMinor: "5" }), row({ orderId: "due", dueOn: "2026-11-15", openMinor: "7" }), row({ orderId: "usd", currency: "USD", openMinor: null }), row({ orderId: "paid", state: "paid", openMinor: "0" }), row({ orderId: "over", state: "overpaid", openMinor: "0" }), row({ orderId: "void", state: "void", openMinor: null })], NOW);
+    expect(a.invoices.map((i) => [i.row.orderId, i.days, i.from])).toEqual([["old", 122, "issued"], ["usd", 30, "issued"], ["due", 16, "due"], ["INV-1", -30, "due"]]);
     expect(a.lines).toEqual([
-      { entityId: "E1", currency: "SGD", count: 2, bucketsMinor: ["100000", "0", "0", "5"], totalMinor: "100005", unstated: 0 },
-      { entityId: "E1", currency: "USD", count: 1, bucketsMinor: ["0", "0", "0", "0"], totalMinor: "0", unstated: 1 },
+      { entityId: "E1", currency: "SGD", count: 3, bucketsMinor: ["100000", "7", "0", "0", "5"], totalMinor: "100012", unstated: 0 },
+      { entityId: "E1", currency: "USD", count: 1, bucketsMinor: ["0", "0", "0", "0", "0"], totalMinor: "0", unstated: 1 },
     ]);
   });
   it("an unknown tab opens the reconciliation report", () => { expect(reportTab("x")).toBe("reconciliation"); expect(reportTab("aging")).toBe("aging"); });

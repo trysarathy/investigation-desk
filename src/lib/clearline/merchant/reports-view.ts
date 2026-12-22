@@ -39,23 +39,39 @@ export function reconciliationReport(rows: readonly InvoiceRow[]): CurrencyRepor
   });
 }
 
-export const AGE_BUCKETS = ["0–30 days", "31–60 days", "61–90 days", "Over 90 days"] as const;
-/** Whole days since the invoice was issued. Clearline does not store a due date, so this is not "days overdue". */
-export const ageInDays = (issuedAt: string, now: number) => Math.max(0, Math.floor((now - Date.parse(issuedAt)) / 86_400_000));
-export const ageBucket = (days: number) => (days <= 30 ? 0 : days <= 60 ? 1 : days <= 90 ? 2 : 3);
+export const AGE_BUCKETS = ["Not yet due", "1–30 days", "31–60 days", "61–90 days", "Over 90 days"] as const;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const dayDiff = (later: string, earlier: string) => Math.round((Date.parse(`${later}T00:00:00Z`) - Date.parse(`${earlier}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * B128: whole days past due on the entity's own calendar (dates only, no clock); 0 or less is not yet due. The due date
+ * comes from the same invoice in the accounting system (B127). An invoice with no due date there is taken as due on the
+ * day it was issued (due on receipt), and says so (`from: "issued"`); it is never left out or called "not yet due".
+ */
+export function daysPastDue(row: Pick<InvoiceRow, "issuedAt" | "dueOn">, today: string, offsetMinutes: number): { days: number; from: "due" | "issued" } {
+  if (row.dueOn && DAY.test(row.dueOn)) return { days: dayDiff(today, row.dueOn), from: "due" };
+  return { days: dayDiff(today, localDay(row.issuedAt, offsetMinutes)), from: "issued" };
+}
+export const ageBucket = (days: number) => (days <= 0 ? 0 : days <= 30 ? 1 : days <= 60 ? 2 : days <= 90 ? 3 : 4);
 
 export interface AgingLine { entityId: string; currency: string; count: number; bucketsMinor: string[]; totalMinor: string; unstated: number }
-export interface AgedInvoice { row: InvoiceRow; days: number; bucket: number }
+export interface AgedInvoice { row: InvoiceRow; days: number; bucket: number; from: "due" | "issued" }
 
-/** What is still open, by age: one line per entity and currency, and the invoices behind them, oldest first. */
-export function agingReport(rows: readonly InvoiceRow[], now: number): { lines: AgingLine[]; invoices: AgedInvoice[] } {
+/**
+ * What is still open, by days past due: one line per entity and currency, and the invoices behind them, most overdue
+ * first. `offsetOf` gives an entity's fixed UTC offset in minutes, so "today" is each entity's own date.
+ */
+export function agingReport(rows: readonly InvoiceRow[], now: number, offsetOf: (entityId: string) => number = () => 0): { lines: AgingLine[]; invoices: AgedInvoice[] } {
   const invoices = rows.filter((r) => !inInvoiceTab("paid", r.state) && r.state !== "void")
-    .map((row) => { const days = ageInDays(row.issuedAt, now); return { row, days, bucket: ageBucket(days) }; })
+    .map((row) => {
+      const off = offsetOf(row.entityId), { days, from } = daysPastDue(row, localDay(new Date(now).toISOString(), off), off);
+      return { row, days, bucket: ageBucket(days), from };
+    })
     .sort((a, b) => b.days - a.days || a.row.orderId.localeCompare(b.row.orderId));
   const groups = new Map<string, AgedInvoice[]>();
   for (const i of invoices) { const k = JSON.stringify([i.row.entityId, i.row.currency]); groups.set(k, [...(groups.get(k) ?? []), i]); }
   const lines = [...groups.values()].map((g) => {
-    const buckets = [0n, 0n, 0n, 0n];
+    const buckets = AGE_BUCKETS.map(() => 0n);
     let unstated = 0;
     for (const i of g) { if (i.row.openMinor === null) unstated++; else buckets[i.bucket] += BigInt(i.row.openMinor); }
     return { entityId: g[0].row.entityId, currency: g[0].row.currency, count: g.length, bucketsMinor: buckets.map(String), totalMinor: buckets.reduce((a, b) => a + b, 0n).toString(), unstated };
