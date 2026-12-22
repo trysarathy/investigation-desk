@@ -1,1 +1,1 @@
-status: running 2026-12-22T01:01:38Z scheduled-run
+status: free 2026-12-22T01:37:34Z (scheduled-run: opened #441 [v4 M3a] top bar 'All wallets synced' line (B110) and #442 [v4 M1] Base connector row says '20 min (at least 64 blocks)' (B111); both independent on v1/integrated, merge cleanly together; all checks green except merchant-e2e/control-db still running at free time. NEXT: M6 Xero sync behind approval + evidence pack PDF/CSV. Next free: migration 0128, decision B112)
