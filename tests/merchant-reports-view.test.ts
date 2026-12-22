@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
 import { ageBucket, ageInDays, agingReport, issuedIn, reconciliationReport, reportTab } from "@/lib/clearline/merchant/reports-view";
 
-const row = (over: Partial<InvoiceRow>): InvoiceRow => ({ orderId: "INV-1", entityId: "E1", issuedAt: "2026-11-01T00:00:00.000Z", currency: "SGD", amountMinor: "100000", token: null, openMinor: "100000", state: "open", hasPayment: false, exceptionId: null, network: null, ...over });
+const row = (over: Partial<InvoiceRow>): InvoiceRow => ({ orderId: "INV-1", entityId: "E1", issuedAt: "2026-11-01T00:00:00.000Z", currency: "SGD", amountMinor: "100000", token: null, openMinor: "100000", state: "open", hasPayment: false, exceptionId: null, network: null, customer: null, dueOn: null, ...over });
 const NOW = Date.parse("2026-12-01T00:00:00.000Z");
 
 describe("reconciliation report", () => {

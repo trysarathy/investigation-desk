@@ -63,6 +63,42 @@ export interface InvoiceRow {
   openMinor: string | null; state: InvoiceState;
   /** True when a payment record exists, so the invoice has a payment page to open. */
   hasPayment: boolean; exceptionId: string | null; network: string | null;
+  /** B127: from the same invoice in the accounting system (ledger_invoices, same entity), never guessed; null when it is not there. */
+  customer: string | null; dueOn: string | null;
+}
+
+/**
+ * B127: how an invoice stands against its due date, in whole days on the entity's own calendar (dates only, no clock).
+ * `today` is the entity's local date (YYYY-MM-DD). Paid and void invoices are not late; an invoice with no due date has no
+ * due line at all (null), never "on time".
+ */
+export function dueState(dueOn: string | null, state: InvoiceState, today: string): { days: number; overdue: boolean } | null {
+  if (!dueOn || !/^\d{4}-\d{2}-\d{2}$/.test(dueOn) || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
+  if (inInvoiceTab("paid", state) || state === "void") return null;
+  const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${dueOn}T00:00:00Z`)) / 86_400_000);
+  return days > 0 ? { days, overdue: true } : { days: Math.abs(days), overdue: false };
+}
+
+/** The words for dueState: "12 d overdue", "Due today", "Due in 3 d". */
+export function dueWords(d: { days: number; overdue: boolean }): string {
+  return d.overdue ? `${d.days} d overdue` : d.days === 0 ? "Due today" : `Due in ${d.days} d`;
+}
+
+/**
+ * B127: the accounting system's customer and due date for each invoice in reconciliation. An invoice in reconciliation is
+ * the ledger invoice whose order reference or, failing that, invoice number is its order id, in the same entity. A
+ * reference two ledger invoices share is ambiguous and gives nothing.
+ */
+export function ledgerFacts(ledger: readonly { entityId: string; invoiceNumber: string; orderRef: string | null; contact: string | null; dueOn: string | null }[]): (entityId: string, orderId: string) => { customer: string | null; dueOn: string | null } {
+  const byRef = new Map<string, typeof ledger[number] | null>(), byNumber = new Map<string, typeof ledger[number]>();
+  for (const l of ledger) {
+    byNumber.set(`${l.entityId}|${l.invoiceNumber}`, l);
+    if (l.orderRef) { const k = `${l.entityId}|${l.orderRef}`; byRef.set(k, byRef.has(k) ? null : l); }
+  }
+  return (entityId, orderId) => {
+    const k = `${entityId}|${orderId}`, l = byRef.has(k) ? byRef.get(k) : byNumber.get(k);
+    return { customer: l?.contact?.trim() || null, dueOn: l?.dueOn ?? null };
+  };
 }
 export interface InvoiceFilter { entity: string | null; currency: string | null }
 export const filterInvoices = (rows: readonly InvoiceRow[], f: InvoiceFilter) => rows.filter((r) => (!f.entity || r.entityId === f.entity) && (!f.currency || r.currency === f.currency));

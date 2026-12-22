@@ -19,8 +19,8 @@ test("invoices from the accounting system are added to matching by a person", as
   const [u] = await ownerQuery<{ id: string }>(`insert into uploads (org_id, entity_id, file_type, file_format, original_name, byte_size, content_sha256, encrypted, status, uploaded_by, delete_after)
     values ($1, 'ENT-SG-01', 'ledger_invoices', 'csv', 'Fictional ledger invoices.csv', 100, repeat('a', 64), true, 'normalised', $2, now() + interval '90 days') returning id`, [e.org, e.by]);
   for (const [i, [no, total, due, status]] of ([["XERO-7001", 125000, 125000, "open"], ["XERO-7002", 48050, 48050, "open"], ["XERO-7003", 30000, 10000, "open"], ["XERO-7004", 9900, 0, "paid"]] as const).entries()) {
-    await ownerQuery(`insert into ledger_invoices (org_id, entity_id, invoice_number, currency, total_minor, amount_due_minor, amount_paid_minor, status, issued_on, upload_id, source_row, uploaded_by)
-      values ($1, 'ENT-SG-01', $2, 'SGD', $3, $4, $5, $6, '2026-11-20', $7, $8, $9)`, [e.org, no, total, due, total - due, status, u.id, i + 2, e.by]);
+    await ownerQuery(`insert into ledger_invoices (org_id, entity_id, invoice_number, currency, total_minor, amount_due_minor, amount_paid_minor, status, issued_on, due_on, contact, upload_id, source_row, uploaded_by)
+      values ($1, 'ENT-SG-01', $2, 'SGD', $3, $4, $5, $6, '2026-11-20', '2026-12-04', $10, $7, $8, $9)`, [e.org, no, total, due, total - due, status, u.id, i + 2, e.by, `Customer ${i + 1} Co (fictional)`]);
   }
   for (const t of tables) await ownerQuery(`alter table ${t} enable trigger user`);
 
@@ -41,4 +41,14 @@ test("invoices from the accounting system are added to matching by a person", as
   await submitAndConfirm(page, () => page.getByRole("button", { name: "Add 2 invoices to matching" }).click(), /Added 2 invoice/);
   await expect(panel).toHaveCount(0);
   await expect(row).toContainText("1,250.00");
+  // B127: the accounting system's customer and due date, and how late it is on the entity's calendar
+  await expect(row).toContainText("Customer 1 Co (fictional)");
+  await expect(row.getByTestId("invoice-due")).toContainText(/2026-12-04\s*\d+ d overdue/);
+  await expectNoOverflow(page, `invoices with due dates (${info.project.name})`);
+  for (const theme of ["dark", "light"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, `invoices with due dates, ${theme} (${info.project.name})`);
+    if (dir) await page.screenshot({ path: `${dir}/${phone ? 390 : 1440}-invoices-due-${theme}.jpg`, type: "jpeg", quality: 80 });
+  }
 });
