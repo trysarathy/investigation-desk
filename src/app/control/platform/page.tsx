@@ -16,7 +16,7 @@ import { HeaderOrgSwitcher } from "@/components/control/HeaderOrgSwitcher";
 import { ORG_COOKIE } from "@/server/control-http";
 import { PlatformInvitePerson } from "@/components/onboarding/PlatformInvitePerson";
 import { sampleCompanies, sampleFailures } from "@/server/sample-company/platform";
-import { sampleFailureText } from "@/lib/clearline/sample/units";
+import { sampleFailureText, sampleFromOlderPack } from "@/lib/clearline/sample/units";
 import { SampleCompanySection } from "@/components/platform/SampleCompanySection";
 import { SignupsSection } from "@/components/platform/SignupsSection";
 import { selfServeDaily, selfSignupEnabled, signupsSectionShown } from "@/server/self-serve/platform";
@@ -43,7 +43,9 @@ export default async function PlatformPage() {
   const failures = new Map((await sampleFailures(p)).map((f) => [f.orgId, f]));
   const samples = (await sampleCompanies(p)).map((c) => ({ orgId: c.orgId, name: c.name, slug: c.slug, createdAt: c.createdAt, unitsDone: c.unitsDone, unitsTotal: c.unitsTotal,
     progress: c.progress, finished: c.finishedAt !== null, retired: c.retiredAt !== null, replaces: c.replaces, realMembers: c.realMembers,
-    stopped: failures.has(c.orgId) && !c.finishedAt ? `${sampleFailureText(c.unitsDone, failures.get(c.orgId)!.code)} Failed ${failures.get(c.orgId)!.failures} time(s); next automatic try ${failures.get(c.orgId)!.nextAttemptAt ?? "soon"}.` : null }));
+    // v4 P0: a company from an older sample pack says so before any step is tried; any other stop says which check failed
+    stopped: c.finishedAt ? null : sampleFromOlderPack(c.unitsTotal) ? sampleFailureText(c.unitsDone, "SAMPLE_OLD_PACK", c.unitsTotal)
+      : failures.has(c.orgId) ? `${sampleFailureText(c.unitsDone, failures.get(c.orgId)!.code, c.unitsTotal)} Failed ${failures.get(c.orgId)!.failures} time(s); next automatic try ${failures.get(c.orgId)!.nextAttemptAt ?? "soon"}.` : null }));
   const providers = orgs.filter((o) => o.kind === "provider");
   const unfinished = orgs.filter((o) => o.kind !== "provider" && !o.setupFinished).length;
   return (

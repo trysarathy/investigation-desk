@@ -7,6 +7,7 @@ import { SAMPLE_UNITS, SAMPLE_UNITS_TOTAL, sampleProgressLabel } from "@/lib/cle
 import { engineStateOf } from "../engine-store";
 import { withProvisioning } from "../db/provisioning";
 import { requirePlatformOperator } from "../onboarding/platform";
+import { RequestRefused } from "../errors";
 import { AccessDenied, type Principal } from "../tenant";
 import { packBase, runUnit, sampleActors } from "./build";
 
@@ -68,6 +69,17 @@ export async function resetSampleCompany(p: Principal, input: z.input<typeof Sam
   return create(p, v.orgId);
 }
 
+/**
+ * v4 P0: retire an UNFINISHED sample company (e.g. one stuck on an older sample pack) from the console. Nothing is
+ * deleted; the database records who and when (prov_sample_retire, drizzle/0129). A finished one is reset instead.
+ */
+export async function retireSampleCompany(p: Principal, input: z.input<typeof SampleOrgInput>) {
+  const v = SampleOrgInput.parse(input);
+  await requirePlatformOperator(p);
+  await withProvisioning({ userId: p.userId }, (tx) => tx.call("prov_sample_retire", [v.orgId]));
+  return { orgId: v.orgId, retired: true };
+}
+
 export interface SampleStep { orgId: string; unitsDone: number; unitsTotal: number; progress: string; finished: boolean; busy: boolean; moved: number; timings: { unit: string; ms: number; complete: boolean }[] }
 
 const unitName = (i: number) => {
@@ -99,11 +111,24 @@ export const failureCode = (e: unknown) => {
   return typeof c === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(c) ? c : e instanceof AccessDenied ? "ACCESS_DENIED" : "STEP_FAILED";
 };
 
+/**
+ * v4 P0: a unit's own "not found" / "refused" (an entity, person or record missing from this company) said plainly,
+ * with the step it happened in. Only callers that already passed the operator check (or the server driver) get here,
+ * so this discloses nothing to anyone else; the console's own 404 for non-operators is unchanged.
+ */
+export function stepRefusal(e: unknown, done: number, total: number): unknown {
+  if (!(e instanceof AccessDenied) || e.status === 401) return e;
+  const where = `Step ${done + 1} of ${total} (${unitName(done)})`;
+  return e.status === 404
+    ? new RequestRefused(409, "SAMPLE_STEP_NOT_FOUND", `${where} stopped: something it needs (an entity, a person or a record of the current sample data) is not in this sample company. Press \u201cStart a fresh sample company\u201d.`)
+    : new RequestRefused(409, "SAMPLE_STEP_REFUSED", `${where} stopped: the database refused it for one of the company\u2019s fictional people (${e.message}) Press \u201cStart a fresh sample company\u201d.`);
+}
+
 type UnitRunner = typeof runUnit;
 /** The build's step, as `operator` (SAMPLE_BUILDER, the company's Admin while it is built). Under the lease (drizzle/0098), so two callers never apply a unit twice. */
 async function step(operator: Principal, orgId: string, budgetMs: number, run: UnitRunner): Promise<SampleStep> {
   const [lease] = await withProvisioning({ userId: operator.userId }, (tx) => tx.call("prov_sample_lease", [orgId, LEASE_SECONDS]));
-  if (!lease) throw new AccessDenied(404, "Not found.");
+  if (!lease) throw new RequestRefused(409, "SAMPLE_NOT_FOUND", "This sample company was not found. Reload the page.");
   const total = Number(lease.units_total);
   let done = Number(lease.units_done);
   const base = { orgId, unitsTotal: total, moved: 0, timings: [] as SampleStep["timings"] };
@@ -112,10 +137,17 @@ async function step(operator: Principal, orgId: string, budgetMs: number, run: U
   }
   const deadline = Date.now() + budgetMs;
   try {
+    // v4 P0: a company started from an older sample pack has other steps than the code; it can never be finished
+    if (total !== SAMPLE_UNITS_TOTAL) {
+      throw new RequestRefused(409, "SAMPLE_OLD_PACK", `This sample company was started from an older version of the sample data (${total} steps; the current version has ${SAMPLE_UNITS_TOTAL}), so it cannot be finished. Press \u201cStart a fresh sample company\u201d: the fresh one replaces it when it is ready.`);
+    }
+    // v4 P0: give back what the build needs if it is missing (the builder's Admin membership, a fictional person)
+    const pack = await packBase();
+    await withProvisioning({ userId: operator.userId }, (tx) => tx.call("prov_sample_repair", [orgId, pack.people.map((x) => ({ local: x.local, name: x.name, role: x.role }))]));
     const actors = await sampleActors(operator, orgId);
     while (done < total && Date.now() < deadline) {
       const t0 = Date.now();
-      const complete = await run(actors, SAMPLE_UNITS[done], deadline);
+      const complete = await run(actors, SAMPLE_UNITS[done], deadline).catch((e) => { throw stepRefusal(e, done, total); });
       base.timings.push({ unit: unitName(done), ms: Date.now() - t0, complete });
       if (!complete) break;
       done++;
