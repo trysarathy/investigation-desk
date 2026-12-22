@@ -1,1 +1,1 @@
-status: running 2026-12-22T03:52:42Z scheduled-run
+status: free 2026-12-22T04:33:32Z (scheduled-run: opened #445 [v4 M6] Xero requests that take back a posted record (B114, no migration); local tsc, vitest 4,323, next build green; CI green except control-db/merchant-e2e still running at free time. NEXT: M6 reversal part 2 (Reverse action in the posting log, second-person approval, 'reversed' status, migration 0128). Xero docs load via local Playwright render. Next free: migration 0128, decision B115)
