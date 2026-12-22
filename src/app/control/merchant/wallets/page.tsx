@@ -87,7 +87,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       <div className={w.head}>
         <h1 className={s.title}>Wallets <span className={m.titleCount} data-testid="wallets-count">{n(v.rows.listed.length)}</span></h1>
         <Link className={w.try} href={`${PATH}/try`} data-testid="try-wallet-link">Try a real wallet</Link>
-        {can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href={`/api/control/merchant/exports/wallets${tab === "listed" ? "" : `?tab=${tab}`}`} download data-testid="export-wallets-csv">Export CSV</a> : null}
+        {can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href={`/api/control/merchant/exports/wallets${tab === "listed" ? "" : `?tab=${tab}`}`} download data-testid="export-wallets-csv">Export CSV</a> : null}
         {admin === "open" && shell.entities.length ? (
           <details className={w.add} data-testid="add-wallet">
             <summary className={s.button}>+ Add wallet</summary>
