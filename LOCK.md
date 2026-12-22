@@ -1,1 +1,1 @@
-status: free 2026-12-22T11:35:48Z (scheduled-run: merged v1/integrated into #453 (docs conflict), #453 all green. Opened #455 [v4 M5] Developers Logs tab, B121, migration 0133, stacked on #453; first CI: only privacy-erasure seed missing the new table, fixed and pushed, CI rerunning. Next free: migration 0134, decision B122. Next: Solana/Tron on the continuous reader)
+status: running 2026-12-22T11:53:07Z scheduled-run
