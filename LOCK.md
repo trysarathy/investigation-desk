@@ -1,1 +1,1 @@
-status: free 2026-12-22T23:37:18Z (scheduled-run: opened #472 [v4 M5] GET /v1/invoices with scope invoices:read, B133, migration 0136; local tsc, vitest, control tests on Postgres 16, pilot test build, developers.spec.ts desktop + phone; CI all green except merchant-e2e (in_progress null) at release. Next free: migration 0137, decision B134. Next: TRON/Solana into the pass after one live read, founder keys.)
+status: running 2026-12-22T23:52:52Z scheduled-run
