@@ -19,3 +19,14 @@
 .url { display: inline-block; min-width: 230px; white-space: normal; overflow-wrap: anywhere; font-size: 12.5px; }
 .event { display: block; }
 .tries { max-height: 420px; overflow-y: auto; }
+/* API docs page: the reference under the mockup's "API docs ↗" button */
+.headLinks { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.headLink { text-decoration: none; }
+.docCard { margin-top: 14px; }
+.docCard > .docH3, .docH3 { margin: 0; padding: 10px 14px 6px; font-size: 12.5px; font-weight: 600; color: var(--cl-text); }
+.pre { margin: 0 14px 4px; padding: 10px 12px; border: 1px solid var(--cl-border); border-radius: 6px; background: var(--cl-bg); font-family: var(--font-mono, monospace); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pre:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
+.docTable td { padding-top: 8px; padding-bottom: 8px; height: auto; vertical-align: top; }
+.docTable td:last-child { min-width: 260px; color: var(--cl-muted); }
+.docTable tbody th[scope="row"] { vertical-align: top; padding-top: 8px; }
+.events { margin: 0; padding-left: 32px; }

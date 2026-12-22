@@ -114,6 +114,11 @@ export default async function DevelopersPage() {
       <FlashMessage flashKey={FLASH} />
       <div className={w.head}>
         <h1 className={s.title}>Developers <span className={m.titleCount}>API v1 · read-only scopes</span></h1>
+        {/* mockup 07-developers: the two links at the top right */}
+        <p className={d.headLinks}>
+          <a className={`${s.button} ${s.buttonSecondary} ${d.headLink}`} href="/api/control/v1/openapi.json" data-testid="openapi-link">OpenAPI spec ↗</a>
+          <a className={`${s.button} ${s.buttonSecondary} ${d.headLink}`} href="/control/merchant/developers/api" data-testid="api-docs-link">API docs ↗</a>
+        </p>
         {manage ? (
           <details className={w.add} data-testid="create-key">
             <summary className={s.button}>+ Create key</summary>
@@ -135,7 +140,7 @@ export default async function DevelopersPage() {
           <p className={w.note}>Every scope only reads. No API key can move funds, approve a match or change your books. Clearline stores a fingerprint (SHA-256) of each key, so a lost key cannot be shown again: rotate it instead.</p>
         </section>
         <section className={o.card} aria-labelledby="next-h">
-          <h2 className={o.hd} id="next-h">Endpoints <a className={o.r} href="/api/control/v1/openapi.json" data-testid="openapi-link">OpenAPI spec</a></h2>
+          <h2 className={o.hd} id="next-h">Endpoints <a className={o.r} href="/control/merchant/developers/api">Full reference</a></h2>
           <p className={w.note}><Mono>GET /api/control/v1/transfers</Mono><br />On-chain transfers, newest first, 200 a page at most. Scope transfers:read. Send the key as <Mono>Authorization: Bearer cl_…</Mono>. Limit: 600 requests in 10 minutes for each key.</p>
           <p className={w.note}><Mono>GET /api/control/v1/matches</Mono><br />The current decision for each invoice, with its confidence, the reason and the facts behind it (<Mono>reason_facts</Mono>). Scope matches:read.</p>
           <p className={w.note}><Mono>GET /api/control/v1/exceptions</Mono><br />Exceptions with status, amount, age target and suggested resolution. Scope exceptions:read.</p>
