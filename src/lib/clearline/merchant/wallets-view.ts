@@ -113,3 +113,14 @@ export function depthRows(networks: readonly { network: string; confirmationsReq
     return { network: n.network, floor: `${p.confirmations.toLocaleString("en-US")} ${p.confirmations === 1 ? "block" : "blocks"}`, final: FINAL_WORDS[kind], enabled: n.enabled };
   }).sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.network.localeCompare(b.network));
 }
+
+/**
+ * v4 M3b (mockup 06-wallets) "Export CSV": the open tab's rows, as on screen. Amounts are exact decimal strings with
+ * no grouping (one "SYMBOL amount" per token, joined by "; "), so a spreadsheet never rounds them through a float.
+ * The amount column is named for what the tab shows: sent for counterparty wallets, received for the rest.
+ */
+export function walletCsvRows(tab: WalletTab, rows: readonly WalletRow[]): string[][] {
+  return [["label", "entity", "network", "address", "tokens", tab === "counterparty" ? "sent_30d" : "received_30d", "transfers_30d", "transfers_all", "unlisted_token_transfers", "last_block", "last_transfer_at", "lag_blocks", "read_status"],
+    ...rows.map((r) => [r.label ?? "", r.entityId, r.network, r.address, r.tokens.join("; "), r.amounts30d.map((a) => `${a.symbol} ${a.amount.replaceAll(",", "")}`).join("; "),
+      String(r.transfers30d), String(r.transfersAll), String(r.unlisted), r.lastBlock === null ? "" : String(r.lastBlock), r.lastAt ?? "", r.lag === null ? "" : String(r.lag), r.status])];
+}
