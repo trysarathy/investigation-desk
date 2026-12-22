@@ -32,7 +32,7 @@ describe("API docs are built only from the OpenAPI description", () => {
   });
   it("lists every webhook event with what sends it, and states the retry schedule from the sender's constants", () => {
     expect(webhookEventDocs()).toEqual([
-      { name: "payment.matched", description: "A run matched a payment to its invoice", sent: true },
+      { name: "payment.matched", description: "A run, or two people, matched a payment to its invoice", sent: true },
       { name: "exception.created", description: "A run found something that needs a person", sent: true },
       { name: "sync.completed", description: "A posting, draft journal or reversal in Xero finished", sent: true },
     ]);

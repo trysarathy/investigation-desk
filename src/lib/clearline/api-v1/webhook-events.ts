@@ -3,7 +3,7 @@
  * the browser (webhooks.ts signs, so it is not). sync.completed is sent when a write into Xero finishes (M6, B125).
  */
 export const WEBHOOK_EVENT_HELP = {
-  "payment.matched": "A run matched a payment to its invoice",
+  "payment.matched": "A run, or two people, matched a payment to its invoice",
   "exception.created": "A run found something that needs a person",
   "sync.completed": "A posting, draft journal or reversal in Xero finished",
 } as const;
