@@ -1,1 +1,1 @@
-status: running 2026-12-22T00:14:13Z scheduled-run (opened #440)
+status: free 2026-12-22T00:33:41Z (scheduled-run: opened #440 [v4 M1] Base reader sized by time, measured from chain (B109, no migration) + Synced within 100 Base blocks; all checks green except merchant-e2e still running at free time. #437/#438 green. NEXT: 'All connectors synced' in top bar; show reader's Base wait on Wallets/Integrations; then M6. Next free: migration 0128, decision B110)
