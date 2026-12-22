@@ -11,10 +11,13 @@ const sources = [...walk("app"), ...walk("components"), ...walk("lib")].filter(f
 const copySources = sources.filter(f => /\.tsx?$/.test(f));
 
 const PAGES = {
-  "/": "app/page.tsx", "/platform": "app/platform/page.tsx", "/connect": "app/connect/page.tsx", "/control": "app/control/page.tsx",
-  "/use-cases": "app/use-cases/page.tsx", "/developers": "app/developers/page.tsx", "/trial": "app/trial/page.tsx",
-  "/onchain": "app/onchain/page.tsx", "/about": "app/about/page.tsx", "/contact": "app/contact/page.tsx", "/privacy": "app/privacy/page.tsx",
-  "/security": "app/security/page.tsx",
+  "/": "app/page.tsx", "/developers": "app/developers/page.tsx", "/about": "app/about/page.tsx", "/contact": "app/contact/page.tsx",
+  "/privacy": "app/privacy/page.tsx", "/security": "app/security/page.tsx",
+};
+// v2 pages retired in website v3 (22 Dec 2026), and where each now sends the visitor.
+const RETIRED = {
+  "/platform": "/#product", "/connect": "/#how", "/control": "/#product", "/use-cases": "/#resolve",
+  "/onchain": "/#how", "/trial": "/#early-access", "/replay": "/#early-access",
 };
 
 test("every required page exists and is listed in ROUTES (nav/sitemap source)", () => {
@@ -23,6 +26,26 @@ test("every required page exists and is listed in ROUTES (nav/sitemap source)", 
     assert.ok(fs.existsSync(path.join(root, file)), file + " missing");
     assert.ok(site.includes(`path: "${route}"`), route + " missing from ROUTES");
   }
+});
+
+test("retired v2 pages still build, send the visitor to the right homepage section, and are not indexed or in the sitemap", () => {
+  const site = read("lib/site.ts");
+  const retired = Object.fromEntries([...site.slice(site.indexOf("export const RETIRED")).matchAll(/"(\/[a-z-]+)": "([^"]+)"/g)].map(m => [m[1], m[2]]));
+  assert.deepEqual(retired, RETIRED);
+  const routes = ROUTE_PATHS();
+  for (const [route, to] of Object.entries(RETIRED)) {
+    const s = read("app" + route + "/page.tsx");
+    assert.match(s, /<Moved to="([^"]+)"/, route);
+    assert.equal(s.match(/<Moved to="([^"]+)"/)[1], to, route + " goes to " + to);
+    assert.ok(s.includes(`movedMeta("`) && s.includes(`", "${to}")`), route + " metadata");
+    assert.equal(routes.includes(route), false, route + " is still in ROUTES (sitemap)");
+    assert.ok(read("app/page.tsx").includes(`id="${to.slice(2)}"`), to + " is not a homepage section");
+  }
+  const moved = read("components/V3Page.tsx");
+  assert.match(moved, /<meta httpEquiv="refresh" content=\{"0; url=" \+ to\} \/>/);
+  assert.match(moved, /robots: \{ index: false, follow: true \}/);
+  assert.match(moved, /data-cta="main"/);
+  for (const f of copySources) assert.equal(/href="\/(platform|connect|control|use-cases|onchain|trial|replay)\b/.test(read(f)), false, f + " links to a retired page");
 });
 
 test("every page exports metadata built with pageMeta (title, description, Open Graph)", () => {
@@ -153,8 +176,6 @@ test("Funding Desk is described as a tested projection, not a shared ledger or a
   const all = copySources.map(read).join("\n");
   assert.equal(/not yet linked to Connect|does not share records with Connect|not yet share persisted records/.test(all), false);
   assert.match(read("lib/sample.ts"), /Not a shared production ledger/);
-  for (const f of ["app/control/page.tsx", "app/use-cases/page.tsx", "app/platform/page.tsx"]) assert.match(read(f), /projection/, f);
-  assert.match(read("app/control/page.tsx"), /not a shared production ledger/);
 });
 
 test("sample data is derived from the engine's s1–s5 scenarios", () => {
@@ -180,10 +201,6 @@ test("returns match engine CHANGE 2: reconciliation exception + returnStatus; ex
   assert.equal(/reconciliation: "pending"/.test(s2), false, "s2 must no longer be pending");
   assert.match(s, /returnStatus\?: "provider_reported" \| "confirmed_by_statement"/);
   for (const d of ["2026-11-13", "2026-11-15", "2026-11-17"]) assert.ok(s.includes(`dueDate: "${d}"`), d);
-  const uc = read("app/use-cases/page.tsx");
-  assert.match(uc, /<ReconStatus state="exception" \/> <span className="caption mono">returnStatus: confirmed_by_statement/);
-  assert.equal(/ExecStatus state="returned" \/> <SettlementStatus state="none" \/> <ReconStatus state="pending"/.test(uc), false);
-  assert.match(read("app/control/page.tsx"), /<ExceptionsTable \/>/);
   assert.match(read("../docs/design/DESIGN_SYSTEM.md"), /returnStatus/);
 });
 
@@ -196,22 +213,6 @@ test("OpenAPI link derives from PRODUCT_DEMO_URL; legacy test endpoints are not 
   }
 });
 
-test("engine CHANGE 3 claims: holds, chain attribution, provider reports, cancellation, request limits", () => {
-  const control = read("app/control/page.tsx"), onchain = read("app/onchain/page.tsx");
-  // Holds: precise release path, no bare "never released automatically" claim in site copy (engine-quoted text in sample.ts is allowed).
-  for (const s of [control]) {
-    assert.match(s, /partner reports the release and the assigned (compliance )?reviewer records a release decision/);
-    assert.equal(/Holds are never released automatically/.test(s), false);
-  }
-  // Chain: no vague "exact reference" attribution; the precise engine rule instead.
-  assert.equal(/by its exact reference/.test(onchain), false);
-  for (const s of [onchain]) {
-    assert.match(s, /USDC payout on the Base Sepolia route/);
-    assert.match(s, /one (payout per transaction hash|transaction hash can evidence only one payout)/);
-    assert.match(s, /reconciliation becomes (<code className="inline">)?matched(<\/code>)? only (when|if) the provider (had )?reported the same transaction hash/);
-  }
-});
-
 test("sample data is fictional and labelled", () => {
   assert.match(read("lib/sample.ts"), /Fictional sample records/);
   assert.match(read("lib/sample.ts"), /Every organisation, provider, person and amount is fictional/);
@@ -219,7 +220,7 @@ test("sample data is fictional and labelled", () => {
 });
 
 test("built output (if present) has the email, metadata and no stale hosts", { skip: !fs.existsSync(path.join(root, "out")) }, () => {
-  const pages = ["index.html", "platform.html", "developers.html", "trial.html", "about.html", "contact.html", "privacy.html", "connect.html", "control.html", "use-cases.html", "onchain.html"];
+  const pages = ["index.html", "developers.html", "security.html", "about.html", "contact.html", "privacy.html"];
   for (const p of pages) {
     const f = path.join(root, "out", p);
     assert.ok(fs.existsSync(f), p + " not built");
@@ -229,20 +230,25 @@ test("built output (if present) has the email, metadata and no stale hosts", { s
     assert.match(html, /aashmiin\.k\.2025@accountancy\.smu\.edu\.sg/, p + " lacks founder email");
     assert.equal(/sarathyv2|investigation-desk-git/.test(html), false, p);
   }
+  for (const [route, to] of Object.entries(RETIRED)) {
+    const html = fs.readFileSync(path.join(root, "out", route.slice(1) + ".html"), "utf8");
+    assert.ok(html.includes(`<meta http-equiv="refresh" content="0; url=${to}"/>`), route + " has no refresh to " + to);
+    assert.match(html, /<meta name="robots" content="noindex, follow"\/>/, route + " is indexable");
+  }
+  const sitemap = fs.readFileSync(path.join(root, "out", "sitemap.xml"), "utf8");
+  for (const route of Object.keys(RETIRED)) assert.equal(sitemap.includes(route + "<"), false, route + " is in the sitemap");
 });
 
 // Founder-approved facts and terms (13 Nov 2026).
 import { readFileSync as _rf } from "node:fs";
-test("founder-approved about, trial and privacy wording", () => {
+test("founder-approved about and privacy wording", () => {
   const about = _rf(new URL("../app/about/page.tsx", import.meta.url), "utf8");
   assert.match(about, /19/); assert.match(about, /second year of Accountancy at Singapore Management University/);
   assert.match(about, /second major in Finance/);
-  const trial = _rf(new URL("../app/trial/page.tsx", import.meta.url), "utf8");
-  assert.match(trial, /15–20 minutes/); assert.match(trial, /up to five of your closed, redacted cases/);
-  assert.match(trial, /agree the scope and how the data will be handled securely/);
   const privacy = _rf(new URL("../app/privacy/page.tsx", import.meta.url), "utf8");
   assert.match(privacy, /provisional notice/); assert.match(privacy, /hosted on Vercel/);
   assert.match(privacy, /does not claim compliance/); assert.match(privacy, /confidential financial data is disabled/);
+  assert.match(privacy, /we agree the scope and how the data is handled, in writing, before anything is shared/);
 });
 
 
@@ -347,18 +353,6 @@ test("homepage: the approved v3 mockup, word for word, sample data labelled", ()
 });
 
 test("engine CHANGE 5: under-amount reports, reports on terminal payouts and partial bank lines are described exactly", () => {
-  const control = read("app/control/page.tsx"), uc = read("app/use-cases/page.tsx");
-  // F2: under-amount provider report → unmatched_reconciliation / RC_UNDER_AMOUNT_REPORT, reconciliation exception, settlement not upgraded.
-  for (const s of [control]) {
-    assert.match(s, /RC_UNDER_AMOUNT_REPORT/); assert.match(s, /unmatched_reconciliation/);
-    assert.match(s, /settlement is not upgraded/);
-    assert.match(s, /RC_REPORT_ON_TERMINAL_PAYOUT/); assert.match(s, /contradictory_evidence/);
-    assert.match(s, /failed, cancelled, expired or returned|<code className="inline">failed<\/code>, <code className="inline">cancelled<\/code>, <code className="inline">expired<\/code> or <code className="inline">returned<\/code>/);
-    assert.match(s, /settlement (and scope are|is left) unchanged/);
-    assert.match(s, /RC_PARTIAL_AMOUNT/);
-    assert.match(s, /<AmountDifferenceTable \/>/);
-  }
-  assert.match(uc, /RC_UNDER_AMOUNT_REPORT/); assert.match(uc, /RC_REPORT_ON_TERMINAL_PAYOUT/);
   // The structured difference uses the engine's own F2 wording and arithmetic.
   const s = read("lib/sample.ts");
   assert.match(s, /expected: "SGD 10,000\.00", reported: "SGD 4,000\.00", difference: "SGD 6,000\.00"/);
@@ -393,10 +387,9 @@ test("no banned claims (content-marketer list) in site copy", () => {
 test("internal links resolve to a built route or an in-page anchor", () => {
   const routes = new Set(ROUTE_PATHS());
   for (const f of copySources) {
-    for (const m of read(f).matchAll(/href="(\/[^"#]*)(#[^"]*)?"/g)) assert.ok(routes.has(m[1] === "" ? "/" : m[1]) || m[1] === "/replay", f + " links to unknown route " + m[1]);
+    for (const m of read(f).matchAll(/href="(\/[^"#]*)(#[^"]*)?"/g)) assert.ok(routes.has(m[1] === "" ? "/" : m[1]), f + " links to unknown route " + m[1]);
   }
-  for (const m of read("app/page.tsx").matchAll(/href="\/trial#([a-z-]+)"/g)) assert.match(read("app/trial/page.tsx"), new RegExp('id="' + m[1] + '"'));
-  assert.match(read("app/privacy/page.tsx"), /href="\/trial#historical"/); assert.match(read("app/trial/page.tsx"), /id="historical"/);
+  for (const m of copySources.flatMap(f => [...read(f).matchAll(/href="\/#([a-z-]+)"/g)])) assert.ok(read("app/page.tsx").includes(`id="${m[1]}"`), "no homepage section #" + m[1]);
 });
 function ROUTE_PATHS() { return [...read("lib/site.ts").matchAll(/path: "([^"]+)"/g)].map(m => m[1]); }
 
