@@ -87,3 +87,31 @@ test("Developers: create a key, see it once, rotate it, revoke it", async ({ pag
     await expect(page.locator('a[href="/control/merchant/developers"]')).toHaveCount(0);
   });
 });
+
+test("API docs: every endpoint, its scope and fields, for any member; axe and no overflow in both themes", async ({ page }, info) => {
+  const where = (x: string) => `${x} (${info.project.name})`;
+  await resetMerchantDatabase();
+  await signIn(page, "admin@straits-demo.example", info);
+  await page.goto("/control/merchant/developers");
+  await page.getByTestId("api-docs-link").click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("API docs");
+  await expect(page.getByTestId("api-doc-endpoint")).toHaveCount(3);
+  for (const [url, scope] of [["/api/control/v1/transfers", "transfers:read"], ["/api/control/v1/matches", "matches:read"], ["/api/control/v1/exceptions", "exceptions:read"]]) {
+    await expect(page.getByTestId("api-doc-endpoint").filter({ hasText: url })).toContainText(scope);
+  }
+  await expect(page.getByTestId("api-doc-events")).toContainText("sync.completed: Not sent yet");
+  expect(await page.content()).not.toMatch(/cl_(live|test)_[0-9a-f]{8,}/); // examples never carry a key
+  for (const theme of ["dark", "light"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, where(`api docs, ${theme}`));
+    await expectNoOverflow(page, where(`api docs, ${theme}`));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    if (dir) await page.screenshot({ path: `${dir}/${info.project.name === "mobile" ? 390 : 1440}-api-docs-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: true });
+  }
+  // a member who cannot manage keys still reads the reference (it holds no company data)
+  await page.context().clearCookies();
+  await signIn(page, "ops@straits-demo.example", info);
+  await page.goto("/control/merchant/developers/api");
+  await expect(page.getByTestId("api-doc-endpoint")).toHaveCount(3);
+});
