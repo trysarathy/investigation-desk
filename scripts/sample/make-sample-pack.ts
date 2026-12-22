@@ -69,7 +69,11 @@ export function makeSamplePack(): Record<string, string> {
   // the day it was issued on its entity's own calendar (sample terms, fictional), so Invoices and Aging show overdue lines
   const offset = new Map(WORKSPACE_ENTITIES.map((e) => [e.id, e.timeZone.utcOffsetMinutes]));
   const dueOf = new Map(world.orders.map((o) => [o.orderId, sampleDueOn(o.issuedAt, offset.get(o.entityId) ?? 0)]));
-  const withDue = (p: IngestPartsLike) => (p.invoices ? { ...p, invoices: p.invoices.map((i) => (dueOf.has(i.orderId) ? { ...i, dueOn: dueOf.get(i.orderId) } : i)) } : p);
+  // v4 M3b (B131): and the customer, as an orders file with a "Customer" column would: the order's fictional customer,
+  // every name marked "(sample)" (demo/workspace.ts)
+  const nameOf = new Map(world.customers.map((c) => [c.customerId, c.name]));
+  const customerOf = new Map(world.orders.map((o) => [o.orderId, nameOf.get(o.customerId)]));
+  const withDue = (p: IngestPartsLike) => (p.invoices ? { ...p, invoices: p.invoices.map((i) => (dueOf.has(i.orderId) ? { ...i, dueOn: dueOf.get(i.orderId), ...(customerOf.get(i.orderId) ? { customer: customerOf.get(i.orderId) } : {}) } : i)) } : p);
   const byEntity = inputs.map((i) => ({ id: i.entity.id, days: new Map([...partsByDay(i, SAMPLE_WINDOW)].map(([d, p]) => [d, withDue(p)])) }));
   const presentations = JSON.parse(readFileSync(path.join(TRADE_DIR, "presentations.json"), "utf8")) as Record<"clean" | "planted", { presentationDate: string; expectedFindings: string[] }>;
   const base = {

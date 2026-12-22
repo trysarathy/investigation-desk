@@ -29,6 +29,7 @@ Provider storage encryption is transparent: every login that can read a table re
 | `chain_reads.address` | wallet address | yes (`address`) | read id |
 | `ledger_invoices.order_ref` | customer order reference | yes (`order_ref`) | entity, invoice number |
 | `ledger_invoices.contact` | customer name | no | entity, invoice number |
+| `invoices.customer` | customer name from an orders file (migration 0135, B131; written once) | no | order id |
 
 The list lives in code in `src/server/crypto/fields.ts` (`ENCRYPTED_TABLES`); every read and write path uses it.
 

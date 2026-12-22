@@ -279,17 +279,18 @@ export async function writeIngested(tx: Tx, orgId: string, entityId: string, p: 
   const firstQuoteAt = new Map<string, string>();
   for (const q of quotes) { const a = firstQuoteAt.get(q.orderId); if (a === undefined || q.createdAt < a) firstQuoteAt.set(q.orderId, q.createdAt); }
   // v1 Phase 5.3: wallet addresses are sealed on insert (null when field encryption is off, local only)
-  const needsCipher = !!(quotes.length || p.paymentLinks?.length || p.transfers?.length || p.addressFacts?.length);
+  // v4 M3b (B131): and an invoice's customer, when the input names one
+  const needsCipher = !!(quotes.length || p.paymentLinks?.length || p.transfers?.length || p.addressFacts?.length || p.invoices?.some((i) => i.customer));
   const cipher = needsCipher ? await cipherFor(tx, orgId, "write") : null;
-  if (p.invoices?.length) count("invoices", await tx.insert(t.invoices).values(p.invoices.map((i) => ({
+  if (p.invoices?.length) count("invoices", await tx.insert(t.invoices).values(await sealRows(tx, orgId, "invoices", p.invoices.map((i) => ({
     orgId, orderId: i.orderId, entityId, currency: i.currency, status: i.status === "void" ? "void" : "open",
     // v1: a token-priced invoice stores its token price and no fiat amount (exactly one pricing mode, migration 0040)
     ...(i.price ? { amountMinor: null, priceNetwork: i.price.token.network === "arbitrum_one" ? "arbitrum-one" : i.price.token.network, priceTokenContract: i.price.token.contract, priceTokenAmount: i.price.baseUnits.toString() }
       : { amountMinor: i.amountMinor }),
     // [ASSUMPTION] an invoice's issue time is its first quote's creation (the export carries no invoice date)
     issuedAt: new Date(firstQuoteAt.get(i.orderId) ?? "2026-01-01T00:00:00.000Z"),
-    dueOn: i.dueOn ?? null,
-  }))).onConflictDoNothing().returning({ id: t.invoices.orderId }));
+    dueOn: i.dueOn ?? null, customer: i.customer?.trim() || null,
+  })), cipher)).onConflictDoNothing().returning({ id: t.invoices.orderId }));
   if (quotes.length) count("quotes", await tx.insert(t.merchantQuotes).values(await sealRows(tx, orgId, "merchant_quotes", quotes.map((q) => ({
     orgId, quoteId: q.quoteId, orderId: q.orderId, network: q.network, tokenContract: q.token.contract, quotedBaseUnits: q.quotedBaseUnits.toString(), rate: q.rate,
     rateSource: q.rateSource, rateAt: new Date(q.rateAt), createdAt: new Date(q.createdAt), expiresAt: new Date(q.expiresAt), depositAddress: q.depositAddress,

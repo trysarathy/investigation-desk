@@ -62,6 +62,8 @@ export const ENCRYPTED_TABLES = {
     table: "ledger_invoices", key: [k("entityId", "entity_id"), k("invoiceNumber", "invoice_number")], rowId: (r) => `${r.entityId}|${r.invoiceNumber}`,
     columns: [col("orderRef", "order_ref", "order_ref"), col("contact", "contact")],
   },
+  // v4 M3b (0135, B131): the customer an orders file names for an invoice (a customer reference, like ledger_invoices.contact)
+  invoices: { table: "invoices", key: [k("orderId", "order_id")], rowId: (r) => String(r.orderId), columns: [col("customer", "customer")] },
 } satisfies Record<string, EncryptedTable>;
 export type EncryptedTableName = keyof typeof ENCRYPTED_TABLES;
 export const isEncryptedTable = (name: string): name is EncryptedTableName => name in ENCRYPTED_TABLES;

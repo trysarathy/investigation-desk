@@ -189,7 +189,7 @@ async function invoiceRow(c: Ctx, v: Record<string, MappedValue>, row: number): 
     : [r.entityId, r.amountMinor ?? null, r.currency, r.priceNetwork, r.priceTokenContract, String(r.priceTokenAmount)]);
   const outcome = await put(c, t.invoices, "invoices", orderId, {
     orgId: c.orgId, orderId, entityId: c.entityId, ...price, currency: v.currency as string, status: v.status === "void" ? "void" : "open",
-    issuedAt: new Date(str(v.issued_at) ?? c.u.createdAt), dueOn: str(v.due_on) ?? null, ...c.prov(row),
+    issuedAt: new Date(str(v.issued_at) ?? c.u.createdAt), dueOn: str(v.due_on) ?? null, customer: str(v.customer)?.trim() || null, ...c.prov(row),
   }, async () => (await c.tx.select().from(t.invoices).where(and(eq(t.invoices.orgId, c.orgId), eq(t.invoices.orderId, orderId))))[0],
   facts, targets);
   return { outcome, targets };
@@ -411,7 +411,9 @@ export async function normaliseUpload(ctx: TenantContext, uploadId: string, idem
       prov: (row) => ({ uploadId: u.id, sourceRow: row, mappingTemplateId: u.templateId, mappingTemplateVersion: u.templateVersion, uploadedBy: u.uploadedBy }),
       mode: "collect", keys: new Map(), state: new Map(), pending: [],
       // only files that carry addresses or references need the cipher (and create the organisation's keys)
-      cipher: u.fileType === "provider_export" || u.fileType === "ledger_invoices" ? await cipherFor(tx, ctx.orgId, "write") : null,
+      // v4 M3b (B131): an orders file that maps a customer carries a customer reference too
+      cipher: u.fileType === "provider_export" || u.fileType === "ledger_invoices" || (u.fileType === "orders_invoices" && !!(u.mapping as { columns?: Record<string, unknown> } | null)?.columns?.customer)
+        ? await cipherFor(tx, ctx.orgId, "write") : null,
     };
     // one normalisation at a time per organisation: the bulk plan reads what is there, then writes
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${ctx.orgId}|normalise`}))`);

@@ -99,3 +99,16 @@ describe("due dates in the sample (B129)", () => {
     expect(dues.filter((d) => d >= last).length).toBeGreaterThan(0);
   }, 60_000);
 });
+
+describe("customers in the sample (B131)", () => {
+  it("every invoice of every day names its fictional customer, each marked (sample)", async () => {
+    const names = new Set<string>();
+    let count = 0;
+    for (let d = 1; d <= SAMPLE_PACK_DAY_COUNT; d++) {
+      const day = decodePack<{ parts: Record<string, { invoices?: { orderId: string; customer?: string }[] }> }>(await SAMPLE_PACK.days[d - 1]());
+      for (const p of Object.values(day.parts)) for (const i of p.invoices ?? []) { expect(i.customer, i.orderId).toMatch(/ \(sample\)$/); names.add(i.customer!); count++; }
+    }
+    expect(count).toBeGreaterThan(100);
+    expect(names.size).toBeGreaterThan(5);
+  }, 60_000);
+});
