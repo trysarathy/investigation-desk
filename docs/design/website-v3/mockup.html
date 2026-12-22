@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clearline · Stablecoin payments, matched to invoices</title>
+<style>
+@font-face{font-family:"Serif";src:url(fonts/instrument-serif-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Serif";src:url(fonts/instrument-serif-latin-400-italic.woff2) format("woff2");font-style:italic}
+@font-face{font-family:"Inter";src:url(fonts/inter-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Inter";src:url(fonts/inter-latin-500-normal.woff2) format("woff2");font-weight:500}
+@font-face{font-family:"Inter";src:url(fonts/inter-latin-600-normal.woff2) format("woff2");font-weight:600}
+@font-face{font-family:"Mono";src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2")}
+:root{
+  --black:#060709; --ink:#0C0E12; --line:#1A1D23; --line2:#262A31;
+  --white:#F4F1EA; --muted:#8B9099; --dim:#5D626B;
+  --amber:#FFB020; --coral:#E5484D; --paper:#F4F1EA; --paper-ink:#121317; --paper-muted:#5E6068; --paper-line:#DDD8CC;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--black);color:var(--white);font:400 16px/1.6 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1160px;margin:0 auto;padding:0 32px}
+.serif{font-family:Serif,Georgia,serif;font-weight:400;letter-spacing:-.01em}
+.mono{font-family:Mono,ui-monospace,monospace}
+.eyebrow{font:500 12px/1 Mono,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--amber)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;font-weight:500;font-size:15px;border:1px solid transparent}
+.btn-amber{background:var(--amber);color:#14100A}
+.btn-white{background:var(--white);color:#0B0C0F}
+.btn-ghost{border-color:var(--line2);color:var(--white)}
+.arrow{font-family:Mono;opacity:.8}
+
+/* nav */
+nav{position:sticky;top:0;z-index:5;background:rgba(6,7,9,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;height:64px;gap:40px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;letter-spacing:-.01em}
+.mark{width:22px;height:22px;border:1.5px solid var(--white);border-radius:6px;position:relative}
+.mark:after{content:"";position:absolute;left:4px;right:4px;top:9px;height:1.5px;background:var(--amber)}
+.links{display:flex;gap:28px;font-size:14px;color:var(--muted)}
+.right{margin-left:auto;display:flex;align-items:center;gap:20px;font-size:14px}
+.right .btn{height:36px;padding:0 16px;font-size:14px}
+
+/* hero */
+.hero{position:relative;overflow:hidden;padding:96px 0 0;text-align:center;border-bottom:1px solid var(--line)}
+.stars{position:absolute;inset:0;background-image:radial-gradient(rgba(244,241,234,.16) 1px,transparent 1.2px);background-size:28px 28px;opacity:.55;
+  -webkit-mask-image:linear-gradient(#000 0%,#000 40%,transparent 85%);mask-image:linear-gradient(#000 0%,#000 40%,transparent 85%)}
+.pill{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line2);border-radius:999px;padding:7px 14px;font-size:13px;color:var(--muted);background:var(--black);position:relative}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.hero h1{position:relative;font-size:104px;line-height:.98;margin:34px auto 0;max-width:980px}
+.hero h1 em{font-style:italic;color:var(--amber)}
+.hero p.lede{position:relative;max-width:620px;margin:30px auto 0;font-size:19px;color:var(--muted)}
+.ctas{position:relative;display:flex;justify-content:center;gap:12px;margin-top:40px}
+.signup{position:relative;display:flex;justify-content:center;margin-top:18px;font-size:13px;color:var(--dim)}
+.horizon{position:relative;height:260px;margin-top:40px}
+.horizon svg{position:absolute;left:50%;transform:translateX(-50%);bottom:0}
+
+/* match line (hero visual, pure type) */
+.match{position:relative;margin:-190px auto 0;max-width:940px;display:grid;grid-template-columns:1fr 200px 1fr;align-items:center;padding-bottom:80px}
+.card{background:var(--ink);border:1px solid var(--line2);border-radius:14px;padding:20px 22px;text-align:left}
+.card .k{font:400 11px/1 Mono;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+.card .v{font:400 26px/1.2 Mono;margin-top:12px}
+.card .s{font:400 12.5px/1.5 Mono;color:var(--muted);margin-top:8px}
+.link{position:relative;height:1px;background:var(--line2)}
+.link:before{content:"";position:absolute;left:0;width:60%;top:0;height:1px;background:var(--amber)}
+.link span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--black);border:1px solid var(--amber);color:var(--amber);font:400 11px/1 Mono;letter-spacing:.08em;padding:7px 10px;border-radius:999px;white-space:nowrap}
+.reason{grid-column:1/4;margin-top:18px;text-align:center;font:400 13px/1.5 Mono;color:var(--muted)}
+.reason b{color:var(--white);font-weight:400}
+
+/* logos strip */
+.reads{display:flex;align-items:center;justify-content:center;gap:56px;padding:40px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:15px}
+.reads .eyebrow{color:var(--dim)}
+
+section{padding:130px 0}
+.head{max-width:760px}
+.head h2{font-size:64px;line-height:1.02;margin-top:20px}
+.head h2 em{font-style:italic;color:var(--amber)}
+.head p{margin-top:22px;font-size:18px;color:var(--muted);max-width:620px}
+
+/* capabilities */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);margin-top:70px;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.cap{padding:36px 32px 40px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:270px}
+.cap .n{font:400 12px/1 Mono;color:var(--dim)}
+.cap h3{font-size:19px;font-weight:500;margin-top:56px;letter-spacing:-.01em}
+.cap p{margin-top:10px;color:var(--muted);font-size:15px}
+.cap .tag{display:inline-block;margin-top:16px;font:400 11px/1 Mono;letter-spacing:.06em;color:var(--amber);border:1px solid #3A2F18;padding:6px 8px;border-radius:6px}
+
+/* resolve (light) */
+.paper{background:var(--paper);color:var(--paper-ink)}
+.paper .head p{color:var(--paper-muted)}
+.paper .eyebrow{color:#A86A00}
+.paper .head h2 em{color:#B5450B}
+.ledger{margin-top:70px;border-top:1px solid var(--paper-ink)}
+.row{display:grid;grid-template-columns:80px 1.05fr 1.35fr 210px;gap:28px;padding:28px 0;border-bottom:1px solid var(--paper-line);align-items:start}
+.row .i{font:400 12px/1.9 Mono;color:var(--paper-muted)}
+.row h4{font-family:Serif;font-weight:400;font-size:28px;line-height:1.1}
+.row .ex{font:400 12.5px/1.6 Mono;color:var(--paper-muted);margin-top:8px}
+.row p{font-size:15.5px;color:#2B2D33}
+.chip{justify-self:end;font:400 11px/1 Mono;letter-spacing:.05em;padding:8px 10px;border-radius:999px;white-space:nowrap;border:1px solid}
+.c-amber{color:#8A5300;border-color:#E9C27A;background:#FBEED3}
+.c-coral{color:#A3262B;border-color:#EDB2B4;background:#FBE5E5}
+.c-ink{color:var(--paper-ink);border-color:#BDB7AA;background:#ECE8DE}
+.lhead{display:grid;grid-template-columns:80px 1.05fr 1.35fr 210px;gap:28px;padding:14px 0;font:400 11px/1 Mono;letter-spacing:.12em;text-transform:uppercase;color:var(--paper-muted)}
+.lhead span:last-child{text-align:right}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:80px;position:relative}
+.steps:before{content:"";position:absolute;left:0;right:0;top:15px;height:1px;background:var(--line2)}
+.step{padding-right:32px;position:relative}
+.step .b{width:31px;height:31px;border-radius:50%;border:1px solid var(--line2);background:var(--black);display:grid;place-items:center;font:400 12px/1 Mono;color:var(--amber)}
+.step h3{font-size:18px;font-weight:500;margin-top:28px}
+.step p{color:var(--muted);font-size:15px;margin-top:10px}
+.step .m{font:400 12px/1.6 Mono;color:var(--dim);margin-top:14px}
+
+/* security */
+.sec{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:start}
+.list{border-top:1px solid var(--line)}
+.li{display:grid;grid-template-columns:28px 1fr;gap:16px;padding:22px 0;border-bottom:1px solid var(--line)}
+.li .x{font:400 13px/1.6 Mono;color:var(--amber)}
+.li b{font-weight:500}
+.li p{color:var(--muted);font-size:15px;margin-top:4px}
+.never{margin-top:44px;display:flex;gap:10px;flex-wrap:wrap}
+.never span{font:400 12px/1 Mono;padding:9px 12px;border:1px solid var(--line2);border-radius:999px;color:var(--muted)}
+.never span s{color:var(--coral);text-decoration:none}
+
+/* developers */
+.dev{display:grid;grid-template-columns:.85fr 1.15fr;gap:72px;align-items:center}
+.code{background:var(--ink);border:1px solid var(--line2);border-radius:16px;overflow:hidden}
+.code .bar{display:flex;gap:22px;padding:14px 20px;border-bottom:1px solid var(--line);font:400 12px/1 Mono;color:var(--dim)}
+.code .bar .on{color:var(--white)}
+.code pre{padding:24px 22px;font:400 13px/1.75 Mono;color:#C9C5BC;overflow:hidden}
+.k1{color:var(--amber)}.k2{color:#E8E4DA}.k3{color:var(--dim)}.k4{color:#F2A7A9}
+.endpoints{margin-top:34px;font:400 13px/2.1 Mono;color:var(--muted)}
+.endpoints b{color:var(--white);font-weight:400;display:inline-block;width:52px}
+
+/* pricing */
+.price{display:grid;grid-template-columns:1.1fr .9fr;gap:0;margin-top:70px;border:1px solid var(--line2);border-radius:20px;overflow:hidden}
+.price .l{padding:48px}
+.price .r{padding:48px;border-left:1px solid var(--line2);background:var(--ink)}
+.big{font-family:Serif;font-size:84px;line-height:1}
+.big small{font-family:Inter;font-size:16px;color:var(--muted);margin-left:6px}
+.price ul{list-style:none;margin-top:8px}
+.price li{padding:12px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:15px;display:flex;gap:12px}
+.price li:before{content:"—";color:var(--amber);font-family:Mono}
+
+/* final */
+.final{text-align:center;padding:170px 0 150px;border-top:1px solid var(--line);position:relative;overflow:hidden}
+.final h2{font-size:92px;line-height:1}
+.final h2 em{font-style:italic;color:var(--amber)}
+.form{display:flex;justify-content:center;gap:10px;margin-top:44px}
+.form .inp{width:340px;height:48px;border:1px solid var(--line2);border-radius:999px;background:var(--ink);display:flex;align-items:center;padding:0 20px;color:var(--dim);font-size:15px}
+.form .btn{height:48px}
+.final .small{margin-top:18px;font-size:13px;color:var(--dim)}
+.final .small a{color:var(--white);border-bottom:1px solid var(--line2)}
+
+footer{border-top:1px solid var(--line);padding:56px 0 64px}
+footer .wrap{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:32px;font-size:14px}
+footer h5{font:400 11px/1 Mono;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:16px}
+footer a{display:block;color:var(--muted);padding:5px 0}footer a.logo{color:var(--white)}
+footer .fine{color:var(--dim);font-size:13px;margin-top:16px;max-width:300px}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="logo" href="#"><span class="mark"></span>Clearline</a>
+  <div class="links"><a>Product</a><a>How it works</a><a>Security</a><a>Developers</a><a>Pricing</a></div>
+  <div class="right"><a href="https://app.clearlineconnect.org/control/sign-in">Sign in</a><a class="btn btn-white" href="#">Get started</a></div>
+</div></nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="stars"></div>
+  <div class="wrap">
+    <span class="pill"><span class="dot"></span>Read-only. Never holds keys. Never moves money.</span>
+    <h1 class="serif">Every stablecoin payment, <em>accounted for.</em></h1>
+    <p class="lede">Clearline matches each USDC and USDT payment to the invoice it paid, explains every difference in plain English, and prepares the entries for your books.</p>
+    <div class="ctas">
+      <a class="btn btn-amber" href="#">Try the live demo <span class="arrow">→</span></a>
+      <a class="btn btn-ghost" href="#">Create a workspace</a>
+    </div>
+    <div class="signup">No account needed for the demo. It uses sample data for a fictional company.</div>
+  </div>
+
+  <div class="horizon">
+    <svg width="1800" height="300" viewBox="0 0 1800 300" fill="none">
+      <ellipse cx="900" cy="900" rx="1100" ry="820" stroke="#262A31"/>
+      <ellipse cx="900" cy="900" rx="980" ry="760" stroke="#1A1D23"/>
+      <ellipse cx="900" cy="900" rx="860" ry="700" stroke="#14161B"/>
+      <path d="M520 140 A 1100 820 0 0 1 1280 140" stroke="#FFB020" stroke-width="1"/>
+    </svg>
+  </div>
+
+  <div class="match wrap">
+    <div class="card">
+      <div class="k">On chain · Tron</div>
+      <div class="v">2,487.60 <span style="font-size:14px;color:#8B9099">USDT</span></div>
+      <div class="s">from TQ7k…9fRa · 19 confirmations</div>
+    </div>
+    <div class="link"><span>MATCHED · 98%</span></div>
+    <div class="card">
+      <div class="k">Invoice · INV-2041</div>
+      <div class="v">2,500.00 <span style="font-size:14px;color:#8B9099">USDT</span></div>
+      <div class="s">Kestrelbay Trading · due 30 Nov</div>
+    </div>
+    <div class="reason">Reason: <b>same sender as the last 3 invoices, paid 2 days after issue.</b> Difference of 12.40 is a transfer fee, booked as a fee, not a short payment.</div>
+  </div>
+</header>
+
+<div class="reads wrap">
+  <span class="eyebrow">Reads</span><span>USDC</span><span>USDT</span><span>Ethereum</span><span>Tron</span><span>Base</span><span>Xero</span><span>CSV</span>
+</div>
+
+<!-- WHAT IT DOES -->
+<section id="product">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">What Clearline does</span>
+      <h2 class="serif">From a wallet address to a <em>closed month.</em></h2>
+      <p>Everything a finance team needs to take stablecoin payments without a spreadsheet and a block explorer open side by side.</p>
+    </div>
+    <div class="grid">
+      <div class="cap"><span class="n">01</span><h3>Reads every payment</h3><p>Paste your receiving addresses. Clearline reads USDC and USDT arriving on Ethereum, Tron and Base, and waits until each one is final.</p></div>
+      <div class="cap"><span class="n">02</span><h3>Matches it to the invoice</h3><p>Every match carries a confidence and a reason you can read. When it is not sure, it does not guess. It asks a person.</p></div>
+      <div class="cap"><span class="n">03</span><h3>Explains every difference</h3><p>Fees, short payments, overpayments, wrong networks and duplicates, each named in plain English with the amount still open.</p></div>
+      <div class="cap"><span class="n">04</span><h3>Gives exceptions an owner</h3><p>A queue with owners, age targets, comments and saved views, so nothing sits unexplained at month end.</p></div>
+      <div class="cap"><span class="n">05</span><h3>Prepares your journal entries</h3><p>Balanced debit and credit lines for every approved match, ready for Xero. Nothing posts until a second person approves.</p><span class="tag">POSTS ONLY AFTER SIGN-OFF</span></div>
+      <div class="cap"><span class="n">06</span><h3>Hands your auditor the proof</h3><p>A monthly evidence pack: every payment, its on-chain record, its match, who approved it and when. The audit log checks itself for tampering.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW WE RESOLVE -->
+<section class="paper" id="resolve">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">How it resolves the mess</span>
+      <h2 class="serif">Stablecoins settle in seconds. <em>Closing the books still takes days.</em></h2>
+      <p>Here is what goes wrong when customers pay in stablecoins, and exactly what Clearline does about each one.</p>
+    </div>
+    <div class="ledger">
+      <div class="lhead"><span>Case</span><span>When this happens</span><span>Clearline does this</span><span>Shows as</span></div>
+
+      <div class="row"><span class="i">01</span><div><h4>A fee is taken on the way</h4><div class="ex">Invoice 2,500.00 · received 2,487.60</div></div><p>Recognises the transfer fee, books the 12.40 as a fee and closes the invoice. You see the difference, not a false short payment.</p><span class="chip c-amber">MATCHED WITH DIFFERENCE</span></div>
+
+      <div class="row"><span class="i">02</span><div><h4>Paid on the wrong network</h4><div class="ex">Asked for Tron · sent on Ethereum</div></div><p>Finds the money where it actually landed, flags it with the network it came on, and tells you what to do next. No one has to guess where it went.</p><span class="chip c-coral">WRONG CHAIN</span></div>
+
+      <div class="row"><span class="i">03</span><div><h4>Two customers pay the same amount</h4><div class="ex">1,200.00 and 1,200.00 · same day</div></div><p>There is no invoice number on chain, so it uses the evidence: sender address, payment history, timing. It shows its reasoning, and holds back when the evidence is thin.</p><span class="chip c-ink">MATCHED WITH REASON</span></div>
+
+      <div class="row"><span class="i">04</span><div><h4>Paid too little, or too much</h4><div class="ex">Short by 400.00 · over by 85.00</div></div><p>Opens an exception with the exact amount still owed or to refund, gives it an owner and an age target, and keeps the invoice open until it is settled.</p><span class="chip c-coral">UNDER / OVERPAYMENT</span></div>
+
+      <div class="row"><span class="i">05</span><div><h4>Paid twice</h4><div class="ex">Same invoice · two transfers</div></div><p>Matches the first payment and flags the second as a duplicate, so it never counts as revenue by mistake.</p><span class="chip c-coral">DUPLICATE PAYMENT</span></div>
+
+      <div class="row"><span class="i">06</span><div><h4>Money from a wallet you have never seen</h4><div class="ex">No customer on file</div></div><p>Puts it in the queue as unidentified, with everything known about the sender, until someone on your team claims it.</p><span class="chip c-coral">UNKNOWN WALLET</span></div>
+
+      <div class="row"><span class="i">07</span><div><h4>The payment is not final yet</h4><div class="ex">2 of 19 confirmations</div></div><p>Waits for the confirmations each network needs. If the chain rolls back, the match is taken back with it, before anything reaches your books.</p><span class="chip c-amber">PENDING FINALITY</span></div>
+
+      <div class="row"><span class="i">08</span><div><h4>A look-alike token arrives</h4><div class="ex">"USDT" from an unknown contract</div></div><p>Checks the token contract, not the name. A fake never counts as payment.</p><span class="chip c-coral">NOT COUNTED</span></div>
+
+      <div class="row"><span class="i">09</span><div><h4>Your books are in another currency</h4><div class="ex">USDT received · SGD books</div></div><p>Converts only at a recorded exchange rate, with its source shown and approved by a second person. No silent rates.</p><span class="chip c-ink">RATE RECORDED</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">How it works</span>
+      <h2 class="serif">Four steps. <em>No keys, no spreadsheet.</em></h2>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="b">1</div><h3>Add your wallets</h3><p>Paste your receiving addresses. The network is detected for you. Nothing to sign, no keys shared.</p><div class="m">0x… · T…</div></div>
+      <div class="step"><div class="b">2</div><h3>Bring your invoices</h3><p>Upload a CSV, or read them straight from Xero.</p><div class="m">invoices.csv · Xero</div></div>
+      <div class="step"><div class="b">3</div><h3>Review and approve</h3><p>Clearline matches and explains. Your team works the exceptions. A second person approves.</p><div class="m">maker · checker</div></div>
+      <div class="step"><div class="b">4</div><h3>Close the month</h3><p>Entries go to your books and the evidence pack goes to your auditor.</p><div class="m">journal · evidence.csv</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- SECURITY -->
+<section id="security" style="border-top:1px solid var(--line)">
+  <div class="wrap sec">
+    <div class="head">
+      <span class="eyebrow">Security</span>
+      <h2 class="serif">Read-only, <em>by design.</em></h2>
+      <p>Clearline only reads public blockchain data and the files you give it. There is nothing to steal that could move your money.</p>
+      <div class="never"><span><s>×</s> holds keys</span><span><s>×</s> moves funds</span><span><s>×</s> signs transactions</span><span><s>×</s> posts without approval</span></div>
+    </div>
+    <div class="list">
+      <div class="li"><span class="x">01</span><div><b>Two people for every decision that matters</b><p>Matches, exchange rates and postings are made by one person and approved by another.</p></div></div>
+      <div class="li"><span class="x">02</span><div><b>An audit log that checks itself</b><p>Every action is recorded. If an entry is edited or removed, Clearline says so.</p></div></div>
+      <div class="li"><span class="x">03</span><div><b>Your data stays yours</b><p>Each company sees only its own workspace. Sensitive fields are encrypted.</p></div></div>
+      <div class="li"><span class="x">04</span><div><b>Roles for your whole team</b><p>Admins, finance and approvers each see and do only what their role allows.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- DEVELOPERS -->
+<section id="developers" style="border-top:1px solid var(--line)">
+  <div class="wrap dev">
+    <div class="head">
+      <span class="eyebrow">For developers</span>
+      <h2 class="serif">An API your finance team <em>will trust.</em></h2>
+      <p>Read transfers, matches and exceptions with a scoped key. Get a signed webhook the moment a payment is matched.</p>
+      <div class="endpoints">
+        <div><b>GET</b>/v1/transfers</div>
+        <div><b>GET</b>/v1/matches</div>
+        <div><b>GET</b>/v1/exceptions</div>
+        <div><b>POST</b>your-url · signed webhook</div>
+      </div>
+    </div>
+    <div class="code">
+      <div class="bar"><span class="on">match.js</span><span>webhook.json</span></div>
+<pre><span class="k3">// every match comes with its reason</span>
+<span class="k1">const</span> res = <span class="k1">await</span> fetch(<span class="k4">`${BASE}/v1/matches`</span>, {
+  headers: { Authorization: <span class="k4">`Bearer ${KEY}`</span> },
+});
+<span class="k1">const</span> { data } = <span class="k1">await</span> res.json();
+
+<span class="k3">// sample data, fictional company</span>
+<span class="k3">// {</span>
+<span class="k3">//   invoice:    "INV-2041",</span>
+<span class="k3">//   received:   "2487.60 USDT",</span>
+<span class="k3">//   status:     "matched_with_difference",</span>
+<span class="k3">//   confidence: 0.98,</span>
+<span class="k3">//   reason:     "Fee deducted; same sender; after invoice"</span>
+<span class="k3">// }</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing" style="border-top:1px solid var(--line)">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Pricing</span>
+      <h2 class="serif">One plan. <em>For the first ten companies.</em></h2>
+    </div>
+    <div class="price">
+      <div class="l">
+        <div class="eyebrow" style="color:var(--muted)">Founding pilot</div>
+        <div class="big" style="margin-top:22px">US$300<small>for the first 30 days</small></div>
+        <div style="margin-top:16px;color:var(--muted)">then US$200 a month. Cancel any time.</div>
+        <div style="margin-top:36px;display:flex;gap:12px"><a class="btn btn-amber" href="#">Start a pilot <span class="arrow">→</span></a><a class="btn btn-ghost" href="#">Talk to the founder</a></div>
+      </div>
+      <div class="r">
+        <ul>
+          <li>Your wallets on Ethereum, Tron and Base</li>
+          <li>Matching with reasons, and the exceptions queue</li>
+          <li>Journal entries prepared for Xero</li>
+          <li>Monthly evidence pack for your auditor</li>
+          <li>API keys and signed webhooks</li>
+          <li>Set up with the founder, one to one</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL -->
+<section class="final">
+  <div class="stars"></div>
+  <div class="wrap" style="position:relative">
+    <h2 class="serif">See your own wallet, <em>matched.</em></h2>
+    <div class="form">
+      <div class="inp">Work email</div>
+      <a class="btn btn-amber" href="#">Create a workspace</a>
+    </div>
+    <div class="small">We email you a sign-in code. No password. Or <a href="#">open the live demo</a> first.</div>
+  </div>
+</section>
+
+<footer><div class="wrap">
+  <div><a class="logo" href="#" style="padding:0"><span class="mark"></span>Clearline</a><div class="fine">Read-only reconciliation for stablecoin payments. Made in Singapore.</div></div>
+  <div><h5>Product</h5><a>What it does</a><a>How it resolves</a><a>Pricing</a><a>Live demo</a></div>
+  <div><h5>Developers</h5><a>API</a><a>Webhooks</a><a>Status</a></div>
+  <div><h5>Company</h5><a>About</a><a>Security</a><a>Contact</a></div>
+  <div><h5>Account</h5><a href="https://app.clearlineconnect.org/control/sign-in">Sign in</a><a>Create a workspace</a></div>
+</div></footer>
+
+</body>
+</html>
