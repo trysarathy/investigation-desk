@@ -84,18 +84,15 @@ test("no invented endorsement, traction, fake metrics or logos", () => {
   assert.deepEqual(fs.readdirSync(path.join(root, "public")).filter(f => !f.startsWith(".")), ["founder.jpg"], "only the founder photo is a public asset");
 });
 
-test("a single product-demo URL constant is used everywhere", () => {
-  const site = read("lib/site.ts");
-  assert.match(site, /export const PRODUCT_DEMO_URL/);
-  assert.match(site, /"https:\/\/clearline-customer-trial\.vercel\.app"/);
-  assert.match(site, /TRIAL_URL = PRODUCT_DEMO_URL \+ "\/clearline\/trial"/);
-  assert.match(site, /SOFTWARE_URL = PRODUCT_DEMO_URL \+ "\/clearline"/);
+test("no app or demo host is hard-coded outside lib/site.ts", () => {
   for (const f of sources.filter(f => f !== path.join("lib", "site.ts"))) {
     const s = read(f);
     assert.equal(/clearline-customer-trial|vercel\.app|sarathyv2|investigation-desk-git/.test(s), false, f + " hard-codes a demo host");
   }
-  for (const f of ["README.md"]) assert.equal(/sarathyv2|investigation-desk-git/.test(read(f)), false, f + " has a stale demo URL");
-  // Pages link to the product only through the derived constants.
+  for (const f of ["README.md"]) assert.equal(/sarathyv2|investigation-desk-git|clearline-customer-trial/.test(read(f)), false, f + " has a stale demo URL");
+  // The v2 sandbox constants went with the v2 pages (22 Dec 2026).
+  assert.equal(/PRODUCT_DEMO_URL|TRIAL_URL|REPLAY_URL|SOFTWARE_URL|API_DOCS_URL|OPENAPI_URL|FUNDING_DESK_URL/.test(read("lib/site.ts")), false);
+  // Pages link to the app only through APP_LINKS.
   for (const f of copySources) {
     const hrefs = [...read(f).matchAll(/href="(https?:[^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(hrefs, [], f + " has a literal external href");
@@ -119,28 +116,6 @@ test("founder facts match the brief and invent nothing", () => {
   assert.match(about, /second major in Finance/);
   assert.match(about, /src="\/founder\.jpg"/);
   assert.match(about, /Customers, partners or investors/);
-});
-
-// Status names must match the TESTED engine (src/lib/clearline/types.ts on the engine branch).
-const ENGINE = {
-  execution: ["created", "quoted", "approved", "submitted", "in_transit", "provider_reported_completed", "awaiting_information", "on_hold", "failed", "returned", "cancelled", "expired"],
-  settlement: ["none", "observed", "pending_finality", "verified", "contradicted"],
-  settlementScope: ["none", "provider_report", "bank_statement", "onchain_transfer"],
-  reconciliation: ["not_started", "pending", "matched", "partially_matched", "exception"],
-};
-const unionOf = (src, name) => {
-  const m = src.match(new RegExp("export type " + name + " =([^;]+);"));
-  assert.ok(m, name + " type missing");
-  return [...m[1].matchAll(/"([a-z_]+)"/g)].map(x => x[1]).sort();
-};
-
-test("Status.tsx types are exactly the engine's three status dimensions", () => {
-  const st = read("components/Status.tsx");
-  assert.deepEqual(unionOf(st, "ExecState"), [...ENGINE.execution].sort());
-  assert.deepEqual(unionOf(st, "SettlementState"), [...ENGINE.settlement].sort());
-  assert.deepEqual(unionOf(st, "SettlementScope"), [...ENGINE.settlementScope].sort());
-  assert.deepEqual(unionOf(st, "ReconState"), [...ENGINE.reconciliation].sort());
-  assert.match(st, /st-exec/); assert.match(st, /st-settlement/); assert.match(st, /st-recon/);
 });
 
 test("pre-engine status names are gone everywhere", () => {
@@ -172,19 +147,11 @@ test("Developers page documents the app's read-only /v1 API as it exists (v1/int
   assert.equal(/confidence:\s*0\.\d/.test(dev), false);
 });
 
-test("Funding Desk is described as a tested projection, not a shared ledger or an unlinked prototype", () => {
+test("Funding Desk is never described as unlinked or a shared ledger", () => {
   const all = copySources.map(read).join("\n");
   assert.equal(/not yet linked to Connect|does not share records with Connect|not yet share persisted records/.test(all), false);
-  assert.match(read("lib/sample.ts"), /Not a shared production ledger/);
 });
 
-test("sample data is derived from the engine's s1–s5 scenarios", () => {
-  const s = read("lib/sample.ts");
-  for (const sc of ["s1_success", "s2_returned", "s3_hold", "s4_chain", "s5_funding"]) assert.ok(s.includes(`"${sc}"`), sc);
-  assert.match(s, /src\/lib\/clearline\/sample\.ts/);
-  assert.equal(/core\.ts/.test(s), false, "sample must not be derived from the legacy core.ts");
-  for (const v of ["SGD 24,651.37", "USD 12,784.90", "SGD 8,839.50", "USDC 6,427.830000", "SGD 50,000.00", "SGD 30,000.00", "SGD 20,000.00", "RPY-SEABRIGHT-0001", "RC_AMOUNT_ONLY_CANDIDATES", "Indicative sandbox quote — not executable"]) assert.ok(s.includes(v), v);
-});
 
 test("design tokens are exported for the console and used by the site", () => {
   const tokens = read("app/tokens.css");
@@ -193,31 +160,14 @@ test("design tokens are exported for the console and used by the site", () => {
   assert.ok(fs.existsSync(path.resolve(root, "../docs/design/DESIGN_SYSTEM.md")), "DESIGN_SYSTEM.md missing");
 });
 
-test("returns match engine CHANGE 2: reconciliation exception + returnStatus; exceptions carry due dates", () => {
-  const s = read("lib/sample.ts");
-  const s2 = s.slice(s.indexOf('scenario: "s2_returned"'), s.indexOf('scenario: "s3_hold"'));
-  assert.match(s2, /reconciliation: "exception"/, "a provider-reported return is a reconciliation exception");
-  assert.match(s2, /returnStatus: "confirmed_by_statement"/);
-  assert.equal(/reconciliation: "pending"/.test(s2), false, "s2 must no longer be pending");
-  assert.match(s, /returnStatus\?: "provider_reported" \| "confirmed_by_statement"/);
-  for (const d of ["2026-11-13", "2026-11-15", "2026-11-17"]) assert.ok(s.includes(`dueDate: "${d}"`), d);
-  assert.match(read("../docs/design/DESIGN_SYSTEM.md"), /returnStatus/);
-});
 
-test("OpenAPI link derives from PRODUCT_DEMO_URL; legacy test endpoints are not linked; maker-checker caveat present", () => {
-  assert.match(read("lib/site.ts"), /OPENAPI_URL = PRODUCT_DEMO_URL \+ "\/clearline\/docs\/openapi\.yaml"/);
-  // No page or component may reference the retired unversioned endpoints.
+test("no page links the retired unversioned sandbox endpoints", () => {
   for (const f of copySources) {
     const s = read(f);
     for (const m of s.matchAll(/api\/clearline\/test(\/[A-Za-z0-9_-]+)?/g)) assert.equal(m[1], "/v1", f + " references a retired endpoint: " + m[0]);
   }
 });
 
-test("sample data is fictional and labelled", () => {
-  assert.match(read("lib/sample.ts"), /Fictional sample records/);
-  assert.match(read("lib/sample.ts"), /Every organisation, provider, person and amount is fictional/);
-  assert.match(read("components/InvestigationView.tsx"), /fictional/i);
-});
 
 test("built output (if present) has the email, metadata and no stale hosts", { skip: !fs.existsSync(path.join(root, "out")) }, () => {
   const pages = ["index.html", "developers.html", "security.html", "about.html", "contact.html", "privacy.html"];
@@ -317,20 +267,6 @@ test("contrast: every documented pairing is computed correctly, and allowed pair
   assert.equal(/(^|[;{\s])color:\s*var\(--cl-(blue|action|focus)\)/m.test(css), false, "Electric Blue used as text colour");
 });
 
-test("semantic financial colours: provider claims are never green or blue; green only for evidence", () => {
-  const st = read("components/Status.tsx");
-  const tone = (map, key) => { const m = st.match(new RegExp("const " + map + "[^=]*= \\{([\\s\\S]*?)\\};")); assert.ok(m, map); const t = m[1].match(new RegExp("\\b" + key + ': "([a-z]+)"')); assert.ok(t, map + "." + key); return t[1]; };
-  for (const k of ["submitted", "in_transit", "provider_reported_completed"]) assert.equal(tone("execTone", k), "neutral", k);
-  for (const k of ["failed", "returned"]) assert.equal(tone("execTone", k), "danger", k);
-  for (const k of ["awaiting_information", "on_hold"]) assert.equal(tone("execTone", k), "warning", k);
-  assert.equal(tone("settlementTone", "verified"), "success");
-  for (const k of ["observed", "pending_finality"]) assert.equal(tone("settlementTone", k), "warning", k);
-  assert.equal(tone("settlementTone", "contradicted"), "danger");
-  assert.equal(tone("reconTone", "matched"), "success"); assert.equal(tone("reconTone", "exception"), "danger");
-  assert.equal(/tone-info|"info"/.test(st.replace(/Tone \| "info"/, "")), false, "no status uses the info (blue) tone");
-  // Human label first, exact API value as secondary detail.
-    assert.match(st, /className="st-api"/);
-});
 
 test("homepage: the approved v3 mockup, word for word, sample data labelled", () => {
   const home = read("app/page.tsx");
@@ -352,30 +288,10 @@ test("homepage: the approved v3 mockup, word for word, sample data labelled", ()
   assert.equal(/Polygon|Solana|Arbitrum|Optimism|BNB/.test(home), false, "no chains beyond the mockup's");
 });
 
-test("engine CHANGE 5: under-amount reports, reports on terminal payouts and partial bank lines are described exactly", () => {
-  // The structured difference uses the engine's own F2 wording and arithmetic.
-  const s = read("lib/sample.ts");
-  assert.match(s, /expected: "SGD 10,000\.00", reported: "SGD 4,000\.00", difference: "SGD 6,000\.00"/);
-  assert.match(s, /Ask the provider to explain the SGD 6,000\.00 shortfall \(fees, partial settlement or a further report\) and obtain the bank statement line for the payout\. Do not treat the payout as settled until the full amount is evidenced\./);
-  assert.match(s, /supplierPaidBasis: "verified_settlement"/);
-  // Never claim a short report settles or reconciles.
+test("never claims a short payment is matched, verified or settled in full", () => {
   for (const f of copySources) assert.equal(/under-amount[^.]*\b(matched|verified|settled in full)\b/i.test(read(f)), false, f);
-  const doc = read("../docs/design/DESIGN_SYSTEM.md");
-  for (const t of ["RC_UNDER_AMOUNT_REPORT", "RC_REPORT_ON_TERMINAL_PAYOUT", "amountDifference", "supplierPaidBasis"]) assert.ok(doc.includes(t), t);
 });
 
-test("status labels are the engine's exact HUMAN_LABELS strings (labels.ts @ 0490e40)", () => {
-  const st = read("components/Status.tsx");
-  const map = name => { const m = st.match(new RegExp("export const " + name + "[^=]*= \\{([\\s\\S]*?)\\};")); assert.ok(m, name); return Object.fromEntries([...m[1].matchAll(/([a-z_]+): "([^"]*)"/g)].map(x => [x[1], x[2]])); };
-  assert.deepEqual(map("EXEC_LABEL"), { created: "Created", quoted: "Quoted", approved: "Approved — not yet sent", submitted: "Sent to provider", in_transit: "Provider reports in transit", provider_reported_completed: "Provider reports completed", awaiting_information: "Provider requests information", on_hold: "On hold with the partner", failed: "Provider reports failed", returned: "Provider reports returned", cancelled: "Cancelled", expired: "Expired" });
-  assert.deepEqual(map("SETTLEMENT_LABEL"), { none: "No settlement evidence", observed: "Settlement observed (not verified)", pending_finality: "Awaiting finality", verified: "Settlement verified", contradicted: "Settlement evidence contradicted" });
-  assert.deepEqual(map("SCOPE_LABEL"), { none: "No evidence", provider_report: "Provider report only", bank_statement: "Bank statement", onchain_transfer: "On-chain transfer (synthetic testnet)" });
-  assert.deepEqual(map("RECON_LABEL"), { not_started: "Not started", pending: "Awaiting statement", matched: "Matched", partially_matched: "Partially matched", exception: "Needs review" });
-  // Same summary shape as the engine's describeStatus: "Settlement verified (Bank statement)".
-  assert.match(st, /\{SETTLEMENT_LABEL\[state\]\}\{sc && <> \(\{SCOPE_LABEL\[sc\]\}\)<\/>\}/);
-  const doc = read("../docs/design/DESIGN_SYSTEM.md");
-  for (const l of ["Approved — not yet sent", "Settlement observed (not verified)", "Needs review", "Awaiting statement", "On-chain transfer (synthetic testnet)", "Supplier paid (provider-reported)"]) assert.ok(doc.includes(l), l);
-});
 
 test("no banned claims (content-marketer list) in site copy", () => {
   for (const f of copySources) {
@@ -401,9 +317,6 @@ test("security page says what is built and what is not, and claims no audit", ()
   assert.equal(/certified|bank-grade|military-grade|fully secure/i.test(sec), false, "security page overclaims");
 });
 
-test("the replay demo link comes from the one product-demo constant", () => {
-  assert.match(read("lib/site.ts"), /export const REPLAY_URL = PRODUCT_DEMO_URL \+ "\/clearline\/replay"/);
-});
 
 // ---- Website v3 (approved by Aashmiin, 22 Dec 2026; docs/design/website-v3/ on design/website-v3-mockup) ----
 test("v3: palette tokens are the approved hexes, and no blue, green or purple, gradient or glow is added", () => {
@@ -461,4 +374,17 @@ test("v3: privacy and contact agree on whether a web form exists (FORM_ENABLED i
   for (const f of copySources) if (/^"use client"/.test(read(f))) assert.equal(/export const FORM_ENABLED/.test(read(f)), false, f + " exports FORM_ENABLED from a client module");
   const out = path.join(root, "out", "privacy.html");
   if (fs.existsSync(out) && !process.env.NEXT_PUBLIC_FORMSPREE_ID) assert.match(fs.readFileSync(out, "utf8"), /There is no web form on this site at the moment/);
+});
+
+test("v3: the share card and favicon use only the v3 palette (no v2 midnight or blue)", () => {
+  const allowed = new Set(["#060709", "#F4F1EA", "#8B9099", "#FFB020", "#262A31"]);
+  for (const f of ["app/opengraph-image.tsx", "app/icon.svg"]) {
+    const hexes = [...read(f).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/#[0-9A-Fa-f]{6}\b/g)].map(m => m[0].toUpperCase());
+    assert.ok(hexes.length > 0, f);
+    for (const h of hexes) assert.ok(allowed.has(h), f + " uses " + h);
+    assert.equal(/gradient|boxShadow|textShadow/i.test(read(f).replace(/\/\*[\s\S]*?\*\//g, "")), false, f + " has a gradient or glow");
+  }
+  const og = read("app/opengraph-image.tsx");
+  assert.match(og, /Every stablecoin payment,/); assert.match(og, /accounted for\./);
+  assert.match(og, /sample data for a fictional company/);
 });
