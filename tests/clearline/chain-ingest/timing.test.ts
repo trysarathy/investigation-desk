@@ -52,3 +52,16 @@ describe("v4 M1: the reader sizes its reads by time (B109)", () => {
     expect(() => readSizes(Number.NaN, base, 1)).toThrow();
   });
 });
+
+describe("v4 M7: Arbitrum One on the same rule (B117)", () => {
+  const arb = NETWORK_TIMING.arbitrum_one;
+  it("measures 250 ms blocks and counts anything it cannot measure as 8 a second", async () => {
+    expect(await measureBlockTimeMs(chain(300_000_000n, 250), arb)).toBeCloseTo(250, 0);
+    expect(await measureBlockTimeMs(chain(300_000_000n, 2_000), arb)).toBe(250);
+    expect(await measureBlockTimeMs(chain(0n, 250), arb)).toBe(125);
+  });
+  it("waits 20 minutes before a transfer can be final: 4,800 blocks at 250 ms, 9,600 at 125 ms", () => {
+    expect(readSizes(250, arb, 1)).toEqual({ headLag: 40n, maxSpan: 2_400n, finalDepth: 4_800 });
+    expect(readSizes(125, arb, 1)).toEqual({ headLag: 80n, maxSpan: 4_800n, finalDepth: 9_600 });
+  });
+});

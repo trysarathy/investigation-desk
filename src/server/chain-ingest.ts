@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { EvmIngestSource } from "@/lib/clearline/chain-ingest/evm-source";
+import { EVM_CHAIN_IDS, EvmIngestSource } from "@/lib/clearline/chain-ingest/evm-source";
 import { type IngestCommit, IngestReadError, type IngestSource, type IngestStore, type RawTransferLog, type StoredTransfer, StreamMovedError, type StreamState } from "@/lib/clearline/chain-ingest/model";
 import { blockBefore, syncStream } from "@/lib/clearline/chain-ingest/sync";
 import { NETWORK_TIMING, type ReadSizes, measureBlockTimeMs, readSizes } from "@/lib/clearline/chain-ingest/timing";
@@ -41,6 +41,8 @@ export async function pgIngestStore(ctx: TenantContext, walletId: string, chainI
     .where(and(eq(t.entityWallets.orgId, ctx.orgId), eq(t.entityWallets.id, walletId), eq(t.entityWallets.status, "active"))), { read: true });
   if (!wallet) throw new AccessDenied(404, "Not found.");
   requireEntity(ctx, wallet.entityId);
+  // one stream is one wallet on ITS network: a source of another chain never writes into it (B117)
+  if ((EVM_CHAIN_IDS as Record<string, number | undefined>)[wallet.network] !== chainId) throw new Error(`a ${wallet.network} wallet is not read from chain ${chainId}`);
 
   const S = t.chainStreams, E = t.chainEvents;
   const stream = and(eq(S.orgId, ctx.orgId), eq(S.walletId, walletId), eq(S.chainId, chainId));
@@ -144,37 +146,59 @@ export function syncErrorWord(e: unknown): string {
 }
 
 export interface ChainSyncPass { wallets: number; added: number; finalised: number; rolledBack: number; /** Final transfers given to matching. */ handedOver: number; failed: number; stoppedForTime: boolean }
-export interface ChainSyncOptions { env?: Env; clock?: () => number; deadline?: number; /** Tests only: where Base is read from. */ source?: IngestSource }
+export interface ChainSyncOptions {
+  env?: Env; clock?: () => number; deadline?: number;
+  /** Tests only: where Base is read from. */ source?: IngestSource;
+  /** Tests only: where each network is read from. */ sources?: Partial<Record<StreamNetwork, IngestSource>>;
+}
 
-/** Base through viem, or why it is off. Live chain reads and the Base switch must both be on, and refused in tests and CI. */
-function baseSource(env: Env, clock: () => number, deadline: number): IngestSource | null {
-  if (env.CLEARLINE_CHAIN_LIVE !== "1" || !networkFlagOn("base", env) || !env.BASE_RPC_URL) return null;
+/** The networks the continuous reader follows, all through the one EVM adapter (B117). */
+export const STREAM_NETWORKS = ["base", "arbitrum_one"] as const satisfies readonly (keyof typeof NETWORK_TIMING)[];
+export type StreamNetwork = (typeof STREAM_NETWORKS)[number];
+const isStreamNetwork = (n: string): n is StreamNetwork => (STREAM_NETWORKS as readonly string[]).includes(n);
+
+/**
+ * One network through viem, or null when it is off. Live chain reads, the network's own switch (CLEARLINE_CHAIN_BASE,
+ * CLEARLINE_CHAIN_ARBITRUM_ONE) and its RPC address (BASE_RPC_URL, ARBITRUM_ONE_RPC_URL) must all be set; refused in
+ * tests and CI.
+ */
+function evmSource(network: StreamNetwork, env: Env, clock: () => number, deadline: number): IngestSource | null {
+  const spec = NETWORK_READ_SPECS[network], rpcUrl = env[spec.primaryEnv];
+  if (env.CLEARLINE_CHAIN_LIVE !== "1" || !networkFlagOn(network, env) || !rpcUrl) return null;
   assertLiveChainAllowed(env);
   const http = fetchTransport({ timeoutMs: 3_000, policy: merchantChainPolicy(env) });
-  return new EvmIngestSource({ network: "base", rpcUrl: env.BASE_RPC_URL, tokens: NETWORK_READ_SPECS.base.tokens, request: {
+  return new EvmIngestSource({ network, rpcUrl, tokens: spec.tokens, request: {
     // no request starts after the pass's time is up
     transport: (r) => { if (clock() >= deadline) throw new TransportError("timeout", "the pass is over"); return http(r); },
     limiter: new RateLimiter(DEFAULT_RATE_LIMITS["evm-rpc"], systemRuntime), retry: { ...DEFAULT_RETRY, maxAttempts: 2, maxRetryAfterMs: 1_000 }, rt: systemRuntime,
-    secrets: new Secrets(Secrets.fromUrl(env.BASE_RPC_URL)), source: "evm-rpc",
+    secrets: new Secrets(Secrets.fromUrl(rpcUrl)), source: "evm-rpc",
   } });
 }
 
 /**
- * One pass: every Base wallet that is due, oldest first, until time is short. Each is read as a member of its workspace
- * who may reconcile (their access is checked again here); one wallet's failure never stops the others.
+ * One pass: every due wallet on a network that is on, oldest first, until time is short. Each is read as a member of
+ * its workspace who may reconcile (their access is checked again here); one wallet's failure never stops the others.
+ * A wallet on a network that is off waits, untouched.
  */
 export async function runDueChainSyncs(queue: Pick<NodePgDatabase<Record<string, never>>, "execute">, o: ChainSyncOptions = {}): Promise<ChainSyncPass | null> {
   const env = o.env ?? process.env, clock = o.clock ?? Date.now, deadline = o.deadline ?? clock() + CHAIN_SYNC_MS;
-  const source = o.source ?? baseSource(env, clock, deadline);
-  if (!source) return null;
+  const sources: Partial<Record<StreamNetwork, IngestSource>> = o.sources ?? (o.source ? { base: o.source } : {});
+  if (!o.sources && !o.source) for (const n of STREAM_NETWORKS) { const s = evmSource(n, env, clock, deadline); if (s) sources[n] = s; }
+  if (Object.keys(sources).length === 0) return null;
   const out: ChainSyncPass = { wallets: 0, added: 0, finalised: 0, rolledBack: 0, handedOver: 0, failed: 0, stoppedForTime: false };
-  // block counts from times (B109): the block time is measured once per pass, when the first wallet is due
-  let sizes: ReadSizes | undefined;
-  const sizesNow = async () => sizes ??= readSizes(await measureBlockTimeMs(source, NETWORK_TIMING.base), NETWORK_TIMING.base, finalityPolicyFor("base", 1, env).confirmations);
-  const due = (await queue.execute(sql`select * from chain_streams_due(${new Date(clock())}, 50)`)).rows as { org_id: string; wallet_id: string; acting_user: string | null }[];
+  // block counts from times (B109): each network's block time is measured once per pass, when its first wallet is due
+  const sizes = new Map<StreamNetwork, Promise<ReadSizes>>();
+  const sizesFor = (n: StreamNetwork, source: IngestSource) => {
+    let s = sizes.get(n);
+    if (!s) { s = measureBlockTimeMs(source, NETWORK_TIMING[n]).then((ms) => readSizes(ms, NETWORK_TIMING[n], finalityPolicyFor(n, 1, env).confirmations)); sizes.set(n, s); }
+    return s;
+  };
+  const due = (await queue.execute(sql`select * from chain_streams_due(${new Date(clock())}, 50)`)).rows as { org_id: string; wallet_id: string; network: string; acting_user: string | null }[];
   for (const d of due) {
     if (clock() >= deadline) { out.stoppedForTime = true; break; }
     if (!d.acting_user) continue; // nobody in this workspace may reconcile: it waits for someone
+    const net = d.network, source = isStreamNetwork(net) ? sources[net] : undefined;
+    if (!source || !isStreamNetwork(net)) continue; // its network is off in this deployment: it waits
     const p = (await queue.execute(sql`select * from jobs_requester_principal(${d.org_id}::uuid, ${d.acting_user})`)).rows[0] as { slug: string; user_id: string; name: string; email: string } | undefined;
     if (!p) continue;
     let ctx: TenantContext, store: PgIngestStore;
@@ -183,7 +207,7 @@ export async function runDueChainSyncs(queue: Pick<NodePgDatabase<Record<string,
     let error: string | null = null, caughtUp = false;
     try {
       const startBlock = (await store.load())?.startBlock ?? await blockBefore(source, await store.readFromMs());
-      const r = await syncStream(source, store, { address: store.address, startBlock, ...await sizesNow(), shouldStop: () => clock() >= deadline });
+      const r = await syncStream(source, store, { address: store.address, startBlock, ...await sizesFor(net, source), shouldStop: () => clock() >= deadline });
       out.added += r.added; out.finalised += r.finalised; out.rolledBack += r.rolledBack; caughtUp = r.caughtUp;
       out.handedOver += await store.handOver(source.evidence);
     } catch (e) {
