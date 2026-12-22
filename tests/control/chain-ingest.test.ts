@@ -10,7 +10,7 @@ import { FakeChain, WALLET, txHash } from "../clearline/chain-ingest/fake-chain"
 import { closeJobs, closeOwner, jobsDb, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import { StreamMovedError } from "../../src/lib/clearline/chain-ingest/model";
 import { syncStream } from "../../src/lib/clearline/chain-ingest/sync";
-import { pgIngestStore, runDueChainSyncs, syncRetryMs } from "../../src/server/chain-ingest";
+import { pgIngestStore, runDueChainSyncs, streamSwitchOn, syncRetryMs } from "../../src/server/chain-ingest";
 import { closeDatabase } from "../../src/server/db/client";
 import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
@@ -184,6 +184,31 @@ describe("the scheduled pass", () => {
     const def = String((await rows(sql`select pg_get_functiondef('prov_add_entity_wallet(text,text,text,text)'::regprocedure) as d`))[0].d);
     expect(def).toContain("network is ethereum or tron");
     await rows(sql`update entity_wallets set status = 'removed', removed_at = now() where id = ${arbWallet}`);
+  });
+
+  it("reads an Ethereum wallet only with its own stream switch, from the Ethereum source only", async () => {
+    // B118: Ethereum's per-check reads are on whenever its key is set; the continuous reader needs its own switch
+    expect(streamSwitchOn("ethereum", {})).toBe(false);
+    expect(streamSwitchOn("ethereum", { CLEARLINE_CHAIN_STREAM_ETHEREUM: "1" })).toBe(true);
+    expect(streamSwitchOn("base", { CLEARLINE_CHAIN_STREAM_ETHEREUM: "1" })).toBe(false);
+    // live reads stay refused in tests even with every Ethereum setting present: the pass has nothing to read
+    expect(await runDueChainSyncs(jobsDb(), { env: { CLEARLINE_CHAIN_LIVE: "1", CLEARLINE_CHAIN_STREAM_ETHEREUM: "1", ETHEREUM_RPC_URL: "https://rpc.example.test/eth", VITEST: "1" } }).catch((e: Error) => e.message)).toMatch(/test|CI|live/i);
+    const at = T0 + 40 * 3_600_000;
+    const eth = new FakeChain(80, "ethereum");
+    const ethWallet = String((await rows(sql`insert into entity_wallets (org_id, entity_id, network, address, label) values (${seed.orgs.sg}, ${entity}, 'ethereum', ${WALLET}, 'Receipts, Ethereum (fictional)') returning id`))[0].id);
+    const ethTried = async () => (await rows(sql`select failures from chain_stream_tries where wallet_id = ${ethWallet}`))[0];
+    // only Base is on: the Ethereum wallet is not touched at all
+    expect(await runDueChainSyncs(jobsDb(), { sources: { base: chain.source() }, clock: () => at, deadline: at + 1 })).toMatchObject({ failed: 0 });
+    expect(await ethTried()).toBeUndefined();
+    // with its own source it is read at chain 1; the payment is 30 blocks deep, past the 2 blocks kept behind the head
+    await syncStream(eth.source(), await pgIngestStore(ops, ethWallet, 1), { address: WALLET, startBlock: 10n, finalDepth: 20, headLag: 2n, maxSpan: 16n });
+    eth.grow(60).pay(eth.head - 30, "eth-paid", 7_000_000n);
+    expect(await runDueChainSyncs(jobsDb(), { sources: { ethereum: eth.source() }, clock: () => at + 3_600_000, deadline: at + 3_600_001 })).toMatchObject({ wallets: 1, added: 1, failed: 0 });
+    expect(await ethTried()).toMatchObject({ failures: 0 });
+    const [e] = await rows(sql`select chain_id::int as c, amount_base_units::text as a, lower(token_contract) as k from chain_events where wallet_id = ${ethWallet}`);
+    expect(e).toEqual({ c: 1, a: "7000000", k: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48" });
+    await refused(pgIngestStore(ops, ethWallet, BASE), /not read from chain 8453/);
+    await rows(sql`update entity_wallets set status = 'removed', removed_at = now() where id = ${ethWallet}`);
   });
 
   it("starts no wallet when the time is up, and none for a removed wallet", async () => {

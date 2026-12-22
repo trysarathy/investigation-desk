@@ -59,7 +59,7 @@ describe("on the screens", () => {
     const at = (sync?: Record<string, ReturnType<typeof syncView>>) => connectorRows({ facts: [], walletNetworks: ["base", "ethereum"], depth: { base: 64, ethereum: 12 }, month: "2027-01", utcOffsetMinutes: 0, provider: null, bank: null, sync });
     const [base, eth] = at({ base: syncView(rec(1_975n), NOW), ethereum: syncView(rec(1_975n, { network: "ethereum" }), NOW) });
     expect(base.depth).toBe("finalized tag + 20 min (at least 64 blocks)");
-    expect(eth.depth).toBe("finalized checkpoint + 12 blocks"); // no time rule: unchanged
+    expect(eth.depth).toBe("finalized checkpoint + 13 min (at least 12 blocks)"); // B118: two epochs, 64 blocks
     expect(at()[0].depth).toBe("finalized tag + 64 blocks"); // not followed by the reader: the run's rule
   });
   it("so does the wallet it belongs to, and only that one", () => {
@@ -73,7 +73,7 @@ describe("on the screens", () => {
 describe("the top bar line (B110)", () => {
   it("says nothing of its own before the reader has tried a wallet", () => { expect(topBarSync([], NOW)).toBeNull(); });
   it("says all wallets are synced, with the newest try", () => {
-    expect(topBarSync([rec(1_990n, { at: NOW - 20_000 }), rec(1_995n, { id: "w2", network: "ethereum", at: NOW - 3 * MIN })], NOW)).toEqual({ text: "All wallets synced · just now", tone: "ok" });
+    expect(topBarSync([rec(1_990n, { at: NOW - 20_000 }), rec(1_997n, { id: "w2", network: "ethereum", at: NOW - 3 * MIN })], NOW)).toEqual({ text: "All wallets synced · just now", tone: "ok" });
     expect(topBarSync([rec(1_990n, { at: NOW - 2 * MIN - 5_000 })], NOW)).toEqual({ text: "All wallets synced · 2 min ago", tone: "ok" });
   });
   it("never says synced while one wallet is still catching up", () => {

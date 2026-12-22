@@ -65,3 +65,17 @@ describe("v4 M7: Arbitrum One on the same rule (B117)", () => {
     expect(readSizes(125, arb, 1)).toEqual({ headLag: 80n, maxSpan: 4_800n, finalDepth: 9_600 });
   });
 });
+
+describe("v4 M7: Ethereum on the same rule (B118)", () => {
+  const eth = NETWORK_TIMING.ethereum;
+  it("counts 12-second slots, whatever it measures", async () => {
+    expect(await measureBlockTimeMs(chain(24_000_000n, 12_000), eth)).toBe(12_000);
+    // missed slots make blocks rarer; the reader still counts 12 s, so its block counts cover more time, never less
+    expect(await measureBlockTimeMs(chain(24_000_000n, 13_000), eth)).toBe(12_000);
+    expect(await measureBlockTimeMs(chain(0n, 12_000), eth)).toBe(12_000);
+  });
+  it("waits two epochs (64 slots) before a transfer can be final, and never less than the configured depth", () => {
+    expect(readSizes(12_000, eth, 12)).toEqual({ headLag: 2n, maxSpan: 50n, finalDepth: 64 });
+    expect(readSizes(12_000, eth, 100)).toMatchObject({ finalDepth: 100 });
+  });
+});
