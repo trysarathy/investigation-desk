@@ -90,7 +90,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // payment operations cannot export: the certificate is offered to Finance, an Approver or an Admin (checked below)
     await expect(page.getByTestId("generate-certificate")).toHaveCount(0);
     // and the server refuses the direct links too, not just the hidden button
-    for (const format of ["pdf", "signed"]) {
+    for (const format of ["pdf", "signed", "csv"]) {
       const r = await api(page, "GET", `/api/control/merchant/exports/month-end?entity=${ENTITY}&month=${MONTH}&format=${format}`);
       expect(r.status(), `month-end ${format} as payment operations`).toBe(403);
     }

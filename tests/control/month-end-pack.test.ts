@@ -124,15 +124,28 @@ describe("the files", () => {
     expect(summary).not.toMatch(/DIFFERS/);
     expect(r.checks.every((c) => c.agrees)).toBe(true);
   });
+  it("CSV (v4 M6): one table; its bridge nets and journal lines equal the model's, every check agrees", async () => {
+    const r = await monthEndPackFile(await ctx(FIN), "ENT-SG-02", "2026-11", "csv");
+    expect(r.contentType).toBe("text/csv; charset=utf-8");
+    expect(r.fileName).toMatch(/\.csv$/);
+    const lines = new TextDecoder().decode(r.body).split("\r\n").filter(Boolean);
+    expect(lines[0]).toBe("section,ref,order_id,date,currency,amount,status,person,detail");
+    const sections = lines.slice(1).map((l) => l.split(",")[0]);
+    for (const sec of ["summary", "check", "journal_line", "evidence"]) expect(sections, sec).toContain(sec);
+    expect(sections.filter((x) => x === "check")).toHaveLength(r.checks.length);
+    expect(sections.filter((x) => x === "evidence")).toHaveLength(r.model.evidence.length);
+    expect(sections.filter((x) => x === "journal_line")).toHaveLength(r.model.journals.flatMap((j) => j.lines).length);
+    expect(lines.filter((l) => l.startsWith("check,")).every((l) => l.includes(",agrees,"))).toBe(true);
+  });
   it("PDF: a real document with the sections", async () => {
     const r = await monthEndPackFile(await ctx(APPROVER), "ENT-SG-01", "2026-11", "pdf");
     expect(Buffer.from(r.body).subarray(0, 5).toString()).toBe("%PDF-");
     expect((await PDFDocument.load(r.body)).getPageCount()).toBeGreaterThanOrEqual(1);
   });
-  it("route: Finance gets PDF and XLSX; Payment Operations is refused; audited with ids, counts and hashes only", async () => {
+  it("route: Finance gets PDF, XLSX and CSV; Payment Operations is refused; audited with ids, counts and hashes only", async () => {
     const before = (await rows(sql`select count(*)::int as n from audit_events where action = 'merchant_month_end_pack_exported'`))[0].n as number;
     const cookie = await signInWithMfa(FIN, PASSWORD, "198.51.100.91");
-    for (const [format, type] of [["pdf", "application/pdf"], ["xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]]) {
+    for (const [format, type] of [["pdf", "application/pdf"], ["xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"], ["csv", "text/csv; charset=utf-8"]]) {
       const res = await monthEndGET(new Request(`${ORIGIN}/api/control/merchant/exports/month-end?entity=ENT-SG-01&month=2026-11&format=${format}`, { headers: { cookie: `${cookie}; clearline_org=${SLUG}` } }));
       expect(res.status, format).toBe(200);
       expect(res.headers.get("content-type")).toBe(type);
@@ -142,7 +155,7 @@ describe("the files", () => {
     const bad = await monthEndGET(new Request(`${ORIGIN}/api/control/merchant/exports/month-end?entity=ENT-SG-01&month=2026-11&format=docx`, { headers: { cookie: `${cookie}; clearline_org=${SLUG}` } }));
     expect(bad.status).toBe(400);
     const audits = await rows(sql`select summary, details from audit_events where action = 'merchant_month_end_pack_exported' order by seq`);
-    expect(audits.length).toBe(before + 2);
+    expect(audits.length).toBe(before + 3);
     for (const a of audits.slice(before)) expect(Object.keys(a.details as object).sort()).toEqual(["counts", "format", "month", "sha256"]);
     try { await monthEndPackFile(await ctx(OPS), "ENT-SG-01", "2026-11", "pdf"); throw new Error("expected 403"); } catch (e) { expect(e).toBeInstanceOf(AccessDenied); expect((e as AccessDenied).status).toBe(403); }
   });
