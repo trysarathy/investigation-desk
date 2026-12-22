@@ -32,6 +32,10 @@ test("Reports: reconciliation, aging, files and CSV", async ({ page }, info) => 
     expect(rows).toBeLessThanOrEqual(50);
     const text = (await download(page, () => page.getByTestId("export-report-csv").click())).bytes.toString("utf8");
     expect(text.trimEnd().split("\r\n")).toHaveLength(rows + 1);
+    // B128: aged by days past due; an invoice with no due date in the accounting system is due on its issue date
+    expect(text.split("\r\n")[0]).toBe("invoice,entity,issued_at,due_on,status,days_past_due,age_band,still_open,currency");
+    await expect(page.getByRole("columnheader", { name: /Days past due/ })).toBeVisible();
+    await expect(page.getByTestId("aging-due-note")).toContainText("accounting system");
     expect(text).not.toContain("ENT-SG-02");
   });
   await test.step("changing the month on the files tab stays on it, and a pack downloads", async () => {

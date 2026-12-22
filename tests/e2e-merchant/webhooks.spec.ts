@@ -41,7 +41,7 @@ test("Developers: add a webhook endpoint, see its secret once, read the retry lo
   await page.getByLabel("Endpoint address").fill("https://10.0.0.8/hooks");
   await page.getByRole("button", { name: "Add endpoint", exact: true }).click();
   await expect(card).toContainText("The address must be reachable on the public internet.");
-  await expect(page.getByRole("checkbox", { name: /sync\.completed/ })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /sync\.completed/ })).toBeChecked(); // B125: sent when a write into Xero finishes
   await page.getByLabel("Endpoint address").fill("https://ops.kestrelbay.example/hooks/clearline");
   await page.getByRole("button", { name: "Add endpoint", exact: true }).click();
   const secret = await page.getByTestId("one-time-key-value").inputValue();

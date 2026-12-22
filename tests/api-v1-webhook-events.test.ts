@@ -2,9 +2,8 @@ import { expect, it } from "vitest";
 import { WEBHOOK_EVENTS } from "@/lib/clearline/api-v1/webhooks";
 import { shortEndpoint, successRate, tryOk, tryResult, WEBHOOK_EVENT_HELP } from "@/lib/clearline/api-v1/webhook-events";
 
-it("offers only events that exist and that something sends today", () => {
-  for (const e of Object.keys(WEBHOOK_EVENT_HELP)) expect(WEBHOOK_EVENTS).toContain(e);
-  expect(Object.keys(WEBHOOK_EVENT_HELP)).not.toContain("sync.completed");
+it("offers only events that exist and that something sends today: all three since accounting sync sends sync.completed (B125)", () => {
+  expect(Object.keys(WEBHOOK_EVENT_HELP)).toEqual([...WEBHOOK_EVENTS]);
 });
 it("reads a try's result in plain words", () => {
   const r = (status: number | null, error: string | null = null) => tryResult({ status, error, ms: 84 });
