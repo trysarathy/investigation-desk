@@ -22,6 +22,9 @@ const MATCH = {
   rule_id: str, currency: str, invoice_amount: amount, credited_amount: amount, open_amount: amount,
   differences: { type: "array", items: { type: "object", required: ["type", "amount", "currency"], properties: { type: str, amount, currency: str } } },
   transfer_ids: { type: "array", items: str, description: "The ids GET /transfers returns" }, settled: { type: "boolean", description: "The money was also seen on a confirmed bank line" }, decided_at: { ...str, format: "date-time" },
+  approved_allocations: { type: ["object", "null"], description: "A match two people approved by hand (one person proposes, a different Approver approves), when there is one; status above stays the reconciliation run's own decision. paid = covered within your tolerance",
+    required: ["status", "amount", "payment_ids", "approved_at"], properties: { status: { ...str, enum: ["paid", "part_paid", "over_allocated"] }, amount: { ...str, description: "What the approved allocations cover, in the invoice currency" },
+      payment_ids: { type: "array", items: str, description: "The payment, or the wallet receipt (onchain:<network>:<tx>:<log>), each approved allocation comes from" }, approved_at: { ...str, format: "date-time" } } },
 };
 const EXCEPTION = {
   id: str, invoice_id: { ...nstr, description: "null for a payment no invoice claims" }, entity_id: nstr, type: str, type_label: str, status: { ...str, enum: EXCEPTION_STATUS },
