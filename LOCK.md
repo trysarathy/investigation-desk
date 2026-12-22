@@ -1,1 +1,1 @@
-status: running 2026-12-22T21:09:22Z scheduled-run
+status: free 2026-12-22T21:38:46Z (scheduled-run: opened #470 [v4 M3b] Customer on the orders file, sealed and written once, B131, migration 0135; local tsc, vitest 4,361, next build, Postgres 16 control tests with field encryption off and on, runtime-grants snapshot unchanged; CI all green except merchant-e2e still running at release. Next free: migration 0136, decision B132. Next: TRON/Solana into the pass after one live read, B122/B124, founder keys.)
