@@ -17,6 +17,7 @@
 import { type ChainTransferFact, type Evidence, type IncomingOutcome, type NonMatchingTokenFact, type TransferOutcome, type UnresolvedTx, confirmationsOf, requiredConfirmations } from "./model";
 import { type ReaderDeps, type ReaderOptions, fetchJson, isObj, makeDeps } from "./reader-common";
 import { Secrets } from "./transport";
+import type { TokenConfig } from "../types";
 
 export const SOLANA_READ_ONLY_METHODS = ["getSlot", "getTransaction", "getSignaturesForAddress", "getTokenAccountsByOwner"] as const;
 type SolMethod = (typeof SOLANA_READ_ONLY_METHODS)[number];
@@ -151,51 +152,18 @@ export class SolanaReader {
   private decode(sig: string, x: Record<string, unknown>, slot: bigint, timestamp: string, confirmations: bigint, evidence: Evidence[]): { transfers: ChainTransferFact[]; nonMatching: NonMatchingTokenFact[] } {
     const transfers: ChainTransferFact[] = [];
     const nonMatching: NonMatchingTokenFact[] = [];
-    const tx = x.transaction as Record<string, unknown>;
-    const meta = x.meta as Record<string, unknown>;
-    const message = isObj(tx.message) ? tx.message : {};
-    const keys = (Array.isArray(message.accountKeys) ? message.accountKeys : []).map((k) => (isObj(k) ? String(k.pubkey ?? "") : String(k)));
-    // token account → (mint, owner), from both balance lists (a closed account appears only in pre)
-    const acct = new Map<string, { mint: string; owner?: string }>();
-    for (const list of [meta.preTokenBalances, meta.postTokenBalances]) {
-      if (!Array.isArray(list)) continue;
-      for (const b of list) {
-        if (!isObj(b) || typeof b.accountIndex !== "number" || typeof b.mint !== "string") continue;
-        const k = keys[b.accountIndex];
-        if (k) acct.set(k, { mint: b.mint, ...(typeof b.owner === "string" ? { owner: b.owner } : {}) });
-      }
-    }
-    const tokens = this.d.tokens.filter((t) => t.network === "solana");
-    const flat: { ix: unknown; logIndex: number }[] = [];
-    (Array.isArray(message.instructions) ? message.instructions : []).forEach((ix, i) => flat.push({ ix, logIndex: i * 1000 }));
-    for (const inner of Array.isArray(meta.innerInstructions) ? meta.innerInstructions : []) {
-      if (!isObj(inner) || typeof inner.index !== "number" || !Array.isArray(inner.instructions)) continue;
-      const outer = inner.index;
-      inner.instructions.forEach((ix, j) => flat.push({ ix, logIndex: outer * 1000 + j + 1 }));
-    }
-    flat.sort((a, b) => a.logIndex - b.logIndex);
-    for (const { ix, logIndex } of flat) {
-      if (!isObj(ix) || (ix.programId !== SPL_TOKEN_PROGRAM && ix.programId !== SPL_TOKEN_2022_PROGRAM) || !isObj(ix.parsed)) continue;
-      const type = ix.parsed.type, info = ix.parsed.info;
-      if ((type !== "transfer" && type !== "transferChecked") || !isObj(info) || typeof info.destination !== "string" || typeof info.source !== "string") continue;
-      const raw = type === "transferChecked" ? (isObj(info.tokenAmount) ? info.tokenAmount.amount : undefined) : info.amount;
-      if (typeof raw !== "string" || !/^\d+$/.test(raw)) continue;
-      const amount = BigInt(raw);
-      const dest = acct.get(info.destination), src = acct.get(info.source);
-      const mint = typeof info.mint === "string" ? info.mint : dest?.mint ?? src?.mint;
-      const to = dest?.owner, from = src?.owner ?? (typeof info.authority === "string" ? info.authority : undefined);
-      const token = mint ? tokens.find((t) => t.contract === mint) : undefined;
-      const claimedDecimals = type === "transferChecked" && isObj(info.tokenAmount) && typeof info.tokenAmount.decimals === "number" ? info.tokenAmount.decimals : undefined;
-      if (!token || !to || !from || (claimedDecimals !== undefined && claimedDecimals !== token.decimals)) {
+    for (const d of decodeSplTransfers(x, this.d.tokens)) {
+      const { logIndex, mint, from, to, amount, claimedDecimals, token } = d;
+      if (!token) {
         nonMatching.push({
           network: "solana", txHash: sig, logIndex, contract: mint ?? "unknown", ...(from ? { from } : {}), ...(to ? { to } : {}), rawAmount: amount,
           ...(claimedDecimals !== undefined ? { claimedDecimals } : {}),
-          reason: !token ? "SPL transfer of a mint that is not a configured token (look-alike); ignored" : "SPL transfer whose token accounts or decimals could not be tied to the configured mint; ignored", evidence,
+          reason: !d.configuredMint ? "SPL transfer of a mint that is not a configured token (look-alike); ignored" : "SPL transfer whose token accounts or decimals could not be tied to the configured mint; ignored", evidence,
         });
         continue;
       }
       transfers.push({
-        network: "solana", txHash: sig, logIndex, tokenContract: token.contract, symbol: token.symbol, from, to, amountBaseUnits: amount, decimals: token.decimals,
+        network: "solana", txHash: sig, logIndex, tokenContract: token.contract, symbol: token.symbol, from: from!, to: to!, amountBaseUnits: amount, decimals: token.decimals,
         blockNumber: slot, timestamp, confirmations, finalised: false, evidence,
       });
     }
@@ -264,4 +232,62 @@ export class SolanaReader {
     }
     return { status: "ok", transfers, nonMatching, unresolved, evidence };
   }
+}
+
+/** One SPL `transfer` / `transferChecked` of a transaction. `token` is set only when it is a configured mint with both owners known and the right decimals. */
+export interface SplTransfer {
+  logIndex: number; mint?: string; from?: string; to?: string; amount: bigint; claimedDecimals?: number;
+  type: "transfer" | "transferChecked"; source: string; destination: string;
+  configuredMint: boolean; token?: TokenConfig;
+}
+
+/**
+ * The SPL transfers of one jsonParsed getTransaction result, in instruction order (outer and inner). Pure, shared by
+ * the per-check reader and the continuous reader (chain-ingest/solana-source.ts), so one transfer is one fact
+ * (signature, logIndex) whichever reader saw it first.
+ */
+export function decodeSplTransfers(x: Record<string, unknown>, allTokens: readonly TokenConfig[]): SplTransfer[] {
+  const out: SplTransfer[] = [];
+  const tx = isObj(x.transaction) ? x.transaction : {};
+  const meta = isObj(x.meta) ? x.meta : {};
+  const message = isObj(tx.message) ? tx.message : {};
+  const keys = (Array.isArray(message.accountKeys) ? message.accountKeys : []).map((k) => (isObj(k) ? String(k.pubkey ?? "") : String(k)));
+  // token account → (mint, owner), from both balance lists (a closed account appears only in pre)
+  const acct = new Map<string, { mint: string; owner?: string }>();
+  for (const list of [meta.preTokenBalances, meta.postTokenBalances]) {
+    if (!Array.isArray(list)) continue;
+    for (const b of list) {
+      if (!isObj(b) || typeof b.accountIndex !== "number" || typeof b.mint !== "string") continue;
+      const k = keys[b.accountIndex];
+      if (k) acct.set(k, { mint: b.mint, ...(typeof b.owner === "string" ? { owner: b.owner } : {}) });
+    }
+  }
+  const tokens = allTokens.filter((t) => t.network === "solana");
+  const flat: { ix: unknown; logIndex: number }[] = [];
+  (Array.isArray(message.instructions) ? message.instructions : []).forEach((ix, i) => flat.push({ ix, logIndex: i * 1000 }));
+  for (const inner of Array.isArray(meta.innerInstructions) ? meta.innerInstructions : []) {
+    if (!isObj(inner) || typeof inner.index !== "number" || !Array.isArray(inner.instructions)) continue;
+    const outer = inner.index;
+    inner.instructions.forEach((ix, j) => flat.push({ ix, logIndex: outer * 1000 + j + 1 }));
+  }
+  flat.sort((a, b) => a.logIndex - b.logIndex);
+  for (const { ix, logIndex } of flat) {
+    if (!isObj(ix) || (ix.programId !== SPL_TOKEN_PROGRAM && ix.programId !== SPL_TOKEN_2022_PROGRAM) || !isObj(ix.parsed)) continue;
+    const type = ix.parsed.type, info = ix.parsed.info;
+    if ((type !== "transfer" && type !== "transferChecked") || !isObj(info) || typeof info.destination !== "string" || typeof info.source !== "string") continue;
+    const raw = type === "transferChecked" ? (isObj(info.tokenAmount) ? info.tokenAmount.amount : undefined) : info.amount;
+    if (typeof raw !== "string" || !/^\d+$/.test(raw)) continue;
+    const amount = BigInt(raw);
+    const dest = acct.get(info.destination), src = acct.get(info.source);
+    const mint = typeof info.mint === "string" ? info.mint : dest?.mint ?? src?.mint;
+    const to = dest?.owner, from = src?.owner ?? (typeof info.authority === "string" ? info.authority : undefined);
+    const configured = mint ? tokens.find((t) => t.contract === mint) : undefined;
+    const claimedDecimals = type === "transferChecked" && isObj(info.tokenAmount) && typeof info.tokenAmount.decimals === "number" ? info.tokenAmount.decimals : undefined;
+    const ok = configured && to && from && (claimedDecimals === undefined || claimedDecimals === configured.decimals);
+    out.push({
+      logIndex, ...(mint ? { mint } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), amount, ...(claimedDecimals !== undefined ? { claimedDecimals } : {}),
+      type, source: info.source, destination: info.destination, configuredMint: !!configured, ...(ok ? { token: configured } : {}),
+    });
+  }
+  return out;
 }

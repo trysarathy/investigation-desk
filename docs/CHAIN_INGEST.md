@@ -39,6 +39,13 @@ is one address on one network. Read-only: four RPC methods, all reads.
   the log in its transaction, found from the receipt), so one transfer stays one fact whichever reader saw it first.
   Before it joins the pass: one live read must confirm the receipt order matches `wallet/gettransactioninfobyid`, and
   the wait (TRON's 19-block solidification is still marked [ASSUMPTION] in `merchant/config.ts`) must be checked.
+- Solana (B124, checked 22 Dec 2026, source only, not in the scheduled pass yet): `solana-source.ts` reads USDC (mint
+  `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, https://developers.circle.com/stablecoins/usdc-contract-addresses) with
+  slots as block numbers: head is `getSlot` confirmed, final is `getSlot` finalized; a slot without a block in `getBlocks`
+  (https://solana.com/docs/rpc/http/getblocks) is answered as `skipped:<slot>`. A span is read by account:
+  `getSignaturesForAddress` (https://solana.com/developers/docs/rpc/http/getsignaturesforaddress, newest first, 1,000 a
+  page) on the wallet's USDC token accounts, then `getTransaction`; decoding is shared with the per-check reader. Before it
+  joins the pass, one live read must measure how many pages a busy wallet costs.
 - Sizes by time (B109, `timing.ts`): each pass measures the block time from the chain and keeps 10 seconds behind the
   newest block, reads 10 minutes of chain at a time (at most 10,000 blocks) and waits at least 20 minutes before a
   transfer can be final. Base at 200 ms: 50, 3,000 and 6,000 blocks; at 2 s: 5, 300 and 600.
