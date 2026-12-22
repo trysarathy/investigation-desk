@@ -1,1 +1,1 @@
-status: running 2026-12-22T17:53:01Z scheduled-run
+status: free 2026-12-22T18:09:12Z (scheduled-run: merged v1/integrated into #464 and #465 after #466 (docs-only conflicts). Opened #467 [v4 M3b] Reports aging by days past due, B128, no migration; local tsc, vitest, pilot build, reports.spec green. Next free: migration 0134, decision B129. Next: due date + customer on the orders file and sample company.)
