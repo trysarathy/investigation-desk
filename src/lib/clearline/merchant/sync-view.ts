@@ -3,6 +3,8 @@
  * words. Pure: stored position and last try in, no clock. "Synced" is said only when the reader is at the newest block
  * it reads (it stays a few blocks behind the newest one on purpose) and has tried in the last minutes.
  */
+import { NETWORK_TIMING, readSizes } from "../chain-ingest/timing";
+
 export interface SyncRecord {
   walletId: string; network: string;
   /** null until the first read is saved. */
@@ -11,8 +13,16 @@ export interface SyncRecord {
 }
 export interface SyncView { lastBlock: number | null; /** Blocks between the network's newest and the last one read. */ lag: number | null; status: string; tone: "ok" | "warn" | "neutral" }
 
-/** The reader keeps 25 blocks away from the newest one; anything up to twice that is one pass behind at most. */
+/** Networks without a time rule: the reader's old 25-block distance, twice. */
 export const SYNCED_WITHIN_BLOCKS = 50;
+/**
+ * The reader keeps 10 seconds from the newest block (B109); up to twice that many blocks, at the network's fastest
+ * documented speed, is still "Synced" (Base: 100 blocks).
+ */
+export function syncedWithinBlocks(network: string): number {
+  const t = (NETWORK_TIMING as Record<string, (typeof NETWORK_TIMING)["base"] | undefined>)[network];
+  return t ? Number(2n * readSizes(t.fastestMs, t, 1).headLag) : SYNCED_WITHIN_BLOCKS;
+}
 /** Passes run every minute; after this long without a try the reader itself has stopped. */
 export const STALE_MS = 15 * 60_000;
 
@@ -29,7 +39,7 @@ export function syncView(r: SyncRecord, now: number): SyncView {
   // a planned wait after an error can be an hour, so staleness counts from the later of the two
   if (now - Math.max(r.tried.at, r.tried.nextAt) > STALE_MS) return { ...at, status: `Not read since ${new Date(r.tried.at).toISOString().slice(0, 16).replace("T", " ")} UTC`, tone: "warn" };
   if (r.tried.error) return { ...at, status: `${ERROR_WORDS[r.tried.error] ?? "Read failed"} · retrying ${r.tried.nextAt > now ? `at ${clock(r.tried.nextAt)}` : "now"}`, tone: "warn" };
-  if (!p || behind! > BigInt(SYNCED_WITHIN_BLOCKS)) {
+  if (!p || behind! > BigInt(syncedWithinBlocks(r.network))) {
     const all = p ? p.headBlock - p.startBlock + 1n : 0n;
     return { ...at, status: p && all > 0n ? `Catching up · ${((p.cursorBlock - p.startBlock + 1n) * 100n) / all}%` : "Catching up", tone: "neutral" };
   }

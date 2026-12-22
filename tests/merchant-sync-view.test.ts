@@ -13,8 +13,12 @@ const rec = (cursor: bigint | null, o: { head?: bigint; at?: number; nextAt?: nu
 describe("one wallet", () => {
   it("is synced only near the newest block, and shows how far it is from it", () => {
     expect(syncView(rec(1_975n), NOW)).toEqual({ lastBlock: 1_975, lag: 25, status: "Synced", tone: "ok" });
-    expect(syncView(rec(1_950n), NOW).status).toBe("Synced");
-    expect(syncView(rec(1_949n), NOW)).toMatchObject({ lag: 51, tone: "neutral", status: "Catching up · 94%" });
+    // Base: the reader stays 10 s behind, 50 blocks at 200 ms (B109); up to twice that is still synced
+    expect(syncView(rec(1_900n), NOW).status).toBe("Synced");
+    expect(syncView(rec(1_899n), NOW)).toMatchObject({ lag: 101, tone: "neutral", status: "Catching up · 89%" });
+    // a network without a time rule keeps 50 blocks
+    expect(syncView(rec(1_950n, { network: "solana" }), NOW).status).toBe("Synced");
+    expect(syncView(rec(1_949n, { network: "solana" }), NOW)).toMatchObject({ lag: 51, tone: "neutral", status: "Catching up · 94%" });
   });
   it("never rounds a backfill up to done, and copes with a start that has read nothing", () => {
     expect(syncView(rec(1_999n, { head: 1_000_000n }), NOW).status).toBe("Catching up · 0%");

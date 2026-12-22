@@ -4,11 +4,11 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { EvmIngestSource } from "@/lib/clearline/chain-ingest/evm-source";
 import { type IngestCommit, IngestReadError, type IngestSource, type IngestStore, type RawTransferLog, type StoredTransfer, StreamMovedError, type StreamState } from "@/lib/clearline/chain-ingest/model";
 import { blockBefore, syncStream } from "@/lib/clearline/chain-ingest/sync";
+import { NETWORK_TIMING, type ReadSizes, measureBlockTimeMs, readSizes } from "@/lib/clearline/chain-ingest/timing";
 import { NETWORK_READ_SPECS, finalityPolicyFor, networkFlagOn } from "@/lib/clearline/merchant/chain";
 import { type Env, assertLiveChainAllowed } from "@/lib/clearline/merchant/chain/guard";
 import { DEFAULT_RATE_LIMITS, DEFAULT_RETRY, RateLimiter, systemRuntime } from "@/lib/clearline/merchant/chain/resilience";
 import { Secrets, TransportError, fetchTransport } from "@/lib/clearline/merchant/chain/transport";
-import { SAMPLE_COMPANY_DEPTHS } from "@/lib/clearline/merchant/sample-networks";
 import type { NetworkId } from "@/lib/clearline/merchant/types";
 import { merchantChainPolicy } from "@/lib/net/outbound-hosts";
 import { can } from "./authz";
@@ -168,6 +168,9 @@ export async function runDueChainSyncs(queue: Pick<NodePgDatabase<Record<string,
   const source = o.source ?? baseSource(env, clock, deadline);
   if (!source) return null;
   const out: ChainSyncPass = { wallets: 0, added: 0, finalised: 0, rolledBack: 0, handedOver: 0, failed: 0, stoppedForTime: false };
+  // block counts from times (B109): the block time is measured once per pass, when the first wallet is due
+  let sizes: ReadSizes | undefined;
+  const sizesNow = async () => sizes ??= readSizes(await measureBlockTimeMs(source, NETWORK_TIMING.base), NETWORK_TIMING.base, finalityPolicyFor("base", 1, env).confirmations);
   const due = (await queue.execute(sql`select * from chain_streams_due(${new Date(clock())}, 50)`)).rows as { org_id: string; wallet_id: string; acting_user: string | null }[];
   for (const d of due) {
     if (clock() >= deadline) { out.stoppedForTime = true; break; }
@@ -180,8 +183,7 @@ export async function runDueChainSyncs(queue: Pick<NodePgDatabase<Record<string,
     let error: string | null = null, caughtUp = false;
     try {
       const startBlock = (await store.load())?.startBlock ?? await blockBefore(source, await store.readFromMs());
-      const policy = finalityPolicyFor("base", SAMPLE_COMPANY_DEPTHS.base!, env);
-      const r = await syncStream(source, store, { address: store.address, startBlock, finalDepth: policy.confirmations, shouldStop: () => clock() >= deadline });
+      const r = await syncStream(source, store, { address: store.address, startBlock, ...await sizesNow(), shouldStop: () => clock() >= deadline });
       out.added += r.added; out.finalised += r.finalised; out.rolledBack += r.rolledBack; caughtUp = r.caughtUp;
       out.handedOver += await store.handOver(source.evidence);
     } catch (e) {
