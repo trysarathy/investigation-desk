@@ -1,1 +1,1 @@
-status: free 2026-12-22T22:34:33Z (scheduled-run: opened #471 [v4 M3a] bell in the top bar with the member's unread count, B132, no migration; local tsc, vitest 4,364, pilot test build, shell.spec.ts desktop + phone on Postgres 16; CI all green except merchant-e2e still running at release. Next free: migration 0136, decision B133. Next: TRON/Solana into the pass after one live read, B122/B124, founder keys.)
+status: running 2026-12-22T22:52:53Z scheduled-run
