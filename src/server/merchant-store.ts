@@ -288,6 +288,7 @@ export async function writeIngested(tx: Tx, orgId: string, entityId: string, p: 
       : { amountMinor: i.amountMinor }),
     // [ASSUMPTION] an invoice's issue time is its first quote's creation (the export carries no invoice date)
     issuedAt: new Date(firstQuoteAt.get(i.orderId) ?? "2026-01-01T00:00:00.000Z"),
+    dueOn: i.dueOn ?? null,
   }))).onConflictDoNothing().returning({ id: t.invoices.orderId }));
   if (quotes.length) count("quotes", await tx.insert(t.merchantQuotes).values(await sealRows(tx, orgId, "merchant_quotes", quotes.map((q) => ({
     orgId, quoteId: q.quoteId, orderId: q.orderId, network: q.network, tokenContract: q.token.contract, quotedBaseUnits: q.quotedBaseUnits.toString(), rate: q.rate,

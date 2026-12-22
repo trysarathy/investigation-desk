@@ -100,6 +100,12 @@ export function ledgerFacts(ledger: readonly { entityId: string; invoiceNumber: 
     return { customer: l?.contact?.trim() || null, dueOn: l?.dueOn ?? null };
   };
 }
+/**
+ * B129: the accounting system's due date wins (it is the books); the orders file's own due date is used only when the
+ * accounting system has none. Neither → null, never guessed.
+ */
+export const withOwnDue = (f: { customer: string | null; dueOn: string | null }, own: string | null | undefined) =>
+  ({ customer: f.customer, dueOn: f.dueOn ?? (own && /^\d{4}-\d{2}-\d{2}$/.test(own) ? own : null) });
 export interface InvoiceFilter { entity: string | null; currency: string | null }
 export const filterInvoices = (rows: readonly InvoiceRow[], f: InvoiceFilter) => rows.filter((r) => (!f.entity || r.entityId === f.entity) && (!f.currency || r.currency === f.currency));
 

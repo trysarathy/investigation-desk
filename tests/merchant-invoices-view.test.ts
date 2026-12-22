@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueState, dueWords, filterInvoices, invoiceState, ledgerFacts, invoiceTab, invoiceTabs, openTotals, type InvoiceFacts, type InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
+import { dueState, dueWords, filterInvoices, invoiceState, ledgerFacts, withOwnDue, invoiceTab, invoiceTabs, openTotals, type InvoiceFacts, type InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
 
 const policy = { tolerancePct: 0, toleranceAbsMinor: 100n, toleranceCombine: "larger" as const };
 const facts = (over: Partial<InvoiceFacts> = {}): InvoiceFacts => ({ stored: "open", decision: null, amountMinor: 100_000n, currency: "SGD", approvedMinor: [], policy, ...over });
@@ -73,5 +73,14 @@ describe("due date and customer (B127)", () => {
     expect(f("E1", "SG-DUP")).toEqual({ customer: null, dueOn: null });
     expect(f("E1", "SG-2001")).toEqual({ customer: null, dueOn: null });
     expect(f("E2", "SG-2001")).toEqual({ customer: "Other entity (fictional)", dueOn: "2026-11-03" });
+  });
+});
+
+describe("the orders file's own due date (B129)", () => {
+  it("is used only when the accounting system has none, and never a malformed one", () => {
+    expect(withOwnDue({ customer: "A (sample)", dueOn: "2026-12-01" }, "2026-11-20")).toEqual({ customer: "A (sample)", dueOn: "2026-12-01" });
+    expect(withOwnDue({ customer: null, dueOn: null }, "2026-11-20")).toEqual({ customer: null, dueOn: "2026-11-20" });
+    expect(withOwnDue({ customer: null, dueOn: null }, null)).toEqual({ customer: null, dueOn: null });
+    expect(withOwnDue({ customer: null, dueOn: null }, "20/11/2026")).toEqual({ customer: null, dueOn: null });
   });
 });

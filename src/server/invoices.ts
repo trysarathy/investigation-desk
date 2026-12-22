@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
-import { invoiceState, ledgerFacts, type InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
+import { invoiceState, ledgerFacts, withOwnDue, type InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { policiesFromWire } from "@/lib/clearline/merchant/workbench";
 import { can } from "./authz";
@@ -44,7 +44,7 @@ export async function invoicesList(ctx: TenantContext): Promise<InvoiceRow[]> {
         orderId: i.orderId, entityId: i.entityId, issuedAt: i.issuedAt.toISOString(), currency: i.currency, amountMinor: i.amountMinor?.toString() ?? null,
         token: tok && i.priceTokenAmount !== null ? { base: i.priceTokenAmount.toString(), decimals: tok.decimals, symbol: tok.symbol, network: tok.network } : null,
         openMinor: s.openMinor?.toString() ?? null, state: s.state, hasPayment: decision !== null, exceptionId: exceptionOf.get(i.orderId) ?? null, network: networkOf.get(i.orderId) ?? i.priceNetwork ?? null,
-        ...facts(i.entityId, i.orderId),
+        ...withOwnDue(facts(i.entityId, i.orderId), i.dueOn),
       };
     });
   }, { read: true });
