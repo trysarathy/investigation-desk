@@ -8,6 +8,7 @@
  * No trend arrows and no comparison to a previous period: the strip states this period's facts (brief: no fake trends).
  */
 import { lagWords, type SyncView } from "./sync-view";
+import { NETWORK_TIMING } from "../chain-ingest/timing";
 import { formatUnits } from "@/lib/chain/abi";
 import { localDate } from "./amounts";
 import type { CloseCockpit } from "./close-cockpit";
@@ -166,7 +167,13 @@ export function connectorRows(i: {
     const readAt = fs.map((f) => f.readAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
     const seededOnly = fs.length > 0 && fs.every((f) => SEEDED.has(f.source));
     const d = i.depth[network];
-    const depth = [FINALITY_WORDS[network], d ? `${d.toLocaleString("en-US")} blocks` : null].filter(Boolean).join(" + ") || "–";
+    // B111: where the continuous reader follows a chain with a time rule (B109), its real wait is that time, never fewer
+    // blocks than the stored floor; a block count alone would be wrong when the chain changes speed
+    const timed = sync ? (NETWORK_TIMING as Record<string, { finalAfterMs: number } | undefined>)[network] : undefined;
+    const floor = d ? `${d.toLocaleString("en-US")} blocks` : null;
+    const depth = timed
+      ? [FINALITY_WORDS[network], `${Math.round(timed.finalAfterMs / 60_000)} min${floor ? ` (at least ${floor})` : ""}`].filter(Boolean).join(" + ")
+      : [FINALITY_WORDS[network], floor].filter(Boolean).join(" + ") || "–";
     return {
       key: network, source: chainLabel(network), type: READER_KIND[network] ?? "Onchain · ERC-20 logs",
       // no listed wallet on a chain with transfers means they came to per-invoice deposit addresses: "–", not "0"

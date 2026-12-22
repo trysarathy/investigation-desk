@@ -55,6 +55,13 @@ describe("on the screens", () => {
     expect(eth).toMatchObject({ key: "ethereum", lastBlock: "–", lag: "–", status: "No transfers read yet" });
     expect(rows().every((r) => r.lag === "–" && !/synced/i.test(r.status))).toBe(true);
   });
+  it("a chain the reader follows by time says its real wait, never fewer blocks than the floor (B111)", () => {
+    const at = (sync?: Record<string, ReturnType<typeof syncView>>) => connectorRows({ facts: [], walletNetworks: ["base", "ethereum"], depth: { base: 64, ethereum: 12 }, month: "2027-01", utcOffsetMinutes: 0, provider: null, bank: null, sync });
+    const [base, eth] = at({ base: syncView(rec(1_975n), NOW), ethereum: syncView(rec(1_975n, { network: "ethereum" }), NOW) });
+    expect(base.depth).toBe("finalized tag + 20 min (at least 64 blocks)");
+    expect(eth.depth).toBe("finalized checkpoint + 12 blocks"); // no time rule: unchanged
+    expect(at()[0].depth).toBe("finalized tag + 64 blocks"); // not followed by the reader: the run's rule
+  });
   it("so does the wallet it belongs to, and only that one", () => {
     const w = (id: string) => ({ id, entityId: "E", network: "base", address: `0x${id.repeat(20)}`, label: id, status: "active" });
     const v = walletViews({ wallets: [w("aa"), w("bb")], facts: [], tokens: [], now: NOW, sync: new Map([["aa", syncView(rec(1_975n), NOW)]]) });
