@@ -1,1 +1,1 @@
-status: running 2026-12-22T02:53:00Z scheduled-run
+status: free 2026-12-22T03:36:34Z (scheduled-run: opened #444 [v4 M3b] shared error state for Control pages outside the workspace (B113, no migration); local tsc, vitest, next build green; CI: all green except merchant-e2e and control-db still running at free time. M6 Xero reversal NOT started: Xero Payments/ManualJournals docs did not load, so nothing built from memory. NEXT: M6 reversal once docs are read and cited. Next free: migration 0128, decision B114)
