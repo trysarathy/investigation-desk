@@ -122,8 +122,8 @@ test("API docs: every endpoint, its scope and fields, for any member; axe and no
   await page.goto("/control/merchant/developers");
   await page.getByTestId("api-docs-link").click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("API docs");
-  await expect(page.getByTestId("api-doc-endpoint")).toHaveCount(3);
-  for (const [url, scope] of [["/api/control/v1/transfers", "transfers:read"], ["/api/control/v1/matches", "matches:read"], ["/api/control/v1/exceptions", "exceptions:read"]]) {
+  await expect(page.getByTestId("api-doc-endpoint")).toHaveCount(4);
+  for (const [url, scope] of [["/api/control/v1/transfers", "transfers:read"], ["/api/control/v1/matches", "matches:read"], ["/api/control/v1/exceptions", "exceptions:read"], ["/api/control/v1/invoices", "invoices:read"]]) {
     await expect(page.getByTestId("api-doc-endpoint").filter({ hasText: url })).toContainText(scope);
   }
   await expect(page.getByTestId("api-doc-events")).toContainText("sync.completed: A posting, draft journal or reversal in Xero finished");
@@ -140,5 +140,5 @@ test("API docs: every endpoint, its scope and fields, for any member; axe and no
   await page.context().clearCookies();
   await signIn(page, "ops@straits-demo.example", info);
   await page.goto("/control/merchant/developers/api");
-  await expect(page.getByTestId("api-doc-endpoint")).toHaveCount(3);
+  await expect(page.getByTestId("api-doc-endpoint")).toHaveCount(4);
 });

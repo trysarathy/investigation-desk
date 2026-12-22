@@ -146,7 +146,7 @@ export default async function DevelopersPage() {
           <p className={w.note}><Mono>GET /api/control/v1/transfers</Mono><br />On-chain transfers, newest first, 200 a page at most. Scope transfers:read. Send the key as <Mono>Authorization: Bearer cl_…</Mono>. Limit: 600 requests in 10 minutes for each key.</p>
           <p className={w.note}><Mono>GET /api/control/v1/matches</Mono><br />The current decision for each invoice, with its confidence, the reason and the facts behind it (<Mono>reason_facts</Mono>). Scope matches:read.</p>
           <p className={w.note}><Mono>GET /api/control/v1/exceptions</Mono><br />Exceptions with status, amount, age target and suggested resolution. Scope exceptions:read.</p>
-          <p className={w.note} data-testid="api-not-yet">Not available yet: a webhook when an accounting sync completes.</p>
+          <p className={w.note}><Mono>GET /api/control/v1/invoices</Mono><br />Invoices, newest first, with status, customer, due date and what is still open. Scope invoices:read.</p>
         </section>
       </div>
     </>

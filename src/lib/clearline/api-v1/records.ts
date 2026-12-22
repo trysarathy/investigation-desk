@@ -76,6 +76,27 @@ export function apiException(e: ExceptionSource) {
 }
 export type ApiException = ReturnType<typeof apiException>;
 
+/**
+ * v4 M5 (B133): the public shape of an invoice in /v1, from the same rows and status words as the Invoices screen
+ * (invoicesList). Money is an exact decimal string; an amount Clearline does not know is null, never 0. Customer and due
+ * date come only from the invoice or its accounting-system copy, never guessed.
+ */
+export interface InvoiceSource {
+  orderId: string; entityId: string; issuedAt: string; currency: string; amountMinor: string | null; openMinor: string | null; state: string;
+  token: { base: string; decimals: number; symbol: string; network: string } | null; hasPayment: boolean; exceptionId: string | null; network: string | null;
+  customer: string | null; dueOn: string | null;
+}
+export function apiInvoice(i: InvoiceSource) {
+  const money = (v: string | null) => (v === null ? null : decimalMinor(v, i.currency));
+  return {
+    id: i.orderId, entity_id: i.entityId, status: i.state, customer: i.customer, issued_at: i.issuedAt, due_on: i.dueOn,
+    currency: i.currency, amount: money(i.amountMinor), open_amount: money(i.openMinor),
+    token_amount: i.token ? { value: trimUnits(formatUnits(BigInt(i.token.base), i.token.decimals)), symbol: i.token.symbol, network: i.token.network } : null,
+    network: i.network, has_payment: i.hasPayment, exception_id: i.exceptionId,
+  };
+}
+export type ApiInvoice = ReturnType<typeof apiInvoice>;
+
 /** A page cursor of plain strings: opaque to the caller, refused unless it is exactly what this API returned in shape. */
 export const encodeKey = (parts: readonly string[]) => Buffer.from(JSON.stringify(parts), "utf8").toString("base64url");
 export function decodeKey(s: string, n: number): string[] | null {
