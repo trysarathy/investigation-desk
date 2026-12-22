@@ -1,11 +1,12 @@
 import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
-import { invoiceState, type InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
+import { invoiceState, ledgerFacts, type InvoiceRow } from "@/lib/clearline/merchant/invoices-view";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { policiesFromWire } from "@/lib/clearline/merchant/workbench";
 import { can } from "./authz";
 import * as t from "./db/schema";
+import { openRows } from "./crypto/fields";
 import { allocationCounts } from "./receipts";
 import { AccessDenied, inEntityScope, withTenant, type TenantContext } from "./tenant";
 
@@ -33,6 +34,9 @@ export async function invoicesList(ctx: TenantContext): Promise<InvoiceRow[]> {
       .where(and(eq(t.paymentAllocations.orgId, o), eq(t.paymentAllocations.status, "approved"), allocationCounts(o)))) approved.set(a.orderId, [...(approved.get(a.orderId) ?? []), a.amount]);
     const exceptionOf = new Map((await tx.select({ id: t.reconExceptions.id, orderId: t.reconExceptions.orderId }).from(t.reconExceptions)
       .where(and(eq(t.reconExceptions.orgId, o), sql`${t.reconExceptions.status} <> 'resolved'`))).map((e) => [e.orderId, e.id]));
+    // B127: customer and due date from the same invoice in the accounting system, entity scope kept
+    const ledger = await openRows(tx, o, "ledger_invoices", (await tx.select().from(t.ledgerInvoices).where(eq(t.ledgerInvoices.orgId, o))).filter((l) => inEntityScope(ctx, l.entityId)));
+    const facts = ledgerFacts(ledger);
     return rows.map(({ i, decision }) => {
       const s = invoiceState({ stored: i.status, decision, amountMinor: i.amountMinor, currency: isFiat(i.currency) ? i.currency : null, approvedMinor: approved.get(i.orderId) ?? [], policy: policies[i.entityId] ?? null });
       const tok = i.priceNetwork && i.priceTokenContract ? tokens.find((k) => k.network === i.priceNetwork && k.contract === i.priceTokenContract) : undefined;
@@ -40,6 +44,7 @@ export async function invoicesList(ctx: TenantContext): Promise<InvoiceRow[]> {
         orderId: i.orderId, entityId: i.entityId, issuedAt: i.issuedAt.toISOString(), currency: i.currency, amountMinor: i.amountMinor?.toString() ?? null,
         token: tok && i.priceTokenAmount !== null ? { base: i.priceTokenAmount.toString(), decimals: tok.decimals, symbol: tok.symbol, network: tok.network } : null,
         openMinor: s.openMinor?.toString() ?? null, state: s.state, hasPayment: decision !== null, exceptionId: exceptionOf.get(i.orderId) ?? null, network: networkOf.get(i.orderId) ?? i.priceNetwork ?? null,
+        ...facts(i.entityId, i.orderId),
       };
     });
   }, { read: true });
