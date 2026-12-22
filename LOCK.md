@@ -1,1 +1,1 @@
-status: free 2026-12-22T05:26:58Z (scheduled-run: opened #446 [v4 M6] reverse a Xero posting, second-person approval, migration 0128, B115, incl. Approvals card; #447 Reverse/Retry buttons in Ledger posting log, stacked on #446. Local: tsc, vitest 4,323, next build, ledger-reversal control test 5/5; #446 CI ci+control-db green, merchant-e2e running at free time. NEXT: e2e of reversal with Xero stand-in posting on, then M7. Next free: migration 0129, decision B116)
+status: running 2026-12-22T05:52:56Z scheduled-run (P0 stuck sample company)
