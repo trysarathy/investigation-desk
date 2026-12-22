@@ -1,1 +1,1 @@
-status: free 2026-12-22T07:34:49Z (scheduled-run: merged v1/integrated into #448 (P0, all checks green, journal 0128→0129). Opened #449 [v4 M7] Arbitrum One on the continuous reader, migration 0130, B117, branched from #448 so 0129 lands first; all checks green except merchant-e2e still running at free time. Next free: migration 0131, decision B118. Next: Ethereum on the reader (verify Circle USDC address + Ethereum finality), Polygon needs a documented block time)
+status: running 2026-12-22T07:52:50Z scheduled-run
