@@ -1,1 +1,1 @@
-status: running 2026-12-22T11:53:07Z scheduled-run
+status: free 2026-12-22T12:34:31Z (scheduled-run: P0 already merged (#448). #455 all green. Opened #457 [v4 M7] TRON source on TRON's JSON-RPC, B122, no migration, not wired into the pass; all checks green except merchant-e2e still running at handoff (no UI change). Next free: migration 0134, decision B123. Next: wire TRON into the pass after a live receipt-order check, then Solana)
