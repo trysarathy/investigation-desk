@@ -1,248 +1,240 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import InvestigationView from "@/components/InvestigationView";
-import { ButtonLink, ExtLink, Stage, type StageKind } from "@/components/Shared";
-import { ExecStatus, ReconStatus, SettlementStatus } from "@/components/Status";
-import { SAMPLE_EXCEPTIONS, SAMPLE_PAYMENTS } from "@/lib/sample";
-import { TRIAL_CASES } from "@/lib/cases";
-import { BOOKING_URL, EMAIL, REPLAY_URL, TRIAL_URL, mailto } from "@/lib/site";
+import "./home-v3.css";
+import { APP_LINKS } from "@/lib/site";
 import { pageMeta } from "@/lib/meta";
 
+/*
+ * Website v3 homepage, word for word from docs/design/website-v3/mockup.html (approved by Aashmiin, 22 Dec 2026).
+ * Every amount, address, invoice and company on this page is sample data for a fictional company (Kestrelbay).
+ * We are in demo: no cost figures anywhere (founder, 22 Dec 2026). Journal entries post only after sign-off.
+ */
 export const metadata = pageMeta(
-  "Every payment. One clear answer.",
-  "Clearline connects payment instructions, provider events and financial evidence, so operations teams can understand what happened and what needs attention. Explore five fictional cases in the sandbox.",
+  "Stablecoin payments, matched to invoices",
+  "Clearline matches each USDC and USDT payment to the invoice it paid, explains every difference in plain English, and prepares the entries for your books. Read-only. Never holds keys. Never moves money.",
   "/",
 );
 
-const returned = SAMPLE_PAYMENTS.find(p => p.scenario === "s2_returned")!;
-const returnedException = SAMPLE_EXCEPTIONS.find(e => e.reference === returned.reference)!;
-
-/** What each message in the returned-payout story tells the team, and what it leaves open. */
-const storyGaps = [
-  ["The provider has the instruction.", "Not that any money has moved."],
-  ["The provider says it is on its way.", "Not where it is, or when it will arrive."],
-  ["The provider says it came back. Clearline makes reconciliation an exception at once, with an owner and a due date.", "Why it came back, and whether the money is really back."],
-  ["The bank statement shows the return credit, allocated by its trusted reference: returnStatus confirmed_by_statement.", "Nothing about the supplier: they are still unpaid, so the exception stays open."],
+const caps: [string, string, string, string?][] = [
+  ["01", "Reads every payment", "Paste your receiving addresses. Clearline reads USDC and USDT arriving on Ethereum, Tron and Base, and waits until each one is final."],
+  ["02", "Matches it to the invoice", "Every match carries a confidence and a reason you can read. When it is not sure, it does not guess. It asks a person."],
+  ["03", "Explains every difference", "Fees, short payments, overpayments, wrong networks and duplicates, each named in plain English with the amount still open."],
+  ["04", "Gives exceptions an owner", "A queue with owners, age targets, comments and saved views, so nothing sits unexplained at month end."],
+  ["05", "Prepares your journal entries", "Balanced debit and credit lines for every approved match, ready for Xero. Nothing posts until a second person approves.", "POSTS ONLY AFTER SIGN-OFF"],
+  ["06", "Hands your auditor the proof", "A monthly evidence pack: every payment, its on-chain record, its match, who approved it and when. The audit log checks itself for tampering."],
 ];
 
-const principles: [string, ReactNode][] = [
-  ["A provider report is a claim.", <>&ldquo;Completed&rdquo; is recorded as <code>provider_reported_completed</code>. On its own it never sets settlement <code>verified</code> or reconciliation <code>matched</code>, and a provider report on a failed or returned payout is a contradiction (<code>RC_REPORT_ON_TERMINAL_PAYOUT</code>).</>],
-  ["Match by reference, never by amount alone.", <>A statement line is allocated only on a trusted reference plus amount, currency and a value-date window. A line that agrees only on amount becomes an exception (<code>RC_AMOUNT_ONLY_CANDIDATES</code>).</>],
-  ["Evidence carries its scope.", <>A matched bank-statement debit is <code>verified</code> with scope <code>bank_statement</code>: the payout left the account. The beneficiary&rsquo;s credit can still be unknown, and the record says so.</>],
-  ["Observation is not finality.", <>A synthetic testnet transfer counts as verified only past the finality threshold (12 confirmations on the Base Sepolia route), and never proves a supplier&rsquo;s bank credit.</>],
-  ["Short is never settled.", <>A bank line with a trusted reference but only part of the amount is <code>partially_matched</code>; the remainder stays outstanding (<code>RC_PARTIAL_AMOUNT</code>). A provider report below the payout needs review (<code>RC_UNDER_AMOUNT_REPORT</code>), with expected, reported and difference stated.</>],
-  ["A return is an exception until a person resolves it.", <>A statement line can confirm the return (<code>confirmed_by_statement</code>). The exception stays open, with its owner and due date, because the supplier is still unpaid.</>],
+type Tone = "amber" | "coral" | "ink";
+const cases: [string, string, string, string, Tone, string][] = [
+  ["01", "A fee is taken on the way", "Invoice 2,500.00 · received 2,487.60", "Recognises the transfer fee, books the 12.40 as a fee and closes the invoice. You see the difference, not a false short payment.", "amber", "MATCHED WITH DIFFERENCE"],
+  ["02", "Paid on the wrong network", "Asked for Tron · sent on Ethereum", "Finds the money where it actually landed, flags it with the network it came on, and tells you what to do next. No one has to guess where it went.", "coral", "WRONG CHAIN"],
+  ["03", "Two customers pay the same amount", "1,200.00 and 1,200.00 · same day", "There is no invoice number on chain, so it uses the evidence: sender address, payment history, timing. It shows its reasoning, and holds back when the evidence is thin.", "ink", "MATCHED WITH REASON"],
+  ["04", "Paid too little, or too much", "Short by 400.00 · over by 85.00", "Opens an exception with the exact amount still owed or to refund, gives it an owner and an age target, and keeps the invoice open until it is settled.", "coral", "UNDER / OVERPAYMENT"],
+  ["05", "Paid twice", "Same invoice · two transfers", "Matches the first payment and flags the second as a duplicate, so it never counts as revenue by mistake.", "coral", "DUPLICATE PAYMENT"],
+  ["06", "Money from a wallet you have never seen", "No customer on file", "Puts it in the queue as unidentified, with everything known about the sender, until someone on your team claims it.", "coral", "UNKNOWN WALLET"],
+  ["07", "The payment is not final yet", "2 of 19 confirmations", "Waits for the confirmations each network needs. If the chain rolls back, the match is taken back with it, before anything reaches your books.", "amber", "PENDING FINALITY"],
+  ["08", "A look-alike token arrives", "\u201cUSDT\u201d from an unknown contract", "Checks the token contract, not the name. A fake never counts as payment.", "coral", "NOT COUNTED"],
+  ["09", "Your books are in another currency", "USDT received · SGD books", "Converts only at a recorded exchange rate, with its source shown and approved by a second person. No silent rates.", "ink", "RATE RECORDED"],
 ];
 
-const roles = [
-  ["Payment operations", "Where is this payout, and who acts next?", "One record per payment with a sourced timeline, the owner of each exception and the next action, across providers."],
-  ["Finance and reconciliation", "Does this tie to the statement, by reference?", "Statement lines allocated on trusted references, explanation codes for everything that is not, and partial amounts kept visible."],
-  ["Treasury", "What can we actually use, and what is still owed?", "Usable balance net of restricted, safeguarded and committed amounts, and funding exposure from supplier payout to repayment."],
+const steps: [string, string, string][] = [
+  ["Add your wallets", "Paste your receiving addresses. The network is detected for you. Nothing to sign, no keys shared.", "0x… · T…"],
+  ["Bring your invoices", "Upload a CSV, or read them straight from Xero.", "invoices.csv · Xero"],
+  ["Review and approve", "Clearline matches and explains. Your team works the exceptions. A second person approves.", "maker · checker"],
+  ["Close the month", "Entries go to your books and the evidence pack goes to your auditor.", "journal · evidence.csv"],
 ];
 
-const stages: [StageKind, string][] = [
-  ["synthetic", "The engine runs and is tested: idempotent intents, quotes, maker-checker approval, provider events, reconciliation by reference, exceptions, liquidity and a funding projection. Fictional data only."],
-  ["illustrative", "Console views for investigation, reconciliation, liquidity, holds and funding exposure, on fictional data, plus the detailed Funding Desk prototype."],
-  ["development", "Onchain verification on testnet (Base Sepolia). Not available for real transfers."],
-  ["none", "No licensed provider, bank or wallet is connected. No real payment has been executed. No customers yet."],
+const security: [string, string][] = [
+  ["Two people for every decision that matters", "Matches, exchange rates and postings are made by one person and approved by another."],
+  ["An audit log that checks itself", "Every action is recorded. If an entry is edited or removed, Clearline says so."],
+  ["Your data stays yours", "Each company sees only its own workspace. Sensitive fields are encrypted."],
+  ["Roles for your whole team", "Admins, finance and approvers each see and do only what their role allows."],
 ];
+
+/** Faint dot field, drawn as an SVG pattern in stepped bands (the site uses no gradients). */
+function Dots({ id }: { id: string }) {
+  return (
+    <svg className="h3-dots" aria-hidden="true" focusable="false">
+      <defs><pattern id={id} width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="14" cy="14" r="1" className="h3-dot" /></pattern></defs>
+      <rect width="100%" height="45%" fill={`url(#${id})`} />
+      <rect y="45%" width="100%" height="15%" fill={`url(#${id})`} opacity=".6" />
+      <rect y="60%" width="100%" height="15%" fill={`url(#${id})`} opacity=".3" />
+    </svg>
+  );
+}
 
 export default function Home() {
   return (
-    <main id="main">
-      <section className="home-hero" aria-labelledby="hero-title">
-        <div className="container hero-grid">
-          <div>
-            <p className="eyebrow">Payment operations · Singapore · Early product</p>
-            <h1 id="hero-title" className="h1">Every payment. <em>One clear answer.</em></h1>
-            <p className="lede">Clearline connects payment instructions, provider events and financial evidence&mdash;so operations teams can understand what happened and what needs attention.</p>
-            <div className="actions">
-              <ButtonLink href={TRIAL_URL} main>Explore Clearline</ButtonLink>
-              <ButtonLink href={BOOKING_URL ?? mailto("A payment problem")} variant="secondary" onMidnight>Talk about a payment problem</ButtonLink>
-              <ButtonLink href={REPLAY_URL} variant="secondary" onMidnight>Watch the replay demo</ButtonLink>
-            </div>
-            <p className="cta-note">{BOOKING_URL ? "Book a time, or email " + EMAIL + "." : "Opens an email to the founder. Booking link pending."}</p>
+    <main id="main" className="v3-home v3-dark">
+      <section className="h3-hero" aria-labelledby="hero-title">
+        <Dots id="dots-hero" />
+        <div className="v3-wrap h3-rel">
+          <p className="h3-pill"><span className="h3-dot-amber" aria-hidden="true" />Read-only. Never holds keys. Never moves money.</p>
+          <h1 id="hero-title" className="v3-serif">Every stablecoin payment, <em>accounted for.</em></h1>
+          <p className="h3-lede">Clearline matches each USDC and USDT payment to the invoice it paid, explains every difference in plain English, and prepares the entries for your books.</p>
+          <div className="h3-ctas">
+            <a className="v3-btn v3-btn-amber" href={APP_LINKS.demo} data-cta="main">Try the live demo <span className="h3-arrow" aria-hidden="true">→</span></a>
+            <a className="v3-btn v3-btn-ghost" href={APP_LINKS.signUp}>Create a workspace</a>
           </div>
-          <div className="hero-aside">
-            <dl>
-              <div><dt>For</dt><dd>Payment operations, finance and treasury teams that send or settle cross-border payouts.</dd></div>
-              <div><dt>Today</dt><dd>A working synthetic engine with five fictional cases. No real provider, bank or wallet connected.</dd></div>
-              <div><dt>Try it</dt><dd>15&ndash;20 minutes, no sign-up.</dd></div>
-            </dl>
+          <p className="h3-signup">No account needed for the demo. It uses sample data for a fictional company.</p>
+        </div>
+
+        <div className="h3-horizon" aria-hidden="true">
+          <svg width="1800" height="300" viewBox="0 0 1800 300" fill="none">
+            <ellipse cx="900" cy="900" rx="1100" ry="820" className="h3-arc1" />
+            <ellipse cx="900" cy="900" rx="980" ry="760" className="h3-arc2" />
+            <ellipse cx="900" cy="900" rx="860" ry="700" className="h3-arc3" />
+            <path d="M520 140 A 1100 820 0 0 1 1280 140" className="h3-arc-amber" />
+          </svg>
+        </div>
+
+        <figure className="h3-match v3-wrap" aria-label="Sample match, fictional company">
+          <div className="h3-card">
+            <div className="h3-k">On chain · Tron</div>
+            <div className="h3-v">2,487.60 <span>USDT</span></div>
+            <div className="h3-s">from TQ7k…9fRa · 19 confirmations</div>
+          </div>
+          <div className="h3-link"><span>MATCHED · 98%</span></div>
+          <div className="h3-card">
+            <div className="h3-k">Invoice · INV-2041</div>
+            <div className="h3-v">2,500.00 <span>USDT</span></div>
+            <div className="h3-s">Kestrelbay Trading · due 30 Nov</div>
+          </div>
+          <figcaption className="h3-reason">Reason: <b>same sender as the last 3 invoices, paid 2 days after issue.</b> Difference of 12.40 is a transfer fee, booked as a fee, not a short payment.</figcaption>
+        </figure>
+      </section>
+
+      <div className="h3-reads v3-wrap" aria-label="What Clearline reads">
+        <span className="v3-eyebrow">Reads</span>
+        {["USDC", "USDT", "Ethereum", "Tron", "Base", "Xero", "CSV"].map(r => <span key={r}>{r}</span>)}
+      </div>
+
+      <section id="product" className="h3-sec" aria-labelledby="product-title">
+        <div className="v3-wrap">
+          <div className="h3-head">
+            <p className="v3-eyebrow">What Clearline does</p>
+            <h2 id="product-title" className="v3-serif">From a wallet address to a <em>closed month.</em></h2>
+            <p>Everything a finance team needs to take stablecoin payments without a spreadsheet and a block explorer open side by side.</p>
+          </div>
+          <div className="h3-grid">
+            {caps.map(([n, h, p, tag]) => (
+              <div className="h3-cap" key={n}>
+                <span className="h3-n">{n}</span><h3>{h}</h3><p>{p}</p>{tag ? <span className="h3-tag">{tag}</span> : null}
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="iv-band" aria-labelledby="iv-title">
-        <div className="container iv-pull">
-          <h2 id="iv-title" className="sr-only">A payment investigation, three separate truths</h2>
-          <InvestigationView />
-        </div>
-      </section>
-
-      <section className="section section-white" aria-labelledby="story-title">
-        <div className="container story">
-          <div className="story-lead">
-            <p className="eyebrow">The problem, through one payment</p>
-            <h2 id="story-title" className="h2">One payout. Four messages. <em>No single answer.</em></h2>
-            <p className="section-intro">{returned.amount} to {returned.beneficiary} ({returned.reference}). Each message below is true. None of them alone tells operations whether the supplier was paid, whose job it is now, or what to do next.</p>
+      <section id="resolve" className="h3-sec v3-paper h3-paper" aria-labelledby="resolve-title">
+        <div className="v3-wrap">
+          <div className="h3-head">
+            <p className="v3-eyebrow">How it resolves the mess</p>
+            <h2 id="resolve-title" className="v3-serif">Stablecoins settle in seconds. <em>Closing the books still takes days.</em></h2>
+            <p>Here is what goes wrong when customers pay in stablecoins, and exactly what Clearline does about each one.</p>
           </div>
-          <div>
-            <ol className="story-steps">
-              {returned.events.map((e, i) => (
-                <li key={e.time}>
-                  <span className="story-time">{e.time}</span>
-                  <div>
-                    <p className="story-event">{e.label}</p>
-                    <p className="story-src">{e.source}</p>
-                    <p className="story-said">{storyGaps[i][0]}</p>
-                    <p className="story-gap"><b>Leaves open:</b> {storyGaps[i][1]}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="panel" style={{ marginTop: 32 }}>
-              <p className="label">Clearline&rsquo;s answer</p>
-              <div className="status-line"><ExecStatus state={returned.execution} /><SettlementStatus state={returned.settlement} /><ReconStatus state={returned.reconciliation} /></div>
-              <p style={{ marginTop: 16 }}><b>{returned.nextAction}</b></p>
-              <p className="caption" style={{ marginTop: 8 }}>Owner {returnedException.owner} · due <span className="num">{returnedException.dueDate}</span> · exception <span className="mono">{returnedException.category}</span>. Fictional data.</p>
-            </div>
+          <div className="h3-ledger" role="table" aria-label="Nine cases and what Clearline does">
+            <div className="h3-lhead" role="row"><span role="columnheader">Case</span><span role="columnheader">When this happens</span><span role="columnheader">Clearline does this</span><span role="columnheader">Shows as</span></div>
+            {cases.map(([i, h, ex, p, tone, chip]) => (
+              <div className="h3-row" role="row" key={i}>
+                <span className="h3-i" role="cell">{i}</span>
+                <div role="cell"><h3>{h}</h3><div className="h3-ex">{ex}</div></div>
+                <p role="cell">{p}</p>
+                <span role="cell" className="h3-chipcell"><span className={"h3-chip h3-c-" + tone}>{chip}</span></span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="section section-canvas" aria-labelledby="products-title">
-        <div className="container">
-          <div className="section-head">
-            <p className="eyebrow">What Clearline is</p>
-            <h2 id="products-title" className="h2">Connect sends the instruction. <em>Control explains the outcome.</em></h2>
-            <p className="section-intro">Software between the teams using payment rails and the partners operating them. Clearline is not a bank, a payment provider or a wallet, and it does not hold funds.</p>
+      <section id="how" className="h3-sec" aria-labelledby="how-title">
+        <div className="v3-wrap">
+          <div className="h3-head">
+            <p className="v3-eyebrow">How it works</p>
+            <h2 id="how-title" className="v3-serif">Four steps. <em>No keys, no spreadsheet.</em></h2>
           </div>
-          <div className="duo">
-            <div>
-              <p className="label">Clearline Connect</p>
-              <h3 className="product-name">One instruction model across providers</h3>
-              <dl className="spec">
-                <div><dt>Intent</dt><dd>Integer minor units and an idempotency key. The same key and body returns the original intent.</dd></div>
-                <div><dt>Quotes</dt><dd>Every route, eligible or not, with the reason. Indicative, expiring after 15 minutes.</dd></div>
-                <div><dt>Approval</dt><dd>Maker &ne; checker. Self-approval is refused.</dd></div>
-                <div><dt>Provider events</dt><dd>One state model. Duplicates ignored, late events never move a payment backwards, bad signatures rejected.</dd></div>
-              </dl>
-              <div className="stage-row"><Stage kind="synthetic" /><Stage kind="none" /></div>
-              <p style={{ marginTop: 20 }}><Link className="text-link" href="/connect">How Connect works</Link></p>
-            </div>
-            <div>
-              <p className="label">Clearline Control</p>
-              <h3 className="product-name">What happened after submission</h3>
-              <dl className="spec">
-                <div><dt>Investigation</dt><dd>A sourced timeline, what is still unknown, who acts and the next action.</dd></div>
-                <div><dt>Reconciliation</dt><dd>Statement lines allocated by trusted reference. Amount alone is never attribution.</dd></div>
-                <div><dt>Exceptions</dt><dd>Every disagreement gets an owner and a due date.</dd></div>
-                <div><dt>Liquidity and holds</dt><dd>Usable balance net of what is not yours to spend. Holds owned by a named reviewer.</dd></div>
-              </dl>
-              <div className="stage-row"><Stage kind="illustrative" /><Stage kind="synthetic" /></div>
-              <p style={{ marginTop: 20 }}><Link className="text-link" href="/control">How Control works</Link></p>
-            </div>
-          </div>
-
-          <h3 className="h3" style={{ marginTop: 96 }} id="together">How they work together</h3>
-          <p className="muted" style={{ maxWidth: "66ch" }}>Both write to one payment record, so an operator, a finance lead and an engineer read the same account of what happened.</p>
-          <ol className="flow" aria-labelledby="together">
-            <li><span className="idx">01</span><div><span className="flow-owner">Connect</span><b>Instruct</b><p>Intent, quotes and an approval by a second person.</p></div></li>
-            <li><span className="idx">02</span><div><span className="flow-owner">Connect</span><b>Follow</b><p>Provider events move execution, and only execution.</p></div></li>
-            <li><span className="idx">03</span><div><span className="flow-owner">Control</span><b>Evidence</b><p>Statement lines or chain observations set settlement, with their scope.</p></div></li>
-            <li><span className="idx">04</span><div><span className="flow-owner">Control</span><b>Reconcile</b><p>Allocation by trusted reference; partial amounts stay partly matched.</p></div></li>
-            <li><span className="idx">05</span><div><span className="flow-owner">Control</span><b>Resolve</b><p>Whatever disagrees becomes an exception with an owner and a due date.</p></div></li>
-          </ol>
-        </div>
-      </section>
-
-      <section className="section section-white" aria-labelledby="cases-title">
-        <div className="container">
-          <div className="section-head-split">
-            <div className="section-head">
-              <p className="eyebrow">Explore Clearline · fictional data</p>
-              <h2 id="cases-title" className="h2">Five cases. <em>15&ndash;20 minutes.</em></h2>
-            </div>
-            <p className="section-intro" style={{ margin: 0 }}>No sign-up, bank login or integration. Providers, quotes, webhooks, balances and statements are all synthetic.</p>
-          </div>
-          <ol className="cases">
-            {TRIAL_CASES.map(c => (
-              <li key={c.n}><span className="idx">{c.n}</span><h3 className="h3">{c.title}</h3><p>{c.text}</p><span className="area">{c.area}</span></li>
+          <ol className="h3-steps">
+            {steps.map(([h, p, m], i) => (
+              <li className="h3-step" key={h}><div className="h3-b" aria-hidden="true">{i + 1}</div><h3>{h}</h3><p>{p}</p><div className="h3-m">{m}</div></li>
             ))}
           </ol>
-          <div className="actions">
-            <ExtLink href={TRIAL_URL}>Open the guided trial</ExtLink>
-            <Link className="text-link" href="/trial">How the trial works, including your own historical cases</Link>
+        </div>
+      </section>
+
+      <section id="security" className="h3-sec h3-top" aria-labelledby="security-title">
+        <div className="v3-wrap h3-two">
+          <div className="h3-head">
+            <p className="v3-eyebrow">Security</p>
+            <h2 id="security-title" className="v3-serif">Read-only, <em>by design.</em></h2>
+            <p>Clearline only reads public blockchain data and the files you give it. There is nothing to steal that could move your money.</p>
+            <ul className="h3-never" aria-label="Clearline never">
+              {["holds keys", "moves funds", "signs transactions", "posts without approval"].map(t => <li key={t}><span aria-hidden="true">×</span> <span className="h3-sr">never </span>{t}</li>)}
+            </ul>
+          </div>
+          <div className="h3-list">
+            {security.map(([b, p], i) => (
+              <div className="h3-li" key={b}><span className="h3-x">{String(i + 1).padStart(2, "0")}</span><div><b>{b}</b><p>{p}</p></div></div>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="section section-midnight" aria-labelledby="principles-title">
-        <div className="container">
-          <div className="section-head">
-            <p className="eyebrow">Evidence and reconciliation</p>
-            <h2 id="principles-title" className="h2">Six rules the engine enforces. <em>The interface only repeats them.</em></h2>
+      <section id="developers" className="h3-sec h3-top" aria-labelledby="dev-title">
+        <div className="v3-wrap h3-dev">
+          <div className="h3-head">
+            <p className="v3-eyebrow">For developers</p>
+            <h2 id="dev-title" className="v3-serif">An API your finance team <em>will trust.</em></h2>
+            <p>Read transfers, matches and exceptions with a scoped key. Get a signed webhook the moment a payment is matched.</p>
+            <div className="h3-endpoints">
+              <div><b>GET</b>/v1/transfers</div>
+              <div><b>GET</b>/v1/matches</div>
+              <div><b>GET</b>/v1/exceptions</div>
+              <div><b>POST</b>your-url · signed webhook</div>
+            </div>
           </div>
-          <ol className="principles">
-            {principles.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}
-          </ol>
-        </div>
-      </section>
-
-      <section className="section section-white" aria-labelledby="roles-title">
-        <div className="container">
-          <div className="section-head">
-            <p className="eyebrow">Who it is for</p>
-            <h2 id="roles-title" className="h2">Teams who have to explain a payment, <em>not just send it.</em></h2>
-          </div>
-          <div className="roles">
-            {roles.map(([r, q, d]) => <div className="card" key={r}><h3 className="h3">{r}</h3><p className="asks">&ldquo;{q}&rdquo;</p><p className="muted" style={{ marginTop: 12 }}>{d}</p></div>)}
-          </div>
-          <p className="note" style={{ marginTop: 48 }}>Clearline does not hold funds, execute payouts, lend or make compliance decisions.</p>
-        </div>
-      </section>
-
-      <section className="section section-canvas" aria-labelledby="stage-title">
-        <div className="container">
-          <div className="section-head">
-            <p className="eyebrow">The real stage</p>
-            <h2 id="stage-title" className="h2">An early product. <em>No pretending otherwise.</em></h2>
-          </div>
-          <dl className="stages">
-            {stages.map(([k, d]) => <div key={k}><dt><Stage kind={k} /></dt><dd>{d}</dd></div>)}
-          </dl>
-          <p style={{ marginTop: 20 }}><Link className="text-link" href="/onchain">Onchain work in development</Link></p>
-        </div>
-      </section>
-
-      <section className="section section-white" aria-labelledby="founder-title">
-        <div className="container founder">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="founder-photo" src="/founder.jpg" alt="Aashmiin Kaur" width={144} height={180} />
-          <div className="prose">
-            <p className="eyebrow">Who is building it</p>
-            <h2 id="founder-title" className="h2">Aashmiin Kaur, founder</h2>
-            <p className="section-intro">19, in her second year of Accountancy at Singapore Management University, with a second major in Finance. Building Clearline in Singapore.</p>
-            <p style={{ marginTop: 16 }}>She is speaking with people who run payments, treasury and reconciliation to find where this approach is genuinely useful, and where it is not.</p>
-            <p><Link className="text-link" href="/about">About Clearline and the founder</Link></p>
+          <div className="h3-code">
+            <div className="h3-bar"><span className="h3-on">match.js</span><span>webhook.json</span></div>
+            <pre tabIndex={0} aria-label="Example request, sample data"><span className="h3-k3">{"// every match comes with its reason"}</span>{"\n"}<span className="h3-k1">const</span>{" res = "}<span className="h3-k1">await</span>{" fetch("}<span className="h3-k4">{"`${BASE}/v1/matches`"}</span>{", {\n  headers: { Authorization: "}<span className="h3-k4">{"`Bearer ${KEY}`"}</span>{" },\n});\n"}<span className="h3-k1">const</span>{" { data } = "}<span className="h3-k1">await</span>{" res.json();\n\n"}<span className="h3-k3">{"// sample data, fictional company\n// {\n//   invoice:    \"INV-2041\",\n//   received:   \"2487.60 USDT\",\n//   status:     \"matched_with_difference\",\n//   confidence: 0.98,\n//   reason:     \"Fee deducted; same sender; after invoice\"\n// }"}</span></pre>
           </div>
         </div>
       </section>
 
-      <section className="section section-midnight contact-band" aria-labelledby="contact-title">
-        <div className="container contact-band-grid">
-          <div>
-            <p className="eyebrow">Contact</p>
-            <h2 id="contact-title" className="h2">Talk about a payment problem.</h2>
-            <p className="on-midnight-muted">A few sentences are enough: which payments are hard to explain, who owns the exception, and what you use today. Please do not send payment records, beneficiary details or credentials.</p>
-            <p style={{ marginTop: 16 }}><a className="text-link big-link" href={mailto("A payment problem")}>{EMAIL}</a></p>
-            <p className="caption" style={{ marginTop: 8 }}>{BOOKING_URL ? <ExtLink href={BOOKING_URL}>Book a time</ExtLink> : "Booking link pending. Until it is set up, email to arrange a time."}</p>
+      <section id="early-access" className="h3-sec h3-top" aria-labelledby="early-title">
+        <div className="v3-wrap">
+          <div className="h3-head">
+            <p className="v3-eyebrow">Early access</p>
+            <h2 id="early-title" className="v3-serif">We are in demo. <em>Try it with us.</em></h2>
+            <p>Clearline is early. Open the demo, paste a wallet address, and tell us what you would need to close your month with it. What you tell us decides what we build next.</p>
           </div>
-          <div className="actions">
-            <ButtonLink href={TRIAL_URL}>Explore Clearline</ButtonLink>
-            <ButtonLink href="/contact" variant="secondary" onMidnight>Contact options</ButtonLink>
+          <div className="h3-early">
+            <div className="h3-early-l">
+              <p className="v3-eyebrow h3-muted">No pricing yet</p>
+              <p className="v3-serif h3-big">Demo with us, <em>and tell us.</em></p>
+              <div className="h3-early-ctas">
+                <a className="v3-btn v3-btn-amber" href={APP_LINKS.demo}>Try the live demo <span className="h3-arrow" aria-hidden="true">→</span></a>
+                <Link className="v3-btn v3-btn-ghost" href="/contact">Tell us what you need</Link>
+              </div>
+            </div>
+            <ul className="h3-early-r">
+              <li>The live demo, with sample data for a fictional company</li>
+              <li>Try a real wallet address and see what Clearline reads</li>
+              <li>A call with the founder, one to one</li>
+              <li>Your feedback goes straight into what we build next</li>
+            </ul>
           </div>
+        </div>
+      </section>
+
+      <section className="h3-final" aria-labelledby="final-title">
+        <Dots id="dots-final" />
+        <div className="v3-wrap h3-rel">
+          <h2 id="final-title" className="v3-serif">See your own wallet, <em>matched.</em></h2>
+          {/* The app's sign-up page does not read an email from the address, so the typed email is not sent (the input has no name). */}
+          <form className="h3-form" action={APP_LINKS.signUp} method="get">
+            <label className="h3-sr" htmlFor="work-email">Work email</label>
+            <input id="work-email" type="email" placeholder="Work email" autoComplete="email" />
+            <button className="v3-btn v3-btn-amber" type="submit">Create a workspace</button>
+          </form>
+          <p className="h3-small">We email you a sign-in code. No password. Or <a href={APP_LINKS.demo}>open the live demo</a> first.</p>
         </div>
       </section>
     </main>

@@ -21,6 +21,19 @@
   --v3-paper-line: #DDD8CC;
   --v3-btn-white-ink: #0B0C0F;
 
+  /* Homepage details, from the mockup. */
+  --v3-arc3: #14161B;        /* innermost horizon arc */
+  --v3-tag-line: #3A2F18;    /* amber tag border on black */
+  --v3-code: #C9C5BC;        /* code text on ink */
+  --v3-code-hi: #E8E4DA;
+  --v3-code-str: #F2A7A9;    /* strings in code */
+  --v3-paper-eyebrow: #965F00; /* mockup #A86A00 is 3.9:1 on paper; darkened to pass AA for 12 px text */
+  --v3-paper-em: #B5450B;    /* italic headline phrase on paper (large text) */
+  --v3-paper-body: #2B2D33;
+  --v3-chip-amber: #8A5300; --v3-chip-amber-line: #E9C27A; --v3-chip-amber-bg: #FBEED3;
+  --v3-chip-coral: #A3262B; --v3-chip-coral-line: #EDB2B4; --v3-chip-coral-bg: #FBE5E5;
+  --v3-chip-ink-line: #BDB7AA; --v3-chip-ink-bg: #ECE8DE;
+
   /* Fonts come from next/font/google in app/layout.tsx; older pages pick them up through these. */
   --cl-font-sans: var(--font-inter), system-ui, sans-serif;
   --cl-font-mono: var(--font-mono), ui-monospace, monospace;

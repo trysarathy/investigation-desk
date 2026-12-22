@@ -35,8 +35,9 @@ test("every page exports metadata built with pageMeta (title, description, Open 
 test("every page has a main landmark and exactly one marked main CTA", () => {
   for (const file of Object.values(PAGES)) {
     const s = read(file);
-    assert.match(s, /<main id="main">/, file);
-    assert.equal((s.match(/<ButtonLink[^>]*\smain>/g) || []).length, 1, file + " must mark exactly one main CTA");
+    assert.match(s, /<main id="main"[ >]/, file);
+    const marked = (s.match(/<ButtonLink[^>]*\smain>/g) || []).length + (s.match(/data-cta="main"/g) || []).length; // v2 ButtonLink main, or a v3 button with data-cta="main"
+    assert.equal(marked, 1, file + " must mark exactly one main CTA");
   }
 });
 
@@ -53,7 +54,7 @@ test("no invented endorsement, traction, fake metrics or logos", () => {
   for (const f of copySources) {
     const s = read(f).toLowerCase();
     for (const p of phrases) assert.equal(s.includes(p), false, f + " contains " + p);
-    assert.equal(/\d+(\.\d+)?\s?%/.test(read(f).replace(/width:\s*"100%"|height:\s*"100%"/g, "")), false, f + " contains a percentage figure");
+    assert.equal(/\d+(\.\d+)?\s?%/.test(read(f).replace(/width:\s*"100%"|height:\s*"100%"/g, "").replace(/MATCHED · 98%|(width|height|y)="\d+%"/g, "")), false, f + " contains a percentage figure");
     const imgs = [...read(f).matchAll(/<img[^>]*src=\{?"([^"]+)"/g)].map(m => m[1]);
     for (const src of imgs) assert.equal(src, "/founder.jpg", f + " uses image " + src);
   }
@@ -333,23 +334,28 @@ test("semantic financial colours: provider claims are never green or blue; green
     assert.match(st, /className="st-api"/);
 });
 
-test("homepage: approved hero, CTAs, investigation view from the sample records, and required sections", () => {
+test("homepage: the approved v3 mockup, word for word, sample data labelled", () => {
   const home = read("app/page.tsx");
-  assert.match(home, /Every payment\. <em>One clear answer\.<\/em>/);
-  assert.match(home, /Clearline connects payment instructions, provider events and financial evidence&mdash;so operations teams can understand what happened and what needs attention\./);
-  assert.match(home, /<ButtonLink href=\{TRIAL_URL\} main>Explore Clearline<\/ButtonLink>/);
-  assert.match(home, /mailto\("A payment problem"\)\} variant="secondary" onMidnight>Talk about a payment problem/);
-  assert.match(home, /Booking link pending/);
-  assert.match(home, /<InvestigationView \/>/);
-  const iv = read("components/InvestigationView.tsx");
-  assert.match(iv, /from "@\/lib\/sample"/); assert.equal(/<img|\.png|\.jpg/.test(iv), false, "investigation view is HTML, not an image");
-  for (const t of ["Execution", "Settlement evidence", "Reconciliation", "is-hl"]) assert.ok(iv.includes(t), t);
-  for (const id of ["story-title", "products-title", "together", "cases-title", "principles-title", "roles-title", "stage-title", "founder-title", "contact-title"]) assert.ok(home.includes(`id="${id}"`), id);
-  assert.match(home, /19, in her second year of Accountancy at Singapore Management University, with a second major in Finance/);
+  for (const t of [
+    "Every stablecoin payment, <em>accounted for.</em>",
+    "Read-only. Never holds keys. Never moves money.",
+    "No account needed for the demo. It uses sample data for a fictional company.",
+    "Kestrelbay Trading · due 30 Nov", "MATCHED · 98%",
+    "From a wallet address to a <em>closed month.</em>",
+    "Stablecoins settle in seconds. <em>Closing the books still takes days.</em>",
+    "Four steps. <em>No keys, no spreadsheet.</em>", "Read-only, <em>by design.</em>", "An API your finance team <em>will trust.</em>",
+    "We are in demo. <em>Try it with us.</em>", "Demo with us, <em>and tell us.</em>", "See your own wallet, <em>matched.</em>",
+    "POSTS ONLY AFTER SIGN-OFF", "Nothing posts until a second person approves.", "`${BASE}/v1/matches`",
+  ]) assert.ok(home.includes(t), "homepage lacks: " + t);
+  for (const id of ["product", "resolve", "how", "security", "developers", "early-access"]) assert.ok(home.includes(`id="${id}"`), id);
+  assert.equal((home.match(/\["0\d", "[^"]+", "[^"]+", "[^"]+", "(amber|coral|ink)", "[A-Z /]+"\]/g) || []).length, 9, "nine resolve cases");
+  assert.equal(/<img|\.png|\.jpg/.test(home), false, "the hero is the coded match card, not a screenshot");
+  assert.equal(/Xero automatically|posts? to Xero automatically/i.test(home), false, "never says Clearline posts to Xero automatically");
+  assert.equal(/Polygon|Solana|Arbitrum|Optimism|BNB/.test(home), false, "no chains beyond the mockup's");
 });
 
 test("engine CHANGE 5: under-amount reports, reports on terminal payouts and partial bank lines are described exactly", () => {
-  const dev = read("app/developers/page.tsx"), control = read("app/control/page.tsx"), uc = read("app/use-cases/page.tsx"), home = read("app/page.tsx");
+  const dev = read("app/developers/page.tsx"), control = read("app/control/page.tsx"), uc = read("app/use-cases/page.tsx");
   // F2: under-amount provider report → unmatched_reconciliation / RC_UNDER_AMOUNT_REPORT, reconciliation exception, settlement not upgraded.
   for (const s of [dev, control]) {
     assert.match(s, /RC_UNDER_AMOUNT_REPORT/); assert.match(s, /unmatched_reconciliation/);
@@ -365,7 +371,6 @@ test("engine CHANGE 5: under-amount reports, reports on terminal payouts and par
   assert.match(dev, /exception_raised/); assert.match(dev, /contradictory_exception_raised/);
   assert.match(dev, /supplierPaidBasis/); assert.match(dev, /Supplier paid \(provider-reported\)/);
   assert.match(uc, /RC_UNDER_AMOUNT_REPORT/); assert.match(uc, /RC_REPORT_ON_TERMINAL_PAYOUT/);
-  assert.match(home, /RC_UNDER_AMOUNT_REPORT/); assert.match(home, /RC_PARTIAL_AMOUNT/); assert.match(home, /RC_REPORT_ON_TERMINAL_PAYOUT/);
   // The structured difference uses the engine's own F2 wording and arithmetic.
   const s = read("lib/sample.ts");
   assert.match(s, /expected: "SGD 10,000\.00", reported: "SGD 4,000\.00", difference: "SGD 6,000\.00"/);
@@ -417,12 +422,14 @@ test("security page says what is built and what is not, and claims no audit", ()
 
 test("the replay demo link comes from the one product-demo constant", () => {
   assert.match(read("lib/site.ts"), /export const REPLAY_URL = PRODUCT_DEMO_URL \+ "\/clearline\/replay"/);
-  assert.match(read("app/page.tsx"), /REPLAY_URL/);
 });
 
 // ---- Website v3 (approved by Aashmiin, 22 Dec 2026; docs/design/website-v3/ on design/website-v3-mockup) ----
 test("v3: palette tokens are the approved hexes, and no blue, green or purple, gradient or glow is added", () => {
   const css = read("app/site-v3.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const home = read("app/home-v3.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.equal(/#[0-9A-Fa-f]{3,8}\b|rgba?\(/.test(home), false, "home-v3.css uses only --v3-* tokens");
+  assert.equal(/gradient|box-shadow|text-shadow|drop-shadow/.test(home), false, "no gradients or glows on the homepage");
   const want = { black: "#060709", ink: "#0C0E12", line: "#1A1D23", line2: "#262A31", white: "#F4F1EA", muted: "#8B9099", amber: "#FFB020", coral: "#E5484D", paper: "#F4F1EA" };
   for (const [k, v] of Object.entries(want)) assert.match(css, new RegExp("--v3-" + k + ":\\s*" + v + "\\b"), k);
   const rootBlock = css.match(/:root \{([\s\S]*?)\n\}/)[1];
@@ -439,7 +446,8 @@ test("v3: palette tokens are the approved hexes, and no blue, green or purple, g
 test("v3: text pairs meet WCAG AA, computed from the hexes", () => {
   const css = read("app/site-v3.css");
   const v = n => css.match(new RegExp("--v3-" + n + ":\\s*(#[0-9A-Fa-f]{6})"))[1];
-  for (const [fg, bg] of [["white", "black"], ["muted", "black"], ["amber", "black"], ["coral", "black"], ["white", "ink"], ["muted", "ink"], ["amber-ink", "amber"], ["btn-white-ink", "white"], ["paper-ink", "paper"], ["paper-muted", "paper"]])
+  for (const [fg, bg] of [["white", "black"], ["muted", "black"], ["amber", "black"], ["coral", "black"], ["white", "ink"], ["muted", "ink"], ["amber-ink", "amber"], ["btn-white-ink", "white"], ["paper-ink", "paper"], ["paper-muted", "paper"],
+    ["paper-eyebrow", "paper"], ["paper-em", "paper"], ["paper-body", "paper"], ["chip-amber", "chip-amber-bg"], ["chip-coral", "chip-coral-bg"], ["paper-ink", "chip-ink-bg"], ["code", "ink"], ["code-str", "ink"], ["amber", "ink"]])
     assert.ok(ratio(v(fg), v(bg)) >= 4.5, fg + " on " + bg + " is " + ratio(v(fg), v(bg)).toFixed(2));
 });
 
@@ -462,7 +470,7 @@ test("v3: header nav and every app link come from APP_LINKS in lib/site.ts", () 
 test("v3: no prices and no 'free' anywhere on the site (founder, 22 Dec 2026: we are in demo)", () => {
   for (const f of copySources) {
     const s = read(f);
-    assert.equal(/(US|S|SG)?\$\s?\d|\/\s?month|per month|\bpricing\b|\bprices?\b/i.test(s.replace(/\$\{/g, "")), false, f + " mentions a price");
+    assert.equal(/(US|S|SG)?\$\s?\d|\/\s?month|per month|\bpricing\b|\bprices?\b/i.test(s.replace(/\$\{/g, "").replace(/No pricing yet/, "")), false, f + " mentions a price"); // "No pricing yet" is the approved Early access label
     assert.equal(/\bfree\b/i.test(s.replace(/Free balance net of restricted amounts/, "")), false, f + " says free");
   }
 });
