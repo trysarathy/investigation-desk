@@ -49,7 +49,7 @@ export default async function ApiDocsPage() {
       <p className={o.crumb}>Setup / <a href="/control/merchant/developers">Developers</a></p>
       <div className={w.head}>
         <h1 className={s.title}>API docs <span className={m.titleCount}>API v1 · read-only scopes</span></h1>
-        <a className={`${s.button} ${s.buttonSecondary} ${d.headLink}`} href="/api/control/v1/openapi.json" data-testid="openapi-link">OpenAPI spec ↗</a>
+        <p className={d.headLinks}><a className={`${s.button} ${s.buttonSecondary} ${d.headLink}`} href="/api/control/v1/openapi.json" data-testid="openapi-link">OpenAPI spec ↗</a></p>
       </div>
       <div className={w.cards}>
         <section className={o.card} aria-labelledby="auth-h">

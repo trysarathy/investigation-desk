@@ -20,8 +20,8 @@
 .event { display: block; }
 .tries { max-height: 420px; overflow-y: auto; }
 /* API docs page: the reference under the mockup's "API docs ↗" button */
-.headLinks { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-.headLink { text-decoration: none; }
+.headLinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 0 auto; }
+.headLink.headLink, .headLink.headLink:hover { text-decoration: none; }
 .docCard { margin-top: 14px; }
 .docCard > .docH3, .docH3 { margin: 0; padding: 10px 14px 6px; font-size: 12.5px; font-weight: 600; color: var(--cl-text); }
 .pre { margin: 0 14px 4px; padding: 10px 12px; border: 1px solid var(--cl-border); border-radius: 6px; background: var(--cl-bg); font-family: var(--font-mono, monospace); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
