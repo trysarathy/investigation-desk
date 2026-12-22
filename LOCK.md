@@ -1,1 +1,1 @@
-status: free 2026-12-22T09:40:05Z (scheduled-run: no open v4 PRs at start; opened #451 [v4 M7] Polygon PoS on the continuous reader, B119, migration 0132; local tsc, vitest, control chain-ingest, next build green; CI all green except: merchant-e2e in_progress null. Next free: migration 0133, decision B120. Next: Solana/Tron non-EVM stream source, or M5 API docs page / Logs tab)
+status: running 2026-12-22T09:52:47Z scheduled-run
