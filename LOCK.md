@@ -1,1 +1,1 @@
-status: running 2026-12-22T01:52:53Z scheduled-run
+status: free 2026-12-22T02:07:03Z (scheduled-run: opened #443 [v4 M6] month-end evidence pack as one CSV (B112, no migration), independent on v1/integrated, merges cleanly with #442; local tsc, vitest, control month-end test on Postgres 16 and next build green; CI running at free time. NEXT: M6 Xero sync log + reverse on Integrations behind approval (posting stays off until F2). Next free: migration 0128, decision B113. Build needs NODE_OPTIONS=--max-old-space-size=6144 locally)
