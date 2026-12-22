@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { depthRows, walletTab, walletViews, type WalletFact } from "@/lib/clearline/merchant/wallets-view";
+import { depthRows, walletCsvRows, walletTab, walletViews, type WalletFact } from "@/lib/clearline/merchant/wallets-view";
 import { USDC_ETHEREUM, USDT_ETHEREUM } from "@/lib/clearline/merchant/config";
 
 // v4 M3b Wallets (mockup 06). Fictional addresses.
@@ -62,5 +62,17 @@ describe("confirmation depth rows", () => {
   });
   it("an environment override raises a depth and never lowers it", () => {
     expect(depthRows(nets, { CLEARLINE_CHAIN_TRON_CONFIRMATIONS: "40", CLEARLINE_CHAIN_ETHEREUM_CONFIRMATIONS: "3" }).slice(0, 2).map((r) => r.floor)).toEqual(["12 blocks", "40 blocks"]);
+  });
+});
+
+describe("wallets CSV (Export CSV on the Wallets screen)", () => {
+  it("holds the tab's rows with exact, ungrouped amounts and names the amount by direction", () => {
+    const v = view([fact({ amountBaseUnits: "9007199254740993" }), fact({ tokenContract: USDT_ETHEREUM.toLowerCase(), amountBaseUnits: "1500000", block: 250 }), fact({ tokenContract: B })]);
+    const [head, row] = walletCsvRows("listed", v.listed);
+    expect(head).toContain("received_30d");
+    expect(row).toEqual(["Collections – ETH", "E1", "ethereum", A, "USDC; USDT", "USDC 9007199254.740993; USDT 1.50", "2", "3", "1", "250", "2026-11-20T00:00:00Z", "", "Read 2026-11-20 01:02 UTC"]);
+    expect(walletCsvRows("counterparty", v.counterparty)[0]).toContain("sent_30d");
+    expect(walletCsvRows("counterparty", v.counterparty)[1][3]).toBe(S);
+    expect(walletCsvRows("removed", v.removed)).toHaveLength(1);
   });
 });

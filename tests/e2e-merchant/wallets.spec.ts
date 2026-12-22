@@ -56,6 +56,14 @@ test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", 
     await expect(row).toContainText("Recorded, not live");
     await expect(row).toContainText("USDT");
   });
+
+  await test.step("Export CSV downloads the open tab's rows", async () => {
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-wallets-csv").click()]);
+    expect(download.suggestedFilename()).toMatch(/^clearline-wallets-listed-.*\.csv$/);
+    const text = await (await download.createReadStream()).toArray().then((c) => Buffer.concat(c).toString("utf8"));
+    expect(text.split("\r\n")[0]).toBe("label,entity,network,address,tokens,received_30d,transfers_30d,transfers_all,unlisted_token_transfers,last_block,last_transfer_at,lag_blocks,read_status");
+    for (const [address, label] of WALLETS) { expect(text).toContain(`${label},`); expect(text).toContain(address); }
+  });
   if (dir) {
     for (const theme of ["dark", "light"] as const) {
       await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);

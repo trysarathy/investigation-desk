@@ -21,6 +21,8 @@ import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { exceptionQueue } from "./exception-queue";
 import { invoicesList } from "./invoices";
+import { walletsView } from "./wallets";
+import { walletCsvRows, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
 import { journalEntries } from "./journal";
 import { JOURNAL_STATUS_LABEL, accountName, filterJournal, inJournalTab, type JournalFilter, type JournalTab } from "@/lib/clearline/merchant/journal-view";
 import { INVOICE_STATE_LABEL, filterInvoices, inInvoiceTab, type InvoiceFilter, type InvoiceTab } from "@/lib/clearline/merchant/invoices-view";
@@ -394,6 +396,21 @@ export async function invoicesListCsv(ctx: TenantContext, tab: InvoiceTab, f: In
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Invoices list CSV (${tab}): ${list.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
     { format: "csv", scope: `invoices_list:${tab}`, counts: { rows: list.length }, sha256: digest }));
   return { body, sha256: digest, fileName: `clearline-invoices-${tab.replace("_", "-")}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/**
+ * v4 M3b (mockup 06-wallets, "Export CSV"): the Wallets screen's open tab (your wallets, deposit addresses,
+ * counterparty wallets or removed), the same rows as the page (walletsView, entity scope applied). Public addresses
+ * and transfer counts only. Finance, an Approver or an Admin (merchant_export); audited with the row count and SHA-256 only.
+ */
+export async function walletsListCsv(ctx: TenantContext, tab: WalletTab) {
+  requireExport(ctx);
+  const rows = (await walletsView(ctx, pageNow((await merchantShell(ctx)).dataMode))).rows[tab];
+  const body = csv(walletCsvRows(tab, rows));
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Wallets CSV (${tab}): ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: `wallets:${tab}`, counts: { rows: rows.length }, sha256: digest }));
+  return { body, sha256: digest, fileName: `clearline-wallets-${tab}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
 /**

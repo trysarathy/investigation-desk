@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { merchantMember } from "@/server/merchant-page";
+import { can } from "@/server/authz";
 import { pageNow } from "@/server/demo-build";
 import { walletAdmin, walletsView, type WalletAdmin } from "@/server/wallets";
 import { WALLET_TABS, WALLET_TAB_LABEL, walletTab, type WalletRow, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
@@ -86,6 +87,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       <div className={w.head}>
         <h1 className={s.title}>Wallets <span className={m.titleCount} data-testid="wallets-count">{n(v.rows.listed.length)}</span></h1>
         <Link className={w.try} href={`${PATH}/try`} data-testid="try-wallet-link">Try a real wallet</Link>
+        {can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href={`/api/control/merchant/exports/wallets${tab === "listed" ? "" : `?tab=${tab}`}`} download data-testid="export-wallets-csv">Export CSV</a> : null}
         {admin === "open" && shell.entities.length ? (
           <details className={w.add} data-testid="add-wallet">
             <summary className={s.button}>+ Add wallet</summary>
@@ -109,7 +111,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       </nav>
       {rows.length === 0 ? <Empty>{EMPTY[tab]}</Empty> : (
         <div role="region" aria-label={`${WALLET_TAB_LABEL[tab]} table`}>
-          <StaticTable columns={columns(tab, manage)} rows={rows.map((r) => staticRow(r, manage))} label={WALLET_TAB_LABEL[tab]} filterLabel="Search wallets" />
+          <StaticTable columns={columns(tab, manage)} rows={rows.map((r) => staticRow(r, manage))} label={WALLET_TAB_LABEL[tab]} filterLabel="Search wallets" pageSize={50} />
         </div>
       )}
       <div className={w.cards}>
