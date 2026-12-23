@@ -124,6 +124,21 @@ test("pilot metrics: a reviewer marks sampled matches, minutes are logged, the p
   await page.getByLabel("Minutes spent on reconciliation").fill("35");
   await submitAndConfirm(page, () => page.getByRole("button", { name: "Log minutes" }).click(), /your minutes are logged/);
   await expect(page.getByTestId("metric-minutes")).toHaveText("35");
+  // B154: "Export CSV" of the reviewed sample holds the two reviews just made, in the table's order
+  const [ps] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-pilot-sample-csv").click()]);
+  expect(ps.suggestedFilename()).toMatch(/^clearline-pilot-sample-.+\.csv$/);
+  const psLines = (await (await import("node:fs/promises")).readFile((await ps.path())!, "utf8")).trimEnd().split("\r\n");
+  expect(psLines[0]).toBe("payment,explanation,rule,reviewed,correct,wrong,reviews");
+  expect(psLines).toHaveLength(1 + await rows.count());
+  expect(psLines[1]).toMatch(/,yes,1,0,correct /);
+  expect(psLines[2]).toMatch(/,yes,0,1,wrong /);
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    // the theme change animates colours: axe must read the settled ones, not a mid-transition blend
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, `merchant pilot with Export CSV, ${theme} (${info.project.name})`);
+    if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("section", { has: page.getByTestId("export-pilot-sample-csv") }).screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-pilot-sample-export-${theme}.jpg`, type: "jpeg", quality: 80 });
+  }
   await expectNoAxeViolations(page, `merchant pilot (${info.project.name})`);
   await signOut(page);
   await signIn(page, "admin@northwind-pay.example", info, /\/control\/merchant\/provider$/);
