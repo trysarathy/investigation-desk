@@ -3,11 +3,13 @@
  * Fictional people and data only.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { closeOwner, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import { closeDatabase, database } from "../../src/server/db/client";
 import * as t from "../../src/server/db/schema";
-import { createApiKey, listApiRequests } from "../../src/server/api-keys";
+import { apiLogCsv, createApiKey, listApiRequests } from "../../src/server/api-keys";
+import { GET as exportLogs } from "../../src/app/api/control/merchant/exports/api-requests/route";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { AccessDenied, resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
 import { GET as transfers } from "../../src/app/api/control/v1/transfers/route";
@@ -58,6 +60,43 @@ describe("API request log", () => {
     expect(seen).toEqual([]);
     const ae = await ctxOf("finance@dunehaven-demo.example", MERCHANT_SEED_ORGS.ae.slug);
     expect(await withTenant({ userId: ae.userId, orgId: ae.orgId }, (tx) => tx.select().from(t.apiRequestLog), { read: true })).toEqual([]);
+  });
+
+  it("Export CSV (B141) holds every request this organisation's keys made, newest first, with the masked key only; it is audited", async () => {
+    const k = await make(["transfers:read"]);
+    for (let i = 0; i < 3; i++) expect((await transfers(req("transfers?limit=2", k.key))).status).toBe(200);
+    const shown = await listApiRequests(admin);
+    const r = await apiLogCsv(admin);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("time_utc,key_name,key,method,path,status,result,duration_ms");
+    const all = (await rows(sql`select count(*)::int as c from api_request_log where org_id = ${admin.orgId}::uuid`))[0].c;
+    expect(r.rows).toBe(all);
+    expect(lines.length - 1).toBe(all);
+    // the same rows as the screen, in the same order
+    expect(lines.slice(1, 1 + shown.length).map((l) => l.split(",").slice(0, 6))).toEqual(shown.map((x) => [x.at, x.keyName, x.key, x.method, x.path, String(x.status)]));
+    expect(r.body).toContain(`${k.prefix}…${k.last4}`);
+    expect(r.body).not.toContain(k.key);
+    expect(r.body).not.toContain("limit=");
+    expect(r.sha256).toBe(createHash("sha256").update(r.body).digest("hex"));
+    const [rec] = await ownerDb().select().from(t.auditEvents).where(and(eq(t.auditEvents.orgId, admin.orgId), eq(t.auditEvents.action, "api_log_exported"))).orderBy(desc(t.auditEvents.seq)).limit(1);
+    expect(rec.actorUserId).toBe(admin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", counts: { rows: all }, sha256: r.sha256 });
+  });
+
+  it("Export CSV is refused to another member and holds nothing of another organisation; the route needs a session", async () => {
+    await expect(apiLogCsv(finance)).rejects.toBeInstanceOf(AccessDenied);
+    // a request made with another organisation's key (written as the owner) never appears in this organisation's file
+    const [mine] = await rows(sql`select key_id from api_request_log where org_id = ${admin.orgId}::uuid limit 1`);
+    const otherOrg = (await rows(sql`select id from organizations where slug = ${MERCHANT_SEED_ORGS.ae.slug}`))[0].id;
+    const [other] = await rows(sql`insert into api_keys (org_id, name, prefix, last4, key_sha256, scopes, valid_days, created_by, expires_at)
+      select ${otherOrg}::uuid, 'Other org key', prefix, 'ffff', md5(random()::text) || md5(random()::text), scopes, valid_days, created_by, expires_at from api_keys where id = ${mine.key_id}::uuid returning id`);
+    await rows(sql`insert into api_request_log (org_id, key_id, method, path, status, duration_ms) values (${otherOrg}::uuid, ${other.id}::uuid, 'GET', '/v1/wallets', 200, 7)`);
+    const r = await apiLogCsv(admin);
+    expect(r.body).not.toContain("Other org key");
+    expect(r.body).not.toContain("/v1/wallets");
+    const res = await exportLogs(new Request("http://127.0.0.1/api/control/merchant/exports/api-requests"));
+    expect([401, 403]).toContain(res.status);
+    expect(await res.text()).not.toContain("/v1/");
   });
 
   it("the app login cannot write the table directly, and the log keeps 30 days", async () => {

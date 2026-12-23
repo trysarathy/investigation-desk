@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { API_KEY_DAYS, API_SCOPES, apiKeyMode, apiKeyStatus, type ApiKeyStatus } from "@/lib/clearline/api-keys";
+import { API_KEY_DAYS, API_SCOPES, apiKeyMode, apiKeyStatus, apiLogCsvRows, type ApiKeyStatus } from "@/lib/clearline/api-keys";
+import { draftCell } from "@/lib/clearline/exports/journal-drafts";
 import { can } from "./authz";
 import { IdempotencyKey, idempotent, serverAudit } from "./control";
 import * as t from "./db/schema";
@@ -116,4 +117,32 @@ export async function listApiRequests(ctx: TenantContext, limit = API_LOG_LIMIT)
       .where(eq(l.orgId, ctx.orgId)).orderBy(desc(l.at), desc(l.id)).limit(limit);
     return rows.map(({ l: r, name, prefix, last4 }) => ({ id: r.id, at: r.at.toISOString(), keyName: name, key: `${prefix}…${last4}`, method: r.method, path: r.path, status: r.status, durationMs: r.durationMs }));
   }, { read: true });
+}
+
+const API_LOG_CSV_BATCH = 1000;
+/**
+ * The Logs tab's "Export CSV" (B141): every request the log still keeps (30 days, drizzle/0133), not only the 200 the
+ * screen shows, newest first. Same reader and same rule as the screen: an Admin with every entity. The export is audited
+ * with its row count and SHA-256, as the audit-log export is.
+ */
+export async function apiLogCsv(ctx: TenantContext) {
+  requireAdmin(ctx);
+  const entries = await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const l = t.apiRequestLog, k = t.apiKeys;
+    const out: ApiLogRow[] = [];
+    // paged by id (a sequence, so newest last written = largest id); ties in time keep the screen's order
+    for (let before: number | null = null; ;) {
+      const rows = await tx.select({ l, name: k.name, prefix: k.prefix, last4: k.last4 }).from(l)
+        .innerJoin(k, and(eq(k.orgId, l.orgId), eq(k.id, l.keyId)))
+        .where(and(eq(l.orgId, ctx.orgId), ...(before !== null ? [lt(l.id, before)] : []))).orderBy(desc(l.id)).limit(API_LOG_CSV_BATCH);
+      for (const { l: r, name, prefix, last4 } of rows) out.push({ id: r.id, at: r.at.toISOString(), keyName: name, key: `${prefix}…${last4}`, method: r.method, path: r.path, status: r.status, durationMs: r.durationMs });
+      if (rows.length < API_LOG_CSV_BATCH) return out;
+      before = rows.at(-1)!.l.id;
+    }
+  }, { read: true });
+  const body = apiLogCsvRows(entries).map((r) => r.map(draftCell).join(",")).join("\r\n") + "\r\n";
+  const digest = createHash("sha256").update(body).digest("hex");
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "api_log_exported", "organization", ctx.orgId, `API request log CSV: ${entries.length} request(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", counts: { rows: entries.length }, sha256: digest }));
+  return { body, sha256: digest, rows: entries.length, fileName: `clearline-api-requests-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }

@@ -29,6 +29,8 @@ export default async function ApiLogsPage() {
       <p className={o.crumb}>Setup / Developers</p>
       <div className={w.head}>
         <h1 className={s.title}>Developers <span className={m.titleCount}>API v1 · read-only scopes</span></h1>
+        {/* B141: every request the log keeps (30 days), not only the newest shown here; same reader, Admin only */}
+        {manage && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href="/api/control/merchant/exports/api-requests" download data-testid="export-api-logs-csv">Export CSV</a> : null}
       </div>
       {!manage ? <p className={s.small} data-testid="api-logs-note">An Admin with access to every entity sees the API request log.</p> : (
         <>
