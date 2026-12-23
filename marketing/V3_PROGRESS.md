@@ -4,13 +4,13 @@ Approved design: `docs/design/website-v3/` on `design/website-v3-mockup`. Base f
 
 | # | Item | Branch | PR | State |
 |---|---|---|---|---|
-| 1 | Tokens, fonts, Header, Footer | `site/v3-tokens-header` | #452 | open, ready for review |
-| 2 | Homepage as the mockup | `site/v3-home` | #454 | open, ready for review, built on #452 |
-| 3 | Work-email box and app links | | | wired in item 2 (box links to sign-up, typed email not sent); item 3 adds link tests after 2 merges |
-| 4a | Restyle security, privacy, contact (390 px) | `site/v3-pages` | #456 | open, ready for review, built on #454 |
-| 4b | Developers (real /v1 API) and about in the v3 look | `site/v3-dev-about` | #458 | open, ready for review, built on #456 |
-| 4c | Retire v2 pages (platform, connect, control, use-cases, trial, onchain, replay) to redirects; 390 px sweep | `site/v3-retire-v2` | #461 | open, ready for review, built on #458 |
-| 4d | Share card and favicon in the v3 palette; delete the v2 code nothing uses (Shared, Status, Tables, InvestigationView, sample.ts, cases.ts, PRODUCT_DEMO_URL links) and the tests that only guarded it | `site/v3-cleanup` | (this PR) | open, built on #461 |
+| 1 | Tokens, fonts, Header, Footer | `site/v3-tokens-header` | #452 | merged 23 Dec |
+| 2 | Homepage as the mockup | `site/v3-home` | #454 | merged 23 Dec |
+| 3 | Work-email box and app links: tests that lock APP_LINKS, the sign-up form (no email sent) and the demo/contact links | `site/v3-links` | (this PR) | open |
+| 4a | Restyle security, privacy, contact (390 px) | `site/v3-pages` | #456 | merged 23 Dec |
+| 4b | Developers (real /v1 API) and about in the v3 look | `site/v3-dev-about` | #458 | merged 23 Dec |
+| 4c | Retire v2 pages (platform, connect, control, use-cases, trial, onchain, replay) to redirects; 390 px sweep | `site/v3-retire-v2` | #461 | merged 23 Dec |
+| 4d | Share card and favicon in the v3 palette; delete the v2 code nothing uses (Shared, Status, Tables, InvestigationView, sample.ts, cases.ts, PRODUCT_DEMO_URL links) and the tests that only guarded it | `site/v3-cleanup` | #463 | merged 23 Dec |
 | 4e | Remove the v2 tokens (tokens.css, v2 parts of globals.css) and their tests; DESIGN_SYSTEM.md note | | | next, after the stack starts merging |
 | 5 | App sign-in screens (v1/integrated) | | | after 1–4 merge |
 
@@ -32,3 +32,4 @@ Approved design: `docs/design/website-v3/` on `design/website-v3-mockup`. Base f
 - 23 Dec 03:2x SGT run 10: all six PRs (#452–#463) still green and mergeable, same head shas, nothing merged. **Real cause found:** the hourly auto-merge task ("Clearline PR auto-merge") only looks at open PRs whose base is `v1/integrated` (its prompt, step 2). Every site PR's base is `release/clearline-site-v2-20261113`, so it will never merge them, with or without code review. (The v4 PRs it merged overnight had no CODE REVIEW comment either, so code review is not the gate.) I changed neither task. Aashmiin decides: merge #452 → #463 in order herself, or add the release branch to the auto-merge task. No new PR until the stack moves.
 - 23 Dec 04:2x SGT run 11: no change (same head shas, all six green and mergeable, no review comments, nothing merged; the auto-merge task's prompt still covers only `v1/integrated`). Corrected the times on runs 9 and 10 (they were 02:2x and 03:2x SGT). No new PR; still waiting on Aashmiin's decision from run 10.
 - 23 Dec 05:2x–13:2x SGT runs 12–20: no change each hour (same six PRs #452–#463 green and mergeable, no review comments, nothing merged; the auto-merge task, last edited 21 Dec, still covers only `v1/integrated`). Item 3 facts re-checked each run on the newest v1/integrated (last `4df5572`): `/control/sign-in/create-account` (reads only `error`) and `/control/demo` still exist. Run 19 put the merge decision in #452's description (merge #452 → #463 in order, or add the release branch to the auto-merge task) and shortened these log lines into one.
+- 23 Dec 14:2x SGT run 21: **#452–#463 merged** (14:0x SGT). Vercel still says "Canceled by Ignored Build Step" on the merge commit `6455846`, so clearlineconnect.org still shows the old site until Aashmiin follows the steps in #452 (repeated in this PR). Opened item 3 (`site/v3-links`): tests only; sign-up path and `/control/demo` re-checked on v1/integrated `b02e737`; browser check: the email box lands on `/control/sign-in/create-account?` with no email. Next: item 4e (v2 tokens out), then item 5.

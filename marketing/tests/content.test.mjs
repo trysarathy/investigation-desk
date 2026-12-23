@@ -388,3 +388,32 @@ test("v3: the share card and favicon use only the v3 palette (no v2 midnight or 
   assert.match(og, /Every stablecoin payment,/); assert.match(og, /accounted for\./);
   assert.match(og, /sample data for a fictional company/);
 });
+
+// Item 3 (website v3): app links. Paths checked on v1/integrated src/app/control (23 Dec 2026):
+// sign-in/create-account reads only `error` from the address, so the typed email is never sent; /control/demo is P1 #420.
+test("every app link comes from one APP_LINKS constant with the app's real paths", () => {
+  const site = read("lib/site.ts");
+  assert.match(site, /export const APP_URL = "https:\/\/app\.clearlineconnect\.org";/);
+  assert.match(site, /signIn: APP_URL \+ "\/control\/sign-in",/);
+  assert.match(site, /signUp: APP_URL \+ "\/control\/sign-in\/create-account",/);
+  assert.match(site, /demo: APP_URL \+ "\/control\/demo",/);
+  for (const f of sources.filter(f => f !== path.join("lib", "site.ts")))
+    assert.equal(/app\.clearlineconnect\.org/.test(read(f)), false, f + " hard-codes the app host");
+});
+
+test("work-email box and Create a workspace go to sign-up without sending the email; demo and contact links go where the brief says", () => {
+  const home = read("app/page.tsx"), header = read("components/Header.tsx"), footer = read("components/Footer.tsx");
+  const form = home.match(/<form className="h3-form"[^>]*>[\s\S]*?<\/form>/);
+  assert.ok(form, "final CTA form");
+  assert.match(form[0], /action=\{APP_LINKS\.signUp\} method="get"/);
+  assert.equal(/\bname=/.test(form[0]), false, "the input has no name, so no email query parameter is sent");
+  assert.match(form[0], /type="submit">Create a workspace</);
+  assert.match(home, /href=\{APP_LINKS\.signUp\}>Create a workspace</);
+  for (const m of home.matchAll(/href=\{APP_LINKS\.(\w+)\}[^>]*>Try the live demo/g)) assert.equal(m[1], "demo");
+  assert.ok([...home.matchAll(/Try the live demo/g)].length >= 2);
+  assert.match(home, /href="\/contact">Tell us what you need</);
+  for (const s of [header, footer]) assert.match(s, /href=\{APP_LINKS\.signIn\}>Sign in</);
+  assert.match(header, /href=\{APP_LINKS\.signUp\}>Get started</);
+  for (const f of copySources) for (const m of read(f).matchAll(/<(?:a|Link)\b([^>]*)>\s*(?:Talk to the founder|Tell us what you need)/g))
+    assert.match(m[1], /href="\/contact"/, f + ": founder / tell-us links go to the contact page");
+});
