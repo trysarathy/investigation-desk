@@ -1,1 +1,1 @@
-status: running 2026-12-23T02:52:54Z scheduled-run
+status: free 2026-12-23T03:27:34Z (scheduled-run: opened #477 [v4 M2] registered sender in match reasons B138, no migration, all checks green; local tsc, vitest 4,376, next build. #473 CI was re-running at start. Next free: migration 0138, decision B139.)
