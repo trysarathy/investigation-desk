@@ -118,6 +118,8 @@ test("pilot metrics: a reviewer marks sampled matches, minutes are logged, the p
   expect(psLines[2]).toMatch(/,yes,0,1,wrong /);
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    // the theme change animates colours: axe must read the settled ones, not a mid-transition blend
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
     await expectNoAxeViolations(page, `merchant pilot with Export CSV, ${theme} (${info.project.name})`);
     if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("section", { has: page.getByTestId("export-pilot-sample-csv") }).screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-pilot-sample-export-${theme}.jpg`, type: "jpeg", quality: 80 });
   }
