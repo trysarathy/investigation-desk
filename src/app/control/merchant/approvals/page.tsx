@@ -1,4 +1,5 @@
 import { paymentName } from "@/lib/clearline/merchant/receipt";
+import { approvalRequestLabel, approvalTitle } from "@/lib/clearline/merchant/approvals-view";
 import type { Metadata } from "next";
 import { can } from "@/server/authz";
 import { listMerchantApprovals } from "@/server/merchant-ui";
@@ -21,8 +22,7 @@ export const metadata: Metadata = { title: "Approvals" };
 
 type WoPayload = { amountMinor: string; currency: string; orderId: string; differences: { id: string; type: string; amountMinor: string; reason: string }[]; matchDecision: string | null };
 type AlPayload = { paymentId: string; currency: string; paymentAmountMinor: string; ruleId: string; explanation: string; allocations: { orderId: string; amountMinor: string }[] };
-const titleOf = (r: { kind: string; amount: string | null; subjectId: string; payload?: unknown }) =>
-  r.kind === "merchant_writeoff" ? `Write-off ${r.amount ?? ""}` : r.kind === "merchant_allocation" ? `Allocation of ${paymentName(r.subjectId).startsWith("transaction ") ? "" : "payment "}${paymentName(r.subjectId)}` : r.kind === "merchant_rate" ? `Exchange rate ${/[A-Z]{3,4}\/[A-Z]{3}/.exec(r.subjectId)?.[0] ?? ""}` : r.kind === "ledger_reversal" ? `Reverse in Xero: ${(r.payload as { proposalId?: string } | undefined)?.proposalId ?? "journal"}` : `Resolution of ${r.subjectId}`;
+const titleOf = approvalTitle;
 type RvPayload = { proposalId: string; reason: string; records: { kind: string; ref: string; externalId: string }[] };
 type ResPayload = { exception: { id: string; orderId: string | null; reason: string; nextStep: string }; note: string; evidence: { id: string; body: string; reference: string | null }[]; match: { decision: string } | null };
 
@@ -123,7 +123,11 @@ export default async function ApprovalsPage() {
       </section>
 
       <section className={s.section} aria-labelledby="closed">
-        <h2 className={s.h2} id="closed">Decided and superseded</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="closed">Decided and superseded</h2>
+          {/* B146: every decided and superseded request listed here, entity scope applied; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && closed.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/approvals" download data-testid="export-approvals-csv">Export CSV</a> : null}
+        </div>
         {closed.length === 0 ? <p>None yet.</p> : (
           <div role="region" aria-label="Decided and superseded requests table" tabIndex={0} className={g.region}>
             <StaticTable label="Decided and superseded requests" filterLabel="Filter decided requests"
@@ -136,10 +140,10 @@ export default async function ApprovalsPage() {
               ]}
               rows={closed.map((r) => ({
                 key: r.id,
-                sort: { request: `${r.kind === "merchant_resolution" ? `Resolution ${r.subjectId}` : titleOf(r)} v${r.version}`, status: r.status, by: r.requestedByName,
+                sort: { request: approvalRequestLabel(r), status: r.status, by: r.requestedByName,
                   decision: r.decisions.map((d) => `${d.decision} ${d.by} ${d.reason}`).join(" "), sha: r.payloadSha256 },
                 cells: {
-                  request: <>{r.kind === "merchant_resolution" ? `Resolution ${r.subjectId}` : titleOf(r)} v{r.version}</>,
+                  request: <>{approvalRequestLabel(r)}</>,
                   status: r.status === "approved" ? <StatusBadge kind="approved" label={r.status} /> : r.status === "rejected" ? <StatusBadge kind="exception" label={r.status} /> : <Chip tone="plain">{r.status}</Chip>,
                   by: r.requestedByName,
                   decision: <>{r.decisions.map((d, i) => <span key={i}>{d.decision === "approve" ? "Approved" : "Rejected"} by {d.by}: {d.reason}</span>)}{r.decisions.length === 0 ? <span className={s.muted}>No decision (a newer version replaced it)</span> : null}

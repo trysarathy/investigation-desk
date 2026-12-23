@@ -15,7 +15,8 @@ import { openRows } from "./crypto/fields";
 import { can } from "./authz";
 import { serverAudit } from "./control";
 import { MissingEntity, loadReconcileInput } from "./merchant-store";
-import { memberNames, merchantShell, orgLabel, packData } from "./merchant-ui";
+import { listMerchantApprovals, memberNames, merchantShell, orgLabel, packData } from "./merchant-ui";
+import { approvalsCsvRows } from "@/lib/clearline/merchant/approvals-view";
 import { pageNow } from "./demo-build";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
@@ -389,6 +390,22 @@ export async function reportCsv(ctx: TenantContext, r: { report: "aging"; entity
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `${r.report === "aging" ? "Aging" : "Reconciliation"} report CSV (${scope}): ${rows.length - 1} row(s) (sha256 ${digest.slice(0, 12)}…)`,
     { format: "csv", scope: `report:${r.report}:${scope}`, counts: { rows: rows.length - 1 }, sha256: digest }));
   return { body, sha256: digest, fileName: `clearline-${r.report}-${ctx.orgSlug}-${scope}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/**
+ * v4 M3b Approvals "Export CSV" (B146; brief: every table exports, and the audit trail records who, what and when): the
+ * decided and superseded requests the screen lists, newest first (listMerchantApprovals: up to 200, entity scope
+ * applied), with the maker, the checker, the reason and the SHA-256 of the version decided. Finance, an Approver or an
+ * Admin (merchant_export). Audited with the row count and SHA-256 only.
+ */
+export async function approvalsCsv(ctx: TenantContext) {
+  requireExport(ctx);
+  const rows = (await listMerchantApprovals(ctx)).requests.filter((r) => r.status !== "pending");
+  const body = csv(approvalsCsvRows(rows));
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Approvals CSV: ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: "approvals", counts: { rows: rows.length }, sha256: digest }));
+  return { body, sha256: digest, rows: rows.length, fileName: `clearline-approvals-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
 /** v4 M3b: the Invoices list for the page's own tab and filters. Exact decimals; an open amount the records do not state is empty. Same role rule, entity scope and audit entry as the other exports. */
