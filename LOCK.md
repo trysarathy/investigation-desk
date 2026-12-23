@@ -1,1 +1,1 @@
-status: free 2026-12-23T04:40:49Z (scheduled-run: merged v1/integrated into #477 (docs-only PROGRESS conflict), now all checks green. Opened #478 [v4 M5] GET /v1/wallets, scope wallets:read, B139, migration 0138; local tsc, vitest 4,381, control tests on Postgres 16, next build (needs NODE_OPTIONS=--max-old-space-size=6144 on an 8 GB box); CI merchant-e2e still running at end, all other checks green. Next free: migration 0139, decision B140.)
+status: running 2026-12-23T04:52:55Z scheduled-run (P0 sample-company stuck)
