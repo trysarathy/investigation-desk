@@ -141,6 +141,7 @@ export default async function UploadPage({ params, searchParams }: { params: Pro
               <a href={href({})} aria-current={!filter ? "true" : undefined}>All rows</a>
               {Object.entries(ROW_STATUS).map(([k, v]) => <a key={k} href={href({ status: k })} aria-current={filter === k ? "true" : undefined}>{v.label}</a>)}
             </nav>
+            {can(ctx.role, "merchant_export") && report.total > 0 ? <div className={m.reportExport}><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/uploads/${encodeURIComponent(u.id)}/report${q({ status: filter })}`} download data-testid="export-upload-report-csv">Export CSV</a></div> : null}
             <p className={s.small} role="status" data-testid="report-range">{report.total === 0 ? "No rows with this status." : `Rows ${(pageNo - 1) * PAGE_SIZE + 1}–${Math.min(report.total, pageNo * PAGE_SIZE)} of ${report.total}${filter ? ` (${ROW_STATUS[filter].label.toLowerCase()})` : ""}.`} Reasons name the field, never the value.</p>
             {report.rows.length ? (
               <div className={`${g.wrap} ${g.wrapTall}`} role="region" aria-label="Validation report rows" tabIndex={0}>
@@ -170,7 +171,7 @@ export default async function UploadPage({ params, searchParams }: { params: Pro
                 {pageNo < pages ? <a href={href({ status: filter, page: String(pageNo + 1) })}>Next page</a> : null}
               </nav>
             ) : null}
-            <p className={s.small}>No downloadable error report is offered: the report lists row numbers and reasons only, so it can be kept without the file&rsquo;s contents.</p>
+            <p className={s.small}>The report, and its Export CSV, list row numbers, statuses and reasons only, never a value from the file, so they can be kept after the file itself is deleted.</p>
           </>
         )}
       </section>
