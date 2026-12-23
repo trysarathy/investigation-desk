@@ -283,3 +283,37 @@ describe("Approvals Export CSV (B146)", () => {
     expect([401, 403]).toContain(res.status);
   });
 });
+
+describe("Settlement batches Export CSV (B148)", () => {
+  it("holds the screen's batches in its order with exact amounts and tie state, scoped like the screen, and is audited", async () => {
+    const { batchesCsv } = await import("../../src/server/batches-csv");
+    const fin = await ctx("finance@straits-demo.example", "sg");
+    const bs = await listBatches(fin);
+    const r = await batchesCsv(fin);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("batch,entity,provider_day,currency,gross,fees,refunds,net,tied,settled,bank_evidence,bank_line");
+    expect(r.rows).toBe(bs.length);
+    expect(lines.slice(1).map((l) => l.split(",")[0])).toEqual(bs.map((b) => b.batchId));
+    expect(lines.slice(1).map((l) => l.split(",")[8])).toEqual(bs.map((b) => (b.tied ? "Tied to the cent" : "Not tied")));
+    // net as exact decimals of the stored minor units
+    expect(lines.slice(1).map((l) => l.split(",")[7].replace(".", "").replace(/^(-?)0+(?=\d)/, "$1"))).toEqual(bs.map((b) => b.netMinor));
+    const [rec] = await rows(sql`select actor_user_id, details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`);
+    expect(rec.actor_user_id).toBe(fin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "batches", counts: { rows: bs.length }, sha256: r.sha256 });
+    const one = await batchesCsv({ ...fin, entityScope: ["ENT-SG-01"] });
+    const oneLines = one.body.trimEnd().split("\r\n").slice(1);
+    expect(oneLines.length).toBeGreaterThan(0);
+    expect(oneLines.length).toBeLessThan(bs.length);
+    expect(oneLines.every((l) => l.split(",")[1] === "ENT-SG-01")).toBe(true);
+  });
+  it("another merchant's export holds none of these batches; Operations is refused; the route needs a session", async () => {
+    const { batchesCsv } = await import("../../src/server/batches-csv");
+    const { GET } = await import("../../src/app/api/control/merchant/exports/batches/route");
+    const sg = (await batchesCsv(await ctx("finance@straits-demo.example", "sg"))).body;
+    const ae = (await batchesCsv(await ctx("finance@dunehaven-demo.example", "ae"))).body;
+    for (const id of sg.trimEnd().split("\r\n").slice(1).map((l) => l.split(",")[0])) expect(ae.split("\r\n").slice(1).map((l) => l.split(",")[0])).not.toContain(id);
+    await refused(batchesCsv(await ctx("ops@straits-demo.example", "sg")), "ACCESS_403");
+    const res = await GET(new Request("http://127.0.0.1/api/control/merchant/exports/batches"));
+    expect([401, 403]).toContain(res.status);
+  });
+});
