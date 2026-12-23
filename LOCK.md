@@ -1,1 +1,1 @@
-status: free 2026-12-23T12:31:57Z (scheduled-run: fixed #488 docs conflict; opened #489 Batches Export CSV (B148) and #490 Batch bridge Export CSV (B149), both green locally. Next free: migration 0139, decision B150.)
+status: running 2026-12-23T12:53:00Z scheduled-run
