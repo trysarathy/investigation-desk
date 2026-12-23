@@ -1,43 +1,46 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Logo } from "@/components/Shared";
-import { TRIAL_URL } from "@/lib/site";
+import { APP_LINKS } from "@/lib/site";
 
-const NAV = [
-  { href: "/platform", label: "Platform" },
-  { href: "/connect", label: "Connect" },
-  { href: "/control", label: "Control" },
-  { href: "/use-cases", label: "Use cases" },
+/** Website v3 navigation, from docs/design/website-v3/mockup.html. */
+export const NAV = [
+  { href: "/#product", label: "Product" },
+  { href: "/#how", label: "How it works" },
+  { href: "/security", label: "Security" },
   { href: "/developers", label: "Developers" },
-  { href: "/trial", label: "Customer trial" },
-  { href: "/about", label: "About" },
-];
+  { href: "/#early-access", label: "Early access" },
+] as const;
+
+export function V3Logo() {
+  return (
+    <Link href="/" className="v3-logo" aria-label="Clearline home">
+      <span className="v3-mark" aria-hidden="true" />Clearline
+    </Link>
+  );
+}
 
 export default function Header() {
   const pathname = usePathname() || "/";
   const current = (href: string) => (pathname === href || pathname === href + "/" ? { "aria-current": "page" as const } : {});
   return (
-    <header className="site-header">
-      <div className="container header-row">
-        <Logo />
-        <nav className="nav-desktop" aria-label="Main">
+    <header className="v3-nav v3-dark">
+      <div className="v3-wrap v3-nav-row">
+        <V3Logo />
+        <nav className="v3-links" aria-label="Main">
           {NAV.map(n => <Link key={n.href} href={n.href} {...current(n.href)}>{n.label}</Link>)}
         </nav>
-        <div className="header-actions">
-          <Link className="header-contact" href="/contact" {...current("/contact")}>Contact</Link>
-          <a className="btn btn-primary btn-sm" href={TRIAL_URL} target="_blank" rel="noopener noreferrer">
-            Explore the sandbox<span className="sr-only"> (opens in a new tab)</span>
-          </a>
+        <div className="v3-right">
+          <a href={APP_LINKS.signIn}>Sign in</a>
+          <a className="v3-btn v3-btn-white" href={APP_LINKS.signUp}>Get started</a>
         </div>
         {/* key resets the open state after client-side navigation */}
-        <details className="nav-mobile" key={pathname}>
+        <details className="v3-menu" key={pathname}>
           <summary aria-label="Menu">Menu</summary>
-          <nav className="nav-mobile-panel" aria-label="Mobile">
+          <nav className="v3-menu-panel" aria-label="Mobile">
             {NAV.map(n => <Link key={n.href} href={n.href} {...current(n.href)}>{n.label}</Link>)}
-            <Link href="/onchain" {...current("/onchain")}>Onchain</Link>
-            <Link href="/contact" {...current("/contact")}>Contact</Link>
-            <a href={TRIAL_URL} target="_blank" rel="noopener noreferrer">Explore the sandbox<span className="sr-only"> (opens in a new tab)</span> <span aria-hidden="true">↗</span></a>
+            <a href={APP_LINKS.signIn}>Sign in</a>
+            <a className="v3-btn v3-btn-white" href={APP_LINKS.signUp}>Get started</a>
           </nav>
         </details>
       </div>

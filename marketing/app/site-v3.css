@@ -1,0 +1,97 @@
+/*
+ * Clearline website v3 (approved by Aashmiin, 22 Dec 2026). Source of truth:
+ * docs/design/website-v3/mockup.html on branch design/website-v3-mockup.
+ * The raw colours live ONLY in the :root block below; everything else uses the --v3-* names.
+ * No blue, no green, no purple, no gradients, no glows (blue lives only in the product).
+ */
+:root {
+  --v3-black: #060709;      /* page */
+  --v3-ink: #0C0E12;        /* cards, code */
+  --v3-line: #1A1D23;       /* hairlines */
+  --v3-line2: #262A31;      /* stronger hairlines, ghost buttons */
+  --v3-white: #F4F1EA;      /* text on black: 17.9:1 */
+  --v3-muted: #8B9099;      /* secondary text on black: 6.3:1 */
+  --v3-dim: #5D626B;        /* small print / labels on black: 3.3:1, large or non-essential text only */
+  --v3-amber: #FFB020;      /* accent: 11.0:1 on black; button label #14100A on amber 10.4:1 */
+  --v3-amber-ink: #14100A;
+  --v3-coral: #E5484D;      /* problems only: 5.2:1 on black */
+  --v3-paper: #F4F1EA;      /* light section */
+  --v3-paper-ink: #121317;  /* 16.4:1 on paper */
+  --v3-paper-muted: #5E6068;/* 5.6:1 on paper */
+  --v3-paper-line: #DDD8CC;
+  --v3-btn-white-ink: #0B0C0F;
+
+  /* Homepage details, from the mockup. */
+  --v3-arc3: #14161B;        /* innermost horizon arc */
+  --v3-tag-line: #3A2F18;    /* amber tag border on black */
+  --v3-code: #C9C5BC;        /* code text on ink */
+  --v3-code-hi: #E8E4DA;
+  --v3-code-str: #F2A7A9;    /* strings in code */
+  --v3-paper-eyebrow: #965F00; /* mockup #A86A00 is 3.9:1 on paper; darkened to pass AA for 12 px text */
+  --v3-paper-em: #B5450B;    /* italic headline phrase on paper (large text) */
+  --v3-paper-body: #2B2D33;
+  --v3-chip-amber: #8A5300; --v3-chip-amber-line: #E9C27A; --v3-chip-amber-bg: #FBEED3;
+  --v3-chip-coral: #A3262B; --v3-chip-coral-line: #EDB2B4; --v3-chip-coral-bg: #FBE5E5;
+  --v3-chip-ink-line: #BDB7AA; --v3-chip-ink-bg: #ECE8DE;
+
+  /* Fonts come from next/font/google in app/layout.tsx; older pages pick them up through these. */
+  --cl-font-sans: var(--font-inter), system-ui, sans-serif;
+  --cl-font-mono: var(--font-mono), ui-monospace, monospace;
+  --cl-font-display: var(--font-serif), Georgia, serif;
+}
+
+.v3-wrap { max-width: 1160px; margin: 0 auto; padding: 0 32px; }
+.v3-serif { font-family: var(--font-serif), Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
+.v3-mono { font-family: var(--font-mono), ui-monospace, monospace; }
+.v3-eyebrow { font: 500 12px/1 var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--v3-amber); }
+
+.v3-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 500; font-size: 15px; border: 1px solid transparent; text-decoration: none; white-space: nowrap; }
+.v3-btn-amber { background: var(--v3-amber); color: var(--v3-amber-ink); }
+.v3-btn-white { background: var(--v3-white); color: var(--v3-btn-white-ink); }
+.v3-btn-ghost { border-color: var(--v3-line2); color: var(--v3-white); }
+.v3-btn-amber:hover, .v3-btn-white:hover { filter: brightness(.94); }
+.v3-btn-ghost:hover { border-color: var(--v3-muted); }
+
+/* Focus: amber outline on black (11.0:1), ink outline on paper. */
+.v3-dark :focus-visible { outline: 2px solid var(--v3-amber); outline-offset: 3px; border-radius: 6px; }
+.skip-link:focus-visible { outline: 2px solid var(--v3-amber); outline-offset: 3px; }
+.v3-paper :focus-visible { outline: 2px solid var(--v3-paper-ink); outline-offset: 3px; }
+
+/* Header */
+.v3-nav { position: sticky; top: 0; z-index: 50; background: var(--v3-black); border-bottom: 1px solid var(--v3-line); color: var(--v3-white); }
+.v3-nav-row { display: flex; align-items: center; height: 64px; gap: 40px; }
+.v3-logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; letter-spacing: -.01em; color: var(--v3-white); text-decoration: none; }
+.v3-mark { width: 22px; height: 22px; border: 1.5px solid var(--v3-white); border-radius: 6px; position: relative; flex: none; }
+.v3-mark::after { content: ""; position: absolute; left: 4px; right: 4px; top: 9px; height: 1.5px; background: var(--v3-amber); }
+.v3-links { display: flex; gap: 28px; font-size: 14px; }
+.v3-links a { color: var(--v3-muted); text-decoration: none; }
+.v3-links a:hover, .v3-links a[aria-current="page"] { color: var(--v3-white); }
+.v3-right { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 14px; }
+.v3-right > a:not(.v3-btn) { color: var(--v3-white); text-decoration: none; }
+.v3-right .v3-btn { min-height: 36px; padding: 0 16px; font-size: 14px; }
+.v3-menu { display: none; position: relative; margin-left: auto; }
+.v3-menu summary { list-style: none; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border: 1px solid var(--v3-line2); border-radius: 999px; font-size: 14px; }
+.v3-menu summary::-webkit-details-marker { display: none; }
+.v3-menu-panel { position: absolute; right: 0; top: 52px; width: min(320px, calc(100vw - 32px)); background: var(--v3-ink); border: 1px solid var(--v3-line2); border-radius: 14px; padding: 8px; display: grid; }
+.v3-menu-panel a:not(.v3-btn) { color: var(--v3-white); text-decoration: none; padding: 12px; border-radius: 8px; font-size: 16px; }
+.v3-menu-panel a:not(.v3-btn):hover { background: var(--v3-line); }
+.v3-menu-panel .v3-btn { margin-top: 8px; }
+
+/* Footer */
+.v3-footer { background: var(--v3-black); color: var(--v3-muted); border-top: 1px solid var(--v3-line); padding: 56px 0 64px; font-size: 14px; }
+.v3-footer-grid { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: 32px; }
+.v3-footer h2 { font: 400 11px/1 var(--font-mono), monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--v3-muted); margin: 0 0 16px; }
+.v3-footer nav a { display: block; color: var(--v3-muted); padding: 5px 0; text-decoration: none; }
+.v3-footer nav a:hover { color: var(--v3-white); }
+.v3-fine { color: var(--v3-muted); font-size: 13px; margin: 16px 0 0; max-width: 300px; }
+.v3-footer-base { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--v3-line); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+@media (max-width: 900px) {
+  .v3-links, .v3-right { display: none; }
+  .v3-menu { display: block; }
+  .v3-footer-grid { grid-template-columns: 1fr 1fr; }
+  .v3-footer-grid > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .v3-wrap { padding: 0 20px; }
+}

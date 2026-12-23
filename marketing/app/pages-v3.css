@@ -1,0 +1,97 @@
+/*
+ * Website v3 inner pages (security, privacy, contact, developers, about), in the language of
+ * docs/design/website-v3/mockup.html: black page, serif headline with an italic amber phrase,
+ * mono eyebrows and numbers, hairline rows. Colours come only from the --v3-* tokens in site-v3.css.
+ * No gradients, no glows. Small text uses --v3-muted (6.3:1 on black), never --v3-dim.
+ */
+/* v3 pages are black edge to edge (no light v2 body on overscroll); v2 pages keep their body colour until they are retired. */
+body:has(.v3-page), body:has(.v3-home) { background: var(--v3-black); }
+.v3-page { background: var(--v3-black); color: var(--v3-white); font-family: var(--font-inter), system-ui, sans-serif; font-size: 16px; line-height: 1.6; }
+:where(.v3-page) :where(h1, h2, h3, p, ul, ol, li, dl, dd, dt) { margin: 0; padding: 0; }
+:where(.v3-page) :where(ul, ol) { list-style: none; }
+.v3-page em { font-style: italic; color: var(--v3-amber); }
+.v3-page [id] { scroll-margin-top: 80px; }
+
+/* Text links: underlined, warm white, so they never rely on colour alone */
+.v3-page a.p3-link, .v3-page .text-link { color: var(--v3-white); text-decoration: underline; text-decoration-color: var(--v3-line2); text-underline-offset: 4px; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
+.v3-page a.p3-link:hover, .v3-page .text-link:hover { text-decoration-color: var(--v3-amber); }
+
+/* Page head */
+.p3-head { padding: 96px 0 72px; border-bottom: 1px solid var(--v3-line); }
+.p3-head h1 { font-size: 72px; line-height: 1.02; margin-top: 22px; max-width: 900px; }
+.p3-lede { margin-top: 24px; max-width: 640px; font-size: 18px; color: var(--v3-muted); }
+.p3-lede p + p { margin-top: 12px; }
+.p3-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+.p3-arrow { font-family: var(--font-mono), monospace; opacity: .8; }
+
+/* Sections */
+.p3-section { padding: 88px 0; }
+.p3-section + .p3-section { border-top: 1px solid var(--v3-line); }
+.p3-section h2 { font-size: 44px; line-height: 1.05; }
+.p3-sub { margin-top: 14px; max-width: 640px; color: var(--v3-muted); }
+.p3-two { display: grid; grid-template-columns: .8fr 1.2fr; gap: 72px; align-items: start; }
+
+/* Numbered hairline rows (mockup .list/.li) */
+.p3-rows { border-top: 1px solid var(--v3-line); }
+.p3-row { display: grid; grid-template-columns: 36px 1fr; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--v3-line); }
+.p3-n { font: 400 13px/1.6 var(--font-mono), monospace; color: var(--v3-amber); }
+.p3-row h2, .p3-row h3 { font-size: 16px; font-weight: 500; line-height: 1.5; }
+.p3-row p { margin-top: 4px; color: var(--v3-muted); font-size: 15px; max-width: 68ch; }
+.p3-rows.is-gap .p3-n { color: var(--v3-coral); } /* "not built yet": a gap, so coral (problems only) */
+
+/* Chips (mockup .never) */
+.p3-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
+.p3-chips li { font: 400 12px/1 var(--font-mono), monospace; padding: 9px 12px; border: 1px solid var(--v3-line2); border-radius: 999px; color: var(--v3-muted); }
+.p3-chips b { color: var(--v3-coral); font-weight: 400; }
+
+/* Cards, notes, small print */
+.p3-card { background: var(--v3-ink); border: 1px solid var(--v3-line2); border-radius: 14px; padding: 28px; }
+.p3-card + .p3-card { margin-top: 16px; }
+.p3-label { font: 400 11px/1 var(--font-mono), monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--v3-muted); }
+.p3-card .p3-label + * { margin-top: 12px; }
+.p3-big { font-size: 18px; }
+.p3-small { margin-top: 12px; font-size: 14px; color: var(--v3-muted); }
+.p3-note { margin-top: 32px; padding: 18px 20px; border: 1px solid var(--v3-line2); border-left: 2px solid var(--v3-amber); border-radius: 0 10px 10px 0; font-size: 14px; color: var(--v3-muted); max-width: 80ch; }
+
+/* Form (contact) */
+.p3-form { display: grid; gap: 16px; }
+.p3-field { display: grid; gap: 8px; font-size: 14px; color: var(--v3-white); }
+.p3-field input, .p3-field textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--v3-white); background: var(--v3-black); border: 1px solid var(--v3-line2); border-radius: 10px; padding: 12px 14px; }
+.p3-field input { min-height: 48px; }
+.p3-field input:focus-visible, .p3-field textarea:focus-visible { border-color: var(--v3-amber); }
+.p3-status { padding: 14px 16px; border: 1px solid var(--v3-line2); border-radius: 10px; font-size: 15px; }
+.p3-status.is-error { border-color: var(--v3-coral); }
+.p3-form .v3-btn { justify-self: start; cursor: pointer; font-family: inherit; }
+.p3-form .v3-btn:disabled { opacity: .6; cursor: default; }
+
+@media (max-width: 900px) {
+  .p3-head { padding: 64px 0 48px; }
+  .p3-head h1 { font-size: 48px; }
+  .p3-section { padding: 64px 0; }
+  .p3-section h2 { font-size: 34px; }
+  .p3-two { grid-template-columns: 1fr; gap: 40px; }
+}
+@media (max-width: 480px) {
+  .p3-head h1 { font-size: 40px; }
+  .p3-lede { font-size: 17px; }
+  .p3-card { padding: 22px 20px; }
+  .p3-actions .v3-btn { width: 100%; }
+}
+
+/* Code blocks and endpoint rows (developers), as the mockup's .code: ink card, hairline bar, mono */
+.p3-inline, .p3-ep code { font: 400 .92em/1.4 var(--font-mono), monospace; color: var(--v3-white); overflow-wrap: anywhere; }
+.p3-code-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 40px; }
+.p3-code { background: var(--v3-ink); border: 1px solid var(--v3-line2); border-radius: 16px; overflow: hidden; min-width: 0; }
+.p3-code-bar { padding: 14px 20px; border-bottom: 1px solid var(--v3-line); font: 400 12px/1 var(--font-mono), monospace; color: var(--v3-white); }
+.p3-code pre { margin: 0; padding: 22px 20px; font: 400 13px/1.75 var(--font-mono), monospace; color: var(--v3-code); overflow-x: auto; white-space: pre; }
+.p3-ep { grid-template-columns: 44px 1fr; }
+.p3-scope { margin-left: 10px; font: 400 12px/1 var(--font-mono), monospace; color: var(--v3-muted); white-space: nowrap; }
+@media (max-width: 900px) { .p3-code-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .p3-code pre { font-size: 12px; padding: 18px 16px; } .p3-scope { display: block; margin: 6px 0 0; } }
+.p3-code pre:focus-visible { outline-offset: -3px; border-radius: 0 0 14px 14px; } /* inside overflow:hidden, so draw the ring inward */
+
+/* Founder head (about) */
+.p3-founder { display: grid; grid-template-columns: 144px 1fr; gap: 40px; align-items: end; }
+.p3-founder-photo { width: 144px; height: 180px; object-fit: cover; border-radius: 12px; border: 1px solid var(--v3-line2); display: block; }
+.p3-founder h1 { font-size: 64px; }
+@media (max-width: 640px) { .p3-founder { grid-template-columns: 1fr; gap: 24px; } .p3-founder-photo { width: 120px; height: 150px; } .p3-founder h1 { font-size: 40px; } }
