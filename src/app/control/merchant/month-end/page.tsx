@@ -175,7 +175,11 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
       </section>
 
       <section className={s.section} aria-labelledby="recv">
-        <h2 className={s.h2} id="recv">Confirmed but not settled (receivable from the provider)</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="recv">Confirmed but not settled (receivable from the provider)</h2>
+          {/* B151: the same rows for this entity and month; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && v.receivableFromProvider.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/receivable?entity=${encodeURIComponent(entity.id)}&month=${month}`} download data-testid="export-receivable-csv">Export CSV</a> : null}
+        </div>
         {v.receivableFromProvider.length === 0 ? <p>None: every payment the provider confirmed this month is in a batch verified against a bank line.</p> : (
           <div role="region" aria-label="Receivable from the provider table" tabIndex={0} className={g.region}>
             <StaticTable label="Receivable from the provider" filterLabel="Filter batches"
