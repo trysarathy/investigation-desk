@@ -1,3 +1,5 @@
+import { OPENAPI_WEBHOOKS } from "./openapi-webhooks";
+
 /** v4 M5 part 2: the OpenAPI 3.1 description of /v1, only of what exists. Served at /api/control/v1/openapi.json. */
 const str = { type: "string" } as const, int = { type: "integer" } as const;
 const error = (description: string) => ({ description, content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } });
@@ -56,6 +58,8 @@ export const OPENAPI_V1 = {
   info: { title: "Clearline API", version: "1.0.0", description: "Read-only. No endpoint moves funds, approves a match or changes the books." },
   servers: [{ url: "/api/control/v1" }],
   security: [{ apiKey: [] }],
+  /** What Clearline sends to your endpoint (OpenAPI 3.1 webhooks); signed, not called with an API key. */
+  webhooks: OPENAPI_WEBHOOKS,
   paths: {
     "/transfers": {
       get: {

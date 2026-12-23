@@ -12,6 +12,14 @@ import { isIP } from "node:net";
 export const WEBHOOK_SIGNATURE_HEADER = "Clearline-Signature";
 export const WEBHOOK_EVENTS = ["payment.matched", "exception.created", "sync.completed"] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
+/** The outcome of a write into the accounting system that `sync.completed` reports (B125). */
+export const SYNC_OUTCOMES = ["posted", "partly_posted", "failed", "refused", "reversed", "drafted"] as const;
+/** Every `data.status` each event is sent with, as the code that queues it sets it (merchant.ts, allocations.ts, ledger-*.ts). */
+export const WEBHOOK_STATUSES: Record<WebhookEvent, readonly string[]> = {
+  "payment.matched": ["matched", "matched_with_difference", "approved_allocation"],
+  "exception.created": ["open"],
+  "sync.completed": SYNC_OUTCOMES,
+};
 
 /** Seconds to wait after each failed attempt: 1 min, 5 min, 30 min, 2 h, 6 h, 15 h. Seven attempts in just under 24 hours. */
 export const RETRY_AFTER_SECONDS = [60, 300, 1_800, 7_200, 21_600, 54_000] as const;
@@ -53,9 +61,9 @@ export function checkEndpoint(raw: string): { ok: true; url: string } | { ok: fa
 }
 
 export interface WebhookBody { id: string; type: WebhookEvent; created_at: string; data: { id: string; entity_id: string | null; status: string; url: string | null } }
-const RESOURCE: Record<WebhookEvent, string | null> = { "payment.matched": "/api/control/v1/matches", "exception.created": "/api/control/v1/exceptions", "sync.completed": null };
+export const WEBHOOK_RESOURCE: Record<WebhookEvent, string | null> = { "payment.matched": "/api/control/v1/matches", "exception.created": "/api/control/v1/exceptions", "sync.completed": null };
 export function webhookBody(e: { id: string; type: WebhookEvent; at: Date; recordId: string; entityId: string | null; status: string }): WebhookBody {
-  return { id: e.id, type: e.type, created_at: e.at.toISOString(), data: { id: e.recordId, entity_id: e.entityId, status: e.status, url: RESOURCE[e.type] } };
+  return { id: e.id, type: e.type, created_at: e.at.toISOString(), data: { id: e.recordId, entity_id: e.entityId, status: e.status, url: WEBHOOK_RESOURCE[e.type] } };
 }
 /** The exact bytes to send and their signature. Sign again on every attempt: the time is part of what is signed. */
 export function signedDelivery(body: WebhookBody, secret: string, unixSeconds: number): { raw: string; signature: string } {

@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
-import { checkEndpoint, ENDPOINT_REFUSAL, nextAttemptAt, signedDelivery, webhookBody, WEBHOOK_EVENTS, WEBHOOK_SIGNATURE_HEADER, type WebhookEvent } from "@/lib/clearline/api-v1/webhooks";
+import { checkEndpoint, ENDPOINT_REFUSAL, nextAttemptAt, signedDelivery, SYNC_OUTCOMES, webhookBody, WEBHOOK_EVENTS, WEBHOOK_SIGNATURE_HEADER, type WebhookEvent } from "@/lib/clearline/api-v1/webhooks";
 import { SafeHttpError, safePost } from "@/lib/clearline/provider-api/safe-http";
 import { managesApiKeys } from "./api-keys";
 import { IdempotencyKey, idempotent, serverAudit } from "./control";
@@ -97,7 +97,7 @@ export async function queueWebhooks(tx: Tx, events: (wants: (type: WebhookEvent)
  * The body carries the log row's id and that status only; nothing is sent while Xero posting is off (CLEARLINE_XERO_POSTING),
  * because then nothing is written to Xero at all.
  */
-export type SyncOutcome = "posted" | "partly_posted" | "failed" | "refused" | "reversed" | "drafted";
+export type SyncOutcome = (typeof SYNC_OUTCOMES)[number];
 export const queueSyncCompleted = (tx: Tx, record: string, entity: string | null, status: SyncOutcome) =>
   queueWebhooks(tx, (wants) => (wants("sync.completed") ? [{ type: "sync.completed", record, entity, status }] : []));
 
