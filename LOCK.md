@@ -1,1 +1,1 @@
-status: running 2026-12-23T02:03:39Z scheduled-run (#475 opened)
+status: free 2026-12-23T02:24:19Z (scheduled-run: opened #475 [v4 M3b] Transactions saved views B136 and #476 kept columns B137 (stacked on #475), no migration; local tsc, vitest 4,375, pilot test build, transactions-views + exceptions-views + close-flow desktop + phone. Merged v1/integrated into #473 (docs-only). CI on #475/#476 merchant-e2e in progress at release. Next free: migration 0138, decision B138.)
