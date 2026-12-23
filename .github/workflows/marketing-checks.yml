@@ -31,4 +31,15 @@ jobs:
           python -m pip install --quiet pillow
           python -c "from PIL import Image; image=Image.open('public/founder.jpg'); image.load(); print('Founder photo:', image.size)"
       - name: Static build
-        run: npm run build
+        # next/font downloads the three fonts from Google Fonts at build time. About one build in five
+        # on GitHub runners gets a Google response next/font cannot read ("An error occurred in
+        # `next/font`", 22-23 Dec). Build once more only for that error; any other failure fails.
+        run: |
+          set -o pipefail
+          if npm run build 2>&1 | tee "$RUNNER_TEMP/build.log"; then exit 0; fi
+          if grep -q 'An error occurred in `next/font`' "$RUNNER_TEMP/build.log"; then
+            echo "::warning::next/font could not read a Google Fonts response; building once more"
+            npm run build
+          else
+            exit 1
+          fi
