@@ -1,1 +1,1 @@
-status: free 2026-12-23T15:24:19Z (scheduled-run: merged v1/integrated into #491 and #493 (docs-only); opened #494 Audit > Payments in the period Export CSV (B152). Next free: migration 0139, decision B153.)
+status: running 2026-12-23T15:52:58Z scheduled-run
