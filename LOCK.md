@@ -1,1 +1,1 @@
-status: running 2026-12-23T20:01:20Z scheduled-run
+status: free 2026-12-23T20:34:20Z (scheduled-run: merged v1/integrated into #496, #497, #498 (docs-only; fixed duplicated PROGRESS rows on #497/#498); opened #499 Posting rules Export CSV (B157). Next free: migration 0139, decision B158.)
