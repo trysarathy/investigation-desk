@@ -12,7 +12,7 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import x from "@/components/control/screens.module.css";
 import g from "@/components/merchant/screens-g2.module.css";
-import { AgeTargetsForm, GrantForm, PolicyForm } from "@/components/merchant/forms";
+import { AgeTargetsForm, DepthForm, GrantForm, PolicyForm } from "@/components/merchant/forms";
 import { Chip, Empty, fiat, one, whenIn } from "@/components/merchant/ui";
 import o from "@/components/merchant/overview.module.css";
 import w from "@/components/merchant/wallets.module.css";
@@ -27,6 +27,7 @@ import { ratesView } from "@/server/rates";
 import { RateForm } from "@/components/merchant/rate-form";
 import { rateText } from "@/lib/clearline/merchant/daily-rate";
 import { depthsView } from "@/server/wallets";
+import { depthSettings } from "@/server/org-depths";
 import { auditActor, dutyRows, gmtOffset, LEDGER_LABEL, MERCHANT_ROLES, SETTINGS_TAB_LABEL, settingsTab, settingsTabsFor, type SettingsTab } from "@/server/settings-view";
 import { UsageMeters } from "@/components/self-serve/Workspace";
 import { selfServeWorkspace, supportContact } from "@/server/self-serve/workspace";
@@ -297,6 +298,37 @@ async function AuditLog({ ctx, before }: Pick<Member, "ctx"> & { before: number 
 }
 
 /** v4 M3b: Settings in tabs (?tab=). Each tab loads only what it shows; saving uses the same calls and checks as before. */
+/** v4 (B134): the depths in use, and for an Admin with every entity a form to raise each network's depth. */
+async function Depths({ ctx }: Pick<Member, "ctx">) {
+  const [rows, settings] = await Promise.all([depthsView(ctx), depthSettings(ctx)]);
+  const canEdit = can(ctx.role, "manage_policy") && ctx.entityScope === null;
+  const on = settings.filter((d) => d.enabled);
+  return (
+    <>
+      <DepthTable rows={rows} />
+      <section className={x.section} aria-labelledby="own-depth-h" data-testid="own-depths">
+        <div className={x.sectionHead}>
+          <h2 id="own-depth-h">Your organisation&rsquo;s depth</h2>
+          <p>Wait for more blocks than a network&rsquo;s minimum before a payment counts as final. A depth can be raised, never lowered below the minimum. Each change is written to the audit log.</p>
+        </div>
+        {on.length === 0 ? <Empty>No network is turned on yet.</Empty> : (
+          <div className={x.grid2}>{on.map((d) => (
+            <article className={x.card} key={d.network} aria-labelledby={`dep-${d.network}`}>
+              <div className={x.cardHead}><h3 id={`dep-${d.network}`}>{d.displayName}</h3></div>
+              <dl className={x.kv}>
+                <dt>Minimum</dt><dd><span className={x.mono}>{d.floor.toLocaleString("en-US")}</span> blocks</dd>
+                <dt>Yours</dt><dd>{d.own === null || d.own <= d.floor ? "The minimum" : <><span className={x.mono}>{d.own.toLocaleString("en-US")}</span> blocks</>}</dd>
+              </dl>
+              {canEdit ? <DepthForm network={d.network} label={d.displayName} floor={d.floor} current={Math.max(d.own ?? 0, d.floor)} revision={d.revision} />
+                : <p className={x.note}>{can(ctx.role, "manage_policy") ? "An Admin with access to every entity sets this." : "Your Admin sets this."}</p>}
+            </article>
+          ))}</div>
+        )}
+      </section>
+    </>
+  );
+}
+
 export default async function MerchantSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, shell } = await merchantMember();
   const sp = await searchParams;
@@ -316,7 +348,7 @@ export default async function MerchantSettingsPage({ searchParams }: { searchPar
       {tab === "entities" ? <Entities shell={shell} /> : null}
       {tab === "rules" ? <Rules ctx={ctx} shell={shell} /> : null}
       {tab === "rates" ? <Rates ctx={ctx} shell={shell} /> : null}
-      {tab === "depths" ? <DepthTable rows={await depthsView(ctx)} /> : null}
+      {tab === "depths" ? <Depths ctx={ctx} /> : null}
       {tab === "data" ? <Retention ctx={ctx} /> : null}
       {tab === "audit" ? <AuditLog ctx={ctx} before={Number.isInteger(before) && before > 0 ? before : null} /> : null}
     </>

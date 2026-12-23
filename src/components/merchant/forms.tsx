@@ -336,6 +336,31 @@ export function AgeTargetsForm({ entityId, revision, current }: { entityId: stri
   );
 }
 
+/** v4 (B134): raise a network's confirmation depth for this organisation (Admin with every entity). Never below the minimum. */
+export function DepthForm({ network, label, floor, current, revision }: { network: string; label: string; floor: number; current: number; revision: number }) {
+  const x = useMutation(`depth:${network}`);
+  const id = useId();
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <form className={s.form} autoComplete="off" data-testid={`depth-form-${network}`} onSubmit={(ev) => {
+      ev.preventDefault();
+      const n = Number(String(new FormData(ev.currentTarget).get("depth") ?? "").trim());
+      if (!Number.isInteger(n)) { setErr("Enter a whole number of blocks."); return; }
+      if (n < floor) { setErr(`${label} needs at least ${floor.toLocaleString("en-US")} blocks. A depth can be raised, never lowered below that.`); return; }
+      if (n > 10_000) { setErr("At most 10,000 blocks."); return; }
+      setErr(null);
+      void x.run("POST", `${API}/depths`, { network, confirmations: n, expectedRevision: revision },
+        () => `Saved: ${label} now waits for ${n.toLocaleString("en-US")} blocks. The next chain check and matching run use it.`);
+    }}>
+      <div className={s.field}><label className={s.label} htmlFor={`${id}-d`}>{label}: blocks before final (at least {floor.toLocaleString("en-US")})</label>
+        <input className={s.input} id={`${id}-d`} name="depth" inputMode="numeric" pattern="[0-9]*" required defaultValue={current} /></div>
+      <div><Submit busy={x.busy}>Save depth for {label}</Submit></div>
+      <LocalError message={err} />
+      <Result outcome={x.outcome} />
+    </form>
+  );
+}
+
 export function InviteForm({ merchantOrgId }: { merchantOrgId: string }) {
   const x = useMutation(`invite:${merchantOrgId}`);
   const id = useId();

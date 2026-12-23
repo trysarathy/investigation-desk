@@ -37,6 +37,16 @@ export const networkConfig = pgTable("network_config", {
   enabled: boolean("enabled").notNull().default(false),
 }, (t) => [check("network_config_conf_chk", sql`${t.confirmationsRequired} between 1 and 10000`)]);
 
+/** v4 (B134, 0137): an organisation's own confirmation depth per network. Only ever raises network_config's minimum. */
+export const orgNetworkDepth = pgTable("org_network_depth", {
+  orgId: org(),
+  network: text("network").notNull().references(() => networkConfig.network),
+  confirmationsRequired: integer("confirmations_required").notNull(),
+  revision: integer("revision").notNull().default(1),
+  updatedByUserId: text("updated_by_user_id").notNull().references(() => users.id),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ name: "org_network_depth_pk", columns: [t.orgId, t.network] }), check("org_network_depth_conf_chk", sql`${t.confirmationsRequired} between 1 and 10000`)]);
+
 export const tokenConfig = pgTable("token_config", {
   network: text("network").notNull().references(() => networkConfig.network),
   contract: text("contract").notNull(),
