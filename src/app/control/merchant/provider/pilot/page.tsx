@@ -29,7 +29,11 @@ export default async function ProviderPilotPage() {
         <li className={m.kpi}><span className={m.kpiValue}>{t.minutesLogged}</span><span className={m.kpiLabel}>Minutes logged by merchant teams</span></li>
       </ul>
       <section className={s.section} aria-labelledby="per-merchant">
-        <h2 className={s.h2} id="per-merchant">Per merchant</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="per-merchant">Per merchant</h2>
+          {/* B156: the same rows as this table, aggregates only */}
+          {p.merchants.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/provider-pilot" download data-testid="export-provider-pilot-csv">Export CSV</a> : null}
+        </div>
         {p.merchants.length === 0 ? <Empty>No merchants yet.</Empty> : (
           <div className={s.tableWrap} role="region" aria-label="Pilot metrics per merchant table" tabIndex={0}>
             <table className={s.table}>
