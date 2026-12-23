@@ -1,18 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { EMAIL, LINKEDIN, SOFTWARE_URL, TRIAL_URL, API_DOCS_URL, mailto } from "@/lib/site";
-
-export function Logo() {
-  return (
-    <Link href="/" className="brand" aria-label="Clearline home">
-      <svg className="brand-mark" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false">
-        <rect x="0.75" y="0.75" width="20.5" height="20.5" rx="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <rect x="5" y="10" width="12" height="2" rx="1" style={{ fill: "var(--cl-blue-on-midnight)" }} />
-      </svg>
-      <span className="brand-word">clearline</span>
-    </Link>
-  );
-}
+import { TRIAL_URL, mailto } from "@/lib/site";
 
 /** Button-styled link. `main` marks the page's primary call to action (used by keyboard tests). */
 export function ButtonLink({ href, children, variant = "primary", external = false, main = false, onMidnight = false }: {
@@ -105,49 +93,5 @@ export function ContactBand({ title = "Bring one payment that was hard to explai
         </div>
       </div>
     </section>
-  );
-}
-
-export function Footer() {
-  return (
-    <footer className="site-footer">
-      <div className="container">
-        <div className="footer-grid">
-          <div>
-            <Logo />
-            <p className="footer-note">Clearline connects payment instructions, provider events and financial evidence, so operations teams can understand what happened and what needs attention.</p>
-            <p className="footer-stage">Early product. Sandbox uses fictional data. No payment execution, custody or lending.</p>
-          </div>
-          <nav className="footer-col" aria-label="Product">
-            <p className="footer-label">Product</p>
-            <Link href="/platform">Platform</Link>
-            <Link href="/connect">Connect</Link>
-            <Link href="/control">Control</Link>
-            <Link href="/use-cases">Use cases</Link>
-            <Link href="/onchain">Onchain (in development)</Link>
-          </nav>
-          <nav className="footer-col" aria-label="Try it">
-            <p className="footer-label">Try it</p>
-            <Link href="/trial">Customer trial</Link>
-            <ExtLink href={TRIAL_URL} className="">Explore Clearline</ExtLink>
-            <ExtLink href={SOFTWARE_URL} className="">Test-mode console</ExtLink>
-            <Link href="/developers">Developers</Link>
-            <ExtLink href={API_DOCS_URL} className="">API reference</ExtLink>
-          </nav>
-          <nav className="footer-col" aria-label="Company">
-            <p className="footer-label">Company</p>
-            <Link href="/about">About the founder</Link>
-            <Link href="/contact">Contact</Link>
-            <a href={"mailto:" + EMAIL}>Email</a>
-            <ExtLink href={LINKEDIN} className="">LinkedIn</ExtLink>
-            <Link href="/privacy">Privacy</Link>
-          </nav>
-        </div>
-        <div className="footer-base">
-          <span>© {new Date().getUTCFullYear()} Clearline · Singapore</span>
-          <span>Clearline does not hold funds, lend, execute payouts or make compliance decisions.</span>
-        </div>
-      </div>
-    </footer>
   );
 }

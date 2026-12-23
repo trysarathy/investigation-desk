@@ -6,7 +6,11 @@ Pages: `/` Home · `/platform` · `/connect` · `/control` · `/use-cases` · `/
 
 Route decisions: every page in the founder's brief got its own page. `/replay` (the Studio V2 trial page) is kept only as a `noindex` page that forwards to `/trial` so old links keep working. The Funding Desk has no page of its own: the engine links it to payments through a tested projection (not a shared production ledger), covered under Control, Use cases (funding exposure) and Trial case 05; the detailed prototype stays at `/mentor-demo`.
 
-## Design system
+## Website v3 (in progress, approved 22 Dec 2026)
+
+Design source: `docs/design/website-v3/` on branch `design/website-v3-mockup` (`mockup.html` wins over the PNGs). Tokens in `app/site-v3.css` (`--v3-*`); fonts from `next/font/google` in `app/layout.tsx`; every link into the app comes from `APP_LINKS` in `lib/site.ts`. Progress: `V3_PROGRESS.md`. No prices, no "free", no customers or metrics; all numbers are sample data for a fictional company.
+
+## Design system (v2, being replaced page by page)
 
 - Tokens: `app/tokens.css` (CSS custom properties, shared with the product console; copy verbatim).
 - Spec: `../docs/design/DESIGN_SYSTEM.md` (colour and contrast, type scale, spacing, status families, stage labels, states).
