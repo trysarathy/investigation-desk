@@ -7,6 +7,9 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
+import { approvalsCsv } from "../../src/server/exports";
+import { GET as exportApprovals } from "../../src/app/api/control/merchant/exports/approvals/route";
+import { APPROVALS_CSV_HEADER } from "../../src/lib/clearline/merchant/approvals-view";
 import { closeOwner, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
 import { AccessDenied, resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
@@ -245,5 +248,38 @@ describe("evidence pack and journal file", () => {
     // rc8 founder decision 3: an Approver and an Admin now export the journal file too (rc6: Finance only)
     for (const who of ["approver@straits-demo.example", "admin@straits-demo.example"]) expect((await journalExport(await ctx(who, "sg"), "ENT-SG-01", "2026-11", "csv")).body).toBe(r.body);
     await refused(journalExport(fin, "ENT-AE-03", "2026-12", "csv"), "ACCESS_404");
+  });
+});
+
+describe("Approvals Export CSV (B146)", () => {
+  it("holds the screen's decided and superseded requests in its order, with maker, checker, reason and hash, and is audited", async () => {
+    const fin = await ctx("finance@straits-demo.example", "sg");
+    const closed = (await listMerchantApprovals(fin)).requests.filter((r) => r.status !== "pending");
+    expect(closed.some((r) => r.status === "approved")).toBe(true);
+    expect(closed.some((r) => r.status === "rejected")).toBe(true);
+    expect(closed.some((r) => r.decisions.length === 0)).toBe(true);
+    const r = await approvalsCsv(fin);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe(APPROVALS_CSV_HEADER.join(","));
+    expect(r.rows).toBe(closed.length);
+    expect(lines.slice(1).map((l) => l.split(",").at(-1))).toEqual(closed.map((x) => x.id));
+    expect(lines.slice(1).map((l) => l.split(",").at(-2))).toEqual(closed.map((x) => x.payloadSha256));
+    expect(r.body).toContain("Balance link and receipt reviewed.");
+    expect(r.body).toContain("No decision (a newer version replaced it)");
+    expect(r.body).not.toContain("pending");
+    const [rec] = await rows(sql`select actor_user_id, details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`);
+    expect(rec.actor_user_id).toBe(fin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "approvals", counts: { rows: closed.length }, sha256: r.sha256 });
+    expect((await approvalsCsv({ ...fin, entityScope: ["ENT-NONE"] })).body).toBe(`${APPROVALS_CSV_HEADER.join(",")}\r\n`);
+  });
+  it("another merchant's export holds none of these requests", async () => {
+    const sg = (await approvalsCsv(await ctx("finance@straits-demo.example", "sg"))).body;
+    const ae = (await approvalsCsv(await ctx("finance@dunehaven-demo.example", "ae"))).body;
+    for (const id of sg.trimEnd().split("\r\n").slice(1).map((l) => l.split(",").at(-1)!)) expect(ae).not.toContain(id);
+  });
+  it("is refused to a role without exports, and the route needs a session", async () => {
+    await expect(approvalsCsv(await ctx("ops@straits-demo.example", "sg"))).rejects.toMatchObject({ status: 403 });
+    const res = await exportApprovals(new Request("http://127.0.0.1/api/control/merchant/exports/approvals"));
+    expect([401, 403]).toContain(res.status);
   });
 });
