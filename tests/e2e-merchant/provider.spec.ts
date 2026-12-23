@@ -20,6 +20,22 @@ test("provider console: aggregates only without a grant; merchant URLs refused; 
   expect(await page.locator("main").innerText()).not.toMatch(/BK-\d/);
   await expectNoAxeViolations(page, `provider merchants (${info.project.name})`);
   await shot(page, info, "07-provider-merchants");
+  // B155: "Export CSV" of the Merchants table holds its rows, aggregates only
+  const [pm] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-provider-merchants-csv").click()]);
+  expect(pm.suggestedFilename()).toMatch(/^clearline-provider-merchants-.+\.csv$/);
+  const pmText = await (await import("node:fs/promises")).readFile((await pm.path())!, "utf8");
+  const pmLines = pmText.trimEnd().split("\r\n");
+  expect(pmLines[0]).toBe("merchant,payments,auto_match_rate_pct,exceptions_per_100_payments,batch_not_tied,batch_not_tied_per_100,oldest_open_exception_at,last_ingestion_at,access");
+  expect(pmLines).toHaveLength(1 + await page.getByTestId("merchant-row").count());
+  expect(pmText).toContain(",91.3,");
+  expect(pmText).not.toMatch(/BK-\d/);
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    // the theme change animates colours: axe must read the settled ones, not a mid-transition blend
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, `provider merchants with Export CSV, ${theme} (${info.project.name})`);
+    if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-provider-merchants-export-${theme}.jpg`, type: "jpeg", quality: 80 });
+  }
   const merchants = (await (await api(page, "GET", "/api/control/merchant/provider/merchants")).json()).merchants as { merchantOrgId: string; name: string }[];
   const sg = merchants.find((m) => m.name.startsWith("Straits"))!;
   expect((await api(page, "GET", `/api/control/merchant/provider/merchants/${sg.merchantOrgId}/payments`)).status()).toBe(403);
