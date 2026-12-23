@@ -87,7 +87,12 @@ function Endpoints({ hooks }: { hooks: Webhooks }) {
 function Deliveries({ hooks }: { hooks: Webhooks }) {
   return (
     <section className={o.card} aria-labelledby="tries-h" data-testid="webhook-tries">
-      <h2 className={o.hd} id="tries-h">Recent deliveries <span className={o.r}>{hooks.waiting ? `${hooks.waiting} waiting · ` : ""}latest 50 · UTC</span></h2>
+      <div className={d.cardHead}>
+        <h2 className={d.cardTitle} id="tries-h">Recent deliveries</h2>
+        <span className={o.r}>{hooks.waiting ? `${hooks.waiting} waiting · ` : ""}latest 50 · UTC</span>
+        {/* B143: every try the retry log holds, not only the newest 50 shown; same reader, Admin only */}
+        {hooks.tries.length > 0 ? <a className={o.btn} href="/api/control/merchant/exports/webhook-deliveries" download data-testid="export-webhook-deliveries-csv">Export CSV</a> : null}
+      </div>
       {hooks.tries.length === 0 ? <p className={o.empty}>{hooks.waiting ? "Nothing sent yet. The first messages go out within a minute or two." : "Nothing sent yet. Each try is listed here with its answer."}</p> : (
         <div className={`${o.scroll} ${d.tries}`} role="region" aria-label="Recent deliveries table" tabIndex={0}><table className={o.table}>
           <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Endpoint</th><th scope="col">Response</th><th scope="col" className={o.num}>Attempt</th></tr></thead>
