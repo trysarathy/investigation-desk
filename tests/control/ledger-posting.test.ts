@@ -20,7 +20,9 @@ import type { TenantContext } from "../../src/server/tenant";
 import { chooseLedgerTenant, completeLedgerConnect, draftJournalToLedger, sendOnce, setLedgerAccountMap, startLedgerConnect } from "../../src/server/ledger-connect";
 import { RequestRefused } from "../../src/server/errors";
 import { listLedgerPostings, postJournalToXero, xeroChartOfAccounts, xeroPostingEnabled } from "../../src/server/ledger-posting";
-import { journalDraftFile } from "../../src/server/exports";
+import { journalDraftFile, ledgerPostingsCsv } from "../../src/server/exports";
+import { GET as exportPostings } from "../../src/app/api/control/merchant/exports/ledger-postings/route";
+import { POSTINGS_CSV_HEADER } from "../../src/lib/clearline/merchant/ledger-postings-view";
 import { runReconciliation, updateMerchantPolicy } from "../../src/server/merchant";
 import { decideAllocation, saveAllocationDraft, submitAllocations } from "../../src/server/allocations";
 import { merchantShell } from "../../src/server/merchant-ui";
@@ -461,5 +463,40 @@ describe("sync.completed (B125): a receiver is told when a write into Xero finis
     const id = await nextConfirmation();
     await refusedWith(postJournalToXero(live.fin, { connectionId: connId, proposalId: id }, { ...deps(), xeroPosting: false }), "POSTING_DISABLED");
     expect((await syncs()).length).toBe(before);
+  });
+});
+
+describe("Ledger > Posting log Export CSV (B145)", () => {
+  it("holds the screen's postings in its order, with their Xero ids, and is audited with the count and hash only", async () => {
+    // one posted (with Xero ids) and one refused (a journal that is not approved), on top of what the log already holds
+    const posted = await postJournalToXero(live.fin, { connectionId: connId, proposalId: await nextConfirmation() }, deps());
+    expect(posted.status).toBe("posted");
+    const all = await ownerDb().select().from(t.merchantJournalProposals).where(and(eq(t.merchantJournalProposals.orgId, live.fin.orgId), eq(t.merchantJournalProposals.entityId, live.entityId)));
+    const notApproved = all.find((j) => j.status !== "superseded" && !approved.includes(j.id) && (j.evidenceRefs as { entryDate?: string }).entryDate)!;
+    await neverSent(notApproved.id);
+    expect((await postJournalToXero(live.fin, { connectionId: connId, proposalId: notApproved.id }, deps())).status).toBe("refused");
+    const shown = await listLedgerPostings(live.fin);
+    expect(shown.length).toBeGreaterThan(1);
+    expect(shown.some((x) => x.status === "refused" && x.error)).toBe(true);
+    const r = await ledgerPostingsCsv(live.fin);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe(POSTINGS_CSV_HEADER.join(","));
+    expect(r.rows).toBe(shown.length);
+    expect(lines.slice(1).map((l) => l.split(",").at(-1))).toEqual(shown.map((x) => x.id));
+    for (const x of shown.filter((p) => p.status === "posted")) for (const part of x.parts) if (part.externalId) expect(r.body).toContain(part.externalId);
+    expect(r.body).toContain(",Not posted,");
+    expect(r.body).not.toMatch(/access-|refresh-|Bearer/);
+    const [rec] = (await ownerDb().execute(sql`select actor_user_id, details from audit_events where org_id = ${live.fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`)).rows as { actor_user_id: string; details: unknown }[];
+    expect(rec.actor_user_id).toBe(live.fin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "ledger_postings", counts: { rows: shown.length }, sha256: r.sha256 });
+  });
+  it("a member scoped to another entity gets the header only", async () => {
+    expect((await ledgerPostingsCsv({ ...live.fin, entityScope: ["ENT-NONE"] })).body).toBe(`${POSTINGS_CSV_HEADER.join(",")}\r\n`);
+  });
+  it("is refused to a role without exports, and the route needs a session", async () => {
+    await expect(ledgerPostingsCsv(live.ops)).rejects.toMatchObject({ status: 403 });
+    await expect(ledgerPostingsCsv(live.viewer)).rejects.toMatchObject({ status: 403 });
+    const res = await exportPostings(new Request("http://127.0.0.1/api/control/merchant/exports/ledger-postings"));
+    expect([401, 403]).toContain(res.status);
   });
 });
