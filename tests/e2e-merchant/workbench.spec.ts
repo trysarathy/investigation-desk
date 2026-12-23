@@ -26,6 +26,11 @@ test("Reconciliation workbench: pick a payment and an invoice, see the differenc
   await expect(page.getByTestId("wb-payment").first()).toBeVisible();
   await expect(page.getByTestId("wb-invoice").first()).toBeVisible();
   await expect(page.getByTestId("selection-bar")).toContainText("Pick a payment and one or more invoices");
+  // mockup 04: the tolerance and the suggestion count beside the title
+  await expect(page.getByTestId("workbench-tolerance")).toHaveText(/^Tolerance: (±[\d,]+\.\d\d [A-Z]{3} or [\d.]+%(, whichever is smaller)?|set per entity)$/);
+  await expect(page.getByTestId("workbench-tolerance")).toHaveAttribute("href", "/control/merchant/settings?tab=rules#policy");
+  const sugCount = Number((await page.getByTestId("workbench-suggestions").innerText()).match(/\((\d+)\)/)![1]);
+  await expect(page.getByTestId("wb-suggestion")).toHaveCount(sugCount);
   await expectNoAxeViolations(page, where("workbench"));
   await expectNoOverflow(page, where("workbench"));
 

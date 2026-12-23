@@ -8,6 +8,7 @@
  */
 import { invoicePaidState, paymentRemainder, toleranceBand, type TolerancePolicy } from "./allocations";
 import { fmtFiat } from "./amounts";
+import { FIAT_DECIMALS } from "./config";
 import { rankCandidates, type MatchBandLevel } from "./rank";
 import type { FiatCurrency, NetworkId } from "./types";
 
@@ -133,4 +134,27 @@ export function spreadPayment(paidMinor: bigint, picked: readonly { orderId: str
     left -= take;
     return [{ orderId: i.orderId, amountMinor: take }];
   });
+}
+
+/** "0.1%" from 10 bps: exact, trailing zeros dropped (0 bps → "0%"). */
+export function bpsAsPercent(bps: number): string {
+  const whole = Math.trunc(bps / 100), frac = String(Math.abs(bps % 100)).padStart(2, "0").replace(/0+$/, "");
+  return `${whole}${frac ? `.${frac}` : ""}%`;
+}
+
+/**
+ * v4 M3b (mockup 04-reconciliation-dark, "Tolerance: ±2.50 USD or 0.1%"): the tolerance the workbench compares with, in
+ * the header. One entity shown (or every entity with the same policy): its band in the entity's currency; "the larger"
+ * is the mockup's wording, "the smaller" says so. Entities with different policies: "set per entity". No policy: null.
+ */
+export function toleranceSummary(policies: WbPolicyWire, entities: readonly { id: string; currency: string }[], entityId: string | null): string | null {
+  const shown = entities.filter((e) => (entityId ? e.id === entityId : true) && policies[e.id]);
+  if (!shown.length) return null;
+  const say = (e: { id: string; currency: string }) => {
+    const p = policies[e.id], d = FIAT_DECIMALS[e.currency as FiatCurrency] ?? 2, minor = BigInt(p.absMinor), unit = 10n ** BigInt(d);
+    const abs = `${minor / unit}${d ? `.${String(minor % unit).padStart(d, "0")}` : ""}`;
+    return `±${abs} ${e.currency} or ${bpsAsPercent(p.bps)}${p.combine === "smaller" ? ", whichever is smaller" : ""}`;
+  };
+  const texts = new Set(shown.map(say));
+  return texts.size === 1 ? [...texts][0] : "set per entity";
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { merchantMember } from "@/server/merchant-page";
 import { reconciliationWorkbench } from "@/server/workbench";
 import { Workbench } from "@/components/merchant/workbench";
+import { toleranceSummary } from "@/lib/clearline/merchant/workbench";
 import { one } from "@/components/merchant/ui";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
@@ -18,11 +19,17 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const entity = v.entities.some((e) => e.id === wanted) ? wanted! : null;
   const inEntity = (id: string | null) => !entity || id === entity;
   const payments = v.payments.filter((p) => inEntity(p.entityId)), invoices = v.invoices.filter((i) => inEntity(i.entityId));
+  const suggestions = v.suggestions.filter((x) => payments.some((p) => p.key === x.key));
+  const tolerance = toleranceSummary(v.policies, v.entities, entity);
   const n = (k: number, word: string) => `${k.toLocaleString("en-US")} ${word}${k === 1 ? "" : "s"}`;
   return (
     <>
       <div className={m.titleRow}>
         <h1 className={s.title}>Reconciliation workbench <span className={w.count} data-testid="workbench-count">{n(payments.length, "unmatched payment")} · {n(invoices.length, "open invoice")}</span></h1>
+        <div className={w.headActions}>
+          {tolerance ? <a className={`${s.button} ${s.buttonSecondary}`} href="/control/merchant/settings?tab=rules#policy" data-testid="workbench-tolerance" title="The matching policy in Settings">Tolerance: {tolerance}</a> : null}
+          <a className={`${s.button} ${s.buttonSecondary}`} href="#suggested" data-testid="workbench-suggestions">Suggested matches ({suggestions.length.toLocaleString("en-US")})</a>
+        </div>
       </div>
       <p className={s.lede}>Pick a payment and the invoice it settles, see the difference, then propose the match. A second person approves it before anything changes.</p>
       {v.entities.length > 1 ? (
@@ -33,7 +40,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
           </ul>
         </nav>
       ) : null}
-      <Workbench payments={payments} invoices={invoices} suggestions={v.suggestions.filter((x) => payments.some((p) => p.key === x.key))} policies={v.policies} entities={v.entities} canPropose={v.canPropose} />
+      <Workbench payments={payments} invoices={invoices} suggestions={suggestions} policies={v.policies} entities={v.entities} canPropose={v.canPropose} />
     </>
   );
 }
