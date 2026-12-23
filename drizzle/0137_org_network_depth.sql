@@ -59,6 +59,10 @@ CREATE POLICY org_network_depth_update ON org_network_depth FOR UPDATE
   USING (org_id = app_org_id() AND app_is_unscoped_admin(org_id))
   WITH CHECK (org_id = app_org_id() AND updated_by_user_id = app_user_id() AND app_is_unscoped_admin(org_id));
 --> statement-breakpoint
+-- The public demo visitor sees a row only when the person who saved it is one it may see (0122: one policy per table naming a person).
+CREATE POLICY public_demo_authors ON org_network_depth AS RESTRICTIVE FOR SELECT TO clearline_app
+  USING ((SELECT app_user_id()) IS DISTINCT FROM 'svc-demo-visitor' OR public_demo_may_see(updated_by_user_id));
+--> statement-breakpoint
 CREATE POLICY auditor_read ON org_network_depth AS RESTRICTIVE FOR SELECT TO clearline_app USING ((SELECT app_auditor_period()) IS NULL OR false);
 --> statement-breakpoint
 CREATE POLICY auditor_no_insert ON org_network_depth AS RESTRICTIVE FOR INSERT TO clearline_app WITH CHECK (NOT (SELECT app_is_auditor()));
@@ -70,3 +74,6 @@ CREATE POLICY auditor_no_delete ON org_network_depth AS RESTRICTIVE FOR DELETE T
 GRANT SELECT, INSERT ON org_network_depth TO clearline_app;
 --> statement-breakpoint
 GRANT UPDATE (confirmations_required, revision, updated_by_user_id, updated_at) ON org_network_depth TO clearline_app;
+--> statement-breakpoint
+-- A self-serve workspace past its retention or erased writes nothing (0100), like every organisation table.
+CREATE TRIGGER org_network_depth_self_serve_writable BEFORE INSERT OR UPDATE OR DELETE ON org_network_depth FOR EACH STATEMENT EXECUTE FUNCTION self_serve_writable();

@@ -574,6 +574,7 @@
  "policy org_network_depth org_network_depth_insert PERMISSIVE INSERT to=public using=- check=((org_id = app_org_id()) AND (updated_by_user_id = app_user_id()) AND app_is_unscoped_admin(org_id))",
  "policy org_network_depth org_network_depth_read PERMISSIVE SELECT to=public using=((org_id = app_org_id()) AND ((app_user_id() IS NULL) OR app_is_member(org_id))) check=-",
  "policy org_network_depth org_network_depth_update PERMISSIVE UPDATE to=public using=((org_id = app_org_id()) AND app_is_unscoped_admin(org_id)) check=((org_id = app_org_id()) AND (updated_by_user_id = app_user_id()) AND app_is_unscoped_admin(org_id))",
+ "policy org_network_depth public_demo_authors RESTRICTIVE SELECT to=clearline_app using=((( SELECT app_user_id() AS app_user_id) IS DISTINCT FROM 'svc-demo-visitor'::text) OR public_demo_may_see(updated_by_user_id)) check=-",
  "policy org_security_settings admin_insert PERMISSIVE INSERT to=public using=- check=((org_id = app_org_id()) AND (app_member_role(org_id) = 'admin'::text) AND (updated_by = app_user_id()))",
  "policy org_security_settings admin_update PERMISSIVE UPDATE to=public using=((org_id = app_org_id()) AND (app_member_role(org_id) = 'admin'::text)) check=((org_id = app_org_id()) AND (app_member_role(org_id) = 'admin'::text) AND (updated_by = app_user_id()))",
  "policy org_security_settings auditor_no_delete RESTRICTIVE DELETE to=clearline_app using=(NOT ( SELECT app_is_auditor() AS app_is_auditor)) check=-",
