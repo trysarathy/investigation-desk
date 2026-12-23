@@ -154,6 +154,19 @@ test("Case 2 (one settlement, many payments): the bridge ties, the held payment 
   await page.getByRole("button", { name: "Show" }).click();
   await expect(page).toHaveURL(/entity=ENT-SG-02&month=2026-11/);
   await expect(page.getByRole("region", { name: "Receivable from the provider table" })).toContainText("BK-24871");
+  // B151: "Export CSV" of that table holds the same row for this entity and month
+  const [rv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-receivable-csv").click()]);
+  expect(rv.suggestedFilename()).toMatch(/^clearline-receivable-.+-ENT-SG-02-2026-11\.csv$/);
+  const rvLines = (await (await import("node:fs/promises")).readFile((await rv.path())!, "utf8")).trimEnd().split("\r\n");
+  expect(rvLines[0]).toBe("entity,month,batch,currency,confirmed_by_provider,payments,payment_count,why_open");
+  expect(rvLines.slice(1)).toHaveLength(1);
+  expect(rvLines[1]).toContain(",BK-24871,1,");
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, `month-end with Export CSV, ${theme} (${info.project.name})`);
+    if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("section", { has: page.getByTestId("export-receivable-csv") }).screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-receivable-export-${theme}.jpg`, type: "jpeg", quality: 80 });
+  }
   await check(page, info, "month-end");
   await shot(page, info, "05-month-end", { fullPage: true });
   await nav(page, "Accounting export");
