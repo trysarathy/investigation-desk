@@ -1,1 +1,1 @@
-status: running 2026-12-23T10:07:03Z scheduled-run
+status: free 2026-12-23T10:20:13Z (scheduled-run: merged v1/integrated into #485; opened #486 Posting log Export CSV (B145) and #487 Approvals Export CSV (B146), both green locally. #485/#486/#487 have docs-only conflicts for whichever merge later (B144, B145, B146 in order). Next free: migration 0139, decision B147.)
