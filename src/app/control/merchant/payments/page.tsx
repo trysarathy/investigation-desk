@@ -13,6 +13,7 @@ import { TxPanel } from "@/components/merchant/tx-panel";
 import { txPanelHref, txTabOf } from "@/lib/clearline/merchant/tx-panel";
 import { paymentChainChecks } from "@/server/chain-checks";
 import { paymentTabs } from "@/lib/clearline/merchant/payment-tabs";
+import { SavedViews } from "@/components/merchant/saved-views";
 import { can } from "@/server/authz";
 import { CHAIN_OPTIONS, TOKEN_OPTIONS, filterChips, moreFiltersActive } from "@/lib/clearline/merchant/tx-toolbar";
 import { periodLabel, sameAddress, walletOptions } from "@/lib/clearline/merchant/tx-wallet-period";
@@ -104,6 +105,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           ))}
         </ul>
       </nav>
+      {/* v4 M3b (mockup 02-transactions "View: Default"): built-in and own filter sets, kept in this browser only (B136);
+          outside the toolbar form because it holds its own small form */}
+      <SavedViews screen="transactions" path="/control/merchant/payments" storageKey={`clearline:transactions:views:${ctx.orgId}:${ctx.userId}`}
+        query={new URLSearchParams(Object.entries(flat).filter((e): e is [string, string] => !!e[1])).toString()} />
       {/* v4 M3b (mockup 02-transactions): one compact toolbar row (search, Chain, Token, "+ Filter"), then the active
           filters as removable chips; plain GET form, so it works without JavaScript */}
       <form className={m.txToolbar} method="get" action="/control/merchant/payments" role="search" aria-label="Filter payments" data-testid="tx-toolbar">
