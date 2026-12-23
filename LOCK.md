@@ -1,1 +1,1 @@
-status: running 2026-12-23T08:53:00Z scheduled-run
+status: free 2026-12-23T09:09:34Z (scheduled-run: opened #485 Runs Export CSV, B144, green locally; #484 merchant-e2e still running at handover; #484/#485 docs-only conflict for whichever merges second (B143 before B144). Next free: migration 0139, decision B145.)
