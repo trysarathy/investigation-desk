@@ -42,6 +42,20 @@ test("provider console: aggregates only without a grant; merchant URLs refused; 
   await signIn(page, "ops@northwind-pay.example", info, /\/control\/merchant\/provider$/);
   await page.getByRole("link", { name: "View payments" }).click();
   await expect(page.getByRole("region", { name: "Merchant payments table" })).toContainText("BK-24817");
+  // B158: "Export CSV" of this merchant's payments, only under the full grant: the table's rows, nothing more
+  const [mp] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-merchant-payments-csv").click()]);
+  expect(mp.suggestedFilename()).toBe("clearline-merchant-payments-straits-demo-group.csv");
+  const mpLines = (await (await import("node:fs/promises")).readFile((await mp.path())!, "utf8")).trimEnd().split("\r\n");
+  expect(mpLines[0]).toBe("order,explanation,rule,bank_evidence,settled");
+  expect(mpLines).toHaveLength(1 + await page.getByRole("region", { name: "Merchant payments table" }).locator("tbody tr").count());
+  expect(mpLines.some((l) => l.startsWith("BK-24817,"))).toBe(true);
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, `provider merchant payments with Export CSV, ${theme} (${info.project.name})`);
+    await expectNoOverflow(page, `provider merchant payments, ${theme} (${info.project.name})`);
+    if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-provider-merchant-payments-export-${theme}.jpg`, type: "jpeg", quality: 80 });
+  }
   await signOut(page);
   await signIn(page, "admin@straits-demo.example", info);
   await nav(page, "Settings");
@@ -49,6 +63,7 @@ test("provider console: aggregates only without a grant; merchant URLs refused; 
   await signOut(page);
   await signIn(page, "ops@northwind-pay.example", info, /\/control\/merchant\/provider$/);
   expect((await api(page, "GET", `/api/control/merchant/provider/merchants/${sg.merchantOrgId}/payments`)).status()).toBe(403);
+  expect((await api(page, "GET", `/api/control/merchant/exports/provider-merchant-payments/${sg.merchantOrgId}`)).status()).toBe(403);
 });
 
 test("onboarding: column mapping, proposed defaults adopted by the merchant's Admin, an invitation record, theme preview", async ({ page }, info) => {
