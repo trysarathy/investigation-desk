@@ -11,15 +11,12 @@ import { Chip } from "@/components/merchant/ui";
 import { FiatAmount } from "@/components/merchant/FiatAmount";
 import { CopyButton, Mono, StatusBadge } from "@/components/ui";
 import g from "@/components/merchant/screens-g2.module.css";
+import { POSTING_RULE_GROUPS, POSTING_RULE_STATUS } from "@/lib/clearline/merchant/posting-rules-csv";
 
 export const metadata: Metadata = { title: "Posting rules sign-off" };
 
-const STATUS: Record<string, { label: string; tone: "amber" | "info" | "plain" }> = {
-  built_pending_sign_off: { label: "Built: proposed today, pending sign-off", tone: "amber" },
-  drafted_not_built: { label: "Drafted: not built, nothing proposed", tone: "info" },
-  listed_by_reference: { label: "Listed by reference (earlier receipts product)", tone: "plain" },
-};
-const GROUPS: [string, string][] = [["document_a", "Document A: merchant reconciliation"], ["fx", "Other-currency balances (FX)"], ["token_priced", "Token-priced invoices"], ["own_wallet", "Payments to your own wallet"], ["receipts", "USDC invoice receipts (docs/POSTING_RULES.md §4)"]];
+const STATUS = POSTING_RULE_STATUS;
+const GROUPS = POSTING_RULE_GROUPS;
 
 export default async function PostingRulesPage() {
   const { ctx } = await merchantMember();
@@ -37,6 +34,7 @@ export default async function PostingRulesPage() {
       <section className={s.section} aria-labelledby="sig">
         <h2 className={s.h2} id="sig">Version {cat.version}</h2>
         <p className={`${s.small} ${g.sha}`}>SHA-256 <span className={`${s.mono} ${g.breakAll}`} data-testid="rules-sha256">{cat.sha256}</span><CopyButton value={cat.sha256} label={`Copy SHA-256 ${cat.sha256}`} /> · {cat.patterns.length} patterns</p>
+        {can(ctx.role, "merchant_export") ? <p><a className={`${s.button} ${s.buttonSecondary}`} href="/api/control/merchant/exports/posting-rules" download data-testid="export-posting-rules-csv">Export CSV</a> <span className={s.small}>This version with every worked example, for your accountant. Exporting signs nothing.</span></p> : null}
         {st.signed && st.standing ? (
           <p data-testid="rules-signed"><StatusBadge kind="approved" label="Signed" /> by {st.standing.signedBy} at {st.standing.signedAt.slice(0, 16).replace("T", " ")} UTC (signature <Mono>{st.standing.id}</Mono>).</p>
         ) : (
