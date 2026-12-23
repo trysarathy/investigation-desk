@@ -107,7 +107,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
         </div>
       </section>
 
-      <section className={w.card} aria-labelledby="wb-sug" data-testid="suggested-matches">
+      <section className={w.card} id="suggested" tabIndex={-1} aria-labelledby="wb-sug" data-testid="suggested-matches">
         <header className={w.head}><h2 id="wb-sug">Suggested matches</h2><span>ranked by reference, amount, date and network</span></header>
         <DataTable rows={suggestions} columns={sugCols} rowKey={(x) => x.key} label="Suggested matches" filterLabel="Filter suggestions" virtualizeAbove={Infinity} rowTestId={() => "wb-suggestion"}
           emptyText="No suggestion: no payment of known value fits an open invoice. You can still pick both above." />

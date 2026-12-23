@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseReceiptId, paymentName, receiptId } from "@/lib/clearline/merchant/receipt";
-import { compareSelection, fullyAllocated, openAmount, policiesFromWire, spreadPayment, suggestMatches, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
+import { bpsAsPercent, compareSelection, fullyAllocated, openAmount, policiesFromWire, spreadPayment, suggestMatches, toleranceSummary, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
 
 // v4 M3b Reconciliation workbench: suggest and compare only, exact amounts, a stated reason whenever it refuses.
 const policies = policiesFromWire({ E1: { bps: 0, absMinor: "500", combine: "larger" } });
@@ -94,4 +94,27 @@ it("approved allocations close an invoice or use up a payment only within tolera
   expect(fullyAllocated(100_000n, "SGD", [], p)).toBe(false);
   expect(fullyAllocated(100_000n, "SGD", [60_000n], p)).toBe(false);
   expect(fullyAllocated(100_000n, "SGD", [60_000n, 40_000n], p)).toBe(true);
+});
+
+describe("the tolerance in the workbench header (mockup 04)", () => {
+  const ents = [{ id: "E1", currency: "USD" as const }, { id: "E2", currency: "SGD" as const }];
+  it("says the mockup's words for one policy, exactly from minor units and basis points", () => {
+    expect(bpsAsPercent(10)).toBe("0.1%");
+    expect(bpsAsPercent(0)).toBe("0%");
+    expect(bpsAsPercent(5)).toBe("0.05%");
+    expect(bpsAsPercent(250)).toBe("2.5%");
+    expect(bpsAsPercent(100)).toBe("1%");
+    expect(toleranceSummary({ E1: { bps: 10, absMinor: "250", combine: "larger" } }, ents, null)).toBe("±2.50 USD or 0.1%");
+    expect(toleranceSummary({ E1: { bps: 10, absMinor: "123456789012345678901", combine: "larger" } }, ents, "E1")).toBe("±1234567890123456789.01 USD or 0.1%"); // beyond 2^53, exact
+  });
+  it("says when the smaller of the two applies", () => {
+    expect(toleranceSummary({ E1: { bps: 10, absMinor: "250", combine: "smaller" } }, ents, "E1")).toBe("±2.50 USD or 0.1%, whichever is smaller");
+  });
+  it("shows the chosen entity's policy, or 'set per entity' when they differ, and nothing without a policy", () => {
+    const two = { E1: { bps: 10, absMinor: "250", combine: "larger" as const }, E2: { bps: 0, absMinor: "500", combine: "larger" as const } };
+    expect(toleranceSummary(two, ents, "E2")).toBe("±5.00 SGD or 0%");
+    expect(toleranceSummary(two, ents, null)).toBe("set per entity");
+    expect(toleranceSummary({}, ents, null)).toBeNull();
+    expect(toleranceSummary(two, ents, "E9")).toBeNull();
+  });
 });
