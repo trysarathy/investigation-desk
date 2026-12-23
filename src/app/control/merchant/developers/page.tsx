@@ -147,6 +147,7 @@ export default async function DevelopersPage() {
           <p className={w.note}><Mono>GET /api/control/v1/matches</Mono><br />The current decision for each invoice, with its confidence, the reason and the facts behind it (<Mono>reason_facts</Mono>). Scope matches:read.</p>
           <p className={w.note}><Mono>GET /api/control/v1/exceptions</Mono><br />Exceptions with status, amount, age target and suggested resolution. Scope exceptions:read.</p>
           <p className={w.note}><Mono>GET /api/control/v1/invoices</Mono><br />Invoices, newest first, with status, customer, due date and what is still open. Scope invoices:read.</p>
+          <p className={w.note}><Mono>GET /api/control/v1/wallets</Mono><br />The wallets you listed, with the last block read and how far behind each is. Scope wallets:read.</p>
         </section>
       </div>
     </>

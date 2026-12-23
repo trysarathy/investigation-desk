@@ -6,10 +6,10 @@ describe("API docs are built only from the OpenAPI description", () => {
   const eps = apiEndpoints();
   it("lists every path once, and nothing else", () => {
     expect(eps.map((e) => e.path)).toEqual(Object.keys(OPENAPI_V1.paths));
-    expect(eps.map((e) => e.url)).toEqual(["/api/control/v1/transfers", "/api/control/v1/matches", "/api/control/v1/exceptions", "/api/control/v1/invoices"]);
+    expect(eps.map((e) => e.url)).toEqual(["/api/control/v1/transfers", "/api/control/v1/matches", "/api/control/v1/exceptions", "/api/control/v1/invoices", "/api/control/v1/wallets"]);
   });
   it("gives each endpoint its scope and every field of its record", () => {
-    expect(eps.map((e) => e.scope)).toEqual(["transfers:read", "matches:read", "exceptions:read", "invoices:read"]);
+    expect(eps.map((e) => e.scope)).toEqual(["transfers:read", "matches:read", "exceptions:read", "invoices:read", "wallets:read"]);
     for (const e of eps) {
       const schema = (OPENAPI_V1.components.schemas as Record<string, { properties: object }>)[e.item!];
       expect(e.fields.map((f) => f.name)).toEqual(Object.keys(schema.properties));

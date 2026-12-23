@@ -3,7 +3,7 @@ import { and, asc, eq, gt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { API_KEY_RE, apiLogPath, type ApiScope } from "@/lib/clearline/api-keys";
 import { apiTransfer, decodeCursor, encodeCursor, type ApiTransfer } from "@/lib/clearline/api-v1/transfers";
-import { allocationMatchSource, apiException, apiInvoice, apiMatch, decodeKey, encodeKey, type ApiException, type ApiInvoice, type ApiMatch } from "@/lib/clearline/api-v1/records";
+import { allocationMatchSource, apiException, apiInvoice, apiMatch, apiWallet, decodeKey, encodeKey, type ApiException, type ApiInvoice, type ApiMatch, type ApiWallet } from "@/lib/clearline/api-v1/records";
 import { EXCEPTION_TYPES } from "@/lib/clearline/merchant/close-cockpit";
 import type { MatchRecord } from "@/lib/clearline/merchant";
 import { explainMatch } from "@/lib/clearline/merchant/explain";
@@ -17,6 +17,7 @@ import { database } from "./db/client";
 import * as t from "./db/schema";
 import { exceptionQueue } from "./exception-queue";
 import { invoicesList } from "./invoices";
+import { walletsView } from "./wallets";
 import { json } from "./http";
 import { partsOf } from "./merchant-ui";
 import { count, LIMITS, underLimit } from "./rate-limit";
@@ -102,6 +103,7 @@ const MatchQuery = Paged.extend({ status: z.enum(["matched", "matched_with_diffe
 const ExceptionQuery = Paged.extend({ status: z.enum(["open", "investigating", "resolved", "written_off"]).optional(), type: z.string().refine((v) => EXCEPTION_TYPES.includes(v)).optional(), entity_id: z.string().min(1).max(64).optional() }).strict();
 const INVOICE_STATES = ["open", "part_paid", "review", "exception", "paid", "paid_difference", "overpaid", "void"] as const;
 const InvoiceQuery = Paged.extend({ status: z.enum(INVOICE_STATES).optional(), entity_id: z.string().min(1).max(64).optional() }).strict();
+const WalletQuery = Paged.extend({ status: z.enum(["active", "removed"]).optional(), network: z.string().min(1).max(32).optional(), entity_id: z.string().min(1).max(64).optional() }).strict();
 /** The checked query, and the last key of the page before (null on the first page). */
 function pageQuery<T extends z.ZodType<{ cursor?: string }>>(schema: T, params: URLSearchParams, names: string, keys: number): { q: z.output<T>; after: string[] | null } {
   const q = schema.safeParse(Object.fromEntries(params));
@@ -179,4 +181,21 @@ export async function apiInvoices(ctx: TenantContext, params: URLSearchParams): 
     && (!after || newerFirst({ issuedAt: after[0], orderId: after[1] }, i) < 0)).sort(newerFirst);
   const page = rows.slice(0, q.limit), last = page.at(-1);
   return { data: page.map(apiInvoice), next_cursor: rows.length > q.limit && last ? encodeKey([last.issuedAt, last.orderId]) : null };
+}
+
+/**
+ * B139: one page of the wallets the organisation listed (the Wallets screen's Listed and Removed tabs, walletsView), by
+ * id. Addresses only seen in transfers are not listed. The member's entity scope is kept; the cursor is the last id.
+ */
+export async function apiWallets(ctx: TenantContext, params: URLSearchParams): Promise<{ data: ApiWallet[]; next_cursor: string | null }> {
+  const { q, after } = pageQuery(WalletQuery, params, "status, network, entity_id", 1);
+  const view = await walletsView(ctx, Date.now());
+  const rows = [...view.rows.listed.map((w) => ({ w, removed: false })), ...view.rows.removed.map((w) => ({ w, removed: true }))]
+    .filter((r): r is { w: typeof r.w & { id: string }; removed: boolean } => r.w.id !== null)
+    .filter(({ w, removed }) => (!q.status || (q.status === "removed") === removed) && (!q.network || w.network === q.network) && (!q.entity_id || w.entityId === q.entity_id)
+      && (!after || w.id > after[0]))
+    // code-point order, so the cursor never depends on a database collation
+    .sort((a, b) => (a.w.id < b.w.id ? -1 : a.w.id > b.w.id ? 1 : 0));
+  const page = rows.slice(0, q.limit), last = page.at(-1);
+  return { data: page.map(({ w, removed }) => apiWallet({ ...w, removed })), next_cursor: rows.length > q.limit && last ? encodeKey([last.w.id]) : null };
 }
