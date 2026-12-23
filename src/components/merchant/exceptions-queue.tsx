@@ -65,7 +65,7 @@ const COLUMNS: Column<QueueRow>[] = [
   { id: "evidence", header: "Evidence and notes", defaultHidden: true, numeric: true, sortValue: (r) => r.evidenceCount + r.noteCount, cell: (r) => `${r.evidenceCount} / ${r.noteCount}` },
 ];
 
-export function ExceptionsQueue({ rows, label, owners }: { rows: QueueRow[]; label: string; owners?: { userId: string; name: string; role: string }[] }) {
+export function ExceptionsQueue({ rows, label, owners, columnsKey }: { rows: QueueRow[]; label: string; owners?: { userId: string; name: string; role: string }[]; columnsKey?: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   const bulk = !!owners;
   const columns = useMemo<Column<QueueRow>[]>(() => (bulk ? [{
@@ -89,7 +89,7 @@ export function ExceptionsQueue({ rows, label, owners }: { rows: QueueRow[]; lab
       {bulk ? <BulkAssign rows={rows.map((r) => ({ id: r.id, ownerUserId: r.ownerUserId, ownerName: r.ownerName }))} selected={selected} owners={owners} onClear={() => setSelected([])}
         extra={<BulkComment selected={selected} onSelect={setSelected} />} /> : null}
       <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} label={label} onOpen={(r) => open(r.id)} filterLabel="Search exceptions"
-        pageSize={50} rowTestId={() => "exception-row"} />
+        pageSize={50} columnsKey={columnsKey} rowTestId={() => "exception-row"} />
       <p id="queue-keys" className={q.keys}>Keys: <kbd>j</kbd> / <kbd>k</kbd> move, <kbd>Enter</kbd> opens, <kbd>a</kbd> assigns, <kbd>e</kbd> adds evidence{bulk ? <>, <kbd>x</kbd> selects for a bulk re-assign, <kbd>⌘/Ctrl+Z</kbd> undoes the last one</> : null}.</p>
     </div>
   );

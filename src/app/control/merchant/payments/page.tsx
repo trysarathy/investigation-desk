@@ -13,6 +13,7 @@ import { TxPanel } from "@/components/merchant/tx-panel";
 import { txPanelHref, txTabOf } from "@/lib/clearline/merchant/tx-panel";
 import { paymentChainChecks } from "@/server/chain-checks";
 import { paymentTabs } from "@/lib/clearline/merchant/payment-tabs";
+import { SavedViews } from "@/components/merchant/saved-views";
 import { can } from "@/server/authz";
 import { CHAIN_OPTIONS, TOKEN_OPTIONS, filterChips, moreFiltersActive } from "@/lib/clearline/merchant/tx-toolbar";
 import { periodLabel, sameAddress, walletOptions } from "@/lib/clearline/merchant/tx-wallet-period";
@@ -104,6 +105,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           ))}
         </ul>
       </nav>
+      {/* v4 M3b (mockup 02-transactions "View: Default"): built-in and own filter sets, kept in this browser only (B136);
+          outside the toolbar form because it holds its own small form */}
+      <SavedViews screen="transactions" path="/control/merchant/payments" storageKey={`clearline:transactions:views:${ctx.orgId}:${ctx.userId}`}
+        query={new URLSearchParams(Object.entries(flat).filter((e): e is [string, string] => !!e[1])).toString()} />
       {/* v4 M3b (mockup 02-transactions): one compact toolbar row (search, Chain, Token, "+ Filter"), then the active
           filters as removable chips; plain GET form, so it works without JavaScript */}
       <form className={m.txToolbar} method="get" action="/control/merchant/payments" role="search" aria-label="Filter payments" data-testid="tx-toolbar">
@@ -158,7 +163,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       {!f.success ? <p role="alert" className={`${s.result} ${s.resultError}`}>Some filters were not valid and were ignored.</p> : null}
       <p className={s.small} role="status" data-testid="payments-count">{shownCount} of {total} payments{orders.length ? ` (the ${orders.length} payments behind one bridge line)` : ""}. Age is measured from the latest data ({asOf ? asOf.slice(0, 10) : "none"}){shell.dataMode !== "sample" ? "." : ", so illustrative data ages the same way every day."}</p>
       {shownCount === 0 ? <Empty>{total === 0 && !active ? "No payments are reconciled yet. Run reconciliation from the daily report." : "No payment matches these filters."}</Empty> : (
-        <PaymentsTable rows={visible.map((r) => ({ ...r, panelHref: txPanelHref(sp, r.orderId) }))} openOrder={openOrder} />
+        <PaymentsTable rows={visible.map((r) => ({ ...r, panelHref: txPanelHref(sp, r.orderId) }))} openOrder={openOrder} columnsKey={`clearline:transactions:columns:${ctx.orgId}:${ctx.userId}`} />
       )}
       {pages > 1 ? (
         <nav className={m.pager} aria-label="Pages of payments" data-testid="payments-pager">

@@ -158,6 +158,19 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("payment-minirail")).toHaveCount(await rows.count());
     await expect(page.getByTestId("payment-minirail").first().getByRole("img")).toHaveAttribute("aria-label", /.+/);
+    // v4 M3b (B137): the columns a person shows or hides are kept in this browser, so the page comes back the same way
+    await page.reload();
+    await rows.first().waitFor();
+    await expect(page.getByTestId("payment-minirail")).toHaveCount(await rows.count());
+    await table.getByRole("button", { name: "Columns" }).click();
+    await table.getByRole("checkbox", { name: "Clear line" }).uncheck();
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await rows.first().waitFor();
+    await expect(page.getByTestId("payment-minirail")).toHaveCount(0);
+    await table.getByRole("button", { name: "Columns" }).click();
+    await table.getByRole("checkbox", { name: "Clear line" }).check();
+    await page.keyboard.press("Escape");
     // v4: the transaction column: a truncated hash with its copy button (the full hash is the accessible name)
     const tx = page.getByTestId("payment-tx").first();
     await expect(tx.getByRole("button", { name: /^Copy transaction hash / })).toBeVisible();

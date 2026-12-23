@@ -79,7 +79,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
         {active ? <a href={tab === "open" ? PATH : `${PATH}?status=${tab}`} className={s.small}>Clear all</a> : null}
       </form>
       {shown.length === 0 ? <Empty>{active ? "No exception matches these filters." : tab === "open" ? `No open exceptions${shell.entities.length ? "" : " (no entities yet)"}.` : "Nothing here yet."}</Empty> : (
-        <ExceptionsQueue label={tab === "all" ? "All exceptions" : `${tabs.find((t) => t.current)!.label} exceptions`} rows={shown.map((e) => ({
+        <ExceptionsQueue columnsKey={`clearline:exceptions:columns:${ctx.orgId}:${ctx.userId}`} label={tab === "all" ? "All exceptions" : `${tabs.find((t) => t.current)!.label} exceptions`} rows={shown.map((e) => ({
           id: e.id, orderId: e.orderId, ownerRole: e.ownerRole, ownerName: e.ownerName, ownerUserId: e.ownerUserId, openedAt: e.openedAt, reason: e.reason, nextStep: e.nextStep,
           evidenceCount: e.evidenceCount, noteCount: e.noteCount, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type), tone: typeTone(e.type), queueStatus: e.queueStatus,
           subject: e.receipt ? `${e.receipt.txHash.slice(0, 6)}…${e.receipt.txHash.slice(-4)} · ${networkLabel(e.receipt.network)}` : null,

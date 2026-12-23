@@ -202,3 +202,17 @@ export function pageOf<T>(rows: readonly T[], page: number, size: number): { row
   const n = (x: number) => x.toLocaleString("en-US");
   return { rows: rows.slice(from, from + size), page: at, pages, label: rows.length ? `${n(from + 1)}–${n(Math.min(from + size, rows.length))} of ${n(rows.length)}` : "0 of 0" };
 }
+
+/**
+ * v4 M3b ("Columns" in mockup 02-transactions): the columns a person hid, as kept in this browser. Only ids of columns
+ * that can be hidden today count; a stored value that would hide every column, or a broken one, gives nothing, so a
+ * changed table never comes back empty.
+ */
+export function readHiddenColumns(stored: string | null, hideableIds: readonly string[], columnCount: number): Set<string> | null {
+  try {
+    const v: unknown = JSON.parse(stored ?? "null");
+    if (!Array.isArray(v)) return null;
+    const ids = new Set(v.filter((x): x is string => typeof x === "string" && hideableIds.includes(x)));
+    return ids.size >= columnCount ? null : ids;
+  } catch { return null; }
+}
