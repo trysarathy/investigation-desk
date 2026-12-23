@@ -24,7 +24,7 @@ export default async function ProviderMerchantsPage() {
       <p className={s.lede}>Health of every merchant you serve, as aggregates. You see a merchant&rsquo;s payments only if that merchant&rsquo;s Admin has granted your organisation full access.</p>
       {p.merchants.length === 0 ? <Empty>No merchants are onboarded yet.</Empty> : (
         <div className={s.tableWrap} role="region" aria-label="Merchants table" tabIndex={0}>
-          <table className={s.table}>
+          <table className={`${s.table} ${mm.wideTable}`}>
             <thead><tr><th scope="col">Merchant</th><th scope="col" className={s.num}>Payments</th><th scope="col" className={s.num}>Auto-match rate</th><th scope="col" className={s.num}>Exceptions per 100 payments</th><th scope="col" className={s.num}>Batch not tied</th><th scope="col">Oldest open exception</th><th scope="col">Last ingestion</th><th scope="col">Access</th></tr></thead>
             <tbody>{p.merchants.map((m) => (
               <tr key={m.merchantOrgId} data-testid="merchant-row">
