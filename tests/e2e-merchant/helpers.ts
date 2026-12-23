@@ -71,14 +71,15 @@ export async function settled(page: Page) {
   });
 }
 
-export async function expectNoAxeViolations(page: Page, where: string) {
+/** `within` (a CSS selector) checks only that part, e.g. an open modal dialog whose page behind is dimmed on purpose. */
+export async function expectNoAxeViolations(page: Page, where: string, within?: string) {
   await settled(page);
   await page.evaluate(axeSource());
-  const v = await page.evaluate(async () => {
-    const axe = (window as unknown as { axe: { run: (ctx: Document, o: unknown) => Promise<{ violations: { id: string; impact: string; help: string; nodes: { target: string[]; failureSummary?: string }[] }[] }> } }).axe;
-    const r = await axe.run(document, { resultTypes: ["violations"], runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
+  const v = await page.evaluate(async (within) => {
+    const axe = (window as unknown as { axe: { run: (ctx: Document | Element, o: unknown) => Promise<{ violations: { id: string; impact: string; help: string; nodes: { target: string[]; failureSummary?: string }[] }[] }> } }).axe;
+    const r = await axe.run((within ? document.querySelector(within) : null) ?? document, { resultTypes: ["violations"], runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } });
     return r.violations.map((x) => ({ id: x.id, impact: x.impact, help: x.help, nodes: x.nodes.slice(0, 5).map((y) => `${y.target.join(" ")} — ${y.failureSummary ?? ""}`) }));
-  });
+  }, within);
   expect(v, `axe violations on ${where}: ${JSON.stringify(v, null, 2)}`).toEqual([]);
 }
 
