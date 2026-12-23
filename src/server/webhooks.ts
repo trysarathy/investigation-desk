@@ -1,9 +1,11 @@
 import "server-only";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import { checkEndpoint, ENDPOINT_REFUSAL, nextAttemptAt, signedDelivery, SYNC_OUTCOMES, webhookBody, WEBHOOK_EVENTS, WEBHOOK_SIGNATURE_HEADER, type WebhookEvent } from "@/lib/clearline/api-v1/webhooks";
+import { webhookTriesCsvRows, type WebhookTryEntry } from "@/lib/clearline/api-v1/webhook-events";
+import { draftCell } from "@/lib/clearline/exports/journal-drafts";
 import { SafeHttpError, safePost } from "@/lib/clearline/provider-api/safe-http";
 import { managesApiKeys } from "./api-keys";
 import { IdempotencyKey, idempotent, serverAudit } from "./control";
@@ -69,7 +71,7 @@ export async function webhooksView(ctx: TenantContext, now = Date.now()): Promis
     const list = await tx.select({ e, by: t.users.name }).from(e).innerJoin(t.users, eq(t.users.id, e.createdBy)).where(and(eq(e.orgId, ctx.orgId), isNull(e.removedAt))).orderBy(e.createdAt);
     const stats = new Map((await tx.select({ id: d.endpointId, n: sql<number>`count(*)::int`, ok: sql<number>`(count(*) filter (where ${a.httpStatus} between 200 and 299))::int` }).from(a).innerJoin(d, ofDelivery)
       .where(and(eq(a.orgId, ctx.orgId), gte(a.at, new Date(now - 86_400_000)))).groupBy(d.endpointId)).map((s) => [s.id, s]));
-    const tries = await tx.select({ a, d, url: e.url }).from(a).innerJoin(d, ofDelivery).innerJoin(e, and(eq(e.orgId, d.orgId), eq(e.id, d.endpointId))).where(eq(a.orgId, ctx.orgId)).orderBy(desc(a.at), desc(a.attempt)).limit(50);
+    const tries = await tx.select({ a, d, url: e.url }).from(a).innerJoin(d, ofDelivery).innerJoin(e, and(eq(e.orgId, d.orgId), eq(e.id, d.endpointId))).where(eq(a.orgId, ctx.orgId)).orderBy(desc(a.at), desc(a.attempt), desc(a.deliveryId)).limit(50);
     const [w] = await tx.select({ n: sql<number>`count(*)::int` }).from(d).where(and(eq(d.orgId, ctx.orgId), eq(d.state, "waiting")));
     return {
       endpoints: list.map(({ e: x, by }) => ({ id: x.id, url: x.url, events: x.events, createdAt: x.createdAt.toISOString(), createdBy: by, tries24h: stats.get(x.id)?.n ?? 0, ok24h: stats.get(x.id)?.ok ?? 0 })),
@@ -78,6 +80,36 @@ export async function webhooksView(ctx: TenantContext, now = Date.now()): Promis
       waiting: w.n,
     };
   }, true);
+}
+
+const TRIES_CSV_BATCH = 1000;
+/**
+ * Developers > Recent deliveries "Export CSV" (B143): every try the retry log holds, not only the newest 50 the screen
+ * shows, newest first (time, then attempt, then delivery id, so pages never skip a tie). Same reader and same rule as the
+ * screen: an Admin with every entity; RLS still applies. Audited with its row count and SHA-256, as the API log export is.
+ */
+export async function webhookTriesCsv(ctx: TenantContext) {
+  requireAdmin(ctx);
+  const entries = await inOrg(ctx, async (tx) => {
+    const e = t.webhookEndpoints, d = t.webhookDeliveries, a = t.webhookAttempts;
+    const out: WebhookTryEntry[] = [];
+    // the cursor keeps the database's own time text: a JS Date drops the microseconds, and the page would then skip ties
+    for (let after: { at: string; attempt: number; id: string } | null = null; ;) {
+      const page: { a: typeof a.$inferSelect; d: typeof d.$inferSelect; url: string; exact: string }[] = await tx.select({ a, d, url: e.url, exact: sql<string>`${a.at}::text` }).from(a).innerJoin(d, and(eq(d.orgId, a.orgId), eq(d.id, a.deliveryId))).innerJoin(e, and(eq(e.orgId, d.orgId), eq(e.id, d.endpointId)))
+        .where(and(eq(a.orgId, ctx.orgId), ...(after ? [sql`(${a.at}, ${a.attempt}, ${a.deliveryId}) < (${after.at}::timestamptz, ${after.attempt}, ${after.id}::uuid)`] : [])))
+        .orderBy(desc(a.at), desc(a.attempt), desc(a.deliveryId)).limit(TRIES_CSV_BATCH);
+      for (const x of page) out.push({ at: x.a.at.toISOString(), event: x.d.eventType, endpointId: x.d.endpointId, url: x.url, deliveryId: x.a.deliveryId, attempt: x.a.attempt, status: x.a.httpStatus, error: x.a.error, ms: x.a.durationMs,
+        state: x.d.state, nextAt: x.a.attempt === x.d.attempts ? x.d.nextAttemptAt?.toISOString() ?? null : null });
+      if (page.length < TRIES_CSV_BATCH) return out;
+      const last = page.at(-1)!;
+      after = { at: last.exact, attempt: last.a.attempt, id: last.a.deliveryId };
+    }
+  }, true);
+  const body = webhookTriesCsvRows(entries).map((r) => r.map(draftCell).join(",")).join("\r\n") + "\r\n";
+  const digest = createHash("sha256").update(body).digest("hex");
+  await inOrg(ctx, (tx) => serverAudit(tx, ctx, "webhook_log_exported", "organization", ctx.orgId, `Webhook deliveries CSV: ${entries.length} tr${entries.length === 1 ? "y" : "ies"} (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", counts: { rows: entries.length }, sha256: digest }));
+  return { body, sha256: digest, rows: entries.length, fileName: `clearline-webhook-deliveries-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
 export interface QueuedEvent { type: WebhookEvent; record: string; entity: string | null; status: string }

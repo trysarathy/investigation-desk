@@ -60,6 +60,14 @@ test("Developers: add a webhook endpoint, see its secret once, read the retry lo
   await expect(page.getByTestId("webhook-try").first()).toContainText("No answer in 5 s");
   await expect(page.getByTestId("webhook-try").first()).toContainText("again");
   await expect(tries).toContainText("1 waiting");
+  // B143: Export CSV holds every try with the short endpoint, never the full address
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-webhook-deliveries-csv").click()]);
+  expect(download.suggestedFilename()).toMatch(/^clearline-webhook-deliveries-.+\.csv$/);
+  const file = await (await import("node:fs/promises")).readFile((await download.path())!, "utf8");
+  expect(file.split("\r\n")[0]).toBe("time_utc,event,endpoint,endpoint_id,delivery_id,attempt,http_status,result,duration_ms,delivery_state,next_try_utc");
+  expect(file.trimEnd().split("\r\n")).toHaveLength(5);
+  expect(file).toContain("No answer in 5 s");
+  expect(file).not.toContain("ops.kestrelbay.example");
   await expectNoOverflow(page, where("webhooks, retry log"));
   // a squeezed column breaks words letter by letter, which neither axe nor the overflow check sees: every row stays low
   for (const id of ["webhook-row", "webhook-try"]) for (const r of await page.getByTestId(id).all()) expect((await r.boundingBox())!.height, where(id)).toBeLessThanOrEqual(76);

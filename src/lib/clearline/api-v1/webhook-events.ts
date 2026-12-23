@@ -26,3 +26,15 @@ export function shortEndpoint(url: string): string {
   const u = new URL(url), last = u.pathname.split("/").filter(Boolean).at(-1), cut = (x: string, n: number) => (x.length > n ? `${x.slice(0, n - 1)}…` : x);
   return `${cut(u.hostname.split(".")[0], 12)}…${last ? `/${cut(last, 12)}` : ""}`;
 }
+
+/** One try of the retry log, as the server reads it for the file (src/server/webhooks.ts). */
+export interface WebhookTryEntry { at: string; event: string; endpointId: string; url: string; deliveryId: string; attempt: number; status: number | null; error: string | null; ms: number; state: string; nextAt: string | null }
+export const WEBHOOK_TRIES_CSV_HEADER = ["time_utc", "event", "endpoint", "endpoint_id", "delivery_id", "attempt", "http_status", "result", "duration_ms", "delivery_state", "next_try_utc"] as const;
+/**
+ * Developers > Recent deliveries "Export CSV" (B143): every try of the retry log, newest first, the time in full UTC. The
+ * endpoint is the short form the screen shows plus its id, never the full address: a customer's address can carry a
+ * token in its path or query, and a file travels further than the screen. Cells are made safe for a spreadsheet by the caller.
+ */
+export function webhookTriesCsvRows(rows: readonly WebhookTryEntry[]): string[][] {
+  return [[...WEBHOOK_TRIES_CSV_HEADER], ...rows.map((r) => [r.at, r.event, shortEndpoint(r.url), r.endpointId, r.deliveryId, String(r.attempt), r.status === null ? "" : String(r.status), tryResult(r), String(r.ms), r.state, r.nextAt ?? ""])];
+}
