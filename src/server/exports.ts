@@ -29,7 +29,8 @@ import { journalEntries } from "./journal";
 import { JOURNAL_STATUS_LABEL, accountName, filterJournal, inJournalTab, type JournalFilter, type JournalTab } from "@/lib/clearline/merchant/journal-view";
 import { INVOICE_STATE_LABEL, filterInvoices, inInvoiceTab, type InvoiceFilter, type InvoiceTab } from "@/lib/clearline/merchant/invoices-view";
 import { AGE_BUCKETS, agingReport, issuedIn, reconciliationReport } from "@/lib/clearline/merchant/reports-view";
-import { RULE_SET_VERSION, runState } from "./runs";
+import { RULE_SET_VERSION, listRuns, runState } from "./runs";
+import { runsCsvRows } from "@/lib/clearline/merchant/runs-view";
 import { packIntegrity, sealPack } from "./integrity/pack";
 import { monthEndPackModel } from "./month-end-pack";
 import { certificateFiles } from "@/lib/clearline/exports/certificate";
@@ -446,4 +447,21 @@ export async function syncLogCsv(ctx: TenantContext) {
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Sync log CSV: ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
     { format: "csv", scope: "sync_log", counts: { rows: rows.length }, sha256: digest }));
   return { body, sha256: digest, rows: rows.length, fileName: `clearline-sync-log-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/** The most runs one Runs "Export CSV" holds: listRuns' own cap (B144). The screen lists the newest 50. */
+export const RUNS_CSV_MAX = 200;
+/**
+ * v4 M3b Runs "Export CSV" (B144; brief: every table exports): the newest runs of the organisation (up to RUNS_CSV_MAX,
+ * the screen shows the newest 50 of the same list), newest first, with the member's entity scope (listRuns).
+ * Finance, an Approver or an Admin (merchant_export). Audited with the row count and SHA-256 only.
+ */
+export async function runsCsv(ctx: TenantContext) {
+  requireExport(ctx);
+  const runs = (await listRuns(ctx, { limit: RUNS_CSV_MAX })).runs;
+  const body = csv(runsCsvRows(runs));
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Runs CSV: ${runs.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: "runs", counts: { rows: runs.length }, sha256: digest }));
+  return { body, sha256: digest, rows: runs.length, fileName: `clearline-runs-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
