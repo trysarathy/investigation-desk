@@ -14,6 +14,8 @@ import { listLedgerPostings, xeroChartOfAccounts, xeroPostingEnabled } from "@/s
 import { reversalStates } from "@/server/ledger-reversal";
 import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant";
 import { FiatAmount } from "@/components/merchant/FiatAmount";
+import m from "@/components/merchant/merchant.module.css";
+import { POSTING_STATUS as POST_STATUS } from "@/lib/clearline/merchant/ledger-postings-view";
 
 export const metadata: Metadata = { title: "Ledger" };
 export const dynamic = "force-dynamic";
@@ -25,10 +27,6 @@ const HINT: Record<string, string> = {
   provider_clearing: "Payments are applied from this account, so in Xero it must take payments: a bank account, or an account with \"Enable payments to this account\" ticked.",
   accounts_receivable: "Not used when posting: Xero updates receivable itself when a payment is applied to the invoice. Used by the draft journal and the export file.",
   unrealised_fx: "Period-end revaluation only. No FX journal is posted with a payment (Xero converts nothing: the currencies must match).",
-};
-const POST_STATUS: Record<string, { label: string; tone: "ok" | "amber" | "warn" | "plain" }> = {
-  posted: { label: "Posted", tone: "ok" }, sending: { label: "Sending", tone: "amber" }, refused: { label: "Not posted", tone: "warn" },
-  failed: { label: "Failed", tone: "warn" }, partly_posted: { label: "Partly posted", tone: "warn" }, reversed: { label: "Reversed in Xero", tone: "plain" },
 };
 const STATUS: Record<string, { label: string; tone: "ok" | "amber" | "warn" | "plain" }> = {
   active: { label: "Connected", tone: "ok" }, choose_tenant: { label: "Choose the organisation", tone: "amber" },
@@ -119,7 +117,11 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
       </section>
 
       <section className={s.section} aria-labelledby="log">
-        <h2 className={s.h2} id="log">Posting log</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="log">Posting log</h2>
+          {/* B145: every posting the log keeps (up to 200), entity scope applied; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && postings.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/ledger-postings" download data-testid="export-postings-csv">Export CSV</a> : null}
+        </div>
         {postings.length === 0 ? <Empty>Nothing has been posted to Xero yet.</Empty> : (
           <div className={s.tableWrap}><table className={s.table} data-testid="posting-log">
             <thead><tr><th scope="col">Journal</th><th scope="col">Status</th><th scope="col">In Xero</th><th scope="col">Why not posted</th><th scope="col">Tries</th><th scope="col">Last change</th><th scope="col"><span className="sr-only">Action</span></th></tr></thead>
