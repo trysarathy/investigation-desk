@@ -5,9 +5,13 @@
  *
  * Pure: every fact is read from the stored match record, nothing is looked up or guessed. A fact that is not on record
  * is left out, never written as a doubt or a promise. The engine never uses the sender or the time to decide
- * (match.ts, steps 1 and 2), so the sender is not named here and the time is given only as context.
+ * (match.ts, steps 1 and 2), so the sender's address is not named here and the time is given only as context.
+ *
+ * B138 (brief: "sender wallet on file"): when the company's own address list records every sender as a registered
+ * wallet (the stored `senderFacts`, the same fact the payment page shows), the reasons say so, as context. It is a
+ * recorded fact, never a judgement, and the engine still does not use it to decide.
  */
-export interface ReasonTransfer { network: string; txHash: string; timestamp: string; quoteId?: string; linkId?: string }
+export interface ReasonTransfer { network: string; txHash: string; timestamp: string; quoteId?: string; linkId?: string; senderFacts?: readonly string[] }
 export interface ReasonInput {
   decision: string;
   differences: number;
@@ -50,6 +54,7 @@ export function matchReasons(x: ReasonInput): string[] {
   if (x.transfers.every((t) => t.quoteId || t.linkId)) out.push(n === 1 ? "paid to the address issued for this invoice" : `all ${n} transfers paid to addresses issued for this invoice`);
   const named = new Set(x.records.flatMap((r) => (r.transferRef ? [`${r.transferRef.network}:${hash(r.transferRef.network, r.transferRef.txHash)}`] : [])));
   if (x.transfers.every((t) => named.has(`${t.network}:${hash(t.network, t.txHash)}`))) out.push(n === 1 ? "provider record names this transaction" : "provider records name every transaction");
+  if (x.transfers.every((t) => t.senderFacts?.includes("registered_wallet"))) out.push(n === 1 ? "sender is a registered wallet" : "every sender is a registered wallet");
   const first = [...x.transfers].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))[0];
   const when = paidAfter(first.timestamp, x.issuedAt, x.utcOffsetMinutes);
   if (when) out.push(n === 1 ? when : `first ${when}`);
