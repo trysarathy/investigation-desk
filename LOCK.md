@@ -1,1 +1,1 @@
-status: running 2026-12-23T10:52:59Z scheduled-run
+status: free 2026-12-23T11:09:03Z (scheduled-run: opened #488 Uploads Export CSV (B147), green locally; #486/#487 CI running, mergeable. #486/#487/#488 docs-only conflicts for whichever merges later. Next free: migration 0139, decision B148.)
