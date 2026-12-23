@@ -343,6 +343,15 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page.getByTestId("exception-status")).toHaveText("Resolved");
     await page.goto("/control/merchant/exceptions?status=resolved");
     await expect(page.getByTestId("exception-row").filter({ hasText: EXCEPTION }).getByTestId("exception-queue-status")).toHaveText("Resolved");
+    // B146: Approvals "Export CSV" holds both decisions, maker and checker, with the reason of each
+    await nav(page, "Approvals");
+    const [d] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-approvals-csv").click()]);
+    expect(d.suggestedFilename()).toMatch(/^clearline-approvals-.+\.csv$/);
+    const file = await (await import("node:fs/promises")).readFile((await d.path())!, "utf8");
+    expect(file.split("\r\n")[0]).toBe("prepared_utc,closed_utc,request,kind,subject,version,status,prepared_by,decision,decided_by,decided_utc,reason,approval_statement,second_factor_utc,payload_sha256,request_id");
+    expect(file).toContain(hash);
+    expect(file).toContain("Reviewed the payload and the cited evidence (fictional).");
+    expect(file).toContain("please cite it (fictional).");
   });
 
   await test.step("certificate (PDF) and the signed month-end pack from the Close cockpit", async () => {
