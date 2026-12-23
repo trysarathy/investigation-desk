@@ -85,7 +85,7 @@ test("founder email and honest contact path are present", () => {
   assert.match(contact, /Booking link pending/);
   assert.match(contact, /mailto\(/);
   const form = read("components/ContactForm.tsx");
-  assert.match(form, /id !== "FORM_ID"/);
+  assert.match(read("lib/site.ts"), /FORMSPREE_ID !== "FORM_ID"/); // the placeholder ID never enables the form (moved from ContactForm, 22 Dec)
   assert.match(form, /if \(!FORM_ENABLED\) return <EmailPanel \/>/, "no form is shown unless Formspree is configured");
 });
 
@@ -473,4 +473,11 @@ test("v3: no prices and no 'free' anywhere on the site (founder, 22 Dec 2026: we
     assert.equal(/(US|S|SG)?\$\s?\d|\/\s?month|per month|\bpricing\b|\bprices?\b/i.test(s.replace(/\$\{/g, "").replace(/No pricing yet/, "")), false, f + " mentions a price"); // "No pricing yet" is the approved Early access label
     assert.equal(/\bfree\b/i.test(s.replace(/Free balance net of restricted amounts/, "")), false, f + " says free");
   }
+});
+
+test("v3: privacy and contact agree on whether a web form exists (FORM_ENABLED is not read from a client module)", () => {
+  assert.match(read("lib/site.ts"), /export const FORM_ENABLED = /);
+  for (const f of copySources) if (/^"use client"/.test(read(f))) assert.equal(/export const FORM_ENABLED/.test(read(f)), false, f + " exports FORM_ENABLED from a client module");
+  const out = path.join(root, "out", "privacy.html");
+  if (fs.existsSync(out) && !process.env.NEXT_PUBLIC_FORMSPREE_ID) assert.match(fs.readFileSync(out, "utf8"), /There is no web form on this site at the moment/);
 });
