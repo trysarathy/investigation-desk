@@ -28,6 +28,9 @@ test("runs: reconcile now records a run, the same data says 'No change', a daily
   await expect(page.getByTestId("rule-set-version")).toHaveText(/^rc6-merchant-engine\/1#[0-9a-f]{12}$/);
   await expect(page.getByTestId("run-row")).toHaveCount(3);
   await expect(page.getByTestId("run-status")).toHaveText(["Changed", "Changed", "Changed"]);
+  // B144: Payment Operations may not export; the button is not shown and the file is refused
+  await expect(page.getByTestId("export-runs-csv")).toHaveCount(0);
+  expect((await api(page, "GET", "/api/control/merchant/exports/runs")).status()).toBe(403);
   await page.getByRole("button", { name: "Run reconciliation for ENT-SG-01" }).click();
   await expect(page.getByRole("status").filter({ hasText: /Nothing changed for/ }).first()).toBeVisible({ timeout: 30_000 });
   await page.reload();
