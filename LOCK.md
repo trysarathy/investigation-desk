@@ -1,1 +1,1 @@
-status: running 2026-12-23T08:12:47Z scheduled-run
+status: free 2026-12-23T08:38:52Z (scheduled-run: opened #484 webhook deliveries CSV, B143; all checks green except merchant-e2e still running at handover (passed locally); #481 all green, unmerged; whichever of #481/#484 merges second needs a docs-only merge. Next free: migration 0139, decision B144.)
