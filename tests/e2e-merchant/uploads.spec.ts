@@ -319,6 +319,15 @@ test("live merchant: upload, map, validate, confirm (bank by a second person), r
   expect(runLines.some((l) => l.split(",")[2] === "ENT-SG-SYN" && l.split(",")[4] === "Changed")).toBe(true);
   await axeBoth(page, info, "runs with Export CSV");
   if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-runs-export.jpg`, type: "jpeg", quality: 80 });
+  // B147: Uploads "Export CSV" holds the rows the Uploads table lists, newest first, file names only
+  await page.goto("/control/merchant/uploads");
+  const [upCsv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-uploads-csv").click()]);
+  expect(upCsv.suggestedFilename()).toMatch(/^clearline-uploads-.+\.csv$/);
+  const upLines = (await (await import("node:fs/promises")).readFile((await upCsv.path())!, "utf8")).trimEnd().split("\r\n");
+  expect(upLines[0]).toBe("uploaded_utc,file,type,entity,status,rows,accepted,warnings,rejected,duplicates,uploaded_by,confirmed_by,delete_after,content_sha256,upload_id");
+  expect(upLines).toHaveLength((await page.getByTestId("upload-row").count()) + 1);
+  await axeBoth(page, info, "uploads with Export CSV");
+  if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-uploads-export.jpg`, type: "jpeg", quality: 80 });
   await page.goto("/control/merchant/settings?tab=data");
   await expect(page.getByTestId("retention-days")).toContainText("90 days");
   await page.getByLabel("Keep uploads for (days)").fill("30");

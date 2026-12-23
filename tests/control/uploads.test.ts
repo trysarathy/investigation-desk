@@ -335,3 +335,37 @@ describe("SECURITY: orphaned files (rc8)", () => {
     await expect(sweepOrphanFiles(ownerDb(), new Date(), { olderThanMinutes: 1 })).rejects.toThrow(/younger than 5 minutes/);
   });
 });
+
+describe("Uploads Export CSV (B147)", () => {
+  it("holds the screen's list in its order, scoped like the screen, and is audited", async () => {
+    const { uploadsOverview } = await import("../../src/server/upload-ui");
+    const { uploadsCsv } = await import("../../src/server/uploads-csv");
+    const fin = await liveCtx(s, "finance@live-a.example", "a");
+    const v = await uploadsOverview(fin);
+    expect(v.uploads.length).toBeGreaterThan(1);
+    const r = await uploadsCsv(fin);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("uploaded_utc,file,type,entity,status,rows,accepted,warnings,rejected,duplicates,uploaded_by,confirmed_by,delete_after,content_sha256,upload_id");
+    expect(r.rows).toBe(v.uploads.length);
+    expect(lines.slice(1).map((l) => l.split(",").at(-1))).toEqual(v.uploads.map((u) => u.id));
+    // no file contents: the rows of the stored files never appear
+    expect(r.body).not.toContain("ORD-");
+    const [rec] = (await ownerDb().execute(sql`select actor_user_id, details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`)).rows as { actor_user_id: string; details: unknown }[];
+    expect(rec.actor_user_id).toBe(fin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "uploads", counts: { rows: v.uploads.length }, sha256: r.sha256 });
+    const us = await uploadsCsv({ ...fin, entityScope: ["ENT-LIVE-US"] });
+    const usLines = us.body.trimEnd().split("\r\n").slice(1);
+    expect(usLines.length).toBeGreaterThan(0);
+    expect(usLines.every((l) => l.split(",")[3] === "ENT-LIVE-US")).toBe(true);
+  });
+  it("another merchant's export holds none of these uploads; a viewer is refused; the route needs a session", async () => {
+    const { uploadsCsv } = await import("../../src/server/uploads-csv");
+    const { GET } = await import("../../src/app/api/control/merchant/exports/uploads/route");
+    const a = (await uploadsCsv(await liveCtx(s, "finance@live-a.example", "a"))).body;
+    const b = (await uploadsCsv(await liveCtx(s, "finance@live-b.example", "b"))).body;
+    for (const id of a.trimEnd().split("\r\n").slice(1).map((l) => l.split(",").at(-1)!)) expect(b).not.toContain(id);
+    await refused(uploadsCsv(await liveCtx(s, "viewer@live-a.example", "a")), "ACCESS_403");
+    const res = await GET(new Request("http://127.0.0.1/api/control/merchant/exports/uploads"));
+    expect([401, 403]).toContain(res.status);
+  });
+});
