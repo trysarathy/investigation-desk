@@ -121,7 +121,7 @@ function Finality({ r }: { r: PaymentsTableRow }) {
   );
 }
 
-export function PaymentsTable({ rows: given, openOrder }: { rows: PaymentsTableRow[]; openOrder?: string }) {
+export function PaymentsTable({ rows: given, openOrder, columnsKey }: { rows: PaymentsTableRow[]; openOrder?: string; columnsKey?: string }) {
   const rows = useMemo(() => given.map((r) => (r.orderId === openOrder ? { ...r, isOpen: true } : r)), [given, openOrder]);
   // "Time (GMT+8)" when every row shown shares one offset; otherwise each cell's title names its own
   const header = timeHeader(rows.map((r) => r.utcOffsetMinutes));
@@ -129,7 +129,7 @@ export function PaymentsTable({ rows: given, openOrder }: { rows: PaymentsTableR
   return (
     <div role="region" aria-label="Payments table" className={m.txTable}>
       <DataTable rows={rows} columns={columns} rowKey={(r) => r.orderId} label="Payments" onOpen={(r) => window.location.assign(href(r))} filterLabel="Filter the payments shown"
-        virtualizeAbove={Infinity} rowTestId={() => "payment-row"} />
+        virtualizeAbove={Infinity} columnsKey={columnsKey} rowTestId={() => "payment-row"} />
     </div>
   );
 }

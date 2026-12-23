@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { filterRows, isTypingTarget, pageOf, sortRows, windowRange, type SortDir, type SortValue } from "./logic";
+import { filterRows, isTypingTarget, pageOf, readHiddenColumns, sortRows, windowRange, type SortDir, type SortValue } from "./logic";
 import { IconColumns, IconSort } from "./icons";
 import u from "./ui.module.css";
 
@@ -54,6 +54,8 @@ export interface DataTableProps<T> {
   /** Show this many rows per page, with Previous and Next (sort and filter still cover every row). Default: no pages. */
   pageSize?: number;
   emptyText?: ReactNode;
+  /** Keep the columns a person hides in this browser under this key (per screen, organisation and person). */
+  columnsKey?: string;
   className?: string;
   "data-testid"?: string;
   rowTestId?: (row: T) => string | undefined;
@@ -69,7 +71,7 @@ export const rowCount = (n: number): string => `${n.toLocaleString("en-US")} ${n
 
 export function DataTable<T>(props: DataTableProps<T>) {
   const { rows, columns, rowKey, caption, label, rowHref, onOpen, rowActions, filterable = true, filterLabel = "Filter rows", initialSort,
-    virtualizeAbove = 200, rowHeight = 32, maxHeight = 600, pageSize, emptyText = "No rows.", className, rowTestId } = props;
+    virtualizeAbove = 200, rowHeight = 32, maxHeight = 600, pageSize, emptyText = "No rows.", columnsKey, className, rowTestId } = props;
   const router = useRouter();
   const id = useId();
   const [sort, setSort] = useState<{ id: string; dir: SortDir } | null>(initialSort ?? null);
@@ -83,6 +85,17 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const scroller = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  // read after the first render, so the server's HTML and the first client render agree; a blocked store keeps the defaults
+  const hideableIds = useMemo(() => columns.filter((c) => c.hideable !== false).map((c) => c.id).join(" "), [columns]);
+  useEffect(() => {
+    if (!columnsKey) return;
+    try { const kept = readHiddenColumns(localStorage.getItem(columnsKey), hideableIds.split(" "), columns.length); if (kept) setHidden(kept); } catch { /* defaults */ }
+  }, [columnsKey, hideableIds, columns.length]);
+  const toggleColumn = (colId: string) => setHidden((h) => {
+    const n = new Set(h); if (n.has(colId)) n.delete(colId); else n.add(colId);
+    if (columnsKey) try { localStorage.setItem(columnsKey, JSON.stringify([...n])); } catch { /* this browser does not keep it */ }
+    return n;
+  });
   const visible = columns.filter((c) => !hidden.has(c.id));
   const filterText = useCallback((r: T) => columns.map((c) => (c.filterValue ? c.filterValue(r) : c.sortValue ? String(c.sortValue(r) ?? "") : "")).join(" "), [columns]);
   const all = useMemo(() => {
@@ -161,7 +174,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                   {hideable.map((c) => (
                     <label key={c.id}>
                       <input type="checkbox" checked={!hidden.has(c.id)} disabled={!hidden.has(c.id) && visible.length === 1}
-                        onChange={() => setHidden((h) => { const n = new Set(h); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} />
+                        onChange={() => toggleColumn(c.id)} />
                       {name(c)}
                     </label>
                   ))}
