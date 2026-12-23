@@ -153,11 +153,24 @@ test("Funding Desk is never described as unlinked or a shared ledger", () => {
 });
 
 
-test("design tokens are exported for the console and used by the site", () => {
-  const tokens = read("app/tokens.css");
+// The v2 tokens are the product console's palette (navy/blue), kept verbatim for the app's copy; the website (v3) no longer loads them.
+const PRODUCT_TOKENS = "../docs/design/product-tokens-v2.css";
+test("product tokens are kept for the console, and the website does not load them", () => {
+  const tokens = read(PRODUCT_TOKENS);
   for (const hex of ["#101827", "#376BEB", "#FFFFFF", "#F8FAFC", "#DCE7FF", "#64748B", "#17212D"]) assert.ok(tokens.includes(hex), hex);
-  assert.match(read("app/layout.tsx"), /import "\.\/tokens\.css"/);
+  assert.equal(fs.existsSync(path.join(root, "app/tokens.css")), false, "app/tokens.css is back in the website");
+  assert.equal(/tokens\.css/.test(read("app/layout.tsx")), false, "layout imports the v2 tokens");
+  for (const f of sources) assert.equal(/--cl-/.test(read(f)), false, f + " uses or defines a v2 --cl-* token");
+  assert.equal(/colors:/.test(read("tailwind.config.ts")), false, "tailwind config defines colours");
   assert.ok(fs.existsSync(path.resolve(root, "../docs/design/DESIGN_SYSTEM.md")), "DESIGN_SYSTEM.md missing");
+});
+
+test("default title, description and share-card alt use the v3 headline, not the v2 line or 'sandbox'", () => {
+  for (const f of ["app/layout.tsx", "lib/meta.ts"]) {
+    const s = read(f);
+    assert.equal(/One clear answer|Context gets lost|sandbox/.test(s), false, f);
+    assert.match(s, /Every stablecoin payment, accounted for\./, f);
+  }
 });
 
 
@@ -205,12 +218,12 @@ test("founder-approved about and privacy wording", () => {
 // ---- v2 brand: Midnight & Electric Blue (13 Nov 2026) ----
 const hexL = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const ratio = (a, b) => { const x = hexL(a), y = hexL(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-const tokenValue = name => { const m = read("app/tokens.css").match(new RegExp("--cl-" + name + ":\\s*(#[0-9A-Fa-f]{6})")); assert.ok(m, "token --cl-" + name + " missing"); return m[1].toUpperCase(); };
+const tokenValue = name => { const m = read(PRODUCT_TOKENS).match(new RegExp("--cl-" + name + ":\\s*(#[0-9A-Fa-f]{6})")); assert.ok(m, "token --cl-" + name + " missing"); return m[1].toUpperCase(); };
 
 test("palette: the seven approved colours are the brand tokens, with the console roles defined", () => {
   const want = { midnight: "#101827", blue: "#376BEB", white: "#FFFFFF", canvas: "#F8FAFC", ice: "#DCE7FF", slate: "#64748B", text: "#17212D" };
   for (const [k, v] of Object.entries(want)) assert.equal(tokenValue(k), v, k);
-  const tokens = read("app/tokens.css");
+  const tokens = read(PRODUCT_TOKENS);
   for (const role of ["--cl-page", "--cl-surface", "--cl-selected", "--cl-action", "--cl-link", "--cl-nav-bg", "--cl-text-secondary"]) assert.ok(tokens.includes(role + ":"), role);
   assert.match(tokens, /copies THIS FILE VERBATIM from\s+\* marketing\/app\/tokens\.css/);
   const doc = read("../docs/design/DESIGN_SYSTEM.md");
@@ -228,7 +241,7 @@ test("old palette hexes are gone from site code", () => {
 });
 
 test("no raw colours outside the token file (OG image excepted: it cannot read CSS variables)", () => {
-  for (const f of sources.filter(f => !f.endsWith("tokens.css") && !f.endsWith("site-v3.css") && !f.endsWith("opengraph-image.tsx") && !f.endsWith("layout.tsx")))
+  for (const f of sources.filter(f => !f.endsWith("site-v3.css") && !f.endsWith("opengraph-image.tsx") && !f.endsWith("layout.tsx")))
     assert.equal(/#[0-9A-Fa-f]{6}\b/.test(read(f).replace(/^\s*\/\/.*$/gm, "")), false, f + " has a raw hex colour; use a token");
 });
 
