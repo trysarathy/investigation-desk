@@ -39,3 +39,14 @@ export function apiLogResult(status: number): { label: string; ok: boolean } {
   const words: Record<number, string> = { 400: "Bad parameter", 401: "Key refused", 403: "Scope missing", 429: "Rate limited", 500: "Server error" };
   return { label: words[status] ?? (status >= 500 ? "Server error" : "Refused"), ok: false };
 }
+
+/** One request of the Logs tab, as the server reads it (src/server/api-keys.ts). */
+export interface ApiLogEntry { at: string; keyName: string; key: string; method: string; path: string; status: number; durationMs: number }
+export const API_LOG_CSV_HEADER = ["time_utc", "key_name", "key", "method", "path", "status", "result", "duration_ms"] as const;
+/**
+ * The Logs tab's "Export CSV" (B141): the same columns as the screen, newest first, the time in full UTC. The key column
+ * is the masked prefix…last4 the screen shows, never the key. Cells are made safe for a spreadsheet by the caller.
+ */
+export function apiLogCsvRows(rows: readonly ApiLogEntry[]): string[][] {
+  return [[...API_LOG_CSV_HEADER], ...rows.map((r) => [r.at, r.keyName, r.key, r.method, r.path, String(r.status), apiLogResult(r.status).label, String(r.durationMs)])];
+}

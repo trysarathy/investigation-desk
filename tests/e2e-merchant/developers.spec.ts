@@ -61,6 +61,14 @@ test("Developers: create a key, see it once, rotate it, revoke it", async ({ pag
     const html = await page.content();
     expect(html).not.toContain(key);
     expect(html).not.toContain("limit=2");
+    // B141: Export CSV holds the same requests with the masked key, never the key or the query
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-api-logs-csv").click()]);
+    expect(download.suggestedFilename()).toMatch(/^clearline-api-requests-.+\.csv$/);
+    const file = await (await import("node:fs/promises")).readFile((await download.path())!, "utf8");
+    expect(file.split("\r\n")[0]).toBe("time_utc,key_name,key,method,path,status,result,duration_ms");
+    expect(file).toContain("/v1/exceptions,403,Scope missing");
+    expect(file).not.toContain(key);
+    expect(file).not.toContain("limit=2");
     for (const theme of ["dark", "light"] as const) {
       await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
