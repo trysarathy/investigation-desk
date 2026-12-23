@@ -39,6 +39,13 @@ jobs:
           if npm run build 2>&1 | tee "$RUNNER_TEMP/build.log"; then exit 0; fi
           if grep -q 'An error occurred in `next/font`' "$RUNNER_TEMP/build.log"; then
             echo "::warning::next/font could not read a Google Fonts response; building once more"
+            # Record what Google answered (same user agent as next/font): any font URL without a font extension.
+            ua='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/104.0.0.0 Safari/537.36'
+            for family in 'Instrument+Serif:ital,wght@0,400;1,400' 'Inter:wght@400;500;600' 'JetBrains+Mono:wght@400;500'; do
+              curl -s -A "$ua" "https://fonts.googleapis.com/css2?family=$family&display=swap" \
+                | grep -o 'src: url([^)]*)' | grep -vE '\.(woff2|woff|ttf|otf|eot)\)$' | sed "s|^|$family: |" | head -3 || true
+            done
+            sleep 30
             npm run build
           else
             exit 1
