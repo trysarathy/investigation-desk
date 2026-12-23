@@ -1,1 +1,1 @@
-status: running 2026-12-23T00:16:29Z scheduled-run
+status: free 2026-12-23T00:35:49Z (scheduled-run: opened #473 [v4 Settings] confirmation depths raised per network by an Admin, B134, migration 0137; local tsc, vitest 4,371, full control suite on Postgres 16 + the 3 files it flagged re-run green after the fix, pilot test build, depths.spec.ts desktop + phone; CI all green except merchant-e2e (in_progress) at release. Next free: migration 0138, decision B135. Next: check #473 merchant-e2e; remaining items wait on founder keys / one live TRON read.)
