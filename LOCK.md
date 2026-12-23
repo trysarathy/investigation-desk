@@ -1,1 +1,1 @@
-status: free 2026-12-23T01:22:41Z (scheduled-run: opened #474 [v4 M3b] workbench header, tolerance + suggested-match count from mockup 04, B135, no migration; local tsc, vitest 4,368, pilot test build, workbench.spec.ts desktop + phone; CI green except merchant-e2e in_progress at release. #473 all green, waiting for merge task. Next free: migration 0138, decision B136.)
+status: running 2026-12-23T01:52:50Z scheduled-run
