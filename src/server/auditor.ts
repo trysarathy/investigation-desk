@@ -8,6 +8,8 @@ import * as t from "./db/schema";
 import { can } from "./authz";
 import { serverAudit } from "./control";
 import { RequestRefused } from "./errors";
+import { draftCell } from "@/lib/clearline/exports/journal-drafts";
+import { auditorPaymentsCsvRows } from "@/lib/clearline/merchant/auditor-payments-csv";
 import { packData, partsOf, renderPack, type PackFormat, type PackScope } from "./merchant-ui";
 import { AccessDenied, requireEntity, type AuditGrant, type TenantContext, withTenant } from "./tenant";
 
@@ -49,6 +51,23 @@ export async function auditorView(ctx: TenantContext) {
     const v = await periodPayments(tx, ctx, g);
     await serverAudit(tx, ctx, "auditor_period_viewed", "auditor_grant", g.grantId, `Auditor listed the period ${g.periodStart}..${g.periodEnd}: ${v.payments.length} payment(s)`, { grantId: g.grantId, payments: v.payments.length });
     return { grant: g, ...v };
+  });
+}
+
+/**
+ * v4 M3b Audit > "Payments in the period" "Export CSV" (B152; brief design rules: every table exports). The same list the
+ * Auditor's page shows (`periodPayments`: the grant's months, the membership's entity scope, the database's auditor
+ * policies), in its order. Audited like a download, with the grant, the row count and the file's SHA-256 only.
+ */
+export async function auditorPaymentsCsv(ctx: TenantContext) {
+  const g = grantOf(ctx);
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const { payments } = await periodPayments(tx, ctx, g);
+    const body = auditorPaymentsCsvRows(payments, g.months).map((r) => r.map(draftCell).join(",")).join("\r\n") + "\r\n";
+    const digest = createHash("sha256").update(body).digest("hex");
+    await serverAudit(tx, ctx, "auditor_period_exported", "auditor_grant", g.grantId, `Auditor exported the period ${g.periodStart}..${g.periodEnd} as CSV: ${payments.length} payment(s) (sha256 ${digest.slice(0, 12)}…)`,
+      { grantId: g.grantId, format: "csv", counts: { rows: payments.length }, sha256: digest });
+    return { body, sha256: digest, rows: payments.length, fileName: `clearline-audit-payments-${ctx.orgSlug}-${g.periodStart}-${g.periodEnd}.csv`, contentType: "text/csv; charset=utf-8" };
   });
 }
 

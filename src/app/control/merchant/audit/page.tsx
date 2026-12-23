@@ -4,6 +4,7 @@ import { can } from "@/server/authz";
 import { auditorView } from "@/server/auditor";
 import { merchantPage } from "@/server/merchant-page";
 import s from "@/components/control/control.module.css";
+import m from "@/components/merchant/merchant.module.css";
 import { Empty } from "@/components/merchant/ui";
 
 export const metadata: Metadata = { title: "Audit" };
@@ -28,7 +29,11 @@ export default async function AuditPage() {
         )}
       </section>
       <section className={s.section} aria-labelledby="pays">
-        <h2 className={s.h2} id="pays">Payments in the period ({v.payments.length})</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="pays">Payments in the period ({v.payments.length})</h2>
+          {/* B152: the same list, in the same order, the grant's period and entities only; audited */}
+          {v.payments.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/audit/payments" download data-testid="export-audit-payments-csv">Export CSV</a> : null}
+        </div>
         {v.payments.length === 0 ? <Empty>No payment in this period.</Empty> : (
           <div className={s.tableWrap} role="region" aria-label="Payments in the period" tabIndex={0}>
             <table className={s.table}>
