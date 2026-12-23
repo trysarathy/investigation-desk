@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { expectNoAxeViolations, expectNoOverflow, signIn } from "./helpers";
 import { MERCHANT_E2E } from "./env";
+import { enrolFictionalTotp } from "../support/totp";
 
 /* B152: the Auditor downloads "Payments in the period" as CSV from its Audit page. A fresh fictional Auditor per project
    (desktop, mobile) with a November grant; the file holds exactly the rows the table lists, header first. Axe 0 and no
@@ -14,6 +15,8 @@ test("an Auditor exports the payments of its period", async ({ page }, info) => 
     env: { ...process.env, DATABASE_URL: MERCHANT_E2E.ownerUrl, CLEARLINE_SEED_PASSWORD: MERCHANT_E2E.password }, encoding: "utf8" });
   expect(r.status, r.stderr).toBe(0);
 
+  // the app requires a second factor for an Auditor (MFA_REQUIRED_ROLES); give this fictional one the suite's test authenticator
+  expect(await enrolFictionalTotp(MERCHANT_E2E.ownerUrl, MERCHANT_E2E.authSecret, { emails: [email], roles: ["auditor"] })).toBe(1);
   await signIn(page, email, info, /\/control\/merchant(\/[a-z-]+)?$/);
   await page.goto("/control/merchant/audit");
   const table = page.getByRole("region", { name: "Payments in the period" });
