@@ -309,6 +309,16 @@ test("live merchant: upload, map, validate, confirm (bank by a second person), r
 
   // 12. The Admin sets retention on the settings page; each upload shows its delete-after date
   await signIn(page, ADMIN, info);
+  // B144: Runs "Export CSV" holds the runs the table lists, newest first, the live run included
+  await page.goto("/control/merchant/runs");
+  const [runsCsv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-runs-csv").click()]);
+  expect(runsCsv.suggestedFilename()).toMatch(/^clearline-runs-.+\.csv$/);
+  const runLines = (await (await import("node:fs/promises")).readFile((await runsCsv.path())!, "utf8")).trimEnd().split("\r\n");
+  expect(runLines[0]).toBe("started_utc,finished_utc,entity,trigger,status,rule_set_version,policy_revision,matched,with_difference,review,exceptions,unpaid,closed_kept,rule_change_notices,input_sha256,run_id");
+  expect(runLines).toHaveLength((await page.getByTestId("run-row").count()) + 1);
+  expect(runLines.some((l) => l.split(",")[2] === "ENT-SG-SYN" && l.split(",")[4] === "Changed")).toBe(true);
+  await axeBoth(page, info, "runs with Export CSV");
+  if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-runs-export.jpg`, type: "jpeg", quality: 80 });
   await page.goto("/control/merchant/settings?tab=data");
   await expect(page.getByTestId("retention-days")).toContainText("90 days");
   await page.getByLabel("Keep uploads for (days)").fill("30");

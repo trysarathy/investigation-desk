@@ -18,10 +18,10 @@ import { listJobs } from "@/server/job-queue";
 import { Chip, Empty, whenIn } from "@/components/merchant/ui";
 import { NoEntity } from "@/components/merchant/no-entity";
 import { when } from "@/components/control/ui";
+import { RUN_TRIGGER_LABEL as TRIGGER } from "@/lib/clearline/merchant/runs-view";
 
 export const metadata: Metadata = { title: "Runs" };
 
-const TRIGGER: Record<string, string> = { manual: "Manual", schedule: "Daily schedule", rule_change: "Rule change" };
 const DECISION: Record<string, string> = { matched: "Matched", matched_with_difference: "Matched with difference", suggested_for_review: "Suggested for review", exception: "Exception" };
 const offset = (min: number) => `UTC${min >= 0 ? "+" : "−"}${String(Math.floor(Math.abs(min) / 60)).padStart(2, "0")}:${String(Math.abs(min) % 60).padStart(2, "0")}`;
 
@@ -78,7 +78,11 @@ export default async function RunsPage() {
       </section>
 
       <section className={s.section} aria-labelledby="runs-h">
-        <h2 className={s.h2} id="runs-h">Recent runs</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="runs-h">Recent runs</h2>
+          {/* B144: the newest runs (up to 200; the table shows 50), entity scope applied; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && v.runs.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/runs" download data-testid="export-runs-csv">Export CSV</a> : null}
+        </div>
         {v.runs.length === 0 ? <Empty>No runs yet.</Empty> : (
           <div role="region" aria-label="Runs table" tabIndex={0} className={g.region}>
             <StaticTable label="Recent runs" filterLabel="Filter runs" testId="runs-table"
