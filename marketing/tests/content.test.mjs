@@ -131,15 +131,22 @@ test("pre-engine status names are gone everywhere", () => {
   for (const f of copySources) assert.equal(/INV-2026-008|SGD 148\.93/.test(read(f)), false, f);
 });
 
-test("Developers page documents the v1 engine API, three status fields and limitations", () => {
-  const dev = read("app/developers/page.tsx");
-  assert.match(dev, /"\/api\/clearline\/test\/v1"/);
-  for (const ep of ["/intents", "/intents/{intentId}/quotes", "/instructions/{id}/approve", "/events/simulate", "/events/webhook", "/webhooks/verify",
-    "/reconciliation/statement-lines", "/exceptions", "/liquidity", "/funding-advances", "/repayments", "/investigations/{intentId}"]) assert.ok(dev.includes(ep), ep);
-  for (const t of ["execution", "settlement", "settlementScope", "reconciliation", "provider_reported_completed", "pending_finality", "partially_matched", "not_started", "bank_statement", "Idempotency-Key", "persisted"]) assert.ok(dev.includes(t), t);
-  assert.match(dev, /beneficiary&rsquo;s credit can still be unknown/);
-  for (const t of ["Quickstart", "Webhooks", "Limitations", "No persistence", "Sandbox only"]) assert.ok(dev.includes(t), t);
-  assert.equal(/"\/api\/clearline\/test"\s*;/.test(dev), false, "legacy unversioned base must not be the quickstart base");
+test("Developers page documents the app's read-only /v1 API as it exists (v1/integrated src/lib/clearline/api-v1)", () => {
+  const dev = read("app/developers/page.tsx"), site = read("lib/site.ts");
+  assert.match(site, /apiBase: APP_URL \+ "\/api\/control\/v1"/);
+  assert.match(site, /openapi: APP_URL \+ "\/api\/control\/v1\/openapi\.json"/);
+  assert.match(dev, /APP_LINKS\.apiBase/); assert.match(dev, /href=\{APP_LINKS\.openapi\}/);
+  for (const t of ["/transfers", "/matches", "/exceptions", "transfers:read", "matches:read", "exceptions:read", "next_cursor", "Retry-After",
+    "payment.matched", "exception.created", "Clearline-Signature", "HMAC-SHA256", "matched_with_difference"]) assert.ok(dev.includes(t), t);
+  assert.match(dev, /No endpoint moves funds, approves a match or changes the books/);
+  assert.match(dev, /never an amount, an address, a name or a note/);
+  assert.match(dev, /Kestrelbay/); assert.match(dev, /fictional/);
+  // Not built yet, said plainly (PROGRESS.md M5 "Left").
+  for (const t of ["sync.completed", "a person makes by hand", "Send again"]) assert.ok(dev.includes(t), t);
+  // The v2 sandbox engine API (another product) is no longer described here.
+  assert.equal(/api\/clearline\/test|cl_test_demo|PRODUCT_DEMO_URL|OPENAPI_URL/.test(dev), false);
+  // confidence is a stated rule (high / medium / low), not a probability.
+  assert.equal(/confidence:\s*0\.\d/.test(dev), false);
 });
 
 test("Funding Desk is described as a tested projection, not a shared ledger or an unlinked prototype", () => {
@@ -176,20 +183,12 @@ test("returns match engine CHANGE 2: reconciliation exception + returnStatus; ex
   const uc = read("app/use-cases/page.tsx");
   assert.match(uc, /<ReconStatus state="exception" \/> <span className="caption mono">returnStatus: confirmed_by_statement/);
   assert.equal(/ExecStatus state="returned" \/> <SettlementStatus state="none" \/> <ReconStatus state="pending"/.test(uc), false);
-  const dev = read("app/developers/page.tsx");
-  for (const t of ["returnStatus", "provider_reported", "confirmed_by_statement", "returned_payout", "dueDate"]) assert.ok(dev.includes(t), t);
   assert.match(read("app/control/page.tsx"), /<ExceptionsTable \/>/);
   assert.match(read("../docs/design/DESIGN_SYSTEM.md"), /returnStatus/);
 });
 
 test("OpenAPI link derives from PRODUCT_DEMO_URL; legacy test endpoints are not linked; maker-checker caveat present", () => {
   assert.match(read("lib/site.ts"), /OPENAPI_URL = PRODUCT_DEMO_URL \+ "\/clearline\/docs\/openapi\.yaml"/);
-  const dev = read("app/developers/page.tsx");
-  assert.ok((dev.match(/href=\{OPENAPI_URL\}/g) || []).length >= 1, "Developers links the OpenAPI document");
-  assert.match(dev, /workflow rule, not an authentication boundary/);
-  assert.match(dev, /any caller can choose any simulated actor/);
-  assert.match(dev, /nothing is stored server-side/);
-  assert.match(dev, /410 endpoint_retired/);
   // No page or component may reference the retired unversioned endpoints.
   for (const f of copySources) {
     const s = read(f);
@@ -198,26 +197,19 @@ test("OpenAPI link derives from PRODUCT_DEMO_URL; legacy test endpoints are not 
 });
 
 test("engine CHANGE 3 claims: holds, chain attribution, provider reports, cancellation, request limits", () => {
-  const dev = read("app/developers/page.tsx"), control = read("app/control/page.tsx"), onchain = read("app/onchain/page.tsx");
+  const control = read("app/control/page.tsx"), onchain = read("app/onchain/page.tsx");
   // Holds: precise release path, no bare "never released automatically" claim in site copy (engine-quoted text in sample.ts is allowed).
-  for (const s of [dev, control]) {
+  for (const s of [control]) {
     assert.match(s, /partner reports the release and the assigned (compliance )?reviewer records a release decision/);
     assert.equal(/Holds are never released automatically/.test(s), false);
   }
   // Chain: no vague "exact reference" attribution; the precise engine rule instead.
   assert.equal(/by its exact reference/.test(onchain), false);
-  for (const s of [dev, onchain]) {
+  for (const s of [onchain]) {
     assert.match(s, /USDC payout on the Base Sepolia route/);
     assert.match(s, /one (payout per transaction hash|transaction hash can evidence only one payout)/);
     assert.match(s, /reconciliation becomes (<code className="inline">)?matched(<\/code>)? only (when|if) the provider (had )?reported the same transaction hash/);
   }
-  assert.match(dev, /precondition_failed/); assert.match(dev, /contradictory_evidence/);
-  // Provider settlement reports never reconcile on their own.
-  assert.match(dev, /never allocated and never reconciles on its own/); assert.match(dev, /RC_PROVIDER_REPORT_ONLY/);
-  // No cancellation after submission.
-  assert.match(dev, /only before submission \(created, quoted, approved\)/);
-  // Request limits.
-  for (const t of ["512 KB", "1,000 items", "32 levels"]) assert.ok(dev.includes(t), t);
 });
 
 test("sample data is fictional and labelled", () => {
@@ -355,9 +347,9 @@ test("homepage: the approved v3 mockup, word for word, sample data labelled", ()
 });
 
 test("engine CHANGE 5: under-amount reports, reports on terminal payouts and partial bank lines are described exactly", () => {
-  const dev = read("app/developers/page.tsx"), control = read("app/control/page.tsx"), uc = read("app/use-cases/page.tsx");
+  const control = read("app/control/page.tsx"), uc = read("app/use-cases/page.tsx");
   // F2: under-amount provider report → unmatched_reconciliation / RC_UNDER_AMOUNT_REPORT, reconciliation exception, settlement not upgraded.
-  for (const s of [dev, control]) {
+  for (const s of [control]) {
     assert.match(s, /RC_UNDER_AMOUNT_REPORT/); assert.match(s, /unmatched_reconciliation/);
     assert.match(s, /settlement is not upgraded/);
     assert.match(s, /RC_REPORT_ON_TERMINAL_PAYOUT/); assert.match(s, /contradictory_evidence/);
@@ -366,10 +358,6 @@ test("engine CHANGE 5: under-amount reports, reports on terminal payouts and par
     assert.match(s, /RC_PARTIAL_AMOUNT/);
     assert.match(s, /<AmountDifferenceTable \/>/);
   }
-  assert.match(dev, /expectedMinor, reportedMinor, differenceMinor, currency, source, statementLineId, requiredNextAction/);
-  assert.match(dev, /investigate\(\)\.amountDifferences/);
-  assert.match(dev, /exception_raised/); assert.match(dev, /contradictory_exception_raised/);
-  assert.match(dev, /supplierPaidBasis/); assert.match(dev, /Supplier paid \(provider-reported\)/);
   assert.match(uc, /RC_UNDER_AMOUNT_REPORT/); assert.match(uc, /RC_REPORT_ON_TERMINAL_PAYOUT/);
   // The structured difference uses the engine's own F2 wording and arithmetic.
   const s = read("lib/sample.ts");

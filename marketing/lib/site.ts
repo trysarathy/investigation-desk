@@ -32,6 +32,9 @@ export const APP_LINKS = {
   signIn: APP_URL + "/control/sign-in",
   signUp: APP_URL + "/control/sign-in/create-account",
   demo: APP_URL + "/control/demo",
+  /** Read-only /v1 API (scoped keys) and its public OpenAPI 3.1 description (src/app/api/control/v1). */
+  apiBase: APP_URL + "/api/control/v1",
+  openapi: APP_URL + "/api/control/v1/openapi.json",
 } as const;
 
 const envSite = process.env.NEXT_PUBLIC_SITE_URL;
