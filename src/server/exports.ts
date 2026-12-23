@@ -22,6 +22,8 @@ import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { exceptionQueue } from "./exception-queue";
 import { invoicesList } from "./invoices";
 import { walletsView } from "./wallets";
+import { integrationsView } from "./integrations";
+import { syncLogCsvRows } from "@/lib/clearline/merchant/integrations-view";
 import { walletCsvRows, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
 import { journalEntries } from "./journal";
 import { JOURNAL_STATUS_LABEL, accountName, filterJournal, inJournalTab, type JournalFilter, type JournalTab } from "@/lib/clearline/merchant/journal-view";
@@ -429,4 +431,19 @@ export async function transactionsListCsv(ctx: TenantContext, filters: z.input<t
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_transactions_exported", "organization", ctx.orgId,
     `Transactions CSV: ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`, { format: "csv", scope: "transactions", counts: { rows: rows.length }, sha256: digest }));
   return { body, sha256: digest, fileName: `clearline-transactions-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/**
+ * v4 M3b Integrations "Export CSV" (B142; brief: every table exports): the sync log the screen shows, files in and
+ * journals out, newest first, with the member's entity scope (integrationsView). Finance, an Approver or an Admin
+ * (merchant_export). Audited with the row count and SHA-256 only.
+ */
+export async function syncLogCsv(ctx: TenantContext) {
+  requireExport(ctx);
+  const rows = (await integrationsView(ctx)).log;
+  const body = csv(syncLogCsvRows(rows));
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Sync log CSV: ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: "sync_log", counts: { rows: rows.length }, sha256: digest }));
+  return { body, sha256: digest, rows: rows.length, fileName: `clearline-sync-log-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }

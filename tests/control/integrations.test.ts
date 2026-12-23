@@ -4,6 +4,8 @@ import { sql } from "drizzle-orm";
 import { PASSWORD, closeOwner, ownerDb, resetAndSeed } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
 import { integrationsView } from "../../src/server/integrations";
+import { syncLogCsv } from "../../src/server/exports";
+import { GET as exportSyncLog } from "../../src/app/api/control/merchant/exports/sync-log/route";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { resolveTenant, type TenantContext } from "../../src/server/tenant";
 
@@ -45,6 +47,26 @@ describe("integrationsView", () => {
     await db.execute(sql`update chain_stream_tries set failures = 1, error = 'rate_limited'`);
     expect(await base()).toMatchObject({ lastBlock: "1,975", tone: "warn", status: expect.stringMatching(/^Rate-limited · retrying at/) });
     expect(await base({ ...finance, entityScope: ["ENT-NONE"] })).toBeUndefined();
+  });
+  it("Export CSV (B142) holds the screen's sync log rows in its order, scoped like the screen, and is audited", async () => {
+    const v = await integrationsView(finance);
+    const r = await syncLogCsv(finance);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("time_utc,direction,system,what,result,detail");
+    // a sample organisation holds no uploads (check_upload), so the row content is covered by tests/sync-log-csv.test.ts
+    expect(r.rows).toBe(v.log.length);
+    expect(lines.length - 1).toBe(v.log.length);
+    expect(lines.slice(1).map((l) => l.split(",")[0])).toEqual(v.log.map((x) => x.at));
+    const [rec] = (await ownerDb().execute(sql`select actor_user_id, details from audit_events where org_id = ${finance.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`)).rows as { actor_user_id: string; details: Record<string, unknown> }[];
+    expect(rec.actor_user_id).toBe(finance.userId);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "sync_log", counts: { rows: v.log.length }, sha256: r.sha256 });
+    const none = await syncLogCsv({ ...finance, entityScope: ["ENT-NONE"] });
+    expect(none.body).toBe("time_utc,direction,system,what,result,detail\r\n");
+  });
+  it("Export CSV is refused to a role without exports, and the route needs a session", async () => {
+    await expect(syncLogCsv({ ...finance, role: "viewer" })).rejects.toMatchObject({ status: 403 });
+    const res = await exportSyncLog(new Request("http://127.0.0.1/api/control/merchant/exports/sync-log"));
+    expect([401, 403]).toContain(res.status);
   });
   it("refuses a role that may not read", async () => {
     await expect(integrationsView({ ...finance, role: "auditor" })).rejects.toMatchObject({ status: 403 });
