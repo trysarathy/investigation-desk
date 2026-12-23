@@ -154,6 +154,8 @@
 .steps [aria-current="step"] { color: var(--ink); font-weight: 600; }
 .filterLinks { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 12px 0 8px; font-size: 14px; }
 .filterLinks a[aria-current="true"] { font-weight: 700; color: var(--ink); }
+/* B153: the validation report's Export CSV on its own line, clear of the filter links (WCAG 2.2 target spacing) */
+.reportExport { margin: 16px 0 12px; }
 .reasons { margin: 0; padding-left: 18px; }
 
 /* Demo build only: the Reset demo button next to the data label. */
