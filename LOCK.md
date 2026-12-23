@@ -1,1 +1,1 @@
-status: running 2026-12-23T22:52:53Z scheduled-run
+status: free 2026-12-23T23:29:55Z (scheduled-run: merged v1/integrated into #499, #500, #501 (docs-only), all green; opened #502 payment Audit history Export CSV (B160), merchant-e2e and control-db running at end. Next free: migration 0139, decision B161.)
