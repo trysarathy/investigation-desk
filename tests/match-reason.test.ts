@@ -32,6 +32,17 @@ describe("v4 M2: why a payment matches its invoice", () => {
     expect(matchReasonLine(two)).toBe("Amount equal · all 2 transfers paid to addresses issued for this invoice · first paid 1 h before the invoice");
     expect(matchReasonLine({ ...two, records: [...base.records, { transferRef: { network: "ethereum", txHash: "0xab" } }] })).toContain("provider records name every transaction");
   });
+  it("B138: says the sender is a registered wallet only when the address list records it for every transfer", () => {
+    const reg = { ...base.transfers[0], senderFacts: ["registered_wallet"] };
+    expect(matchReasonLine({ ...base, transfers: [reg] })).toBe("Amount equal · paid to the address issued for this invoice · provider record names this transaction · sender is a registered wallet · paid 12 min after the invoice");
+    // another fact, no fact, or no facts stored (rows decided before the field) say nothing about the sender
+    for (const senderFacts of [["intermediate_wallet"], ["exchange_hot_wallet"], ["unknown"], [], undefined]) expect(matchReasonLine({ ...base, transfers: [{ ...reg, senderFacts }] })).not.toContain("sender");
+    const other = { network: "ethereum", txHash: "0xAB", timestamp: "2026-12-01T03:00:00.000Z", linkId: "L-2" };
+    expect(matchReasonLine({ ...base, transfers: [reg, other] })).not.toContain("sender");
+    expect(matchReasonLine({ ...base, transfers: [reg, { ...other, senderFacts: ["unknown", "registered_wallet"] }] })).toContain("every sender is a registered wallet");
+    // a payment that is not closed still gets no reasons at all
+    expect(matchReasonLine({ ...base, decision: "exception", transfers: [reg] })).toBeNull();
+  });
   it("counts minutes, hours and days, and whole days when the invoice carries only a date", () => {
     const at = "2026-12-01T03:30:00.000Z";
     expect(paidAfter("2026-12-01T03:30:20.000Z", at, 480)).toBe("paid within a minute of the invoice");
