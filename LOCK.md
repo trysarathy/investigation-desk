@@ -1,1 +1,1 @@
-status: free 2026-12-23T16:03:27Z (scheduled-run: merged v1/integrated into #491, #493, #494 (docs-only; #494's e2e fix came from another session); opened #495 upload validation report Export CSV (B153). Next free: migration 0139, decision B154.)
+status: free 2026-12-23T16:03:39Z (scheduled-run: merged v1/integrated into #491, #493, #494 (docs-only); opened #495 upload validation report Export CSV (B153). Next free: migration 0139, decision B154.)
