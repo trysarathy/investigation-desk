@@ -129,7 +129,7 @@ export function CommandPalette({ pages, actions = [], searchUrl, hrefFor = MERCH
               <input ref={input} className={u.paletteInput} role="combobox" aria-expanded={items.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list"
                 aria-activedescendant={items[sel] ? `${id}-o${sel}` : undefined} aria-label="Search pages, payments, transactions, wallets, customers, exceptions and batches" placeholder="Search tx hash, address, invoice, counterparty…"
                 value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" spellCheck={false} />
-              <button type="button" className={u.iconButton} aria-label="Close" onClick={close}>Esc</button>
+              <button type="button" className={u.iconButton} aria-label="Esc: close" onClick={close}>Esc</button>
             </div>
             <div className={u.listbox} id={`${id}-list`} role="listbox" aria-label="Results">
               {groups.map((g) => (
