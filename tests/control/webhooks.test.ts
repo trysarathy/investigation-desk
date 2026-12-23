@@ -5,7 +5,8 @@
  */
 process.env.CLEARLINE_KMS_KEYS ??= `ctest:${Buffer.from("fictional-test-master-key-000001").toString("base64")}`;
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { closeJobs, closeOwner, jobsDb, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
 import { RETRY_AFTER_SECONDS } from "../../src/lib/clearline/api-v1/webhooks";
@@ -15,7 +16,9 @@ import { keyStatus } from "../../src/server/crypto/maintenance";
 import { runReconciliation } from "../../src/server/merchant";
 import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
-import { createWebhook, queueWebhooks, removeWebhook, sendDueWebhooks, webhooksView } from "../../src/server/webhooks";
+import * as t from "../../src/server/db/schema";
+import { createWebhook, queueWebhooks, removeWebhook, sendDueWebhooks, webhooksView, webhookTriesCsv } from "../../src/server/webhooks";
+import { GET as exportTries } from "../../src/app/api/control/merchant/exports/webhook-deliveries/route";
 
 const ADMIN = "admin@straits-demo.example", FINANCE = "finance@straits-demo.example";
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
@@ -153,5 +156,39 @@ describe("signed webhooks", () => {
     expect(v.endpoints).toEqual([]);
     expect(v.tries).toHaveLength(Math.min(50, events + 7));
     await expect(removeWebhook(admin, { endpointId: endpoint }, key())).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("Export CSV (B143) holds every try the retry log keeps, newest first, the same rows as the screen, without the address; it is audited", async () => {
+    // 1,100 more fictional tries at one instant: past the screen's 50 and across the file's 1,000-row pages, all ties in time
+    const [one] = await rows(sql`select id from webhook_deliveries where org_id = ${admin.orgId}::uuid and record_id = 'BK-RETRY'`);
+    await ownerDb().execute(sql`insert into webhook_attempts (org_id, delivery_id, attempt, at, http_status, error, duration_ms)
+      select ${admin.orgId}::uuid, ${one.id}::uuid, 100 + g, now() - interval '1 day', 503, null, 9 from generate_series(1, 1100) g`);
+    const shown = (await webhooksView(admin)).tries;
+    const r = await webhookTriesCsv(admin);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("time_utc,event,endpoint,endpoint_id,delivery_id,attempt,http_status,result,duration_ms,delivery_state,next_try_utc");
+    const all = Number((await rows(sql`select count(*)::int as c from webhook_attempts where org_id = ${admin.orgId}::uuid`))[0].c);
+    expect(all).toBeGreaterThan(1100);
+    expect(new Set(lines.slice(1).map((l) => l.split(",").slice(4, 6).join(":"))).size, "no try twice, none skipped").toBe(all);
+    expect(r.rows).toBe(all);
+    expect(lines.length - 1).toBe(all);
+    // the screen's 50, in the screen's order: time, event, delivery:attempt
+    expect(lines.slice(1, 1 + shown.length).map((l) => { const c = l.split(","); return [c[0], c[1], `${c[4]}:${c[5]}`]; })).toEqual(shown.map((x) => [x.at, x.event, x.id]));
+    expect(lines.filter((l) => l.includes(",503,503,")).length).toBe(6 + 1100);
+    expect(lines.some((l) => l.includes(",No answer in 5 s,"))).toBe(true);
+    expect(lines.every((l, i) => i === 0 || l.split(",")[2] === "ops…/clearline")).toBe(true);
+    expect(r.body).not.toContain("ops.example.com");
+    expect(r.sha256).toBe(createHash("sha256").update(r.body).digest("hex"));
+    const [rec] = await ownerDb().select().from(t.auditEvents).where(and(eq(t.auditEvents.orgId, admin.orgId), eq(t.auditEvents.action, "webhook_log_exported"))).orderBy(desc(t.auditEvents.seq)).limit(1);
+    expect(rec.actorUserId).toBe(admin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", counts: { rows: all }, sha256: r.sha256 });
+  });
+
+  it("Export CSV is refused to Finance and to a scoped Admin; the route needs a session", async () => {
+    await expect(webhookTriesCsv(finance)).rejects.toMatchObject({ status: 403 });
+    await expect(webhookTriesCsv({ ...admin, entityScope: ["ENT-SG-01"] })).rejects.toMatchObject({ status: 403 });
+    const res = await exportTries(new Request("http://127.0.0.1/api/control/merchant/exports/webhook-deliveries"));
+    expect([401, 403]).toContain(res.status);
+    expect(await res.text()).not.toContain("payment.matched");
   });
 });
