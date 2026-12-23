@@ -15,10 +15,11 @@ import { listMerchantPayments, monthEnd, runReconciliation } from "../../src/ser
 import { evidencePack, journalExport } from "../../src/server/merchant-ui";
 import { monthEndPack } from "../../src/server/exports";
 import { postingRulesStatus } from "../../src/server/posting-rules";
-import { auditorEvidencePack, auditorView } from "../../src/server/auditor";
+import { auditorEvidencePack, auditorPaymentsCsv, auditorView } from "../../src/server/auditor";
 import { auditorAccess, auditorMembers, auditorPeriod, grantAuditorMonths, revokeAuditorGrant } from "../../src/server/org-admin";
 import { RequestRefused } from "../../src/server/errors";
 import { GET as auditGET } from "../../src/app/api/control/audit/evidence/route";
+import { GET as auditPaymentsGET } from "../../src/app/api/control/audit/payments/route";
 import { GET as evidenceGET } from "../../src/app/api/control/merchant/evidence/route";
 
 const ORIGIN = process.env.CLEARLINE_ORIGIN!;
@@ -313,5 +314,39 @@ describe("Step 9: an Admin gives an existing Auditor more months from the Eviden
     await grantAuditorMonths(await ctx(ADMIN), { userId: users[EXPIRED], from: "2026-11", to: "2026-11", days: 7 }, k);
     expect((await rows(sql`select count(*)::int as n from auditor_grants where granted_by like 'admin:%'`))[0].n).toBe(1);
     expect((await auditorAccess(await ctx(ADMIN)))!.find((a) => a.grantId === r.body.grantId)!.state).toBe("active");
+  });
+});
+
+describe("Audit > Payments in the period: Export CSV (B152)", () => {
+  it("holds exactly the page's payments, in its order, for the grant's period and entities, and is audited with the grant", async () => {
+    for (const email of [NOV, SCOPED]) {
+      const c = await ctx(email);
+      const v = await auditorView(c);
+      const r = await auditorPaymentsCsv(c);
+      const lines = r.body.trimEnd().split("\r\n");
+      expect(lines[0]).toBe("payment,entity,months_in_period,decision,bank_evidence,settled");
+      expect(r.rows).toBe(v.payments.length);
+      expect(lines.slice(1).map((l) => l.split(",")[0])).toEqual(v.payments.map((x) => x.orderId));
+      expect(lines.slice(1).every((l) => l.split(",")[2] === "2026-11")).toBe(true);
+      const [rec] = await rows(sql`select actor_user_id, details from audit_events where org_id = ${seed.orgs.sg} and action = 'auditor_period_exported' order by seq desc limit 1`);
+      expect(rec.actor_user_id).toBe(users[email]);
+      expect(rec.details).toMatchObject({ grantId: c.audit!.grantId, format: "csv", counts: { rows: v.payments.length }, sha256: r.sha256 });
+    }
+    const scoped = (await auditorPaymentsCsv(await ctx(SCOPED))).body.trimEnd().split("\r\n").slice(1);
+    expect(scoped.length).toBeGreaterThan(0);
+    expect(scoped.every((l) => l.split(",")[1] === "ENT-SG-01")).toBe(true);
+  });
+  it("every other role is refused (403); an expired grant gives nothing; the route needs a session and refuses Finance", async () => {
+    for (const email of ["finance@straits-demo.example", "admin@straits-demo.example", "ops@straits-demo.example"]) await refused(auditorPaymentsCsv(await ctx(email)), 403);
+    const nov = await ctx(NOV);
+    await refused(auditorPaymentsCsv({ ...nov, audit: { ...nov.audit!, expiresAt: new Date(Date.now() - 1000).toISOString() } }), 403);
+    expect([401, 403]).toContain((await auditPaymentsGET(new Request(`${ORIGIN}/api/control/audit/payments`))).status);
+    const cookie = `${await signInWithMfa(NOV, PASSWORD, "198.51.100.95")}; clearline_org=${SLUG}`;
+    const ok = await auditPaymentsGET(new Request(`${ORIGIN}/api/control/audit/payments`, { headers: { cookie } }));
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("content-disposition")).toMatch(/clearline-audit-payments-.+\.csv/);
+    expect((await ok.text()).startsWith("payment,entity,months_in_period,decision,bank_evidence,settled\r\n")).toBe(true);
+    const fin = `${await signInWithMfa("finance@straits-demo.example", PASSWORD, "198.51.100.94")}; clearline_org=${SLUG}`;
+    expect((await auditPaymentsGET(new Request(`${ORIGIN}/api/control/audit/payments`, { headers: { cookie: fin } }))).status).toBe(403);
   });
 });
