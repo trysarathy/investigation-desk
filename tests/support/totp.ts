@@ -23,12 +23,12 @@ export function totp(secret: string = FICTIONAL_TOTP_SECRET, at: number = Date.n
  * Enrol the fictional TOTP secret for every user with an active Admin or Approver membership who has no second factor
  * yet (or only `emails`, when given). Idempotent. Returns how many users were enrolled.
  */
-export async function enrolFictionalTotp(ownerUrl: string, authSecret: string, o: { emails?: string[]; secret?: string } = {}): Promise<number> {
+export async function enrolFictionalTotp(ownerUrl: string, authSecret: string, o: { emails?: string[]; secret?: string; roles?: readonly string[] } = {}): Promise<number> {
   const { symmetricEncrypt } = await import("better-auth/crypto");
   const pool = new Pool({ connectionString: ownerUrl, max: 1 });
   try {
     const r = await pool.query(`select distinct u.id from users u join organization_memberships m on m.user_id = u.id
-      where m.revoked_at is null and m.role = any($1) and not u.two_factor_enabled ${o.emails ? "and u.email = any($2)" : ""}`, o.emails ? [MFA_ROLES, o.emails] : [MFA_ROLES]);
+      where m.revoked_at is null and m.role = any($1) and not u.two_factor_enabled ${o.emails ? "and u.email = any($2)" : ""}`, o.emails ? [o.roles ?? MFA_ROLES, o.emails] : [o.roles ?? MFA_ROLES]);
     for (const { id } of r.rows as { id: string }[]) {
       await pool.query("delete from two_factors where user_id = $1", [id]);
       await pool.query("insert into two_factors (id, secret, backup_codes, user_id, verified) values ($1, $2, $3, $4, true)",
