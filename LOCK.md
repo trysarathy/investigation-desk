@@ -1,1 +1,1 @@
-status: running 2026-12-23T05:54:44Z scheduled-run (fixed #479 conflict)
+status: free 2026-12-23T06:24:19Z (scheduled-run: merged v1/integrated into #479 (docs-only after #478), now all green. Opened #480 [v4 M5] Developers Logs Export CSV (B141) and #481 [v4 M3b] Integrations Sync log Export CSV (B142), no migrations, independent; local tsc, vitest 4,385, pilot build, control + e2e green; CI running at end, no failures. #479/#480/#481 DECISIONS rows adjacent: docs-only merges after each lands. Next free: migration 0139, decision B143.)
