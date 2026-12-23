@@ -34,7 +34,11 @@ export default async function MerchantPilotPage() {
       <p className={s.small}>{EXCEPTION_RATE_DEFINITION}</p>
 
       <section className={s.section} aria-labelledby="sample">
-        <h2 className={s.h2} id="sample">Reviewed sample</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="sample">Reviewed sample</h2>
+          {/* B154: the same rows as this table; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && sample.sample.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/pilot-sample" download data-testid="export-pilot-sample-csv">Export CSV</a> : null}
+        </div>
         <p className={s.small}>Up to 20 automatic matches, evenly spaced through the order numbers. Open each payment, check its five records, then mark the match correct or wrong. {mayReview ? "" : "Payment Operations, Finance and Approvers review; your role reads."}</p>
         {sample.sample.length === 0 ? <Empty>No automatic matches yet. Run reconciliation first.</Empty> : (
           <div className={s.tableWrap} role="region" aria-label="Reviewed sample table" tabIndex={0}>
