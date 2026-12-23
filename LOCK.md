@@ -1,1 +1,1 @@
-status: running 2026-12-23T16:03:53Z scheduled-run
+status: free 2026-12-23T16:16:24Z (scheduled-run: merged v1/integrated into #491, #493, #494 (docs-only); opened #495 upload validation report Export CSV (B153), e2e green locally. Next free: migration 0139, decision B154.)
