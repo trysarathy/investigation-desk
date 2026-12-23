@@ -237,6 +237,7 @@
 /* A page title with the live "Updated Ns ago" indicator beside it (wraps under it on a phone). */
 .titleRow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .titleRow > h1 { margin-bottom: 0; }
+.titleRow > h2 { margin-bottom: 8px; }
 
 /* Three sources side by side (provider claim, bank, chain): three columns on a desktop, stacked on a phone. */
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

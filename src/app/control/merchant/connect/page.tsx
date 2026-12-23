@@ -69,7 +69,11 @@ export default async function IntegrationsPage() {
         </div>
       </section>
 
-      <h2 className={s.h2}>Sync log</h2>
+      <div className={m.titleRow}>
+        <h2 className={s.h2}>Sync log</h2>
+        {/* B142: the same rows as the table below, entity scope applied; Finance, an Approver or an Admin */}
+        {can(ctx.role, "merchant_export") && v.log.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/sync-log" download data-testid="export-sync-log-csv">Export CSV</a> : null}
+      </div>
       {v.log.length === 0 ? <Empty>Nothing has come in or gone out yet. Files you upload and journals sent to Xero are listed here.</Empty>
         : <StaticTable columns={LOG} rows={v.log.map(logRow)} label="Sync log" filterLabel="Search the sync log" initialSort={{ id: "time", dir: "desc" }} pageSize={50} />}
 

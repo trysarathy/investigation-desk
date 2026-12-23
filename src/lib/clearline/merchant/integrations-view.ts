@@ -43,3 +43,12 @@ export function syncLog(i: { uploads: readonly UploadFacts[]; postings: readonly
     ...i.drafts.map((d): SyncRow => { const [result, tone] = DRAFT[d.status] ?? [d.status, "neutral" as Tone]; return { id: `draft:${d.id}`, at: d.createdAt, direction: "Out", system: system(d.connectionId), what: d.proposalId, result, tone, detail: tries(d.attempts), entityId: d.entityId, href: LEDGER }; }),
   ].sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
 }
+
+export const SYNC_LOG_CSV_HEADER = ["time_utc", "direction", "system", "what", "result", "detail"] as const;
+/**
+ * Integrations "Export CSV" of the sync log (B142): the rows the screen lists, in its order (newest first), same words.
+ * Ids and file names only, never a file's contents. Cells are made safe for a spreadsheet by the caller (draftCell).
+ */
+export function syncLogCsvRows(rows: readonly SyncRow[]): string[][] {
+  return [[...SYNC_LOG_CSV_HEADER], ...rows.map((r) => [r.at, r.direction, r.system, r.what, r.result, r.detail])];
+}

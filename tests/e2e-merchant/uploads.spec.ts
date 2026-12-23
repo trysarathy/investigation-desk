@@ -200,6 +200,13 @@ test("live merchant: upload, map, validate, confirm (bank by a second person), r
   await page.goto("/control/merchant/connect");
   await expect(page.getByTestId("sync-row")).toHaveCount(4);
   await expect(page.getByTestId("sync-row").first()).toContainText("In");
+  // B142: Export CSV holds the same four rows, newest first, with the file names and never their contents
+  const [syncCsv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-sync-log-csv").click()]);
+  expect(syncCsv.suggestedFilename()).toMatch(/^clearline-sync-log-.+\.csv$/);
+  const syncLines = (await (await import("node:fs/promises")).readFile((await syncCsv.path())!, "utf8")).trimEnd().split("\r\n");
+  expect(syncLines[0]).toBe("time_utc,direction,system,what,result,detail");
+  expect(syncLines).toHaveLength(5);
+  expect(syncLines.slice(1).every((l) => l.split(",")[1] === "In")).toBe(true);
   await axeBoth(page, info, "integrations with a sync log");
   if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-integrations-sync-log.jpg`, type: "jpeg", quality: 80 });
 
