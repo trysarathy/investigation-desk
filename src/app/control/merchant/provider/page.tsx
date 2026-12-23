@@ -3,6 +3,7 @@ import { providerMerchants } from "@/server/provider";
 import { providerMember } from "@/server/merchant-page";
 import { pageNow } from "@/server/demo-build";
 import s from "@/components/control/control.module.css";
+import mm from "@/components/merchant/merchant.module.css";
 import { Chip, Empty, age } from "@/components/merchant/ui";
 import { when } from "@/components/control/ui";
 import { EXCEPTION_RATE_DEFINITION, rateText } from "@/lib/clearline/merchant/exception-rate";
@@ -15,11 +16,15 @@ export default async function ProviderMerchantsPage() {
   const now = pageNow(shell.dataMode); // demo build: the demo clock for a demo organisation
   return (
     <>
-      <h1 className={s.title}>Merchants</h1>
+      <div className={mm.titleRow}>
+        <h1 className={s.title}>Merchants</h1>
+        {/* B155: the same rows as this table, aggregates only */}
+        {p.merchants.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${mm.exportLink}`} href="/api/control/merchant/exports/provider-merchants" download data-testid="export-provider-merchants-csv">Export CSV</a> : null}
+      </div>
       <p className={s.lede}>Health of every merchant you serve, as aggregates. You see a merchant&rsquo;s payments only if that merchant&rsquo;s Admin has granted your organisation full access.</p>
       {p.merchants.length === 0 ? <Empty>No merchants are onboarded yet.</Empty> : (
         <div className={s.tableWrap} role="region" aria-label="Merchants table" tabIndex={0}>
-          <table className={s.table}>
+          <table className={`${s.table} ${mm.wideTable}`}>
             <thead><tr><th scope="col">Merchant</th><th scope="col" className={s.num}>Payments</th><th scope="col" className={s.num}>Auto-match rate</th><th scope="col" className={s.num}>Exceptions per 100 payments</th><th scope="col" className={s.num}>Batch not tied</th><th scope="col">Oldest open exception</th><th scope="col">Last ingestion</th><th scope="col">Access</th></tr></thead>
             <tbody>{p.merchants.map((m) => (
               <tr key={m.merchantOrgId} data-testid="merchant-row">
