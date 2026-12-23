@@ -13,6 +13,9 @@ test("a transaction hash in the search opens its payment", async ({ page }, info
   test.setTimeout(120_000);
   const phone = info.project.name === "mobile";
   await resetMerchantDatabase();
+  // colours ease over 150 ms after a theme change; with reduced motion they switch at once, so axe never measures a
+  // colour half way between the two themes (CI saw the Esc button at 4.41:1 mid-transition)
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page, "ops@straits-demo.example", info);
   await submitAndConfirm(page, () => page.getByRole("button", { name: "Run reconciliation for ENT-SG-01" }).click(), /Reconciled \d+ payments/);
   const [hit] = await ownerQuery<{ h: string; o: string }>(`select x->>'txHash' as h, m.order_id as o from match_records m
