@@ -161,6 +161,12 @@ test("Case 2 (one settlement, many payments): the bridge ties, the held payment 
   expect(rvLines[0]).toBe("entity,month,batch,currency,confirmed_by_provider,payments,payment_count,why_open");
   expect(rvLines.slice(1)).toHaveLength(1);
   expect(rvLines[1]).toContain(",BK-24871,1,");
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, `month-end with Export CSV, ${theme} (${info.project.name})`);
+    if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("section", { has: page.getByTestId("export-receivable-csv") }).screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-receivable-export-${theme}.jpg`, type: "jpeg", quality: 80 });
+  }
   await check(page, info, "month-end");
   await shot(page, info, "05-month-end", { fullPage: true });
   await nav(page, "Accounting export");
