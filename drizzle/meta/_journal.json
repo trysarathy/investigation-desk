@@ -848,6 +848,13 @@
       "when": 1797380000000,
       "tag": "0137_org_network_depth",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1797390000000,
+      "tag": "0138_api_scope_wallets",
+      "breakpoints": true
     }
   ]
 }
