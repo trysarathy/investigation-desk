@@ -44,6 +44,15 @@ const INVOICE = {
   network: { ...nstr, description: "The network the payment request named, when one did" }, has_payment: { type: "boolean", description: "A payment record exists for it" },
   exception_id: { ...nstr, description: "The open exception on it, as GET /exceptions returns its id" },
 };
+const WALLET_STATUS = ["active", "removed"];
+const WALLET = {
+  id: str, entity_id: str, network: { ...str, description: "e.g. base, ethereum, tron, solana" }, address: { ...str, description: "As listed; EVM addresses compare without case" },
+  label: { ...nstr, description: "The name given to it, e.g. Treasury – Base" }, status: { ...str, enum: WALLET_STATUS, description: "removed: taken off the list; kept for the record" },
+  tokens: { type: "array", items: str, description: "Listed tokens seen in its incoming transfers, e.g. USDC" }, transfers: { type: "integer", description: "Incoming transfers Clearline has stored for it" },
+  last_block: { type: ["integer", "null"], description: "The last block read for it; null when none" }, last_transfer_at: { ...nstr, format: "date-time" },
+  lag_blocks: { type: ["integer", "null"], description: "Blocks behind the newest one; null when the wallet is only read at a reconciliation" },
+  sync_status: { ...str, description: "As the Wallets screen says it, e.g. Synced, or Read 2026-12-20 09:15 UTC" },
+};
 export const OPENAPI_V1 = {
   openapi: "3.1.0",
   info: { title: "Clearline API", version: "1.0.0", description: "Read-only. No endpoint moves funds, approves a match or changes the books." },
@@ -72,6 +81,8 @@ export const OPENAPI_V1 = {
       parameters: [{ name: "status", in: "query", schema: { ...str, enum: EXCEPTION_STATUS } }, { name: "type", in: "query", schema: str, description: "A type as returned, e.g. M2.reference.unidentified_receipt" }, entity, ...paging], responses: list("Exception") } },
     "/invoices": { get: { operationId: "listInvoices", summary: "Invoices, newest first, with their status and open amount", description: "Needs the scope invoices:read. Read-only: no endpoint changes an invoice.",
       parameters: [{ name: "status", in: "query", schema: { ...str, enum: INVOICE_STATUS } }, entity, ...paging], responses: list("Invoice") } },
+    "/wallets": { get: { operationId: "listWallets", summary: "The wallets you listed, with how far each is read", description: "Needs the scope wallets:read. Read-only: Clearline holds no keys and no endpoint changes a wallet.",
+      parameters: [{ name: "status", in: "query", schema: { ...str, enum: WALLET_STATUS } }, { name: "network", in: "query", schema: str }, entity, ...paging], responses: list("Wallet") } },
   },
   components: {
     securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "Authorization: Bearer cl_live_… (or cl_test_…)" } },
@@ -80,6 +91,7 @@ export const OPENAPI_V1 = {
       Match: { type: "object", required: Object.keys(MATCH), properties: MATCH },
       Exception: { type: "object", required: Object.keys(EXCEPTION), properties: EXCEPTION },
       Invoice: { type: "object", required: Object.keys(INVOICE), properties: INVOICE },
+      Wallet: { type: "object", required: Object.keys(WALLET), properties: WALLET },
       Error: { type: "object", required: ["error"], properties: { error: { type: "object", required: ["code", "message"], properties: { code: str, message: str } } } },
     },
   },

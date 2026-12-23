@@ -97,6 +97,23 @@ export function apiInvoice(i: InvoiceSource) {
 }
 export type ApiInvoice = ReturnType<typeof apiInvoice>;
 
+/**
+ * v4 M5 (B139): the public shape of a listed wallet in /v1, from the same rows as the Wallets screen's Listed and Removed
+ * tabs (walletViews). Only wallets the organisation listed; never an address merely seen in a transfer. The sync words
+ * are the screen's own; a block or lag Clearline does not know is null, never 0.
+ */
+export interface WalletSource {
+  id: string; entityId: string; network: string; address: string; label: string | null; removed: boolean;
+  tokens: readonly string[]; transfersAll: number; lastBlock: number | null; lastAt: string | null; lag: number | null; status: string;
+}
+export function apiWallet(w: WalletSource) {
+  return {
+    id: w.id, entity_id: w.entityId, network: w.network, address: w.address, label: w.label, status: w.removed ? "removed" : "active",
+    tokens: [...w.tokens], transfers: w.transfersAll, last_block: w.lastBlock, last_transfer_at: w.lastAt, lag_blocks: w.lag, sync_status: w.status,
+  };
+}
+export type ApiWallet = ReturnType<typeof apiWallet>;
+
 /** A page cursor of plain strings: opaque to the caller, refused unless it is exactly what this API returned in shape. */
 export const encodeKey = (parts: readonly string[]) => Buffer.from(JSON.stringify(parts), "utf8").toString("base64url");
 export function decodeKey(s: string, n: number): string[] | null {

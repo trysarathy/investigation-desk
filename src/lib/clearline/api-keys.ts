@@ -2,13 +2,14 @@
  * v4 M5 (mockup 07-developers): what an API key is, without I/O. A key is `cl_live_` or `cl_test_` plus 48 random hex
  * characters (192 bits). Clearline stores its SHA-256, the first four and the last four characters, and never the key.
  */
-export const API_SCOPES = ["transfers:read", "matches:read", "exceptions:read", "invoices:read"] as const;
+export const API_SCOPES = ["transfers:read", "matches:read", "exceptions:read", "invoices:read", "wallets:read"] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 export const API_SCOPE_HELP: Record<ApiScope, string> = {
   "transfers:read": "On-chain transfers Clearline has read",
   "matches:read": "Matches and the reason for each",
   "exceptions:read": "Exceptions and their status",
   "invoices:read": "Invoices with their status and open amount",
+  "wallets:read": "Your listed wallets and how far each is read",
 };
 export const API_KEY_DAYS = [30, 90, 180, 365] as const;
 export const API_KEY_RE = /^cl_(live|test)_[0-9a-f]{48}$/;
