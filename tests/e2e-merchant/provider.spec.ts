@@ -163,6 +163,21 @@ test("pilot metrics: a reviewer marks sampled matches, minutes are logged, the p
   await expect(t).toContainText("35");
   expect(await page.locator("main").innerText()).not.toMatch(/BK-\d/);
   await shot(page, info, "09-provider-pilot-metrics");
+  // B156: "Export CSV" of the Per merchant table holds its rows, aggregates only
+  const [pp] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-provider-pilot-csv").click()]);
+  expect(pp.suggestedFilename()).toMatch(/^clearline-provider-pilot-.+\.csv$/);
+  const ppText = await (await import("node:fs/promises")).readFile((await pp.path())!, "utf8");
+  const ppLines = ppText.trimEnd().split("\r\n");
+  expect(ppLines[0]).toBe("merchant,payments,matched_automatically_pct,reviewed,reviewed_wrong,exceptions_per_100_payments,open_exceptions,reconciled_payments,batch_not_tied,median_minutes_to_resolve,batches,batches_tied,minutes_logged");
+  expect(ppLines).toHaveLength(1 + await t.locator("tbody tr").count());
+  expect(ppLines.find((l) => l.startsWith("Straits"))).toMatch(/,2,1,.*,35$/);
+  expect(ppText).not.toMatch(/BK-\d/);
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate((th) => { document.documentElement.dataset.theme = th; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, `provider pilot metrics with Export CSV, ${theme} (${info.project.name})`);
+    if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-provider-pilot-export-${theme}.jpg`, type: "jpeg", quality: 80 });
+  }
   for (const path of PROVIDER_PAGES) {
     await page.goto(path);
     await expectNoAxeViolations(page, `${path} (${info.project.name})`);
