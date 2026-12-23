@@ -5,6 +5,7 @@ import { orNotFound } from "@/server/control-page";
 import { batchBridge } from "@/server/merchant";
 import { openExceptionsOf } from "@/server/merchant-ui";
 import { merchantMember } from "@/server/merchant-page";
+import { can } from "@/server/authz";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { Chip, differenceLabel, fiat } from "@/components/merchant/ui";
@@ -56,7 +57,11 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       {b.carveOutNote ? <p className={s.small} role="note" data-testid="batch-carve-out">{b.carveOutNote}</p> : null}
 
       <section className={s.section} aria-labelledby="waterfall-h">
-        <h2 className={s.h2} id="waterfall-h">Bridge</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="waterfall-h">Bridge</h2>
+          {/* B149: the bridge table's steps, every payment listed; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/batches/${encodeURIComponent(b.batchId)}`} download data-testid="export-batch-bridge-csv">Export CSV</a> : null}
+        </div>
         <figure className={m.wf} aria-labelledby="waterfall-cap" data-testid="waterfall">
           <figcaption id="waterfall-cap" className={s.small}>Each bar is one step from the merchant&rsquo;s day to the bank credit, in {b.currency}; totals start from {fiat(floor, b.currency)} so the small steps show. Open a bar to see its payments.</figcaption>
           <ol className={m.wfList}>

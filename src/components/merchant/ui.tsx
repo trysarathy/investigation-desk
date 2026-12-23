@@ -101,13 +101,8 @@ export function DecisionChip({ decision }: { decision: string }) {
   return <Chip tone={x.tone} testId="decision-chip">{x.label}</Chip>;
 }
 
-export const DIFFERENCE_LABELS: Record<string, string> = {
-  sender_side_fee: "Sender-side fee", underpayment: "Underpayment", overpayment: "Overpayment", requote_after_expiry: "Re-quote after expiry",
-  rate_difference: "Rate difference", provider_fee: "Provider fee", refund_netted: "Refund netted", timing_prior_batch: "Timing: prior batch",
-  timing_next_batch: "Timing: next batch", held_by_provider: "Held by provider", partial_payment_open: "Partial payment open", unexplained: "Unexplained",
-  price_token_mismatch: "Paid in another token", price_token_amount: "Token amount differs",
-};
-export const differenceLabel = (t: string) => DIFFERENCE_LABELS[t] ?? t;
+// B149: the words live in lib so server exports can use them without JSX
+export { DIFFERENCE_LABELS, differenceLabel } from "@/lib/clearline/merchant/difference-labels";
 
 const BANK: Record<string, string> = { not_in_batch: "Not in a batch", in_batch: "In a batch", held_by_provider: "Held by provider", proposed_grouping: "Settlement not linked (grouping only proposed)" };
 export const bankStatusLabel = (v: string) => BANK[v] ?? v;

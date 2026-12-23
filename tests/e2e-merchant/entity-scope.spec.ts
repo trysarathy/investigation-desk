@@ -53,6 +53,21 @@ test("a scoped Finance member sees one entity; a scoped Approver does not see an
   expect((await api(page, "GET", `/api/control/merchant/exports/month-end?entity=${wo.entity_id}&month=2026-11`)).status()).toBe(404);
   await page.goto("/control/merchant/access-review");
   await expect(page.getByRole("main")).toContainText("Only an Admin with access to every entity");
+  // B149: a batch's bridge "Export CSV" holds one row per step of the bridge table, for a batch of this member's entity
+  await page.goto("/control/merchant/batches");
+  const firstBatch = page.getByTestId("batch-row").first();
+  if (await firstBatch.count()) {
+    await firstBatch.getByRole("link").first().click();
+    await expect(page.getByTestId("waterfall")).toBeVisible();
+    const steps = await page.getByTestId("waterfall-step").count();
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-batch-bridge-csv").click()]);
+    expect(dl.suggestedFilename()).toMatch(/^clearline-batch-.+\.csv$/);
+    const lines = (await (await import("node:fs/promises")).readFile((await dl.path())!, "utf8")).trimEnd().split("\r\n");
+    expect(lines[0]).toBe("batch,step,step_code,difference,amount,currency,payments,why");
+    expect(lines).toHaveLength(steps + 1);
+    await expectNoAxeViolations(page, "batch bridge with Export CSV");
+    if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-batch-bridge-export.jpg`, type: "jpeg", quality: 80 });
+  }
   await signOut(page);
 
   // Approver limited to another entity than the waiting write-off's
