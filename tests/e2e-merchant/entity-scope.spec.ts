@@ -44,6 +44,18 @@ test("a scoped Finance member sees one entity; a scoped Approver does not see an
     for (const e of others) expect(text, `${path} shows ${e}`).not.toContain(e);
     await expectNoAxeViolations(page, `${path} as a scoped Finance member`);
   }
+  // B148: Settlement batches "Export CSV" holds the rows the scoped table lists, and only this member's entity
+  await page.goto("/control/merchant/batches");
+  const batchRows = await page.getByTestId("batch-row").count();
+  if (batchRows > 0) {
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-batches-csv").click()]);
+    expect(dl.suggestedFilename()).toMatch(/^clearline-batches-.+\.csv$/);
+    const lines = (await (await import("node:fs/promises")).readFile((await dl.path())!, "utf8")).trimEnd().split("\r\n");
+    expect(lines[0]).toBe("batch,entity,provider_day,currency,gross,fees,refunds,net,tied,settled,bank_evidence,bank_line");
+    expect(lines).toHaveLength(batchRows + 1);
+    expect(lines.slice(1).every((l) => l.split(",")[1] === mine)).toBe(true);
+  }
+  if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-batches-export.jpg`, type: "jpeg", quality: 80 });
   await page.goto("/control/merchant/payments");
   await expect(page.locator("#f-entity option")).toHaveText(["All", mine]);
   await page.goto(`/control/merchant/payments/${theirs.order_id}`);
