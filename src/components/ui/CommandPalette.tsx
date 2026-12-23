@@ -10,6 +10,22 @@ export interface PaletteLink { href: string; label: string }
 
 /** What the search route returns: ids the signed-in member may read in their own organisation (RLS). */
 export interface PaletteSearchResult { payments: string[]; exceptions: string[]; batches: string[] }
+/** v4 M3a (B150): results with their own label: a transaction hash (id = its payment), a wallet (id = its address), a customer (id = its payment). */
+export interface PaletteHit { id: string; label: string }
+export interface PaletteLabelledResult { transactions: PaletteHit[]; wallets: PaletteHit[]; customers: PaletteHit[] }
+
+const HIT_GROUP: Record<keyof PaletteLabelledResult, { group: string; hint: string; href: (id: string) => string }> = {
+  transactions: { group: "Transactions", hint: "Transaction", href: (id) => `/control/merchant/payments/${encodeURIComponent(id)}` },
+  customers: { group: "Customers", hint: "Customer", href: (id) => `/control/merchant/payments/${encodeURIComponent(id)}` },
+  wallets: { group: "Wallets", hint: "Wallet", href: () => "/control/merchant/wallets" },
+};
+
+/** Turns the labelled part of a search answer into palette rows (exported for the unit test). */
+export function labelledItems(r: Partial<PaletteLabelledResult>): PaletteItem[] {
+  return (Object.keys(HIT_GROUP) as (keyof PaletteLabelledResult)[]).flatMap((k) => (Array.isArray(r[k]) ? r[k]! : [])
+    .filter((h) => h && typeof h.id === "string" && typeof h.label === "string")
+    .map((h) => ({ id: `${k}:${h.id}:${h.label}`, label: h.label, group: HIT_GROUP[k].group, href: HIT_GROUP[k].href(h.id), hint: HIT_GROUP[k].hint })));
+}
 
 export interface CommandPaletteProps {
   /** The nav pages for this member's role (the same filtered list the nav shows). */
@@ -73,8 +89,9 @@ export function CommandPalette({ pages, actions = [], searchUrl, hrefFor = MERCH
       try {
         const res = await fetch(`${searchUrl}?q=${encodeURIComponent(term)}`, { signal: ctl.signal, headers: { accept: "application/json" } });
         if (!res.ok) { setRemote([]); return; }
-        const r = (await res.json()) as Partial<PaletteSearchResult>;
-        setRemote((Object.keys(GROUP) as (keyof PaletteSearchResult)[]).flatMap((k) => (r[k] ?? []).map((v) => ({ id: `${k}:${v}`, label: v, group: GROUP[k], href: hrefFor(k, v), hint: GROUP[k].replace(/s$/, "") }))));
+        const r = (await res.json()) as Partial<PaletteSearchResult & PaletteLabelledResult>;
+        setRemote([...(Object.keys(GROUP) as (keyof PaletteSearchResult)[]).flatMap((k) => (r[k] ?? []).map((v) => ({ id: `${k}:${v}`, label: v, group: GROUP[k], href: hrefFor(k, v), hint: GROUP[k].replace(/s$/, "") }))),
+          ...(searchUrl.startsWith("/api/control/merchant/") ? labelledItems(r) : [])]);
       } catch { /* aborted or offline: keep the local results */ } finally { setBusy(false); }
     }, 150);
     return () => { clearTimeout(t); ctl.abort(); };
@@ -110,7 +127,7 @@ export function CommandPalette({ pages, actions = [], searchUrl, hrefFor = MERCH
             <div className={u.dialogHead}>
               <IconSearch size={16} />
               <input ref={input} className={u.paletteInput} role="combobox" aria-expanded={items.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list"
-                aria-activedescendant={items[sel] ? `${id}-o${sel}` : undefined} aria-label="Search pages, payments, exceptions and batches" placeholder="Search pages, payment references, exception or batch ids…"
+                aria-activedescendant={items[sel] ? `${id}-o${sel}` : undefined} aria-label="Search pages, payments, transactions, wallets, customers, exceptions and batches" placeholder="Search tx hash, address, invoice, counterparty…"
                 value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" spellCheck={false} />
               <button type="button" className={u.iconButton} aria-label="Close" onClick={close}>Esc</button>
             </div>

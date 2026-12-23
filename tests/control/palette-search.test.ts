@@ -63,8 +63,59 @@ describe("command palette search", () => {
 
   it("a short query returns nothing, and LIKE wildcards are literal", async () => {
     const f = await ctx("finance@straits-demo.example", "sg");
-    expect(await paletteSearch(f, "B")).toEqual({ payments: [], exceptions: [], batches: [] });
-    expect(await paletteSearch(f, "%%")).toEqual({ payments: [], exceptions: [], batches: [] });
-    expect(await paletteSearch(f, "__")).toEqual({ payments: [], exceptions: [], batches: [] });
+    const none = { payments: [], exceptions: [], batches: [], transactions: [], wallets: [], customers: [] };
+    expect(await paletteSearch(f, "B")).toEqual(none);
+    expect(await paletteSearch(f, "%%")).toEqual(none);
+    expect(await paletteSearch(f, "__")).toEqual(none);
+    expect(await paletteSearch(f, "%%%%%%%%")).toEqual(none);
+  });
+
+  // v4 M3a (B150): the mockup's "Search tx hash, address, invoice, counterparty"
+  it("a transaction hash finds the payment its match names, never across organisations", async () => {
+    const hashOf = async (slug: string) => ((await ownerDb().execute(sql`select x->>'txHash' as h, m.order_id as o from match_records m
+      cross join lateral jsonb_array_elements(coalesce(m.chain->'transfers', '[]'::jsonb)) x where m.org_id = (select id from organizations where slug = ${slug})
+      and x->>'txHash' is not null order by 1 limit 20`)).rows as { h: string; o: string }[]);
+    const a = await hashOf(SLUG.sg), b = await hashOf(SLUG.ae);
+    expect(a.length).toBeGreaterThan(0);
+    const f = await ctx("finance@straits-demo.example", "sg");
+    const r = await paletteSearch(f, a[0].h);
+    expect(r.transactions).toContainEqual({ id: a[0].o, label: a[0].h });
+    expect((await paletteSearch(f, a[0].h.slice(0, 5))).transactions).toEqual([]); // under PALETTE_HEX_MIN: no hash search
+    expect((await paletteSearch(f, a[0].h.slice(2, 12).toUpperCase())).transactions.map((x) => x.id)).toContain(a[0].o); // case does not matter
+    const other = await ctx("finance@dunehaven-demo.example", "ae");
+    for (const { h, o } of a.filter((x) => !b.some((y) => y.h === x.h)).slice(0, 5)) {
+      const got = await paletteSearch(other, h);
+      expect(got.transactions.map((x) => x.id), h).not.toContain(o);
+      expect(got.transactions.every((x) => b.some((y) => y.o === x.id))).toBe(true);
+    }
+  });
+
+  it("a watched wallet's address or label finds it; removed wallets, other organisations and other entities do not", async () => {
+    const [sg] = (await ownerDb().execute(sql`select id from organizations where slug = ${SLUG.sg}`)).rows as { id: string }[];
+    const [ae] = (await ownerDb().execute(sql`select id from organizations where slug = ${SLUG.ae}`)).rows as { id: string }[];
+    const [aeEnt] = (await ownerDb().execute(sql`select id from merchant_entities where org_id = ${ae.id} order by id limit 1`)).rows as { id: string }[];
+    const add = (org: string, entity: string, address: string, label: string, removed = false) => ownerDb().execute(sql`insert into entity_wallets
+      (org_id, entity_id, network, address, label, status, removed_at) values (${org}, ${entity}, 'base', ${address}, ${label}, ${removed ? "removed" : "active"}, ${removed ? new Date() : null})`);
+    await add(sg.id, "ENT-SG-01", "0x00000000000000000000000000000000005ea4c1", "Palette receipts (fictional)");
+    await add(sg.id, "ENT-SG-02", "0x00000000000000000000000000000000005ea4c2", "Palette old (fictional)", true);
+    await add(sg.id, "ENT-US-02", "0x00000000000000000000000000000000005ea4c3", "Palette US (fictional)");
+    await add(ae.id, aeEnt.id, "0x00000000000000000000000000000000005ea4c4", "Palette other org (fictional)");
+    const f = await ctx("finance@straits-demo.example", "sg");
+    const r = await paletteSearch(f, "005ea4c");
+    expect(r.wallets.map((w) => w.id).sort()).toEqual(["0x00000000000000000000000000000000005ea4c1", "0x00000000000000000000000000000000005ea4c3"]);
+    expect(r.wallets[0].label).toMatch(/^Palette .* · 0x0+5ea4c/);
+    expect((await paletteSearch(f, "Palette rec")).wallets.map((w) => w.id)).toEqual(["0x00000000000000000000000000000000005ea4c1"]);
+    expect((await paletteSearch(await ctx("finance@dunehaven-demo.example", "ae"), "005ea4c")).wallets.map((w) => w.id)).toEqual(["0x00000000000000000000000000000000005ea4c4"]);
+    // an entity-scoped member (scope applied in the app after RLS, as for every other kind) sees only its entities' wallets
+    expect((await paletteSearch({ ...f, entityScope: ["ENT-US-02"] }, "005ea4c")).wallets.map((w) => w.id)).toEqual(["0x00000000000000000000000000000000005ea4c3"]);
+  });
+
+  it("a customer name from the orders file finds its payments, never across organisations", async () => {
+    const [sg] = (await ownerDb().execute(sql`select id from organizations where slug = ${SLUG.sg}`)).rows as { id: string }[];
+    await ownerDb().execute(sql`insert into invoices (org_id, order_id, entity_id, amount_minor, currency, status, issued_at, customer)
+      values (${sg.id}, 'PAL-CUST-1', 'ENT-SG-01', 12345, 'SGD', 'open', now(), 'Harbourlight Ceramics (fictional)')`);
+    const r = await paletteSearch(await ctx("finance@straits-demo.example", "sg"), "harbourlight");
+    expect(r.customers).toEqual([{ id: "PAL-CUST-1", label: "Harbourlight Ceramics (fictional) · PAL-CUST-1" }]);
+    expect((await paletteSearch(await ctx("finance@dunehaven-demo.example", "ae"), "Harbourlight")).customers).toEqual([]);
   });
 });
