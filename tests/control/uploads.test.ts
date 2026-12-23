@@ -369,3 +369,39 @@ describe("Uploads Export CSV (B147)", () => {
     expect([401, 403]).toContain(res.status);
   });
 });
+
+describe("Upload validation report Export CSV (B153)", () => {
+  it("holds every report row in its order with the screen's words, no cell value, the filter applied, and is audited", async () => {
+    const { uploadReportCsv } = await import("../../src/server/upload-report-csv");
+    const { up } = await uploadAndValidate("ops@live-a.example", "provider_export", utf8(exportCsv([611, 612, 613], "RPT").replace("1.3500,", "abc,")), MAPPING);
+    const fin = await liveCtx(s, "finance@live-a.example", "a");
+    const all = await validationReport(fin, up.upload.id, { pageSize: 500 });
+    const r = await uploadReportCsv(fin, up.upload.id);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("row_in_file,status,reasons");
+    expect(r.rows).toBe(all.total);
+    expect(lines.slice(1).map((l) => Number(l.split(",")[0]))).toEqual(all.rows.map((x) => x.rowNumber));
+    // row numbers count the header line, as the screen's "Row in file"
+    expect(lines[1]).toBe("2,Rejected,Error: Quoted rate is not an amount.");
+    expect(lines[2]).toBe("3,Accepted,");
+    // never a value from the file
+    expect(r.body).not.toContain("ORD-");
+    expect(r.body).not.toContain("abc");
+    const rejected = await uploadReportCsv(fin, up.upload.id, "rejected");
+    expect(rejected.body.trimEnd().split("\r\n").slice(1).map((l) => l.split(",")[0])).toEqual(["2"]);
+    const [rec] = (await ownerDb().execute(sql`select actor_user_id, entity_type, entity_id, details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`)).rows as { actor_user_id: string; entity_type: string; entity_id: string; details: unknown }[];
+    expect(rec).toMatchObject({ actor_user_id: fin.userId, entity_type: "upload", entity_id: up.upload.id });
+    expect(rec.details).toMatchObject({ format: "csv", scope: "upload_report", uploadId: up.upload.id, status: "rejected", counts: { rows: 1 }, sha256: rejected.sha256 });
+  });
+  it("another entity's member, another merchant and a viewer get nothing; the route needs a session", async () => {
+    const { uploadReportCsv } = await import("../../src/server/upload-report-csv");
+    const { GET } = await import("../../src/app/api/control/merchant/exports/uploads/[id]/report/route");
+    const { up } = await uploadAndValidate("ops@live-a.example", "provider_export", utf8(exportCsv([621, 622], "RPT")), MAPPING);
+    const fin = await liveCtx(s, "finance@live-a.example", "a");
+    await expect(uploadReportCsv({ ...fin, entityScope: ["ENT-LIVE-US"] }, up.upload.id)).rejects.toThrow();
+    await expect(uploadReportCsv(await liveCtx(s, "finance@live-b.example", "b"), up.upload.id)).rejects.toThrow();
+    await refused(uploadReportCsv(await liveCtx(s, "viewer@live-a.example", "a"), up.upload.id), "ACCESS_403");
+    const res = await GET(new Request(`http://127.0.0.1/api/control/merchant/exports/uploads/${up.upload.id}/report`), { params: Promise.resolve({ id: up.upload.id }) });
+    expect([401, 403]).toContain(res.status);
+  });
+});

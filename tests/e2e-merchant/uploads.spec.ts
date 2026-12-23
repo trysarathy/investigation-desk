@@ -219,6 +219,13 @@ test("live merchant: upload, map, validate, confirm (bank by a second person), r
   await expect(page.getByTestId("report-row")).toHaveCount(f.providerSg.rows);
   await expect(page.getByTestId("report-row").first()).toContainText("Log index is not in the file; the transfer is found from chain data (never assumed)");
   await expect(page.getByTestId("report-range")).toContainText(`Rows 1–${f.providerSg.rows} of ${f.providerSg.rows} (accepted with a warning)`);
+  // B153: the filtered report downloads as CSV: the same rows, the screen's words, never a value from the file
+  const [reportCsv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-upload-report-csv").click()]);
+  expect(reportCsv.suggestedFilename()).toMatch(/^clearline-upload-report-.+\.csv$/);
+  const reportLines = (await (await import("node:fs/promises")).readFile((await reportCsv.path())!, "utf8")).trimEnd().split("\r\n");
+  expect(reportLines[0]).toBe("row_in_file,status,reasons");
+  expect(reportLines).toHaveLength(f.providerSg.rows + 1);
+  expect(reportLines[1]).toMatch(/,Accepted with a warning,"?Warning: /);
   await shot(page, info, "rc7-validation-report", { scrollTo: "#report" });
   await axeBoth(page, info, "validation report");
   await page.goto(`/control/merchant/uploads/${providerId}`);
