@@ -48,7 +48,11 @@ export default async function UploadsPage() {
       </section>
 
       <section className={s.section} aria-labelledby="list">
-        <h2 className={s.h2} id="list">Your uploads</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="list">Your uploads</h2>
+          {/* B147: the same list, newest first, entity scope applied; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && v.uploads.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/uploads" download data-testid="export-uploads-csv">Export CSV</a> : null}
+        </div>
         <p className={s.small}>Each file and the data derived only from it are deleted after {v.retentionDays} days (the delete-after date is set when the file is uploaded).</p>
         {v.uploads.length === 0 ? <Empty>No uploads yet.{mayUpload && usesUploadPipeline(v.dataMode) ? " Upload a file above to start." : ""}</Empty> : (
           <div role="region" aria-label="Uploads table" tabIndex={0} className={g.region}>
