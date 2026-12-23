@@ -15,6 +15,8 @@ import { decideWriteoff, proposeWriteoff, runReconciliation, updateMerchantPolic
 import { addExceptionNote, decideMerchantApproval, requestMerchantResolution } from "../../src/server/merchant-ui";
 import { ACTIVE_RULE_IDS, MERCHANT_ENGINE_VERSION, RULE_SET_VERSION, listRuns, ruleSetVersionOf } from "../../src/server/runs";
 import { RULES } from "../../src/lib/clearline/merchant";
+import { runsCsv } from "../../src/server/exports";
+import { GET as exportRuns } from "../../src/app/api/control/merchant/exports/runs/route";
 
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
 let n = 0;
@@ -215,5 +217,38 @@ describe("isolation between merchants", () => {
       values (${seed.orgs.sg}, 'ENT-SG-01', 'manual', ${ae.userId}, 'x', 1, 'no_change', ${"0".repeat(64)}, now(), now())`), /row-level security/);
     await dbRefuses(as(ae.userId, seed.orgs.sg, sql`insert into rule_change_notices (org_id, entity_id, order_id, run_id, rule_set_version, policy_revision, stored_decision, stored_rule_id, new_decision, new_rule_id, fingerprint)
       values (${seed.orgs.sg}, 'ENT-SG-01', 'BK-24817', gen_random_uuid(), 'x', 1, 'matched', 'x', 'exception', 'x', 'forged')`), /row-level security/);
+  });
+});
+
+describe("Runs Export CSV (B144)", () => {
+  it("holds the screen's runs in its order, scoped like the screen, and is audited", async () => {
+    const finance = await ctx("finance@straits-demo.example", "sg");
+    const v = await listRuns(finance);
+    expect(v.runs.length).toBeGreaterThan(1);
+    const r = await runsCsv(finance);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("started_utc,finished_utc,entity,trigger,status,rule_set_version,policy_revision,matched,with_difference,review,exceptions,unpaid,closed_kept,rule_change_notices,input_sha256,run_id");
+    expect(r.rows).toBe(v.runs.length);
+    expect(lines.slice(1).map((l) => l.split(",").at(-1))).toEqual(v.runs.map((x) => x.id));
+    const first = lines[1].split(",");
+    expect(first.slice(0, 3)).toEqual([v.runs[0].startedAt, v.runs[0].finishedAt, v.runs[0].entityId]);
+    expect(first[7]).toBe(String(v.runs[0].counts.matched));
+    const [rec] = await rows(sql`select actor_user_id, details from audit_events where org_id = ${finance.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`);
+    expect(rec.actor_user_id).toBe(finance.userId);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "runs", counts: { rows: v.runs.length }, sha256: r.sha256 });
+    const one = await runsCsv({ ...finance, entityScope: ["ENT-SG-02"] });
+    expect(one.body.trimEnd().split("\r\n").slice(1).every((l) => l.split(",")[2] === "ENT-SG-02")).toBe(true);
+    expect((await runsCsv({ ...finance, entityScope: ["ENT-NONE"] })).body).toBe(`${lines[0]}\r\n`);
+  });
+  it("another merchant's export holds none of these runs", async () => {
+    const sg = (await runsCsv(await ctx("finance@straits-demo.example", "sg"))).body;
+    const ae = await ctx("finance@dunehaven-demo.example", "ae");
+    const aeBody = (await runsCsv(ae)).body;
+    for (const id of sg.trimEnd().split("\r\n").slice(1).map((l) => l.split(",").at(-1)!)) expect(aeBody).not.toContain(id);
+  });
+  it("is refused to a role without exports, and the route needs a session", async () => {
+    await expect(runsCsv(await ctx("ops@straits-demo.example", "sg"))).rejects.toMatchObject({ status: 403 });
+    const res = await exportRuns(new Request("http://127.0.0.1/api/control/merchant/exports/runs"));
+    expect([401, 403]).toContain(res.status);
   });
 });
