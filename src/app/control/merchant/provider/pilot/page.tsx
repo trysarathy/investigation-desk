@@ -36,8 +36,9 @@ export default async function ProviderPilotPage() {
         </div>
         {p.merchants.length === 0 ? <Empty>No merchants yet.</Empty> : (
           <div className={s.tableWrap} role="region" aria-label="Pilot metrics per merchant table" tabIndex={0}>
-            <table className={s.table}>
-              <thead><tr><th scope="col">Merchant</th><th scope="col" className={s.num}>Payments</th><th scope="col" className={s.num}>Matched automatically</th><th scope="col" className={s.num}>Wrong in reviewed sample</th><th scope="col" className={s.num}>Exceptions per 100</th><th scope="col" className={s.num}>Batch not tied</th><th scope="col" className={s.num}>Median time to resolve</th><th scope="col" className={s.num}>Batches tied</th><th scope="col" className={s.num}>Minutes logged</th></tr></thead>
+            {/* B156: nine columns of no-wrap numbers squeezed the merchant name to one letter a line; the region scrolls instead */}
+            <table className={s.table} style={{ minWidth: "1240px" }}>
+              <thead><tr><th scope="col" style={{ minWidth: "12rem" }}>Merchant</th><th scope="col" className={s.num}>Payments</th><th scope="col" className={s.num}>Matched automatically</th><th scope="col" className={s.num}>Wrong in reviewed sample</th><th scope="col" className={s.num}>Exceptions per 100</th><th scope="col" className={s.num}>Batch not tied</th><th scope="col" className={s.num}>Median time to resolve</th><th scope="col" className={s.num}>Batches tied</th><th scope="col" className={s.num}>Minutes logged</th></tr></thead>
               <tbody>{p.merchants.map((x) => (
                 <tr key={x.merchantOrgId}>
                   <td>{x.name}</td><td className={s.num}>{x.payments}</td><td className={s.num}>{x.autoMatchedPct === null ? "—" : `${x.autoMatchedPct}%`}</td>
