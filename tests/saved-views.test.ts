@@ -23,3 +23,21 @@ describe("saved exception views", () => {
     expect([readViews(null), readViews("{"), readViews('{"a":1}'), readViews('[null,{"name":3},{"name":"ok","query":"owner=me&x=1"}]')]).toEqual([[], [], [], [{ name: "ok", query: "owner=me" }]]);
   });
 });
+
+describe("saved transaction views (mockup 02-transactions, View: Default)", () => {
+  it("keeps the Transactions filters and the status tab, never the page, the open panel or another address", () => {
+    expect(viewQuery("page=3&open=ORD-1&token=USDC&network=base&result=exception&next=https://evil.example", "transactions")).toBe("result=exception&network=base&token=USDC");
+    expect(viewQuery("owner=me&sla=over", "transactions")).toBe("");
+  });
+  it("names the button Default with no filters, and from its own built-ins only", () => {
+    expect([currentView([], "", "transactions"), currentView([], "result=suggested_for_review", "transactions"), currentView([], "minAge=7&result=exception&page=2", "transactions"), currentView([], "owner=me", "transactions")])
+      .toEqual(["Default", "Needs review", "Exceptions older than 7 days", "Default"]);
+  });
+  it("refuses a Transactions built-in name but allows an Exceptions one", () => {
+    expect(addView([], "default", "token=USDT", "transactions")).toHaveProperty("error");
+    expect(addView([], "My queue", "token=USDT", "transactions")).toEqual({ views: [{ name: "My queue", query: "token=USDT" }] });
+  });
+  it("drops another screen's filters from a stored view", () => {
+    expect(readViews('[{"name":"x","query":"owner=me&token=USDT"}]', "transactions")).toEqual([{ name: "x", query: "token=USDT" }]);
+  });
+});
