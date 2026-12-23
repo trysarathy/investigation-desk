@@ -1,1 +1,1 @@
-status: free 2026-12-23T21:17:35Z (scheduled-run: merged v1/integrated into #497, #498, #499 (docs-only); opened #500 provider merchant payments Export CSV (B158). Next free: migration 0139, decision B159.)
+status: running 2026-12-23T21:53:07Z scheduled-run
