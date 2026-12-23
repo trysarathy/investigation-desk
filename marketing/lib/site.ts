@@ -60,15 +60,20 @@ export const mailto = (subject: string) => "mailto:" + EMAIL + "?subject=" + enc
 /** Every internal route, used by nav, sitemap and tests. */
 export const ROUTES = [
   { path: "/", label: "Home" },
-  { path: "/platform", label: "Platform" },
-  { path: "/connect", label: "Connect" },
-  { path: "/control", label: "Control" },
-  { path: "/use-cases", label: "Use cases" },
   { path: "/developers", label: "Developers" },
-  { path: "/trial", label: "Customer trial" },
-  { path: "/onchain", label: "Onchain" },
+  { path: "/security", label: "Security" },
   { path: "/about", label: "About" },
   { path: "/contact", label: "Contact" },
   { path: "/privacy", label: "Privacy" },
-  { path: "/security", label: "Security" },
 ] as const;
+
+/** v2 pages retired in website v3 (22 Dec 2026): each still builds, sends the visitor on and is not indexed or in the sitemap. */
+export const RETIRED = {
+  "/platform": "/#product",
+  "/connect": "/#how",
+  "/control": "/#product",
+  "/use-cases": "/#resolve",
+  "/onchain": "/#how",
+  "/trial": "/#early-access",
+  "/replay": "/#early-access",
+} as const;

@@ -30,3 +30,27 @@ export function Rows({ rows, heading = "h3", gap = false }: { rows: [string, Rea
 }
 
 export const Arrow = () => <span className="p3-arrow" aria-hidden="true">→</span>;
+
+/**
+ * A retired v2 page (website v3, 22 Dec 2026). The site is a static export, so a server redirect is not
+ * available: the page sends the visitor on with a meta refresh, says where it went, and is not indexed.
+ */
+export function Moved({ to, label, children }: { to: string; label: string; children: ReactNode }) {
+  return (
+    <main id="main" className="v3-page v3-dark">
+      <meta httpEquiv="refresh" content={"0; url=" + to} />
+      <PageHead eyebrow="Moved" title={<>This page has <em>moved.</em></>}
+        actions={<a className="v3-btn v3-btn-amber" href={to} data-cta="main">{label} <Arrow /></a>}>
+        <p>{children}</p>
+      </PageHead>
+    </main>
+  );
+}
+
+/** Metadata for a retired page: not indexed, canonical points at where it went. */
+export const movedMeta = (title: string, to: string) => ({
+  title,
+  description: "This page of the Clearline website has moved.",
+  robots: { index: false, follow: true },
+  alternates: { canonical: to },
+});

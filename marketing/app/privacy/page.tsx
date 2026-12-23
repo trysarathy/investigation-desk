@@ -29,7 +29,7 @@ export default function Privacy() {
       <section className="p3-section" aria-label="Privacy notice">
         <div className="v3-wrap">
           <Rows rows={rows} heading="h2" />
-          <p className="p3-note">This is a provisional notice describing the website as built. It has not been reviewed by a lawyer, and it does not claim compliance with any privacy law. Uploading confidential financial data is disabled on this site until a security review, data-handling terms and the necessary controls are in place. See also <Link className="p3-link" href="/trial#historical">how historical-case evaluations handle data</Link>.</p>
+          <p className="p3-note">This is a provisional notice describing the website as built. It has not been reviewed by a lawyer, and it does not claim compliance with any privacy law. Uploading confidential financial data is disabled on this site until a security review, data-handling terms and the necessary controls are in place. If you want to try Clearline on your own past payments, <Link className="p3-link" href="/contact">talk to us first</Link>: we agree the scope and how the data is handled, in writing, before anything is shared.</p>
         </div>
       </section>
     </main>
