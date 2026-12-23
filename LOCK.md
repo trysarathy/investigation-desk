@@ -1,1 +1,1 @@
-status: running 2026-12-23T06:52:05Z scheduled-run (docs-only merges into #480/#481 after #479)
+status: free 2026-12-23T06:54:51Z (scheduled-run: #479 merged; merged v1/integrated into #480 and #481 (docs-only, B140 first), tsc + touched tests green. #480/#481 DECISIONS rows still adjacent: the second to merge needs one more docs-only merge. Next free: migration 0139, decision B143.)
