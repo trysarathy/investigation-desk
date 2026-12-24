@@ -1,1 +1,1 @@
-status: free 2026-12-24T13:14:02Z (merged v1/integrated into #513 docs-only; opened #514 M7 TRON in the scheduled pass, B172, migration 0140, stacked on #513. Next free: migration 0141, decision B173.)
+status: running 2026-12-24T13:53:13Z scheduled-run
