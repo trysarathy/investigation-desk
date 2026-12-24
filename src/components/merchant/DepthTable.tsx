@@ -19,7 +19,7 @@ export function DepthTable({ rows, exportable = false }: { rows: readonly DepthR
           <tbody>{rows.map((d) => <tr key={d.network}><td><ChainBadge network={d.network} /></td><td><Mono>{d.floor}</Mono></td><td>{d.final}</td><td>{d.enabled ? "Yes" : <span className={o.muted}>Not yet</span>}</td></tr>)}</tbody>
         </table>
       </div>
-      {exportable && rows.length > 0 ? <div className={w.depthExport}><a className={`${c.button} ${c.buttonSecondary}`} href="/api/control/merchant/exports/depths" download data-testid="export-depths-csv">Export CSV</a></div> : null}
+      {exportable && rows.length > 0 ? <div className={w.depthExport}><a className={`${c.button} ${c.buttonSecondary}`} href="/api/control/merchant/exports/depths" download aria-describedby="depth-h" data-testid="export-depths-csv">Export CSV</a></div> : null}
       <p className={w.note}>A transfer counts as final only when both hold. If a later read finds its block changed, the match is reopened for a person and the change is written to the audit log.</p>
     </section>
   );

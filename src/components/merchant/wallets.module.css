@@ -22,3 +22,4 @@
 /* Settings on a phone: seven tabs wrap, so the current one is always on screen, and the duty column leaves room for the answers */
 @media (max-width: 600px) { .wrapTabs.wrapTabs { flex-wrap: wrap; } .depth tbody th.duty { min-width: 132px; max-width: 132px; padding: 8px 12px; white-space: normal; } }
 .depthExport { padding: 12px 14px 0; }
+.depthExport > a { display: inline-flex; align-items: center; text-decoration: none; }
