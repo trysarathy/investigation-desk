@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { orNotFound } from "@/server/control-page";
 import { paymentAllocations } from "@/server/allocations";
 import { merchantMember } from "@/server/merchant-page";
+import { can } from "@/server/authz";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { FlashMessage } from "@/components/control/forms";
@@ -65,6 +66,7 @@ export default async function PaymentAllocationsPage({ params, searchParams }: {
 
       <section className={s.section} aria-labelledby="covered">
         <h2 className={s.h2} id="covered">Invoices covered (approved)</h2>
+        {can(ctx.role, "merchant_export") && a.approved.length > 0 ? <p><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/payment-allocations?payment=${encodeURIComponent(paymentId)}`} download data-testid="export-payment-allocations-csv">Export CSV</a></p> : null}
         {a.approved.length === 0 ? <p>No approved allocation yet.</p> : (
           <table className={s.table} data-testid="covered-invoices">
             <thead><tr><th scope="col">Invoice</th><th scope="col">Amount</th><th scope="col">Rule</th><th scope="col">Approval reason</th></tr></thead>
