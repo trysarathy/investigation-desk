@@ -5,6 +5,8 @@ import { merchantMember } from "@/server/merchant-page";
 import { can } from "@/server/authz";
 import { pageNow } from "@/server/demo-build";
 import { walletAdmin, walletsView, type WalletAdmin } from "@/server/wallets";
+import { solanaWalletsOn } from "@/server/onboarding/wizard";
+import { walletAddressHint } from "@/lib/clearline/onboarding/wallets";
 import { WALLET_TABS, WALLET_TAB_LABEL, walletTab, type WalletRow, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
 import { lagWords } from "@/lib/clearline/merchant/sync-view";
 import s from "@/components/control/control.module.css";
@@ -95,7 +97,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
               <JsonForm flashKey={FLASH} url={`${API}/wallets`} submit="Save wallets" success="Saved: the wallets were added. They are read at the next reconciliation."
                 fields={[
                   { name: "entityId", label: "Entity", type: "select", required: true, options: shell.entities.map((e) => ({ value: e.id, label: `${e.id} · ${e.name}` })) },
-                  { name: "addresses", label: "Wallet addresses", type: "textarea", required: true, maxLength: 10000, hint: "Public addresses only, up to 50, separated by new lines, commas or spaces. Ethereum 0x… or Tron T…" },
+                  { name: "addresses", label: "Wallet addresses", type: "textarea", required: true, maxLength: 10000, hint: walletAddressHint({ solana: solanaWalletsOn() }) },
                   { name: "label", label: "Label", required: true, maxLength: 80, hint: "e.g. Treasury – Tron." },
                 ]} />
             </div>
