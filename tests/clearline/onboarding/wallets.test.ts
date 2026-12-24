@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
-import { MAX_WALLETS, detectWallet, isSolanaAddress, parseWallets, tokensOn } from "../../../src/lib/clearline/onboarding/wallets";
+import { MAX_WALLETS, detectWallet, isSolanaAddress, parseWallets, tokensOn, walletAddressHint } from "../../../src/lib/clearline/onboarding/wallets";
 import { base58Encode, tronHexToBase58 } from "../../../src/lib/clearline/merchant/chain/base58";
 import { USDC_SOLANA_MINT } from "../../../src/lib/clearline/merchant/chain/networks";
 import { USDT_ETHEREUM, USDT_TRON } from "../../../src/lib/clearline/merchant/config";
@@ -106,5 +106,17 @@ describe("Solana wallets (B175): only when the scheduled pass would follow them"
 
   it("anything else says which three networks are read when on", () => {
     expect(detectWallet(SHORT, { solana: true })).toEqual({ input: SHORT, message: "Not an Ethereum (0x…), Tron (T…) or Solana address. Check it was copied in full." });
+  });
+});
+
+describe("the hint under Wallet addresses (B178)", () => {
+  it("names Solana only while Solana addresses are accepted", () => {
+    const solanaAddress = base58Encode(new Uint8Array(32).fill(7));
+    expect(walletAddressHint()).toBe("Public addresses only, up to 50, separated by new lines, commas or spaces. Ethereum 0x… or Tron T…");
+    expect(walletAddressHint({ solana: true })).toBe("Public addresses only, up to 50, separated by new lines, commas or spaces. Ethereum 0x…, Tron T… or Solana");
+    // the hint and the parser agree: Solana is refused while off, accepted while on
+    expect(parseWallets(solanaAddress).wallets).toHaveLength(0);
+    expect(parseWallets(solanaAddress, { solana: true }).wallets.map((w) => w.network)).toEqual(["solana"]);
+    expect(walletAddressHint()).toContain(`up to ${MAX_WALLETS}`);
   });
 });

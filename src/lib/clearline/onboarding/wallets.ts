@@ -34,6 +34,14 @@ export interface WalletParse { wallets: DetectedWallet[]; problems: WalletProble
 /** More than this in one paste is refused, not truncated, so nothing is silently dropped. */
 export const MAX_WALLETS = 50;
 
+/**
+ * B178: the one hint under "Wallet addresses" on Setup > Wallets and the Wallets screen's "+ Add wallet", so both forms
+ * name exactly the networks `parseWallets` accepts: Solana only while its switches are on (B175).
+ */
+export function walletAddressHint(opts: WalletOptions = {}): string {
+  return `Public addresses only, up to ${MAX_WALLETS}, separated by new lines, commas or spaces. Ethereum 0x…${opts.solana ? ", Tron T… or Solana" : " or Tron T…"}`;
+}
+
 const NETWORK_NAME: Record<WalletNetwork, string> = { ethereum: "Ethereum", tron: "Tron", solana: "Solana" };
 const keccakHex = (s: string) => bytesToHex(keccak_256(utf8ToBytes(s)));
 
