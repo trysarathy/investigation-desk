@@ -1,1 +1,1 @@
-status: running 2026-12-24T20:34:00Z scheduled-run (#521 e2e fix pushed)
+status: free 2026-12-24T20:36:24Z (fixed #520 docs merge; opened #521 M5 GET /v1/exceptions/{id}, B179, migration 0144; tsc, vitest, next build green locally, merchant-e2e rerunning after the API docs count fix. Next free: migration 0145, decision B180. Whichever of #520/#521 merges second needs a docs-only merge: B178 before B179.)
