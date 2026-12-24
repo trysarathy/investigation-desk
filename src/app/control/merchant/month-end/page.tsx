@@ -93,7 +93,9 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
         </ul>
         <div className={k.pair}>
           <div className={k.pairItem}>
-          {cc.exceptionsByType.length === 0 ? <p className={s.row}><StatusBadge kind="matched" label="No open exceptions for this month" /></p> : (
+          {cc.exceptionsByType.length === 0 ? <p className={s.row}><StatusBadge kind="matched" label="No open exceptions for this month" /></p> : (<>
+            {/* B159: the same rows for this entity and month; Finance, an Approver or an Admin */}
+            {can(ctx.role, "merchant_export") ? <p className={s.row}><a className={`${s.button} ${s.buttonSecondary}`} href={`/api/control/merchant/exports/close-types?entity=${encodeURIComponent(entity.id)}&month=${month}`} download data-testid="export-close-types-csv">Export CSV</a></p> : null}
             <div className={g.wrap} role="region" aria-label="Open exceptions by type" tabIndex={0}>
               <table className={g.dense} data-testid="exceptions-by-type">
                 <caption>Open exceptions by type (each opens the inbox filtered to it): what blocks the close, the amount still to explain (open balance, or what was paid over) and who owns it</caption>
@@ -112,7 +114,7 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
                 })}</tbody>
               </table>
             </div>
-          )}
+          </>)}
           </div>
           <div className={`${k.card} ${k.pairItem}`} data-testid="blockers-to-close">
             <h3 className={k.cardTitle} id="blockers">Blockers to close</h3>
