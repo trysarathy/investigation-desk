@@ -1,1 +1,1 @@
-status: running 2026-12-24T17:52:57Z scheduled-run
+status: free 2026-12-24T18:15:09Z (merged v1/integrated into #517, docs only; opened #519 M2 token identity B177, no migration; tsc, vitest, next build green locally, CI running at the end. Next free: migration 0144, decision B178. Next: Wallets page hint mentions Solana once #517 merges.)
