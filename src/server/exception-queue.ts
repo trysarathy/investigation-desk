@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { exceptionType } from "@/lib/clearline/merchant/close-cockpit";
+import { tokenKey } from "@/lib/clearline/merchant/config";
 import { ageTargetsOf, ledgerAmount, queueStatus, receiptOf, slaDays, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
 import { unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 import { fixAmountMinor, suggestFix } from "@/lib/clearline/merchant/suggest-fix";
@@ -30,7 +31,7 @@ export async function exceptionQueue(ctx: TenantContext) {
     const hashes = [...new Set(rows.map((x) => receiptOf(x.e.id)?.txHash).filter((h): h is string => !!h))];
     const xfers = hashes.length ? await openRows(tx, o, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, o), inArray(t.chainTransfers.txHash, hashes)))) : [];
     // the symbol comes from the issuer-contract list, never from what a token calls itself (a counterfeit can say USDT)
-    const symbol = new Map((await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract, symbol: t.tokenConfig.symbol }).from(t.tokenConfig)).map((k) => [`${k.network}|${k.contract.toLowerCase()}`, k.symbol]));
+    const symbol = new Map((await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract, symbol: t.tokenConfig.symbol }).from(t.tokenConfig)).map((k) => [tokenKey(k.network, k.contract), k.symbol]));
     const orders = [...new Set(rows.map((x) => x.e.orderId).filter((id): id is string => !!id))];
     const dup = await duplicateOrders(tx, o, orders.length ? await tx.select().from(r).where(and(eq(r.orgId, o), inArray(r.orderId, orders))) : []);
     // v4 M2 (B108): each entity's age targets, from its policy
@@ -44,7 +45,7 @@ export async function exceptionQueue(ctx: TenantContext) {
     const v = open.get(e.id), l = ledger as Ledger;
     const type = exceptionType({ id: e.id, orderId: e.orderId, ruleId, ownerRole: e.ownerRole, duplicate: !!e.orderId && extra.dup.has(e.orderId) });
     const at = receiptOf(e.id), x = at ? extra.xfers.find((y) => y.network === at.network && y.txHash === at.txHash && y.logIndex === at.logIndex) : undefined;
-    const amount: QueueAmount = x ? { kind: "token", base: x.amountBaseUnits.toString(), decimals: x.decimals, symbol: extra.symbol.get(`${x.network}|${x.tokenContract.toLowerCase()}`) ?? "unknown token" } : at ? null : ledgerAmount(l, unknownFiat(l).open);
+    const amount: QueueAmount = x ? { kind: "token", base: x.amountBaseUnits.toString(), decimals: x.decimals, symbol: extra.symbol.get(tokenKey(x.network, x.tokenContract)) ?? "unknown token" } : at ? null : ledgerAmount(l, unknownFiat(l).open);
     const fix = suggestFix({ type, amountMinor: fixAmountMinor(type, l, unknownFiat(l).open), currency: l?.invoice.currency ?? "" }).options.find((f) => f.recommended);
     const entityId = invoiceEntity ?? e.entityId;
     return {

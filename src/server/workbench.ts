@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { toFiatMinor } from "@/lib/clearline/merchant/amounts";
-import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
+import { FIAT_DECIMALS, tokenKey } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { fullyAllocated, openAmount, policiesFromWire, suggestMatches, type WbInvoice, type WbPayment, type WbPolicyWire } from "@/lib/clearline/merchant/workbench";
 import { can } from "./authz";
@@ -80,7 +80,7 @@ export async function reconciliationWorkbench(ctx: TenantContext) {
       // money the company itself moved out (a refund or a sweep) is not a payment waiting for an invoice
       if (!inEntityScope(ctx, entityId) || rules.sentByUs(x)) return [];
       const c = claim.get(`${x.txHash}|${x.logIndex}`);
-      const tok = tokens.find((k) => k.network === x.network && k.contract.toLowerCase() === x.tokenContract.toLowerCase());
+      const tok = tokens.find((k) => tokenKey(k.network, k.contract) === tokenKey(x.network, x.tokenContract));
       const base = { key: `${x.network}|${x.txHash}|${x.logIndex}`, network: x.network, txHash: x.txHash, at: x.blockTime.toISOString() };
       // v4 P3: a final transfer of a listed token that no provider record claims is matched on its own, at a recorded rate
       const receipt = !c && !!listedToken(tokens, x) && !!tok && x.finalised && !!entityId && rules.unclaimed(x);
