@@ -30,11 +30,15 @@ export async function handOverFinal(tx: Tx, ctx: TenantContext, w: WatchedWallet
   // locks the stream: a rollback either waits for this, and then finds the facts, or is already saved
   const [stream] = await tx.select({ head: S.headBlock }).from(S).where(and(eq(S.orgId, ctx.orgId), eq(S.walletId, w.id), eq(S.chainId, chainId))).for("update");
   if (!stream) return 0;
+  // TRON (B171): a fact keeps the block hash as TRON's blockID, without 0x (factBlockHash), and is final when solidified
+  const tron = w.network === "tron";
+  const hashOf = tron ? sql`substr(${E.blockHash}, 3)` : sql`${E.blockHash}`;
   const settled = tx.select({ one: sql`1` }).from(C).where(and(
     eq(C.orgId, E.orgId), eq(C.network, w.network), eq(C.txHash, E.txHash), eq(C.logIndex, E.logIndex), eq(C.source, "chain_client"),
-    sql`(${C.finalised} or ${C.block} <> ${E.blockNumber} or coalesce(${C.blockHash}, ${E.blockHash}) <> ${E.blockHash})`));
-  // EVM only for now: the reader follows Base, whose addresses do not depend on case
-  const known = sql.join([sql`false`, ...tokens.map((k) => sql`(lower(${E.tokenContract}) = ${normAddress(w.network as NetworkId, k.contract)} and ${E.decimals} = ${k.decimals})`)], sql` or `);
+    sql`(${C.finalised} or ${C.block} <> ${E.blockNumber} or coalesce(${C.blockHash}, ${hashOf}) <> ${hashOf})`));
+  // EVM contracts do not depend on case (compared in lower case); TRON's base58 `T…` does, so it is compared exactly (B171)
+  const contract = tron ? sql`${E.tokenContract}` : sql`lower(${E.tokenContract})`;
+  const known = sql.join([sql`false`, ...tokens.map((k) => sql`(${contract} = ${normAddress(w.network as NetworkId, k.contract)} and ${E.decimals} = ${k.decimals})`)], sql` or `);
   const found = await tx.select().from(E).where(and(
     eq(E.orgId, ctx.orgId), eq(E.walletId, w.id), eq(E.chainId, chainId), eq(E.final, true), isNull(E.rolledBackAt),
     lte(E.blockNumber, stream.head - BigInt(net.confirmationsRequired) + 1n), sql`(${known})`, notExists(settled),
@@ -42,9 +46,9 @@ export async function handOverFinal(tx: Tx, ctx: TenantContext, w: WatchedWallet
   if (!found.length) return 0;
   const rows = (await openRows(tx, ctx.orgId, "chain_events", found)).map((e) => ({
     orgId: ctx.orgId, entityId: w.entityId, network: w.network, txHash: e.txHash, logIndex: e.logIndex, tokenContract: e.tokenContract, claimedSymbol: e.symbol,
-    fromAddress: e.fromAddress, toAddress: w.address, amountBaseUnits: e.amountBaseUnits, decimals: e.decimals, block: Number(e.blockNumber), blockHash: e.blockHash, blockTime: e.blockAt,
+    fromAddress: e.fromAddress, toAddress: w.address, amountBaseUnits: e.amountBaseUnits, decimals: e.decimals, block: Number(e.blockNumber), blockHash: tron ? e.blockHash.replace(/^0x/, "") : e.blockHash, blockTime: e.blockAt,
     confirmations: Number(stream.head - e.blockNumber + 1n), finalised: true, source: "chain_client",
-    evidenceSource: from.source, evidenceHost: from.host, evidenceEndpoint: "eth_getLogs", fetchedAt: e.readAt, sourceCount: 1, finalityRule: "finalized_checkpoint",
+    evidenceSource: from.source, evidenceHost: from.host, evidenceEndpoint: "eth_getLogs", fetchedAt: e.readAt, sourceCount: 1, finalityRule: tron ? "solidified" : "finalized_checkpoint",
   }));
   const x = (c: string) => sql.raw(`excluded."${c}"`);
   await tx.insert(C).values(await sealRows(tx, ctx.orgId, "chain_transfers", rows)).onConflictDoUpdate({
