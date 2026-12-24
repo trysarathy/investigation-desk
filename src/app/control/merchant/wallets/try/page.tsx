@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { merchantMember } from "@/server/merchant-page";
 import { TryWallet } from "@/components/merchant/TryWallet";
+import { solanaTryOn } from "@/server/try-wallet";
 import s from "@/components/control/control.module.css";
 import o from "@/components/merchant/overview.module.css";
 
@@ -15,7 +16,7 @@ export default async function TryWalletPage() {
       <p className={o.crumb}>Setup / <Link href="/control/merchant/wallets">Wallets</Link></p>
       <h1 className={s.title}>Try a real wallet</h1>
       <p className={s.small}>Paste any public wallet address. Clearline reads the USDC and USDT it received straight from the chain and shows each transfer ready to match. {shell.dataMode === "live" ? "Nothing is saved." : "These are real transfers: nothing is saved, and they are kept apart from this workspace’s sample data."}</p>
-      <TryWallet />
+      <TryWallet solana={solanaTryOn()} />
     </>
   );
 }

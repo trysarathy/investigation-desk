@@ -3,8 +3,9 @@ vi.mock("server-only", () => ({}));
 import { RecordingChainClient, type VerifyChainClient } from "@/lib/clearline/merchant/chain";
 import type { ChainTransferFact, IncomingOutcome } from "@/lib/clearline/merchant/chain/model";
 import { USDC_ETHEREUM } from "@/lib/clearline/merchant/config";
-import { TRY_MAX_ROWS, tryWalletCsv, tryWalletResult, unreadableMessage, type TryWalletResult } from "@/lib/clearline/onboarding/try-wallet";
-import { networksToRead, TRY_NOT_CONFIGURED, TRY_TOO_MANY, tryWalletClientFromEnv, tryWalletResponse } from "@/server/try-wallet";
+import { TRY_MAX_ROWS, TRY_NO_SOLANA, tryPlaceholder, tryWalletCsv, tryWalletResult, unreadableMessage, type TryWalletResult } from "@/lib/clearline/onboarding/try-wallet";
+import { USDC_SOLANA_MINT } from "@/lib/clearline/merchant/chain/networks";
+import { networksToRead, solanaTryOn, TRY_NOT_CONFIGURED, TRY_TOO_MANY, tryWalletClientFromEnv, tryWalletResponse } from "@/server/try-wallet";
 
 // v4 M4 "Try with a real wallet". Fictional addresses and hashes; no network.
 const ETH = "0x" + "ab12cd34ef".repeat(4), NOW = Date.parse("2026-12-21T00:00:00Z"), yes = async () => true;
@@ -76,4 +77,39 @@ it("exports the rows with exact base units", async () => {
   expect(csv).toHaveLength(4);
   expect(csv[2]).toContain(",USDC,");
   expect(csv[2]).toContain(",9007199254740993.000001,9007199254740993000001,101,500,yes");
+});
+
+// v4 M7 (B183): Solana in "Try a real wallet", only where this deployment can read Solana. Fictional address (32 bytes of 7).
+describe("Solana in Try a real wallet", () => {
+  const SOL = "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx";
+  const sol = fact(1, { network: "solana", txHash: "5".repeat(88), tokenContract: USDC_SOLANA_MINT, from: "F".repeat(43), to: SOL, amountBaseUnits: 12_500_000n, blockNumber: 300_000_000n });
+  const live = (incoming = vi.fn(async () => ({ status: "ok", evidence: [], transfers: [sol], nonMatching: [], unresolved: [] }) as IncomingOutcome)) => ({ c: { mode: "live", incoming, transfer: vi.fn() } as unknown as VerifyChainClient, incoming });
+
+  it("is on only with live reads, Solana reads and a Solana RPC URL", () => {
+    const on = { CLEARLINE_CHAIN_LIVE: "1", CLEARLINE_CHAIN_SOLANA: "1", SOLANA_RPC_URL: "https://rpc.example" } as unknown as NodeJS.ProcessEnv;
+    expect(solanaTryOn(on)).toBe(true);
+    for (const k of ["CLEARLINE_CHAIN_LIVE", "CLEARLINE_CHAIN_SOLANA", "SOLANA_RPC_URL"] as const) expect(solanaTryOn({ ...on, [k]: undefined })).toBe(false);
+    expect(solanaTryOn({} as NodeJS.ProcessEnv)).toBe(false);
+    expect([tryPlaceholder(true), tryPlaceholder(false)]).toEqual(["0x…, T… or a Solana address", "0x… or T…"]);
+  });
+  it("while off, a Solana address is refused in plain words before anything is counted or read", async () => {
+    const limit = vi.fn(yes), { c, incoming } = live();
+    const res = await tryWalletResponse({ address: SOL, days: 7 }, c, limit, { now: NOW });
+    expect([res.status, (await res.json()).error.message]).toEqual([400, TRY_NO_SOLANA]);
+    expect(limit).not.toHaveBeenCalled();
+    expect(incoming).not.toHaveBeenCalled();
+  });
+  it("while on, reads Solana only, with the exact amount, and still refuses the USDC mint itself", async () => {
+    const { c, incoming } = live(), opts = { now: NOW, solana: true };
+    const r = await (await tryWalletResponse({ address: SOL, days: 7 }, c, yes, opts)).json() as TryWalletResult;
+    expect(incoming).toHaveBeenCalledTimes(1);
+    expect(incoming.mock.calls[0]).toEqual(["solana", SOL, NOW - 7 * 86_400_000, NOW]);
+    expect(r).toMatchObject({ address: SOL, notRead: [], total: 1, totals: [{ network: "solana", symbol: "USDC", amount: "12.50", transfers: 1 }] });
+    expect(networksToRead("solana")).toEqual({ read: ["solana"], notRead: [] });
+    expect((await tryWalletResponse({ address: USDC_SOLANA_MINT, days: 7 }, c, yes, opts)).status).toBe(400);
+    expect(incoming).toHaveBeenCalledTimes(1);
+  });
+  it("a Solana wallet too busy for the period says choose a shorter one", () => {
+    expect(unreadableMessage("solana", "more than 400 transactions in the window; narrow the window")).toContain("Choose a shorter period");
+  });
 });
