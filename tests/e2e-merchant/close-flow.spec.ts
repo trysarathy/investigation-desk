@@ -94,6 +94,9 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       const r = await api(page, "GET", `/api/control/merchant/exports/month-end?entity=${ENTITY}&month=${MONTH}&format=${format}`);
       expect(r.status(), `month-end ${format} as payment operations`).toBe(403);
     }
+    // B159: no "Export CSV" of Open exceptions by type for payment operations, and the direct link is refused
+    await expect(page.getByTestId("export-close-types-csv")).toHaveCount(0);
+    expect((await api(page, "GET", `/api/control/merchant/exports/close-types?entity=${ENTITY}&month=${MONTH}`)).status(), "close-types CSV as payment operations").toBe(403);
     await screen(page, info, "close cockpit");
     if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark (the theme cookie the toggle writes)
       const origin = new URL(page.url()).origin;
@@ -361,6 +364,21 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     expect(pdf.bytes.subarray(0, 5).toString()).toBe("%PDF-");
     const signed = await download(page, () => page.getByTestId("month-end-signed").click());
     expect(signed.bytes.subarray(0, 2).toString()).toBe("PK"); // a ZIP
+    // B159: "Export CSV" of Open exceptions by type holds the table's rows, in its order, for this entity and month
+    const typeRows = page.getByTestId("exceptions-by-type").locator("tbody tr");
+    const labels = await typeRows.locator("th").allInnerTexts();
+    expect(labels.length).toBeGreaterThan(0);
+    const types = await download(page, () => page.getByTestId("export-close-types-csv").click());
+    expect(types.name).toMatch(new RegExp(`^clearline-open-exceptions-by-type-.+-${ENTITY}-${MONTH}\\.csv$`));
+    const typeLines = types.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(typeLines[0]).toBe("entity,month,type,currency,open,amount_to_explain,without_known_value,owners,exceptions");
+    expect(typeLines.slice(1).map((l) => l.split(",")[2])).toEqual(labels.map((l) => l.trim()));
+    for (const theme of ["light", "dark"] as const) {
+      await page.evaluate((th) => { document.documentElement.dataset.theme = th; }, theme);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+      await expectNoAxeViolations(page, `close cockpit with Export CSV of exceptions by type, ${theme} (${info.project.name})`);
+      if (process.env.MERCHANT_SCREENSHOT_DIR) await page.getByTestId("close-cockpit").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-close-types-export-${theme}.jpg`, type: "jpeg", quality: 80 });
+    }
     await screen(page, info, "close cockpit after the fix");
   });
 
