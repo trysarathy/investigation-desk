@@ -31,6 +31,7 @@ import { inviteMemberByLink } from "../../src/server/onboarding/members";
 import { resolveTenant, withTenant, type Principal, type TenantContext } from "../../src/server/tenant";
 import { RequestRefused } from "../../src/server/errors";
 import { errorResponse } from "../../src/server/http";
+import { signupsDailyCsv } from "../../src/server/self-serve/daily-csv";
 import { createUpload, decideUpload, listUploads, setRetentionDays, setUploadMapping, validateUpload } from "../../src/server/uploads";
 import { normaliseUpload } from "../../src/server/normalise";
 import { defaultPolicyFor } from "../../src/lib/clearline/merchant/config";
@@ -481,6 +482,18 @@ describe("the operator's Sign-ups section", () => {
     expect(daily[1]).toEqual({ day: yesterday, signups: 1, active: 2 });
     expect(daily.slice(2).every((d) => d.signups === 0 && d.active === 0)).toBe(true);
     await refused(withProvisioning({ userId: operator.userId }, (tx) => tx.call("prov_selfserve_daily", [0])), /1–366 days/);
+  });
+
+  it("exports the Last 30 days table as CSV for the operator only: the screen's rows in its order, counts only (B169)", async () => {
+    await refused(signupsDailyCsv(outsider), /not found/);
+    const daily = await selfServeDaily(operator, 30);
+    const r = await signupsDailyCsv(operator, new Date("2026-12-24T12:00:00Z"));
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("day_utc,signups,active_workspaces");
+    expect(lines.slice(1)).toEqual(daily.map((d) => `${d.day},${d.signups},${d.active}`));
+    expect(r.rows).toBe(30);
+    expect(r.fileName).toBe("clearline-signups-daily-2026-12-24.csv");
+    expect(r.body).not.toMatch(/@|ssb/);
   });
 
   it("is hidden with the flag unset and no self-serve organisation, shown with the flag", () => {
