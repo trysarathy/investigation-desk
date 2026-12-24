@@ -54,3 +54,11 @@ export const DEFAULT_POLICY: MerchantPolicy = {
 
 /** EVM addresses compare case-insensitively; TRON and Solana (base58) addresses are case-sensitive. */
 export const normAddress = (network: string, address: string): string => (network === "tron" || network === "solana" ? address : address.toLowerCase());
+/**
+ * v4 M2 (B177): one key for "which token is this" (network + contract or mint), used wherever a stored transfer is
+ * named from the issuer list. EVM contracts are hex, so case is only a checksum and is ignored; a TRON contract and a
+ * Solana mint are base58, where upper and lower case are different characters (TRON: base58check addresses,
+ * https://developers.tron.network/docs/account ; Solana: base58 public keys, https://solana.com/docs/core/accounts/account-structure ).
+ * Lower-casing them would let a contract that differs from USDT/USDC only in case be named USDT/USDC.
+ */
+export const tokenKey = (network: string, contract: string): string => `${network}|${normAddress(network, contract)}`;

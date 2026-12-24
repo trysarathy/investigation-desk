@@ -15,6 +15,7 @@ import { finalityPolicyFor } from "./chain/finality";
 import type { ChainNetwork } from "./chain/model";
 import { chainFactsOnce, trimUnits, type ChainFact } from "./overview";
 import { isEvm } from "./poisoning";
+import { tokenKey } from "./config";
 import type { SyncView } from "./sync-view";
 
 export interface WalletRecord { id: string; entityId: string; network: string; address: string; label: string; status: string }
@@ -52,7 +53,7 @@ const SEEDED = new Set(["recorded_fixture", "seed_fictional"]);
 export const walletKey = (entityId: string, network: string, address: string) => `${entityId}|${network}|${isEvm(network) ? address.toLowerCase() : address}`;
 
 export function walletViews(i: { wallets: readonly WalletRecord[]; facts: readonly WalletFact[]; tokens: readonly TokenName[]; now: number; /** By wallet id: what the continuous reader says (sync-view.ts). */ sync?: ReadonlyMap<string, SyncView> }): Record<WalletTab, WalletRow[]> {
-  const symbols = new Map(i.tokens.map((t) => [`${t.network}|${t.contract.toLowerCase()}`, t.symbol]));
+  const symbols = new Map(i.tokens.map((t) => [tokenKey(t.network, t.contract), t.symbol]));
   const received = new Map<string, WalletFact[]>(), sent = new Map<string, WalletFact[]>();
   const push = (m: Map<string, WalletFact[]>, k: string, f: WalletFact) => { const had = m.get(k); if (had) had.push(f); else m.set(k, [f]); };
   for (const f of chainFactsOnce(i.facts)) {
@@ -66,7 +67,7 @@ export function walletViews(i: { wallets: readonly WalletRecord[]; facts: readon
     for (const f of facts) {
       if (!last || f.block > last.block) last = f;
       if (f.readAt && (!readAt || f.readAt > readAt)) readAt = f.readAt;
-      const symbol = symbols.get(`${f.network}|${f.tokenContract.toLowerCase()}`);
+      const symbol = symbols.get(tokenKey(f.network, f.tokenContract));
       if (!symbol) { unlisted += 1; continue; }
       tokens.add(symbol);
       const at = Date.parse(f.blockTime);

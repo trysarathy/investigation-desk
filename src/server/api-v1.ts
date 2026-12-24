@@ -5,6 +5,7 @@ import { API_KEY_RE, apiLogPath, type ApiScope } from "@/lib/clearline/api-keys"
 import { apiTransfer, decodeCursor, encodeCursor, type ApiTransfer } from "@/lib/clearline/api-v1/transfers";
 import { allocationMatchSource, apiException, apiInvoice, apiMatch, apiWallet, decodeKey, encodeKey, type ApiException, type ApiInvoice, type ApiMatch, type ApiWallet } from "@/lib/clearline/api-v1/records";
 import { EXCEPTION_TYPES } from "@/lib/clearline/merchant/close-cockpit";
+import { tokenKey } from "@/lib/clearline/merchant/config";
 import type { MatchRecord } from "@/lib/clearline/merchant";
 import { explainMatch } from "@/lib/clearline/merchant/explain";
 import { matchReasons } from "@/lib/clearline/merchant/match-reason";
@@ -89,10 +90,10 @@ export async function apiTransfers(ctx: TenantContext, params: URLSearchParams):
         after ? sql`(${at}, ${c.network}, ${tx_}, ${c.logIndex}) < (${after.at}::timestamptz, ${after.network}, ${after.tx}, ${after.log}::int)` : undefined))
       .orderBy(sql`${at} desc`, sql`${c.network} desc`, sql`${tx_} desc`, sql`${c.logIndex} desc`, sql`(${c.source} = 'chain_client') desc`).limit(limit + 1);
     const found = await keys, page = await openRows(tx, ctx.orgId, "chain_transfers", found.slice(0, limit));
-    const symbols = new Map((await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract, symbol: t.tokenConfig.symbol }).from(t.tokenConfig)).map((x) => [`${x.network}|${x.contract.toLowerCase()}`, x.symbol]));
+    const symbols = new Map((await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract, symbol: t.tokenConfig.symbol }).from(t.tokenConfig)).map((x) => [tokenKey(x.network, x.contract), x.symbol]));
     const last = page.at(-1);
     return {
-      data: page.map((f) => apiTransfer(f, symbols.get(`${f.network}|${f.tokenContract.toLowerCase()}`) ?? null)),
+      data: page.map((f) => apiTransfer(f, symbols.get(tokenKey(f.network, f.tokenContract)) ?? null)),
       next_cursor: found.length > limit && last ? encodeCursor({ at: last.blockTime.toISOString(), network: last.network, tx: last.txHash.toLowerCase(), log: last.logIndex }) : null,
     };
   }, { read: true });
