@@ -73,7 +73,8 @@ afterAll(async () => {
 it("a TRON wallet's stream is read from TRON's chain id only (B171)", async () => {
   expect(streamChainIdOf("tron")).toBe(TRON_CHAIN_ID);
   expect(streamChainIdOf("base")).toBe(8453);
-  expect(streamChainIdOf("solana")).toBeUndefined();
+  expect(streamChainIdOf("solana")).not.toBe(TRON_CHAIN_ID); // Solana has its own stream id (B173)
+  expect(streamChainIdOf("bitcoin")).toBeUndefined();
   await expect(pgIngestStore(ops, wallet, 8453)).rejects.toThrow(/tron wallet is not read from chain 8453/);
   expect(factBlockHash("tron", `0x${hex(5)}`)).toBe(hex(5));
   expect(factBlockHash("base", `0x${hex(5)}`)).toBe(`0x${hex(5)}`);

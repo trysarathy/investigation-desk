@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { EVM_CHAIN_IDS, EvmIngestSource, streamTokens } from "@/lib/clearline/chain-ingest/evm-source";
+import { SOLANA_CHAIN_ID } from "@/lib/clearline/chain-ingest/solana-source";
 import { TRON_CHAIN_ID, TronIngestSource } from "@/lib/clearline/chain-ingest/tron-source";
 import { type IngestCommit, IngestReadError, type IngestSource, type IngestStore, type RawTransferLog, type StoredTransfer, StreamMovedError, type StreamState } from "@/lib/clearline/chain-ingest/model";
 import { blockBefore, syncStream } from "@/lib/clearline/chain-ingest/sync";
@@ -39,10 +40,14 @@ export interface PgIngestStore extends IngestStore {
 
 /**
  * The chain a wallet's stream is read from: the EVM networks by their chain id, TRON by its own (B171, the id TRON's
- * JSON-RPC answers to eth_chainId, checked in tron-source.ts). Anything else has no stream.
+ * JSON-RPC answers to eth_chainId, checked in tron-source.ts), Solana by Clearline's own number (B173, solana-source.ts;
+ * Solana has no chain id). Anything else has no stream. Having a stream id does not put a network in the scheduled
+ * pass: chain_streams_due names the networks it may return (Solana is not one of them yet, B124).
  */
 export function streamChainIdOf(network: string): number | undefined {
-  return network === "tron" ? TRON_CHAIN_ID : (EVM_CHAIN_IDS as Record<string, number | undefined>)[network];
+  if (network === "tron") return TRON_CHAIN_ID;
+  if (network === "solana") return SOLANA_CHAIN_ID;
+  return (EVM_CHAIN_IDS as Record<string, number | undefined>)[network];
 }
 
 /**

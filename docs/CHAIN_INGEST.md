@@ -58,6 +58,9 @@ is one address on one network. Read-only: four RPC methods, all reads.
   `getSignaturesForAddress` (https://solana.com/developers/docs/rpc/http/getsignaturesforaddress, newest first, 1,000 a
   page) on the wallet's USDC token accounts, then `getTransaction`; decoding is shared with the per-check reader. Before it
   joins the pass, one live read must measure how many pages a busy wallet costs.
+  The Postgres store keeps Solana transfers as the per-check reader writes them (B173, migration 0141): base58 signature,
+  the slot's base58 blockhash, the exact mint, final as `finalized_checkpoint`; a Solana wallet may exist in the
+  database, but none can be listed yet and the scheduled pass picks none.
 - Sizes by time (B109, `timing.ts`): each pass measures the block time from the chain and keeps 10 seconds behind the
   newest block, reads 10 minutes of chain at a time (at most 10,000 blocks) and waits at least 20 minutes before a
   transfer can be final. Base at 200 ms: 50, 3,000 and 6,000 blocks; at 2 s: 5, 300 and 600.
