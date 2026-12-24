@@ -35,6 +35,14 @@
  *   So the block time is between 1 s and 2 s. The reader waits 5 minutes (60 times the documented worst case, because
  *   Polygon had deep reorgs before milestones) AND the node's own `finalized` block.
  *
+ * TRON, checked on 24 Dec 2026 (TRON docs), decision B172:
+ * - "TRON's average block generation interval is approximately 3 seconds", one slot "every 3 seconds"; a block is
+ *   irreversible (solidified) once at least 70% of the 27 active SRs, 19 of them, have built at or above it:
+ *   https://tronprotocol.github.io/documentation-en/mechanism-algorithm/dpos/ . "missed slots, maintenance, and network
+ *   delay can make the gap between actual blocks longer": https://developers.tron.network/docs/block . A longer real
+ *   block only makes these block counts cover MORE time (safer), so 3 s is both ends; 19 blocks of 3 s is the wait, and
+ *   the node's own `finalized` (solidified) block must also be reached.
+ *
  * Safety: the measured time is clamped to the documented range, and anything that cannot be measured counts as the
  * FASTEST documented block time, which gives the deepest wait. The depth here only adds to the network's own floor
  * (network_config, raised by the environment); the reader still also needs the node's own finalised block.
@@ -49,12 +57,13 @@ export interface NetworkTiming {
   finalAfterMs: number;
 }
 
-/** The networks read continuously (B117, B118, B119). */
+/** The networks read continuously (B117, B118, B119, B172). */
 export const NETWORK_TIMING = {
   base: { fastestMs: 200, slowestMs: 2_000, finalAfterMs: 20 * 60_000 },
   arbitrum_one: { fastestMs: 125, slowestMs: 250, finalAfterMs: 20 * 60_000 },
   ethereum: { fastestMs: 12_000, slowestMs: 12_000, finalAfterMs: 2 * 32 * 12_000 },
   polygon: { fastestMs: 1_000, slowestMs: 2_000, finalAfterMs: 5 * 60_000 },
+  tron: { fastestMs: 3_000, slowestMs: 3_000, finalAfterMs: 19 * 3_000 },
 } as const satisfies Record<string, NetworkTiming>;
 
 /** The times the reader works in, whatever the block speed. */

@@ -7,11 +7,11 @@
 process.env.CLEARLINE_KMS_KEYS ??= `ctest:${Buffer.from("fictional-test-master-key-000001").toString("base64")}`;
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { closeOwner, ownerDb, PASSWORD, resetAndSeed } from "./harness";
+import { closeJobs, closeOwner, jobsDb, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import type { IngestSource, IngestedTransfer } from "../../src/lib/clearline/chain-ingest/model";
 import { syncStream } from "../../src/lib/clearline/chain-ingest/sync";
 import { TRON_CHAIN_ID } from "../../src/lib/clearline/chain-ingest/tron-source";
-import { factBlockHash, pgIngestStore, streamChainIdOf } from "../../src/server/chain-ingest";
+import { factBlockHash, pgIngestStore, runDueChainSyncs, streamChainIdOf, streamSwitchOn, tronStreamUrl } from "../../src/server/chain-ingest";
 import { closeDatabase } from "../../src/server/db/client";
 import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { resolveTenant, type TenantContext } from "../../src/server/tenant";
@@ -67,7 +67,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await rows(sql`update network_config set enabled = ${stored.enabled}, confirmations_required = ${stored.depth} where network = 'tron'`);
   await rows(sql`update token_config set sample_only = ${stored.sample} where network = 'tron'`);
-  await closeDatabase(); await closeOwner();
+  await closeDatabase(); await closeJobs(); await closeOwner();
 });
 
 it("a TRON wallet's stream is read from TRON's chain id only (B171)", async () => {
@@ -120,4 +120,43 @@ it("a chain change takes the TRON fact back in the same change", async () => {
   expect(await facts()).toMatchObject([{ tx_hash: txId("keep"), finalised: false }]);
   const [a] = await rows(sql`select details from audit_events where org_id = ${ops.orgId} and action = 'merchant_chain_final_reverted'`);
   expect(a.details).toMatchObject({ mode: "continuous", reverted: 1 });
+});
+
+it("the scheduled pass follows TRON only with its own switch and a TronGrid key, and refuses live reads in tests (B172)", async () => {
+  expect(streamSwitchOn("tron", {})).toBe(false);
+  expect(streamSwitchOn("tron", { TRONGRID_API_KEY: "fictional" })).toBe(false); // the per-check key alone never starts it
+  expect(streamSwitchOn("tron", { CLEARLINE_CHAIN_STREAM_TRON: "1" })).toBe(true);
+  expect(streamSwitchOn("base", { CLEARLINE_CHAIN_STREAM_TRON: "1" })).toBe(false);
+  expect(tronStreamUrl({})).toBe("https://api.trongrid.io/jsonrpc");
+  expect(tronStreamUrl({ TRONGRID_BASE_URL: "https://tron.fictional.example/" })).toBe("https://tron.fictional.example/jsonrpc");
+  for (const env of [{ CLEARLINE_CHAIN_LIVE: "1", TRONGRID_API_KEY: "fictional" }, { CLEARLINE_CHAIN_LIVE: "1", CLEARLINE_CHAIN_STREAM_TRON: "1" }, { CLEARLINE_CHAIN_STREAM_TRON: "1", TRONGRID_API_KEY: "fictional" }]) {
+    expect(await runDueChainSyncs(jobsDb(), { env })).toBeNull();
+  }
+  await expect(runDueChainSyncs(jobsDb(), { env: { CLEARLINE_CHAIN_LIVE: "1", CLEARLINE_CHAIN_STREAM_TRON: "1", TRONGRID_API_KEY: "fictional", VITEST: "true" } })).rejects.toThrow("refused in tests");
+});
+
+it("a TRON wallet is picked only when TRON is on, so it never takes a place ahead of a wallet that can be read (B172)", async () => {
+  await rows(sql`update organizations set data_mode = 'live' where id = ${ops.orgId}::uuid`); // the pass reads live workspaces only
+  const at = new Date(Date.UTC(2027, 0, 5));
+  const due = async (nets: string) => (await jobsDb().execute(sql`select wallet_id::text as w from chain_streams_due(${at}, 50, ${sql.raw(`array[${nets}]::text[]`)})`)).rows.map((r) => (r as { w: string }).w);
+  expect(await due("'base'")).not.toContain(wallet);
+  expect(await due("'tron'")).toContain(wallet);
+  expect((await jobsDb().execute(sql`select count(*)::int as n from chain_streams_due(${at}, 50, null)`)).rows[0]).toEqual({ n: 0 });
+  // only Base is on: the TRON wallet is not touched at all
+  expect(await runDueChainSyncs(jobsDb(), { sources: { base: chain }, clock: () => at.getTime(), deadline: at.getTime() + 1 })).toMatchObject({ wallets: 0, failed: 0 });
+  expect(await rows(sql`select 1 from chain_stream_tries where wallet_id = ${wallet}::uuid`)).toEqual([]);
+});
+
+it("with TRON's own source the pass reads the TRON wallet at TRON's chain id and notes the try (B172)", async () => {
+  chain.salt = "b"; chain.height = 120; chain.finalizedAt = 100;
+  chain.pays.push({ name: "pass", block: 90, amount: 42_000_000n, contract: usdt });
+  const at = Date.UTC(2027, 0, 5);
+  // 3 s blocks (measured from the chain): the pass stays 4 blocks behind the head and waits 19 for final
+  expect(await runDueChainSyncs(jobsDb(), { sources: { tron: chain }, clock: () => at, deadline: at + 1 })).toMatchObject({ wallets: 1, added: 1, failed: 0 });
+  const [e] = await rows(sql`select chain_id::int as c, tx_hash, amount_base_units::text as a, final from chain_events where wallet_id = ${wallet}::uuid and tx_hash = ${txId("pass")}`);
+  expect(e).toEqual({ c: TRON_CHAIN_ID, tx_hash: txId("pass"), a: "42000000", final: false });
+  // the next pass reads it a second time, now 30 blocks deep and below the solidified block: final, and a fact for matching
+  expect(await runDueChainSyncs(jobsDb(), { sources: { tron: chain }, clock: () => at + 3_600_000, deadline: at + 3_600_001 })).toMatchObject({ wallets: 1, handedOver: 1, failed: 0 });
+  expect((await rows(sql`select failures, error from chain_stream_tries where wallet_id = ${wallet}::uuid`))[0]).toEqual({ failures: 0, error: null });
+  expect(await facts()).toContainEqual(expect.objectContaining({ tx_hash: txId("pass"), finalised: true, finality_rule: "solidified", a: "42000000" }));
 });

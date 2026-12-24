@@ -92,4 +92,11 @@ describe("v4 M7: Polygon PoS on the same rule (B119)", () => {
     expect(readSizes(2_000, pol, 128)).toEqual({ headLag: 5n, maxSpan: 300n, finalDepth: 150 });
     expect(readSizes(2_000, pol, 500)).toMatchObject({ finalDepth: 500 });
   });
+
+  it("TRON (B172): 3 s blocks, 4 blocks behind the head, 19 to wait; a slower chain never lowers the wait", () => {
+    const tron = NETWORK_TIMING.tron;
+    expect(readSizes(3_000, tron, 19)).toEqual({ headLag: 4n, maxSpan: 200n, finalDepth: 19 });
+    expect(readSizes(9_000, tron, 19)).toEqual({ headLag: 4n, maxSpan: 200n, finalDepth: 19 }); // clamped to 3 s
+    expect(readSizes(3_000, tron, 40)).toMatchObject({ finalDepth: 40 });
+  });
 });

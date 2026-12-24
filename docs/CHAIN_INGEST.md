@@ -42,8 +42,15 @@ is one address on one network. Read-only: four RPC methods, all reads.
   https://tronprotocol.github.io/documentation-en/api/http/block-and-tx-query/gettransactioninfobyid/), so the receipt
   order no longer has to be checked live. The 19-block wait is checked too (24 Dec 2026,
   https://tronprotocol.github.io/documentation-en/mechanism-algorithm/dpos: solidified once 70% of the active SRs, 19 of
-  27, have built on the block; ~3 s blocks), and the reader also waits for TRON's `finalized` block. Joining the pass is
-  now only the wiring behind its own switch.
+  27, have built on the block; ~3 s blocks), and the reader also waits for TRON's `finalized` block. In the scheduled
+  pass since B172 (migration 0140), behind its own switch `CLEARLINE_CHAIN_STREAM_TRON=1` (TRON's per-check reads are
+  on whenever `TRONGRID_API_KEY` is set, so that key alone never starts it). It reads TronGrid's JSON-RPC,
+  `https://api.trongrid.io/jsonrpc` (https://developers.tron.network/reference/json-rpc-api-overview), or `/jsonrpc` on
+  `TRONGRID_BASE_URL`, with the key in `TRON-PRO-API-KEY` (https://developers.tron.network/reference/rate-limits: 300
+  credits a second shared by everyone without a key, so the key is required). Block time 3 s (a missed slot only makes
+  it longer, https://developers.tron.network/docs/block), so the pass stays 4 blocks behind the head and waits 19.
+  `chain_streams_due` now returns only wallets of the networks that are on, so a TRON or Ethereum wallet whose network
+  is off never takes one of the 50 places ahead of a wallet that can be read.
 - Solana (B124, checked 22 Dec 2026, source only, not in the scheduled pass yet): `solana-source.ts` reads USDC (mint
   `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, https://developers.circle.com/stablecoins/usdc-contract-addresses) with
   slots as block numbers: head is `getSlot` confirmed, final is `getSlot` finalized; a slot without a block in `getBlocks`
