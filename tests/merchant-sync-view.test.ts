@@ -17,8 +17,11 @@ describe("one wallet", () => {
     expect(syncView(rec(1_900n), NOW).status).toBe("Synced");
     expect(syncView(rec(1_899n), NOW)).toMatchObject({ lag: 101, tone: "neutral", status: "Catching up · 89%" });
     // a network without a time rule keeps 50 blocks
-    expect(syncView(rec(1_950n, { network: "solana" }), NOW).status).toBe("Synced");
-    expect(syncView(rec(1_949n, { network: "solana" }), NOW)).toMatchObject({ lag: 51, tone: "neutral", status: "Catching up · 94%" });
+    expect(syncView(rec(1_950n, { network: "bitcoin" }), NOW).status).toBe("Synced");
+    expect(syncView(rec(1_949n, { network: "bitcoin" }), NOW)).toMatchObject({ lag: 51, tone: "neutral", status: "Catching up · 94%" });
+    // Solana (B174): 200 ms slots like Base, so up to 100 slots behind is still synced
+    expect(syncView(rec(1_900n, { network: "solana" }), NOW).status).toBe("Synced");
+    expect(syncView(rec(1_899n, { network: "solana" }), NOW)).toMatchObject({ lag: 101, tone: "neutral" });
   });
   it("never rounds a backfill up to done, and copes with a start that has read nothing", () => {
     expect(syncView(rec(1_999n, { head: 1_000_000n }), NOW).status).toBe("Catching up · 0%");
@@ -31,6 +34,7 @@ describe("one wallet", () => {
     expect(syncView(rec(1_975n, { error: "rate_limited", nextAt: NOW + 4 * MIN }), NOW)).toEqual({ lastBlock: 1_975, lag: 25, status: "Rate-limited · retrying at 10:04 UTC", tone: "warn" });
     expect(syncView(rec(1_975n, { error: "timed_out", nextAt: NOW - 1 }), NOW).status).toBe("Source too slow · retrying now");
     expect(syncView(rec(1_975n, { error: "something_new" }), NOW).status).toMatch(/^Read failed/);
+    expect(syncView(rec(1_975n, { error: "too_many_reads", nextAt: NOW - 1 }), NOW).status).toBe("Too busy to read safely · retrying now"); // B174
   });
   it("a reader that has stopped is not synced, but a planned wait is not a stop", () => {
     const old = NOW - STALE_MS - 2 * MIN;
