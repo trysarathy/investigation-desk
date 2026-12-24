@@ -132,7 +132,7 @@ test("API docs: every endpoint, its scope and fields, for any member; axe and no
   await expect(page.getByRole("heading", { level: 1 })).toContainText("API docs");
   await expect(page.getByTestId("api-doc-endpoint")).toHaveCount(6);
   for (const [url, scope] of [["/api/control/v1/transfers", "transfers:read"], ["/api/control/v1/matches", "matches:read"], ["/api/control/v1/exceptions", "exceptions:read"], ["/api/control/v1/exceptions/{id}", "exceptions:read"], ["/api/control/v1/invoices", "invoices:read"], ["/api/control/v1/wallets", "wallets:read"]]) {
-    await expect(page.getByTestId("api-doc-endpoint").filter({ hasText: url })).toContainText(scope);
+    await expect(page.getByTestId("api-doc-endpoint").filter({ has: page.getByText(url, { exact: true }) })).toContainText(scope);
   }
   await expect(page.getByTestId("api-doc-events")).toContainText("sync.completed: A posting, draft journal or reversal in Xero finished");
   expect(await page.content()).not.toMatch(/cl_(live|test)_[0-9a-f]{8,}/); // examples never carry a key
