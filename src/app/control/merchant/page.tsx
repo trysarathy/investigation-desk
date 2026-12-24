@@ -98,6 +98,7 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
           {perEntity.length > 0 ? (
             <section className={s.section} aria-labelledby="per-entity">
               <h2 className={s.h2} id="per-entity">Per entity, {dayLabel(date!)}</h2>
+              {can(ctx.role, "merchant_export") ? <p><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/daily-report${q({ date: date!, entity: sel?.id })}`} download data-testid="export-daily-report-csv">Export CSV</a></p> : null}
               <EntityDayTable rows={perEntity.map(({ e, r }) => ({ id: e.id, name: e.name, href: `/control/merchant${q({ entity: e.id, date })}`, payments: r.payments, tied: r.settlementsTied, settlements: r.settlements, settled: r.settlementsSettled, exceptions: r.exceptions, writeoffs: r.writeoffsAwaitingApproval, timezone: e.timezone }))} />
             </section>
           ) : null}

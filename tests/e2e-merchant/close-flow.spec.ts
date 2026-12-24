@@ -61,6 +61,10 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
   await test.step("sign in and read the month (reconcile)", async () => {
     await signIn(page, "ops@straits-demo.example", info);
     await submitAndConfirm(page, () => page.getByRole("button", { name: `Run reconciliation for ${ENTITY}` }).click(), /Reconciled 4 payments/);
+    // B164: Payment Operations cannot export, so the Daily report shows no Export CSV, and the server refuses the link too
+    await page.goto("/control/merchant");
+    await expect(page.getByTestId("export-daily-report-csv")).toHaveCount(0);
+    expect((await api(page, "GET", "/api/control/merchant/exports/daily-report?date=2026-01-01")).status()).toBe(403);
   });
 
   await test.step("Close cockpit: can I close the month, with exceptions by type", async () => {
@@ -421,6 +425,29 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
         await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
         await page.reload();
         await shot(page, info, `payment-audit-${theme}`, { scrollTo: "#audit" });
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+    }
+  });
+
+  await test.step("v4 M3b (B164): the Daily report gives Export CSV with the Per entity table's rows", async () => {
+    await page.goto("/control/merchant");
+    const table = page.getByRole("region", { name: "Per entity table" });
+    await table.getByRole("row").nth(1).waitFor();
+    const shown = await table.getByRole("row").count() - 1;
+    const file = await download(page, () => page.getByTestId("export-daily-report-csv").click());
+    expect(file.name).toMatch(/^clearline-daily-report-.*-\d{4}-\d{2}-\d{2}\.csv$/);
+    const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(lines[0]).toBe("date,entity_id,entity,merchant_day_timezone,payments,settlements,settlements_tied,settlements_settled,open_exceptions,writeoffs_awaiting_approval");
+    expect(lines.length - 1).toBe(shown);
+    await expectNoAxeViolations(page, "daily report");
+    await expectNoOverflow(page, "daily report");
+    if (process.env.MERCHANT_SCREENSHOT_DIR) {
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await shot(page, info, `daily-report-${theme}`, { scrollTo: "#per-entity" });
       }
       await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
     }
