@@ -36,7 +36,7 @@ const STATUS: Record<string, { label: string; tone: "ok" | "amber" | "warn" | "p
 
 /** B167: the export files the screen points to ("use the accounting export file"), for the entity and month shown. Files only. */
 function PreviewFiles({ entity, month }: { entity: string; month: string }) {
-  return <div data-testid="ledger-preview-files"><p className={s.small}>To take these journals into your ledger by hand, download a file (nothing is posted):</p>
+  return <div data-testid="ledger-preview-files"><p className={s.small}>To take the journals below into your ledger by hand, download a file (nothing is posted):</p>
     <ul className={`${s.small} ${g.downloadList}`}>{ledgerPreviewFiles(entity, month).map((f) => <li key={f.id}><a href={f.href} download data-testid={`ledger-file-${f.id}`}>{f.label}</a>: {f.note}</li>)}</ul></div>;
 }
 
@@ -105,15 +105,16 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
         {postingOn ? <><p className={s.row}>{signed ? <Chip tone="ok" testId="post-rules-signed">Posting rules signed</Chip> : <Chip tone="warn" testId="post-rules-unsigned">Posting rules not signed</Chip>}
           <span className={s.small}>{signed ? "Only approved reconciliations post. Before anything is sent, Clearline checks Xero's base currency, timezone and lock dates, and that each invoice is open there." : "Nothing is posted until an Admin signs the posting rules. Use the accounting export file meanwhile."}</span></p>
         {pick && xero && mayPrepare ? <EntityMonthForm action="/control/merchant/ledger" entities={shell.entities} entity={pick.entity} month={pick.month} label="Choose entity and month" /> : null}
+        {!signed && me && pick && proposals.length > 0 && can(ctx.role, "merchant_export") ? <PreviewFiles entity={pick.entity.id} month={pick.month} /> : null}
         {xero && mayPrepare ? (proposals.length === 0 ? <Empty>No proposed journals for this entity and month.</Empty> : (
           <ul className={g.downloadList} data-testid="post-list">{proposals.map((j) => {
             const x = postingOf(j.id);
             return <li key={j.id}><Mono>{j.id}</Mono> {x ? <Chip tone={POST_STATUS[x.status].tone}>{POST_STATUS[x.status].label}</Chip> : null}
               {signed && !x ? <PostToXeroButton connectionId={xero.id} proposalId={j.id} /> : null}</li>;
-          })}</ul>)) : <p className={s.small}>{mayPrepare ? "Connect Xero to post." : "Finance posts to Xero."}</p>}
-        {!signed && me && pick && can(ctx.role, "merchant_export") ? <PreviewFiles entity={pick.entity.id} month={pick.month} /> : null}</> : <>
+          })}</ul>)) : <p className={s.small}>{mayPrepare ? "Connect Xero to post." : "Finance posts to Xero."}</p>}</> : <>
         <div className={s.warnBox} role="note" data-testid="posting-off"><strong>Nothing posts automatically. Posting to Xero is turned off on this server.</strong> These are previews of the proposed journals; use the accounting export file to take them into your ledger.</div>
         {pick && mayPrepare ? <EntityMonthForm action="/control/merchant/ledger" entities={shell.entities} entity={pick.entity} month={pick.month} label="Choose entity and month" /> : null}
+        {me && pick && proposals.length > 0 && can(ctx.role, "merchant_export") ? <PreviewFiles entity={pick.entity.id} month={pick.month} /> : null}
         {me ? (proposals.length === 0 ? <Empty>No proposed journals for this entity and month.</Empty> : (
           <ul className={g.downloadList} data-testid="post-preview">{proposals.map((j) => (
             <li key={j.id}><Mono>{j.id}</Mono> <Chip tone="plain">Preview, not posted</Chip>
@@ -121,8 +122,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
                 <thead><tr><th scope="col">Account</th><th scope="col">Debit</th><th scope="col">Credit</th></tr></thead>
                 <tbody>{(j.lines as { side: string; account: string; amountMinor: string }[]).map((l, i) => <tr key={i}><td>{MERCHANT_ACCOUNTS[l.account as keyof typeof MERCHANT_ACCOUNTS] ?? l.account}</td>
                   <td>{l.side === "debit" ? <FiatAmount minor={l.amountMinor} currency={me.currency} /> : null}</td><td>{l.side === "credit" ? <FiatAmount minor={l.amountMinor} currency={me.currency} /> : null}</td></tr>)}</tbody>
-              </table></li>))}</ul>)) : <p className={s.small}>{mayPrepare ? "Choose an entity and month to preview its journals." : "Finance previews journals."}</p>}
-        {me && pick && can(ctx.role, "merchant_export") ? <PreviewFiles entity={pick.entity.id} month={pick.month} /> : null}</>}
+              </table></li>))}</ul>)) : <p className={s.small}>{mayPrepare ? "Choose an entity and month to preview its journals." : "Finance previews journals."}</p>}</>}
       </section>
 
       <section className={s.section} aria-labelledby="log">

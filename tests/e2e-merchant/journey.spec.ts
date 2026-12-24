@@ -201,6 +201,7 @@ test("Case 2 (one settlement, many payments): the bridge ties, the held payment 
   expect(jlLines.slice(1).every((l) => l.split(",")[2] === "ENT-SG-02")).toBe(true);
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
     await expectNoAxeViolations(page, `ledger posting preview with files, ${theme} (${info.project.name})`);
     if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("section", { has: files }).screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-ledger-preview-files-${theme}.png` });
   }
