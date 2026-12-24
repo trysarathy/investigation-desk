@@ -1,1 +1,1 @@
-status: running 2026-12-24T01:53:04Z scheduled-run
+status: free 2026-12-24T01:57:45Z (scheduled-run: merged v1/integrated into #502, #503, #504 after #501 (docs-only, B159 first; tsc green on all three). No new PR: v4 order is built except founder-blocked items, and a fourth docs PR would re-conflict the three waiting. Next free: migration 0139, decision B163.)
