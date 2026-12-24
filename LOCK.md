@@ -1,1 +1,1 @@
-status: free 2026-12-24T14:34:48Z (#514 green, body updated; opened #515 M7 Solana in the continuous reader's store, B173, migration 0141, stacked on #514; control-db green, merchant-e2e was still running. Next free: migration 0142, decision B174.)
+status: running 2026-12-24T14:52:53Z scheduled-run
