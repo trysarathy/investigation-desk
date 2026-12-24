@@ -1,1 +1,1 @@
-status: running 2026-12-24T16:53:15Z scheduled-run
+status: free 2026-12-24T17:12:11Z (opened #518 M7 Solana explorer links, B176, no migration; tsc, vitest, next build green locally, CI running at the end. #517 still open, docs rows adjacent: whichever merges second needs v1/integrated merged in, docs only. Next free: migration 0144, decision B177. Next: Wallets page hint mentions Solana once #517 merges.)
