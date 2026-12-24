@@ -1,1 +1,1 @@
-status: running 2026-12-24T01:07:57Z scheduled-run
+status: free 2026-12-24T01:27:28Z (scheduled-run: merged v1/integrated into #501, #502, #503 (docs-only, B158 before B159/B160/B161); opened #504 payment allocations Export CSV (B162), CI running at end. Next free: migration 0139, decision B163.)
