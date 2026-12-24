@@ -163,6 +163,8 @@ export function SignupsSection({ rows, daily, signupOn }: { rows: SignupRow[]; d
 
       <h3 className={x.h} id="signups-daily-h">Last 30 days</h3>
       <p className={x.note}>{totals.signups} sign-up{totals.signups === 1 ? "" : "s"} in the last 30 days. A workspace counts as active on a day (UTC) when any member used it.</p>
+      {/* v4 M3b (B169): the table below as a file, counts only */}
+      <p className={s.row}><a className={`${s.button} ${s.buttonSecondary}`} href="/api/control/platform/signups-daily" download data-testid="signups-daily-csv" aria-describedby="signups-daily-cap">Export CSV</a></p>
       <div className={s.tableWrap} role="region" aria-labelledby="signups-daily-cap" tabIndex={0}>
         <table className={s.table} data-testid="signups-daily">
           <caption id="signups-daily-cap">Sign-ups and active workspaces per day (UTC), newest first</caption>

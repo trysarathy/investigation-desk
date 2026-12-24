@@ -71,6 +71,22 @@ test("platform console → invitation → setup wizard → finish; a non-admin i
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Platform console");
     await expectNoAxeViolations(page, "platform console");
     await expectNoOverflow(page, "platform console");
+    // v4 M3b (B169): Sign-ups > Last 30 days "Export CSV" downloads the table's days, counts only
+    const csvLink = page.getByTestId("signups-daily-csv");
+    await expect(csvLink).toHaveText("Export CSV");
+    const csv = await page.request.get((await csvLink.getAttribute("href"))!);
+    expect(csv.status()).toBe(200);
+    expect(csv.headers()["content-type"]).toContain("text/csv");
+    const lines = (await csv.text()).trimEnd().split("\r\n");
+    expect(lines[0]).toBe("day_utc,signups,active_workspaces");
+    expect(lines.length).toBe(1 + await page.getByTestId("daily-row").count());
+    if (process.env.CLEARLINE_SHOTS) {
+      const shot = page.getByTestId("signups-section");
+      await shot.screenshot({ path: `${process.env.CLEARLINE_SHOTS}/signups-${info.project.name}-dark.png` });
+      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+      await shot.screenshot({ path: `${process.env.CLEARLINE_SHOTS}/signups-${info.project.name}-light.png` });
+      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    }
     const form = page.getByRole("region", { name: "New organisation" });
     await form.getByLabel("Kind").selectOption("merchant");
     await form.getByLabel("Organisation name").fill(`Fictional Merchant (${p})`);
