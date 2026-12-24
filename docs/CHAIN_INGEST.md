@@ -37,8 +37,11 @@ is one address on one network. Read-only: four RPC methods, all reads.
   5,000 blocks per call by default (hosted gateways may differ), so a refusal halves the span as on every network.
   Chain id 0x2b6653dc (728126428). Facts keep the per-check reader's forms (id without 0x, base58 addresses, place of
   the log in its transaction, found from the receipt), so one transfer stays one fact whichever reader saw it first.
-  Before it joins the pass: one live read must confirm the receipt order matches `wallet/gettransactioninfobyid`, and
-  the wait (TRON's 19-block solidification is still marked [ASSUMPTION] in `merchant/config.ts`) must be checked.
+  The log's place is read from `wallet/gettransactioninfobyid` on the same host, the call the per-check reader uses, and
+  the log is found in its `log` list by content (B170, checked 24 Dec 2026:
+  https://tronprotocol.github.io/documentation-en/api/http/block-and-tx-query/gettransactioninfobyid/), so the receipt
+  order no longer has to be checked live. Before it joins the pass: the wait (TRON's 19-block solidification is still
+  marked [ASSUMPTION] in `merchant/config.ts`) must be checked.
 - Solana (B124, checked 22 Dec 2026, source only, not in the scheduled pass yet): `solana-source.ts` reads USDC (mint
   `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, https://developers.circle.com/stablecoins/usdc-contract-addresses) with
   slots as block numbers: head is `getSlot` confirmed, final is `getSlot` finalized; a slot without a block in `getBlocks`

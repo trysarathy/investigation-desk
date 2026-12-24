@@ -1,7 +1,7 @@
 /**
  * v4 M7 part 4: TRC-20 Transfer logs of TRON for the continuous reader (founder brief §1, M7), through TRON's own
  * Ethereum-style JSON-RPC, so the same syncStream (cursor, reorg check, second read) follows TRON too. READ-ONLY: every
- * request passes one list of five read methods; TRON's JSON-RPC has no broadcast method at all.
+ * request passes one list of four read methods or is the one transaction query below; neither can broadcast.
  *
  * Checked on 22 Dec 2026 in TRON's own docs:
  * - https://tronprotocol.github.io/documentation-en/api/json-rpc/ : java-tron serves `/jsonrpc`; block queries accept
@@ -16,9 +16,14 @@
  * Kept the same as the per-check reader (../merchant/chain/tron.ts), so one transfer is one fact whichever reader saw
  * it first: the transaction id is 64 lowercase hex WITHOUT 0x, addresses are base58 `T…`, and `logIndex` is the log's
  * place in its own transaction (the per-check reader counts wallet/gettransactioninfobyid's `log` list). eth_getLogs
- * gives a block-wide index, so each transaction's receipt is read once to find the place; the block-wide index stays
- * in `raw`. [ASSUMPTION] the receipt's logs come in the order of gettransactioninfobyid's `log` list; the source is
- * not wired into the scheduled pass until a live read has checked this (B122).
+ * gives a block-wide index, so each transaction is read once from that same `wallet/gettransactioninfobyid` on the
+ * same host, and the log is found in its `log` list by content (contract, topics, amount): the place no longer rests
+ * on the receipt's order matching that list (B170; B122 had it as an [ASSUMPTION]). Two identical logs in one
+ * transaction are told apart by their order; swapping them would give the same facts. The block-wide index stays in `raw`.
+ * Checked 24 Dec 2026, https://tronprotocol.github.io/documentation-en/api/http/block-and-tx-query/gettransactioninfobyid/ :
+ * POST `/wallet/gettransactioninfobyid` with `value` = transaction id; answers `id`, `blockNumber`, `blockTimeStamp` (ms),
+ * `receipt.result` SUCCESS or FAILED (parse `log` only on success), and `log` as `{address (20-byte hex, no 0x), topics
+ * (32-byte hex), data}`. It is a query: it changes nothing on chain.
  */
 import { tronBase58ToHex20, tronHexToBase58 } from "../merchant/chain/base58";
 import { TRANSFER_TOPIC } from "../merchant/chain/reader-common";
@@ -27,7 +32,9 @@ import type { TokenConfig } from "../merchant/types";
 import { type BlockRef, IngestReadError, type IngestSource, type IngestedTransfer, RangeTooLargeError } from "./model";
 
 export const TRON_CHAIN_ID = 728126428;
-const READ_METHODS: ReadonlySet<string> = new Set(["eth_chainId", "eth_blockNumber", "eth_getBlockByNumber", "eth_getLogs", "eth_getTransactionReceipt"]);
+const READ_METHODS: ReadonlySet<string> = new Set(["eth_chainId", "eth_blockNumber", "eth_getBlockByNumber", "eth_getLogs"]);
+/** The one TRON HTTP query this source makes besides JSON-RPC. */
+const TX_INFO_PATH = "/wallet/gettransactioninfobyid";
 const SPAN_REFUSED = /max block range|range|too many|too large|limit exceeded|more than|response size/i;
 const QTY = /^0x[0-9a-f]+$/i, HASH = /^0x[0-9a-f]{64}$/i;
 
@@ -98,7 +105,7 @@ export class TronIngestSource implements IngestSource {
       address: [...this.tokens.keys()].map((k) => `0x${k}`), topics: [TRANSFER_TOPIC, null, `0x${toHex.padStart(64, "0")}`],
     }]);
     if (!Array.isArray(logs)) throw new IngestReadError("eth_getLogs: not a list");
-    const times = new Map<string, string>(), places = new Map<string, Map<string, number>>();
+    const times = new Map<string, string>(), places = new Map<string, { logs: string[]; used: Set<number> }>();
     const out: IngestedTransfer[] = [];
     for (const l of logs as Log[]) {
       const token = typeof l?.address === "string" ? this.tokens.get(hex20(l.address)) : undefined;
@@ -121,9 +128,11 @@ export class TronIngestSource implements IngestSource {
         times.set(blockHash, timestamp = new Date(b.timestampMs).toISOString());
       }
       let place = places.get(txHash);
-      if (!place) places.set(txHash, place = await this.receiptPlaces(txHash, blockHash));
-      const logIndex = place.get(qty(l.logIndex, "eth_getLogs").toString());
-      if (logIndex === undefined) throw new IngestReadError("eth_getTransactionReceipt: the receipt does not hold the log");
+      if (!place) places.set(txHash, place = { logs: await this.txInfoLogs(txHash, blockNumber), used: new Set() });
+      const key = logKey(l.address, l.topics, l.data);
+      const logIndex = place.logs.findIndex((k, i) => k === key && !place!.used.has(i));
+      if (logIndex < 0) throw new IngestReadError("wallet/gettransactioninfobyid: the transaction does not hold the log");
+      place.used.add(logIndex);
       out.push({
         chainId: TRON_CHAIN_ID, txHash: txHash.slice(2), logIndex, blockNumber, blockHash, timestamp,
         tokenContract: token.contract, symbol: token.symbol, decimals: token.decimals, from: tronHexToBase58(topics[1]), to: address, amountBaseUnits: amount,
@@ -133,13 +142,24 @@ export class TronIngestSource implements IngestSource {
     return out;
   }
 
-  /** Block-wide log index → the log's place in its transaction. A failed transaction is never a payment. */
-  private async receiptPlaces(txHash: string, blockHash: string): Promise<Map<string, number>> {
-    const r = await this.rpc("eth_getTransactionReceipt", [txHash]);
-    const x = r as { status?: unknown; blockHash?: unknown; logs?: unknown } | null;
-    if (!x || typeof x !== "object" || !Array.isArray(x.logs)) throw new IngestReadError("eth_getTransactionReceipt: no receipt");
-    if (String(x.blockHash).toLowerCase() !== blockHash) throw new IngestReadError("eth_getTransactionReceipt: the receipt is in another block");
-    if (x.status !== "0x1") throw new IngestReadError("eth_getTransactionReceipt: a log from a transaction that did not succeed");
-    return new Map((x.logs as { logIndex?: unknown }[]).map((g, i) => [qty(g?.logIndex, "eth_getTransactionReceipt").toString(), i]));
+  /** The transaction's logs, each as a content key, in the order of its `log` list. A failed transaction is never a payment. */
+  private async txInfoLogs(txHash: string, blockNumber: bigint): Promise<string[]> {
+    const { request, rpcUrl } = this.o, id = txHash.replace(/^0x/, "");
+    const url = new URL(TX_INFO_PATH, rpcUrl).toString();
+    const r = await resilientRequest(request, { url, method: "POST", headers: { "content-type": "application/json", accept: "application/json", ...this.o.headers }, body: JSON.stringify({ value: id }) }, "wallet/gettransactioninfobyid");
+    if (!r.ok) throw new IngestReadError(r.reason);
+    let x: { id?: unknown; blockNumber?: unknown; receipt?: { result?: unknown }; log?: unknown };
+    try { x = JSON.parse(r.response.body); } catch { throw new IngestReadError("wallet/gettransactioninfobyid: the answer is not JSON"); }
+    if (!x || typeof x !== "object" || String(x.id ?? "").toLowerCase() !== id) throw new IngestReadError("wallet/gettransactioninfobyid: no such transaction");
+    if (typeof x.blockNumber !== "number" || BigInt(x.blockNumber) !== blockNumber) throw new IngestReadError("wallet/gettransactioninfobyid: the transaction is in another block");
+    if (x.receipt?.result !== "SUCCESS") throw new IngestReadError("wallet/gettransactioninfobyid: a log from a transaction that did not succeed");
+    if (!Array.isArray(x.log)) throw new IngestReadError("wallet/gettransactioninfobyid: no logs");
+    return (x.log as { address?: unknown; topics?: unknown; data?: unknown }[]).map((g) => logKey(g?.address, g?.topics, g?.data));
   }
+}
+
+/** One log by its content, the same whether it came from eth_getLogs (0x…) or gettransactioninfobyid (no 0x, no 41). */
+function logKey(address: unknown, topics: unknown, data: unknown): string {
+  const t = Array.isArray(topics) ? topics.map((x) => String(x).toLowerCase().replace(/^0x/, "")) : [];
+  return [hex20(String(address ?? "")), ...t, String(data ?? "").toLowerCase().replace(/^0x/, "").padStart(64, "0")].join(":");
 }
