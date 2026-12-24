@@ -6,14 +6,14 @@ describe("API docs are built only from the OpenAPI description", () => {
   const eps = apiEndpoints();
   it("lists every path once, and nothing else", () => {
     expect(eps.map((e) => e.path)).toEqual(Object.keys(OPENAPI_V1.paths));
-    expect(eps.map((e) => e.url)).toEqual(["/api/control/v1/transfers", "/api/control/v1/matches", "/api/control/v1/exceptions", "/api/control/v1/invoices", "/api/control/v1/wallets"]);
+    expect(eps.map((e) => e.url)).toEqual(["/api/control/v1/transfers", "/api/control/v1/matches", "/api/control/v1/exceptions", "/api/control/v1/exceptions/{id}", "/api/control/v1/invoices", "/api/control/v1/wallets"]);
   });
   it("gives each endpoint its scope and every field of its record", () => {
-    expect(eps.map((e) => e.scope)).toEqual(["transfers:read", "matches:read", "exceptions:read", "invoices:read", "wallets:read"]);
+    expect(eps.map((e) => e.scope)).toEqual(["transfers:read", "matches:read", "exceptions:read", "exceptions:read", "invoices:read", "wallets:read"]);
     for (const e of eps) {
       const schema = (OPENAPI_V1.components.schemas as Record<string, { properties: object }>)[e.item!];
       expect(e.fields.map((f) => f.name)).toEqual(Object.keys(schema.properties));
-      expect(e.errors.map((x) => x.status)).toEqual(["400", "401", "403", "429"]);
+      expect(e.errors.map((x) => x.status)).toEqual(e.path.includes("{") ? ["400", "401", "403", "404", "429"] : ["400", "401", "403", "429"]);
     }
   });
   it("describes parameters and types in plain words", () => {
@@ -25,6 +25,8 @@ describe("API docs are built only from the OpenAPI description", () => {
   });
   it("never shows a real key in an example", () => {
     for (const e of eps) expect(e.curl).toMatch(/Bearer cl_live_…"/);
+    // B179: one exception by its id shows where the id goes, and no paging
+    expect(eps.find((e) => e.id === "getException")!.curl).toMatch(/\/v1\/exceptions\/<id>"$/);
   });
   it("reads a scope only from the stated sentence", () => {
     expect(scopeOf("Needs the scope matches:read. More.")).toBe("matches:read");

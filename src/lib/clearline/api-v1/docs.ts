@@ -31,8 +31,10 @@ export const scopeOf = (description: string): string | null => /Needs the scope 
 const schemas = OPENAPI_V1.components.schemas as unknown as Record<string, { properties: Record<string, Schema> }>;
 
 function itemOf(responses: Record<string, unknown>): string | null {
-  const ok = responses["200"] as { content?: { "application/json"?: { schema?: { properties?: { data?: { items?: { $ref?: string } } } } } } } | undefined;
-  return ok?.content?.["application/json"]?.schema?.properties?.data?.items?.$ref?.split("/").at(-1) ?? null;
+  const ok = responses["200"] as { content?: { "application/json"?: { schema?: { $ref?: string; properties?: { data?: { items?: { $ref?: string } } } } } } } | undefined;
+  const schema = ok?.content?.["application/json"]?.schema;
+  // a page of records (data: [...]) or, for one record by its id (B179), the record itself
+  return (schema?.properties?.data?.items?.$ref ?? schema?.$ref)?.split("/").at(-1) ?? null;
 }
 
 export function apiEndpoints(): DocEndpoint[] {
@@ -46,7 +48,8 @@ export function apiEndpoints(): DocEndpoint[] {
       item, fields: Object.entries(props).map(([name, s]) => ({ name, type: typeText(s), description: s.description ?? "" })),
       errors: Object.entries(op.responses).filter(([k]) => k !== "200").map(([status, r]) => ({ status, description: r.description })),
       // a placeholder, never a real key: the page shows how to send one
-      curl: `curl -H "Authorization: Bearer cl_live_…" "https://<your Clearline address>${BASE}${path}?limit=50"`,
+      curl: path.includes("{") ? `curl -H "Authorization: Bearer cl_live_…" "https://<your Clearline address>${BASE}${path.replace(/\{(\w+)\}/g, "<$1>")}"`
+        : `curl -H "Authorization: Bearer cl_live_…" "https://<your Clearline address>${BASE}${path}?limit=50"`,
     };
   });
 }

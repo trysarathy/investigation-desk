@@ -170,6 +170,19 @@ export async function apiExceptions(ctx: TenantContext, params: URLSearchParams)
 }
 
 /**
+ * B179: one exception by its id (the id an exception.created webhook carries in data.id), from the same queue as the
+ * list and the Exceptions screen, so its words, status and suggestion are the same. An id the member cannot see (another
+ * organisation, outside the member's entities, unknown) is "not found" in every case. No query parameters are taken.
+ */
+export async function apiExceptionById(ctx: TenantContext, id: string, params: URLSearchParams): Promise<ApiException> {
+  if ([...params.keys()].length) throw new ApiRefused(400, "INVALID_PARAMETER", "This endpoint takes no parameters.");
+  const { exceptions } = await exceptionQueue(ctx);
+  const e = exceptions.find((x) => x.id === id);
+  if (!e) throw new ApiRefused(404, "NOT_FOUND", "No exception with this id in this workspace.");
+  return apiException(e);
+}
+
+/**
  * B133: one page of invoices, newest first (issued time, then id, both descending), the same rows, status words and open
  * amounts as the Invoices screen. The member's entity scope is kept (invoicesList); the cursor is the last row's key.
  */

@@ -31,12 +31,15 @@ export function apiKeyStatus(k: { expiresAt: string; revokedAt: string | null; r
 /** The Logs tab (B121): "/api/control/v1/transfers" → "/v1/transfers". Anything else (openapi.json, unknown) is not recorded. */
 export function apiLogPath(pathname: string): string | null {
   const m = /^\/api\/control(\/v1\/[a-z_]{1,40})\/?$/.exec(pathname);
-  return m ? m[1] : null;
+  if (m) return m[1];
+  // B179: one resource by its id is kept as the route's pattern, so an id is never written to the log (drizzle/0144)
+  const one = /^\/api\/control(\/v1\/exceptions)\/[^/]{1,300}\/?$/.exec(pathname);
+  return one ? `${one[1]}/{id}` : null;
 }
 /** A status in plain words for the Logs tab; the number is shown beside it. */
 export function apiLogResult(status: number): { label: string; ok: boolean } {
   if (status >= 200 && status < 300) return { label: "OK", ok: true };
-  const words: Record<number, string> = { 400: "Bad parameter", 401: "Key refused", 403: "Scope missing", 429: "Rate limited", 500: "Server error" };
+  const words: Record<number, string> = { 400: "Bad parameter", 401: "Key refused", 403: "Scope missing", 404: "Not found", 429: "Rate limited", 500: "Server error" };
   return { label: words[status] ?? (status >= 500 ? "Server error" : "Refused"), ok: false };
 }
 
