@@ -5,8 +5,9 @@
 import { describe, expect, it } from "vitest";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
-import { MAX_WALLETS, detectWallet, parseWallets, tokensOn } from "../../../src/lib/clearline/onboarding/wallets";
-import { tronHexToBase58 } from "../../../src/lib/clearline/merchant/chain/base58";
+import { MAX_WALLETS, detectWallet, isSolanaAddress, parseWallets, tokensOn } from "../../../src/lib/clearline/onboarding/wallets";
+import { base58Encode, tronHexToBase58 } from "../../../src/lib/clearline/merchant/chain/base58";
+import { USDC_SOLANA_MINT } from "../../../src/lib/clearline/merchant/chain/networks";
 import { USDT_ETHEREUM, USDT_TRON } from "../../../src/lib/clearline/merchant/config";
 
 const LOWER = "0x" + "ab12cd34ef".repeat(4);
@@ -68,5 +69,42 @@ describe("parseWallets", () => {
   });
   it("returns nothing for an empty paste", () => {
     expect(parseWallets("  \n ")).toEqual({ wallets: [], problems: [], duplicates: 0 });
+  });
+});
+
+describe("Solana wallets (B175): only when the scheduled pass would follow them", () => {
+  const SOL = base58Encode(Uint8Array.from({ length: 32 }, (_, i) => i + 1)); // fictional 32 bytes, nobody's wallet
+  const SHORT = base58Encode(Uint8Array.from({ length: 31 }, (_, i) => 200 - i)); // base58, but 31 bytes
+  const TRON = tronHexToBase58("41" + "cd".repeat(20));
+
+  it("tells a 32-byte account from TRON and from a 31-byte string", () => {
+    expect(isSolanaAddress(SOL)).toBe(true);
+    expect(isSolanaAddress(SHORT)).toBe(false);
+    expect(isSolanaAddress(TRON)).toBe(false); // 25 bytes
+    expect(isSolanaAddress(LOWER)).toBe(false);
+  });
+
+  it("off (the default): a Solana address is a plain sentence, never a wallet", () => {
+    const r = detectWallet(SOL);
+    expect(r).toEqual({ input: SOL, message: "This looks like a Solana address. Clearline does not follow Solana wallets yet, so it was not added." });
+    expect(parseWallets(`${SOL}\n${LOWER}`).wallets.map((w) => w.network)).toEqual(["ethereum"]);
+  });
+
+  it("on: listed as given (case kept), USDC only, duplicates counted once; TRON and Ethereum unchanged", () => {
+    const p = parseWallets(`${SOL}, ${SOL} ${TRON}\n${LOWER}`, { solana: true });
+    expect(p.wallets.map((w) => [w.network, w.address])).toEqual([["solana", SOL], ["tron", TRON], ["ethereum", LOWER]]);
+    expect(p.wallets[0].summary).toBe("Solana wallet · reading USDC");
+    expect(tokensOn("solana")).toEqual(["USDC"]);
+    expect(p.duplicates).toBe(1);
+  });
+
+  it("the USDC mint pasted by mistake is refused whether Solana is on or off", () => {
+    for (const solana of [false, true]) {
+      expect(detectWallet(USDC_SOLANA_MINT, { solana })).toEqual({ input: USDC_SOLANA_MINT, message: "This is the USDC token contract on Solana, not a wallet. Paste the address your customers pay into." });
+    }
+  });
+
+  it("anything else says which three networks are read when on", () => {
+    expect(detectWallet(SHORT, { solana: true })).toEqual({ input: SHORT, message: "Not an Ethereum (0x…), Tron (T…) or Solana address. Check it was copied in full." });
   });
 });

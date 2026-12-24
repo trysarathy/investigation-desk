@@ -3,7 +3,7 @@ import { can, ROLE_LABELS, isAppRole } from "@/server/authz";
 import { merchantMember } from "@/server/merchant-page";
 import { selfServeOrgOf } from "@/server/self-signup/org";
 import { orNotFound } from "@/server/control-page";
-import { MEMBER_ROLES, setupView, STEP_LABELS, TEMPLATE_FILE_TYPES, WIZARD_STEPS, type SetupView } from "@/server/onboarding/wizard";
+import { MEMBER_ROLES, setupView, solanaWalletsOn, STEP_LABELS, TEMPLATE_FILE_TYPES, WIZARD_STEPS, type SetupView } from "@/server/onboarding/wizard";
 import type { SetupStep } from "@/server/db/onboarding-schema";
 import type { ReactNode } from "react";
 import s from "@/components/control/control.module.css";
@@ -37,6 +37,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
     return (<><div className={x.head}><div className={x.headText}><h1 className={s.title}>Setup</h1></div></div><Empty>Setup is not available on this deployment: your operator sets up the organisation with the administration command.</Empty></>);
   }
   const v = await orNotFound(setupView(ctx));
+  const solana = solanaWalletsOn();
   // v1/self-serve: the FIRST entity of a self-serve organisation starts from the base currency and time zone given at sign-up
   const signedUp = v.entities.length === 0 ? await selfServeOrgOf(ctx) : null;
   const asked = one((await searchParams).step);
@@ -71,7 +72,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
 
       <section className={x.section} aria-labelledby="step-h" data-testid={`step-${step}`}>
         <div className={x.sectionHead}><h2 id="step-h">Step {i + 1}: {STEP_LABELS[step]}</h2></div>
-        <Step step={step} v={v} signedUp={signedUp} />
+        <Step step={step} v={v} signedUp={signedUp} solana={solana} />
         {!v.finished && step !== "finish" ? (
           <div className={x.row}>
             {v.steps[step] ? <p className={x.note}><Chip tone="ok">Done</Chip> on <span className={x.mono}>{when(v.steps[step])}</span></p>
@@ -84,7 +85,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function Step({ step, v, signedUp }: { step: SetupStep; v: SetupView; signedUp?: { baseCurrency: string; timezone: string } | null }) {
+function Step({ step, v, signedUp, solana = false }: { step: SetupStep; v: SetupView; signedUp?: { baseCurrency: string; timezone: string } | null; solana?: boolean }) {
   const open = !v.finished;
   const entityOptions = v.entities.map((e) => ({ value: e.id, label: `${e.id} · ${e.name} (${e.currency})` }));
   switch (step) {
@@ -128,12 +129,12 @@ function Step({ step, v, signedUp }: { step: SetupStep; v: SetupView; signedUp?:
             { name: "bic", label: "BIC", maxLength: 11 },
           ]} /></div> : null}
         <h3 className={x.h3}>Wallets</h3>
-        <p className={x.note}>The addresses your customers pay into. Clearline reads USDT and USDC sent to them on Ethereum and Tron; it never holds keys or moves funds. A wallet belongs to one entity.</p>
-        <Table caption="Wallets" head={["Entity", "Network", "Address", "Label"]} rows={v.wallets.map((w) => [w.entityId, w.network === "tron" ? "Tron" : "Ethereum", w.address, w.label])} empty="No wallet yet: addresses come only with the provider report." testid="wallet-row" mono={[0, 2]} />
+        <p className={x.note}>The addresses your customers pay into. Clearline reads USDT and USDC sent to them on Ethereum and Tron{solana ? " (and USDC on Solana)" : ""}; it never holds keys or moves funds. A wallet belongs to one entity.</p>
+        <Table caption="Wallets" head={["Entity", "Network", "Address", "Label"]} rows={v.wallets.map((w) => [w.entityId, w.network === "tron" ? "Tron" : w.network === "solana" ? "Solana" : "Ethereum", w.address, w.label])} empty="No wallet yet: addresses come only with the provider report." testid="wallet-row" mono={[0, 2]} />
         {open && v.entities.length ? <div className={`${x.card} ${x.formCard}`}><JsonForm flashKey="setup:wallets" url={`${API}/wallets`} submit="Add wallets" success="Saved: the wallets were added."
           fields={[
             { name: "entityId", label: "Entity", type: "select", required: true, options: entityOptions },
-            { name: "addresses", label: "Wallet addresses", type: "textarea", required: true, maxLength: 10000, hint: "One or more, separated by new lines, commas or spaces (up to 50). Ethereum 0x… or Tron T…" },
+            { name: "addresses", label: "Wallet addresses", type: "textarea", required: true, maxLength: 10000, hint: `One or more, separated by new lines, commas or spaces (up to 50). Ethereum 0x…${solana ? ", Tron T… or Solana" : " or Tron T…"}` },
             { name: "label", label: "Label", required: true, maxLength: 80, hint: "e.g. Customer receipts." },
           ]} /></div> : null}
       </>
