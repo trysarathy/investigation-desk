@@ -3,6 +3,7 @@ import { can, ROLE_LABELS, isAppRole } from "@/server/authz";
 import { merchantMember } from "@/server/merchant-page";
 import { selfServeOrgOf } from "@/server/self-signup/org";
 import { orNotFound } from "@/server/control-page";
+import { walletAddressHint } from "@/lib/clearline/onboarding/wallets";
 import { MEMBER_ROLES, setupView, solanaWalletsOn, STEP_LABELS, TEMPLATE_FILE_TYPES, WIZARD_STEPS, type SetupView } from "@/server/onboarding/wizard";
 import type { SetupStep } from "@/server/db/onboarding-schema";
 import type { ReactNode } from "react";
@@ -134,7 +135,7 @@ function Step({ step, v, signedUp, solana = false }: { step: SetupStep; v: Setup
         {open && v.entities.length ? <div className={`${x.card} ${x.formCard}`}><JsonForm flashKey="setup:wallets" url={`${API}/wallets`} submit="Add wallets" success="Saved: the wallets were added."
           fields={[
             { name: "entityId", label: "Entity", type: "select", required: true, options: entityOptions },
-            { name: "addresses", label: "Wallet addresses", type: "textarea", required: true, maxLength: 10000, hint: `One or more, separated by new lines, commas or spaces (up to 50). Ethereum 0x…${solana ? ", Tron T… or Solana" : " or Tron T…"}` },
+            { name: "addresses", label: "Wallet addresses", type: "textarea", required: true, maxLength: 10000, hint: walletAddressHint({ solana }) },
             { name: "label", label: "Label", required: true, maxLength: 80, hint: "e.g. Customer receipts." },
           ]} /></div> : null}
       </>
