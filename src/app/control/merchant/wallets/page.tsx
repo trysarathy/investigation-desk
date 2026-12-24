@@ -115,7 +115,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
         </div>
       )}
       <div className={w.cards}>
-        <DepthTable rows={v.depths} />
+        <DepthTable rows={v.depths} exportable={can(ctx.role, "merchant_export")} />
         <section className={o.card} aria-labelledby="ro-h">
           <h2 className={o.hd} id="ro-h">Read-only access</h2>
           <p className={w.note}>Clearline only reads public addresses and transfer events. It never asks for private keys or seed phrases, never signs transactions and cannot move funds. Removing a wallet stops reading it and keeps its history in the audit log.</p>

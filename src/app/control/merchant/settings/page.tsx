@@ -306,7 +306,7 @@ async function Depths({ ctx }: Pick<Member, "ctx">) {
   const on = settings.filter((d) => d.enabled);
   return (
     <>
-      <DepthTable rows={rows} />
+      <DepthTable rows={rows} exportable={can(ctx.role, "merchant_export")} />
       <section className={x.section} aria-labelledby="own-depth-h" data-testid="own-depths">
         <div className={x.sectionHead}>
           <h2 id="own-depth-h">Your organisation&rsquo;s depth</h2>
