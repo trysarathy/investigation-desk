@@ -34,7 +34,7 @@ function Endpoint({ e }: { e: DocEndpoint }) {
       <h3 className={d.docH3}>Example</h3>
       <pre className={d.pre} tabIndex={0} aria-label={`Example request for ${e.url}`}><code>{e.curl}</code></pre>
       {e.params.length ? <><h3 className={d.docH3}>Parameters</h3><Table label={`Parameters of ${e.url}`} head={["Name", "Type", "About"]} rows={e.params.map((p) => [p.name, p.type, p.description])} /></> : null}
-      {e.item ? <><h3 className={d.docH3}>Each item in <Mono>data</Mono> ({e.item})</h3><Table label={`Fields of ${e.item}`} head={["Field", "Type", "About"]} rows={e.fields.map((f) => [f.name, f.type, f.description])} /></> : null}
+      {e.item ? <><h3 className={d.docH3}>{e.path.includes("{") ? <>The response ({e.item})</> : <>Each item in <Mono>data</Mono> ({e.item})</>}</h3><Table label={`Fields of ${e.item} (${e.url})`} head={["Field", "Type", "About"]} rows={e.fields.map((f) => [f.name, f.type, f.description])} /></> : null}
       <h3 className={d.docH3}>Errors</h3>
       <Table label={`Errors of ${e.url}`} head={["Status", "When", "Body"]} rows={e.errors.map((x) => [x.status, x.description, "{ error: { code, message } }"])} />
     </section>

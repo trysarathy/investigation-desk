@@ -148,5 +148,5 @@ test("API docs: every endpoint, its scope and fields, for any member; axe and no
   await page.context().clearCookies();
   await signIn(page, "ops@straits-demo.example", info);
   await page.goto("/control/merchant/developers/api");
-  await expect(page.getByTestId("api-doc-endpoint")).toHaveCount(5);
+  await expect(page.getByTestId("api-doc-endpoint")).toHaveCount(6);
 });
