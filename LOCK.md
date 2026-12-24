@@ -1,1 +1,1 @@
-status: free 2026-12-24T00:11:35Z (scheduled-run: merged v1/integrated into #500, #501 (docs-only, B157 before B158/B159); opened #503 exception Resolution requests Export CSV (B161), CI running at end. Next free: migration 0139, decision B162.)
+status: running 2026-12-24T00:53:10Z scheduled-run
