@@ -370,3 +370,5 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 
 /* v4 M3b B162: short identifiers (an invoice, a rule) never break mid-word; a narrow screen scrolls the table instead. */
 .nowrap { white-space: nowrap; }
+/* …and a free-text column keeps a readable width beside them (the table scrolls sideways when the screen is narrower). */
+.reasonCol { min-width: 240px; }
