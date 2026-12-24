@@ -1,1 +1,1 @@
-status: free 2026-12-24T05:20:24Z (scheduled-run: opened #506 Daily report > Per entity Export CSV (B164) and #507 Overview > Connectors Export CSV (B165); both need docs-only merges after #505. Next free: migration 0139, decision B166.)
+status: running 2026-12-24T05:53:05Z scheduled-run
