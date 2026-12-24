@@ -46,7 +46,11 @@ export type HashKind = "tx" | "address";
 
 /**
  * Block explorers for the networks the code knows: the merchant networks (src/lib/clearline/merchant/config.ts
- * NETWORKS) and the investigation chains (src/lib/catalogue.ts EXPLORER_TX). Solana and TON have no explorer here yet.
+ * NETWORKS) and the investigation chains (src/lib/catalogue.ts EXPLORER_TX). TON has no explorer here yet.
+ * Solana (B176): the Solana Foundation's explorer, mainnet by default (no `?cluster=`). Checked 25 Dec 2026: address
+ * pages are `https://explorer.solana.com/address/<base58>` (https://solana.com/developers/docs/quickstart/create-asset,
+ * which adds `?cluster=devnet` only for devnet) and transaction pages `https://explorer.solana.com/tx/<base58 signature>`
+ * (the explorer's own transaction pages). Base58 has no 0x prefix and is case-sensitive, so the value is kept as is.
  */
 const EXPLORERS: Readonly<Record<string, { tx: (h: string) => string; address: (a: string) => string }>> = {
   tron: { tx: (h) => `https://tronscan.org/#/transaction/${h.replace(/^0x/i, "")}`, address: (a) => `https://tronscan.org/#/address/${a}` },
@@ -56,6 +60,7 @@ const EXPLORERS: Readonly<Record<string, { tx: (h: string) => string; address: (
   base: { tx: (h) => `https://basescan.org/tx/0x${h.replace(/^0x/i, "")}`, address: (a) => `https://basescan.org/address/${a}` },
   arbitrum: { tx: (h) => `https://arbiscan.io/tx/0x${h.replace(/^0x/i, "")}`, address: (a) => `https://arbiscan.io/address/${a}` },
   arbitrum_one: { tx: (h) => `https://arbiscan.io/tx/0x${h.replace(/^0x/i, "")}`, address: (a) => `https://arbiscan.io/address/${a}` },
+  solana: { tx: (h) => `https://explorer.solana.com/tx/${h}`, address: (a) => `https://explorer.solana.com/address/${a}` },
   optimism: { tx: (h) => `https://optimistic.etherscan.io/tx/0x${h.replace(/^0x/i, "")}`, address: (a) => `https://optimistic.etherscan.io/address/${a}` },
 };
 
