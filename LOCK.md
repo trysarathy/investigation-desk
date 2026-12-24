@@ -1,1 +1,1 @@
-status: running 2026-12-24T08:59:56Z scheduled-run
+status: free 2026-12-24T09:13:38Z (opened #510 Overview exceptions-by-type CSV, B168; merged v1/integrated into #508 docs-only. #510 needs a docs-only merge after #508. Next free: migration 0139, decision B169.)
