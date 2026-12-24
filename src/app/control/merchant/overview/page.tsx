@@ -125,6 +125,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           </div>
           <section className={`${o.card} ${o.wide}`} aria-labelledby="con-h">
             <h2 className={o.hd} id="con-h">Connectors <span className={o.r}>Read-only · Clearline never holds keys or moves funds</span></h2>
+            {can(ctx.role, "merchant_export") && picked && ov.connectors.length > 0 ? <p style={{ margin: 0, padding: "12px 12px 4px" }}><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/overview-connectors?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} download data-testid="export-overview-connectors-csv">Export CSV</a></p> : null}
             <div className={o.scroll} tabIndex={0} role="region" aria-label="Connectors table, scrolls sideways">
               <table className={o.table} data-testid="overview-connectors">
                 <thead><tr><th scope="col">Source</th><th scope="col">Type</th><th scope="col" className={o.num}>Wallets</th><th scope="col" className={o.num}>Last block / file</th><th scope="col" className={o.num}>Lag</th><th scope="col">Confirmation depth</th><th scope="col" className={o.num}>Events in {picked.month}</th><th scope="col">Status</th></tr></thead>

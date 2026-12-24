@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoAxeViolations, expectNoOverflow, settled, signIn, signOut } from "./helpers";
+import { api, download, expectNoAxeViolations, expectNoOverflow, settled, signIn, signOut } from "./helpers";
 import { MERCHANT_E2E } from "./env";
 import { reconciledDemo } from "./setup";
 
@@ -31,5 +31,20 @@ test("the v4 overview: five KPI cells, received by chain, exceptions by type, li
     await expectNoOverflow(page, `overview ${theme}`);
     if (shots) await page.screenshot({ path: `${shots}/overview-${info.project.name === "mobile" ? 390 : 1440}-${theme}.png`, fullPage: info.project.name !== "mobile" });
   }
+  // v4 M3b (B165): the Connectors table's Export CSV gives the table's rows
+  const shown = await page.getByTestId("overview-connectors").locator("tbody tr").count();
+  const href = await page.getByTestId("export-overview-connectors-csv").getAttribute("href");
+  const file = await download(page, () => page.getByTestId("export-overview-connectors-csv").click());
+  expect(file.name).toMatch(/^clearline-connectors-.+-\d{4}-\d{2}\.csv$/);
+  const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
+  expect(lines[0]).toBe("entity_id,month,source,type,wallets,last_block_or_file,lag,confirmation_depth,events_in_month,status");
+  expect(lines.length - 1).toBe(shown);
+  await signOut(page);
+  // Payment Operations cannot export: no button, and the server refuses the link too
+  await signIn(page, "ops@straits-demo.example", info);
+  await page.goto("/control/merchant/overview");
+  await expect(page.getByTestId("overview-connectors")).toBeVisible();
+  await expect(page.getByTestId("export-overview-connectors-csv")).toHaveCount(0);
+  expect((await api(page, "GET", href!)).status()).toBe(403);
   await signOut(page);
 });
