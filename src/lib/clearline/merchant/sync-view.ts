@@ -27,7 +27,7 @@ export function syncedWithinBlocks(network: string): number {
 export const STALE_MS = 15 * 60_000;
 
 const ERROR_WORDS: Record<string, string> = {
-  rate_limited: "Rate-limited", timed_out: "Source too slow", wrong_chain: "Source is on another network", chain_moving: "Chain is changing", source_unavailable: "Source unavailable", internal_error: "Read failed",
+  rate_limited: "Rate-limited", timed_out: "Source too slow", wrong_chain: "Source is on another network", chain_moving: "Chain is changing", source_unavailable: "Source unavailable", internal_error: "Read failed", too_many_reads: "Too busy to read safely",
 };
 const clock = (ms: number) => `${new Date(ms).toISOString().slice(11, 16)} UTC`;
 

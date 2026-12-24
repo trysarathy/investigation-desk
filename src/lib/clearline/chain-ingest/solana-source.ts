@@ -24,7 +24,8 @@
  * one transfer is one fact (signature, logIndex) whichever reader saw it first.
  * [ASSUMPTION] Solana reads by account, not by block range: a span read lists the wallet's token-account signatures
  * from the newest backwards until it passes the span, at most `maxSignaturePages` pages (then RangeTooLargeError, and
- * the sync halves the span). Not in the scheduled pass until a live read has checked the cost on a busy wallet (B124).
+ * the sync halves the span). In the scheduled pass since B174, behind its own switch, with a cap on pages and on
+ * getTransaction reads per span (`maxTransactions`), because a live read of a busy wallet's cost is still to be done (B124).
  */
 import { SPL_TOKEN_PROGRAM, decodeSplTransfers, isSolanaAddress, isSolanaSignature } from "../merchant/chain/solana";
 import { isObj } from "../merchant/chain/reader-common";
@@ -41,7 +42,11 @@ const B58HASH = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 /** How far back block() looks for the block before a skipped slot (Solana skips a few slots in a row at most, usually). */
 const SKIP_LOOKBACK = 1_000n;
 
-export interface SolanaSourceOptions { rpcUrl: string; tokens: readonly TokenConfig[]; request: RequestContext; maxSignaturePages?: number; headers?: Record<string, string> }
+export interface SolanaSourceOptions {
+  rpcUrl: string; tokens: readonly TokenConfig[]; request: RequestContext; maxSignaturePages?: number; headers?: Record<string, string>;
+  /** At most this many getTransaction reads for one span (B174); more becomes RangeTooLargeError, so the sync halves the span. */
+  maxTransactions?: number;
+}
 
 const slotOf = (v: unknown, what: string): bigint => {
   if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) throw new IngestReadError(`${what}: not a slot number`);
@@ -54,6 +59,7 @@ export class SolanaIngestSource implements IngestSource {
   private readonly tokens: readonly TokenConfig[];
   private readonly mints: ReadonlySet<string>;
   private readonly maxPages: number;
+  private readonly maxTx: number;
   private nextId = 1;
 
   constructor(private readonly o: SolanaSourceOptions) {
@@ -62,6 +68,7 @@ export class SolanaIngestSource implements IngestSource {
     if (this.tokens.length === 0) throw new Error("no token is configured on solana");
     this.mints = new Set(this.tokens.map((t) => t.contract));
     this.maxPages = o.maxSignaturePages ?? 20;
+    this.maxTx = o.maxTransactions ?? Number.MAX_SAFE_INTEGER;
   }
 
   private async rpc(method: string, params: unknown[]): Promise<unknown> {
@@ -138,6 +145,8 @@ export class SolanaIngestSource implements IngestSource {
         before = (r[r.length - 1] as { signature: string }).signature;
       }
     }
+    // a busy wallet's span is cut before any getTransaction is asked, never after part of it was read (B174)
+    if (sigs.size > this.maxTx) throw new RangeTooLargeError(`more than ${this.maxTx} transactions between slots ${fromSlot} and ${toSlot}`);
     const blocks = new Map<bigint, BlockRef & { timestampMs: number }>();
     const out: IngestedTransfer[] = [];
     for (const [sig, slot] of [...sigs].sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] < b[0] ? -1 : 1))) {

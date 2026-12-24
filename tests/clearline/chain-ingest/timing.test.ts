@@ -99,4 +99,11 @@ describe("v4 M7: Polygon PoS on the same rule (B119)", () => {
     expect(readSizes(9_000, tron, 19)).toEqual({ headLag: 4n, maxSpan: 200n, finalDepth: 19 }); // clamped to 3 s
     expect(readSizes(3_000, tron, 40)).toMatchObject({ finalDepth: 40 });
   });
+
+  it("Solana (B174): 200 ms slots, 50 slots behind the head, 32 to wait; a slower chain never lowers the wait", () => {
+    const sol = NETWORK_TIMING.solana;
+    expect(readSizes(200, sol, 1)).toEqual({ headLag: 50n, maxSpan: 3_000n, finalDepth: 32 });
+    expect(readSizes(150, sol, 1)).toEqual({ headLag: 50n, maxSpan: 3_000n, finalDepth: 32 }); // clamped to 200 ms
+    expect(readSizes(1_000, sol, 1)).toEqual({ headLag: 25n, maxSpan: 1_500n, finalDepth: 16 }); // clamped to 400 ms
+  });
 });
