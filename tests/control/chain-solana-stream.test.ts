@@ -2,18 +2,18 @@
  * v4 M7 part 8 (B173, drizzle/0141): the continuous reader's Postgres store keeps Solana (SPL USDC) transfers the way the
  * per-check reader writes them (base58 signature as the transaction id, the slot's base58 blockhash, the exact mint), and
  * final ones become facts the matching engine uses, final at Solana's finalized commitment. A fictional in-memory
- * Solana source; the scheduled pass still does not read Solana (chain_streams_due is unchanged, B124). Fictional data only.
+ * Solana source; since B174 (drizzle/0142) the scheduled pass reads Solana wallets behind both switches. Fictional data only.
  */
 process.env.CLEARLINE_KMS_KEYS ??= `ctest:${Buffer.from("fictional-test-master-key-000001").toString("base64")}`;
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { closeJobs, closeOwner, jobsDb, ownerDb, PASSWORD, resetAndSeed } from "./harness";
-import type { IngestSource, IngestedTransfer } from "../../src/lib/clearline/chain-ingest/model";
+import { type IngestSource, type IngestedTransfer, RangeTooLargeError } from "../../src/lib/clearline/chain-ingest/model";
 import { syncStream } from "../../src/lib/clearline/chain-ingest/sync";
 import { SOLANA_CHAIN_ID } from "../../src/lib/clearline/chain-ingest/solana-source";
 import { isSolanaAddress, isSolanaSignature } from "../../src/lib/clearline/merchant/chain/solana";
-import { factBlockHash, pgIngestStore, runDueChainSyncs, streamChainIdOf } from "../../src/server/chain-ingest";
+import { SOLANA_STREAM_LIMITS, factBlockHash, pgIngestStore, runDueChainSyncs, streamChainIdOf, streamSwitchOn } from "../../src/server/chain-ingest";
 import { closeDatabase } from "../../src/server/db/client";
 import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { resolveTenant, type TenantContext } from "../../src/server/tenant";
@@ -133,11 +133,51 @@ it("a chain change takes the Solana fact back in the same change", async () => {
   expect(a.details).toMatchObject({ mode: "continuous", reverted: 1 });
 });
 
-it("the scheduled pass still never picks a Solana wallet (B124: not in the pass until a live read measures its cost)", async () => {
-  await rows(sql`update organizations set data_mode = 'live' where id = ${ops.orgId}::uuid`);
+it("the scheduled pass follows Solana only with both switches and an RPC address, and refuses live reads in tests (B174)", async () => {
+  expect(streamSwitchOn("solana", {})).toBe(false);
+  expect(streamSwitchOn("solana", { CLEARLINE_CHAIN_SOLANA: "1" })).toBe(false); // per-check reads alone never start it
+  expect(streamSwitchOn("solana", { CLEARLINE_CHAIN_STREAM_SOLANA: "1" })).toBe(false);
+  expect(streamSwitchOn("solana", { CLEARLINE_CHAIN_SOLANA: "1", CLEARLINE_CHAIN_STREAM_SOLANA: "1" })).toBe(true);
+  expect(streamSwitchOn("tron", { CLEARLINE_CHAIN_SOLANA: "1", CLEARLINE_CHAIN_STREAM_SOLANA: "1" })).toBe(false);
+  expect(SOLANA_STREAM_LIMITS).toEqual({ maxSignaturePages: 3, maxTransactions: 100 });
+  const on = { CLEARLINE_CHAIN_SOLANA: "1", CLEARLINE_CHAIN_STREAM_SOLANA: "1", SOLANA_RPC_URL: "https://solana.fictional.example" };
+  for (const env of [{ ...on, CLEARLINE_CHAIN_LIVE: "0" }, { ...on, CLEARLINE_CHAIN_LIVE: "1", SOLANA_RPC_URL: "" }, { ...on, CLEARLINE_CHAIN_LIVE: "1", CLEARLINE_CHAIN_STREAM_SOLANA: "0" }]) {
+    expect(await runDueChainSyncs(jobsDb(), { env })).toBeNull();
+  }
+  await expect(runDueChainSyncs(jobsDb(), { env: { ...on, CLEARLINE_CHAIN_LIVE: "1", VITEST: "true" } })).rejects.toThrow("refused in tests");
+});
+
+it("a Solana wallet is picked only when Solana is on, so it never takes a place ahead of a wallet that can be read (B174)", async () => {
+  await rows(sql`update organizations set data_mode = 'live' where id = ${ops.orgId}::uuid`); // the pass reads live workspaces only
   const at = new Date(Date.UTC(2027, 0, 5));
-  const due = (await jobsDb().execute(sql`select wallet_id::text as w from chain_streams_due(${at}, 50, array['solana', 'base', 'tron']::text[])`)).rows.map((r) => (r as { w: string }).w);
-  expect(due).not.toContain(wallet);
+  const due = async (nets: string) => (await jobsDb().execute(sql`select wallet_id::text as w from chain_streams_due(${at}, 50, ${sql.raw(`array[${nets}]::text[]`)})`)).rows.map((r) => (r as { w: string }).w);
+  expect(await due("'base', 'tron'")).not.toContain(wallet);
+  expect(await due("'solana'")).toContain(wallet);
+  // the older two-argument form (a previous release still running) never returns a Solana wallet
+  expect((await jobsDb().execute(sql`select wallet_id::text as w from chain_streams_due(${at}, 50)`)).rows.map((r) => (r as { w: string }).w)).not.toContain(wallet);
   expect(await runDueChainSyncs(jobsDb(), { sources: { base: chain }, clock: () => at.getTime(), deadline: at.getTime() + 1 })).toMatchObject({ wallets: 0, failed: 0 });
   expect(await rows(sql`select 1 from chain_stream_tries where wallet_id = ${wallet}::uuid`)).toEqual([]);
+});
+
+it("with Solana's own source the pass reads the wallet at Solana's stream id, and the fact becomes final at the finalized slot (B174)", async () => {
+  chain.salt = "b"; chain.height = 1_200; chain.finalizedAt = 1_000;
+  chain.pays.push({ name: "pass", slot: 900, amount: 42_000_000n, mint: usdc });
+  const at = Date.UTC(2027, 0, 5);
+  // 400 ms slots in this fake (the slowest documented): 25 slots behind the head, 16 to wait, and the finalized slot
+  expect(await runDueChainSyncs(jobsDb(), { sources: { solana: chain }, clock: () => at, deadline: at + 1 })).toMatchObject({ wallets: 1, failed: 0 });
+  const [e] = await rows(sql`select chain_id::int as c, tx_hash, amount_base_units::text as a from chain_events where wallet_id = ${wallet}::uuid and tx_hash = ${sig("pass")}`);
+  expect(e).toEqual({ c: SOLANA_CHAIN_ID, tx_hash: sig("pass"), a: "42000000" });
+  expect(await runDueChainSyncs(jobsDb(), { sources: { solana: chain }, clock: () => at + 3_600_000, deadline: at + 3_600_001 })).toMatchObject({ wallets: 1, failed: 0 });
+  expect((await rows(sql`select failures, error from chain_stream_tries where wallet_id = ${wallet}::uuid`))[0]).toEqual({ failures: 0, error: null });
+  expect(await facts()).toContainEqual(expect.objectContaining({ tx_hash: sig("pass"), finalised: true, finality_rule: "finalized_checkpoint", a: "42000000" }));
+});
+
+it("a slot that holds more than the pass may read fails the try with its own word, and nothing from it is kept (B174)", async () => {
+  const at = Date.UTC(2027, 0, 6);
+  const busy = Object.assign(Object.create(chain) as FakeSolana, {
+    transfers: async () => { throw new RangeTooLargeError("more than 100 transactions"); },
+  });
+  chain.height = 1_400;
+  expect(await runDueChainSyncs(jobsDb(), { sources: { solana: busy }, clock: () => at, deadline: at + 1 })).toMatchObject({ wallets: 1, failed: 1 });
+  expect((await rows(sql`select failures, error from chain_stream_tries where wallet_id = ${wallet}::uuid`))[0]).toEqual({ failures: 1, error: "too_many_reads" });
 });

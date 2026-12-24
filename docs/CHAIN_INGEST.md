@@ -51,7 +51,7 @@ is one address on one network. Read-only: four RPC methods, all reads.
   it longer, https://developers.tron.network/docs/block), so the pass stays 4 blocks behind the head and waits 19.
   `chain_streams_due` now returns only wallets of the networks that are on, so a TRON or Ethereum wallet whose network
   is off never takes one of the 50 places ahead of a wallet that can be read.
-- Solana (B124, checked 22 Dec 2026, source only, not in the scheduled pass yet): `solana-source.ts` reads USDC (mint
+- Solana (B124, checked 22 Dec 2026; in the scheduled pass since B174, behind two switches): `solana-source.ts` reads USDC (mint
   `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, https://developers.circle.com/stablecoins/usdc-contract-addresses) with
   slots as block numbers: head is `getSlot` confirmed, final is `getSlot` finalized; a slot without a block in `getBlocks`
   (https://solana.com/docs/rpc/http/getblocks) is answered as `skipped:<slot>`. A span is read by account:
@@ -60,7 +60,11 @@ is one address on one network. Read-only: four RPC methods, all reads.
   joins the pass, one live read must measure how many pages a busy wallet costs.
   The Postgres store keeps Solana transfers as the per-check reader writes them (B173, migration 0141): base58 signature,
   the slot's base58 blockhash, the exact mint, final as `finalized_checkpoint`; a Solana wallet may exist in the
-  database, but none can be listed yet and the scheduled pass picks none.
+  database, but none can be listed yet. Since B174 (migration 0142) the scheduled pass reads Solana wallets when both
+  `CLEARLINE_CHAIN_SOLANA=1` and `CLEARLINE_CHAIN_STREAM_SOLANA=1` are set with `SOLANA_RPC_URL`, at most 3 signature
+  pages and 100 `getTransaction` reads per span (a busy slot fails the try as `too_many_reads`). Slots 200–400 ms
+  (https://solana.com/developers/docs/defi/finality, checked 24 Dec 2026): 50 slots behind the head, 32 to wait and the
+  node's `finalized` slot.
 - Sizes by time (B109, `timing.ts`): each pass measures the block time from the chain and keeps 10 seconds behind the
   newest block, reads 10 minutes of chain at a time (at most 10,000 blocks) and waits at least 20 minutes before a
   transfer can be final. Base at 200 ms: 50, 3,000 and 6,000 blocks; at 2 s: 5, 300 and 600.

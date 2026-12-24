@@ -2,9 +2,9 @@ import "server-only";
 import { and, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { EVM_CHAIN_IDS, EvmIngestSource, streamTokens } from "@/lib/clearline/chain-ingest/evm-source";
-import { SOLANA_CHAIN_ID } from "@/lib/clearline/chain-ingest/solana-source";
+import { SOLANA_CHAIN_ID, SolanaIngestSource } from "@/lib/clearline/chain-ingest/solana-source";
 import { TRON_CHAIN_ID, TronIngestSource } from "@/lib/clearline/chain-ingest/tron-source";
-import { type IngestCommit, IngestReadError, type IngestSource, type IngestStore, type RawTransferLog, type StoredTransfer, StreamMovedError, type StreamState } from "@/lib/clearline/chain-ingest/model";
+import { type IngestCommit, IngestReadError, RangeTooLargeError, type IngestSource, type IngestStore, type RawTransferLog, type StoredTransfer, StreamMovedError, type StreamState } from "@/lib/clearline/chain-ingest/model";
 import { blockBefore, syncStream } from "@/lib/clearline/chain-ingest/sync";
 import { NETWORK_TIMING, type ReadSizes, measureBlockTimeMs, readSizes } from "@/lib/clearline/chain-ingest/timing";
 import { NETWORK_READ_SPECS, finalityPolicyFor, networkFlagOn } from "@/lib/clearline/merchant/chain";
@@ -166,6 +166,7 @@ export const syncRetryMs = (failures: number) => Math.min(60_000 * 2 ** Math.max
 /** An error word for the table and the screen; never a message, address or URL. */
 export function syncErrorWord(e: unknown): string {
   if (!(e instanceof IngestReadError)) return "internal_error";
+  if (e instanceof RangeTooLargeError) return "too_many_reads"; // B174: even one block holds more than the pass may read
   const m = e.message;
   return /HTTP 429|rate.?limit/i.test(m) ? "rate_limited" : /timed out/.test(m) ? "timed_out" : /serves chain/.test(m) ? "wrong_chain" : /chain changed/.test(m) ? "chain_moving" : "source_unavailable";
 }
@@ -177,8 +178,8 @@ export interface ChainSyncOptions {
   /** Tests only: where each network is read from. */ sources?: Partial<Record<StreamNetwork, IngestSource>>;
 }
 
-/** The networks the continuous reader follows: four through the one EVM adapter (B117, B118, B119), TRON through its own JSON-RPC (B172). */
-export const STREAM_NETWORKS = ["base", "arbitrum_one", "ethereum", "polygon", "tron"] as const satisfies readonly (keyof typeof NETWORK_TIMING)[];
+/** The networks the continuous reader follows: four through the one EVM adapter (B117, B118, B119), TRON through its own JSON-RPC (B172), Solana through its RPC (B174). */
+export const STREAM_NETWORKS = ["base", "arbitrum_one", "ethereum", "polygon", "tron", "solana"] as const satisfies readonly (keyof typeof NETWORK_TIMING)[];
 export type StreamNetwork = (typeof STREAM_NETWORKS)[number];
 const isStreamNetwork = (n: string): n is StreamNetwork => (STREAM_NETWORKS as readonly string[]).includes(n);
 
@@ -192,6 +193,9 @@ const isStreamNetwork = (n: string): n is StreamNetwork => (STREAM_NETWORKS as r
 export function streamSwitchOn(network: StreamNetwork, env: Env): boolean {
   // TRON's per-check reads are on whenever TRONGRID_API_KEY is set, so following it continuously has its own switch (B172)
   if (network === "tron") return env.CLEARLINE_CHAIN_STREAM_TRON === "1";
+  // Solana needs its network switch (CLEARLINE_CHAIN_SOLANA) AND its own stream switch: what a busy wallet costs is not
+  // measured live yet (B124, B174), so turning on Solana's per-check reads never starts the continuous reader
+  if (network === "solana") return networkFlagOn("solana", env) && env.CLEARLINE_CHAIN_STREAM_SOLANA === "1";
   return networkFlagOn(network, env) && (network !== "ethereum" || env.CLEARLINE_CHAIN_STREAM_ETHEREUM === "1");
 }
 
@@ -205,20 +209,29 @@ export function tronStreamUrl(env: Env): string {
   return `${(env.TRONGRID_BASE_URL || TRONGRID_DEFAULT_BASE_URL).replace(/\/+$/, "")}/jsonrpc`;
 }
 
+/**
+ * Reads one Solana span may cost in the scheduled pass (B174): at most 3 pages of 1,000 signatures
+ * (getSignaturesForAddress, https://solana.com/developers/docs/rpc/http/getsignaturesforaddress) and 100 getTransaction
+ * reads. More becomes RangeTooLargeError, the sync halves the span, and a span of one slot that is still too much fails
+ * the wallet's try ("too_many_reads", retried later with a growing wait) instead of spending the provider's quota.
+ */
+export const SOLANA_STREAM_LIMITS = { maxSignaturePages: 3, maxTransactions: 100 } as const;
+
 function streamSource(network: StreamNetwork, env: Env, clock: () => number, deadline: number): IngestSource | null {
   const tron = network === "tron", key = env.TRONGRID_API_KEY;
   const rpcUrl = tron ? (key ? tronStreamUrl(env) : undefined) : env[NETWORK_READ_SPECS[network].primaryEnv];
   if (env.CLEARLINE_CHAIN_LIVE !== "1" || !streamSwitchOn(network, env) || !rpcUrl) return null;
   assertLiveChainAllowed(env);
   const http = fetchTransport({ timeoutMs: 3_000, policy: merchantChainPolicy(env) });
-  const kind = tron ? "trongrid" : "evm-rpc";
+  const kind = tron ? "trongrid" : network === "solana" ? "solana-rpc" : "evm-rpc";
   const request = {
     // no request starts after the pass's time is up
     transport: (r: Parameters<typeof http>[0]) => { if (clock() >= deadline) throw new TransportError("timeout", "the pass is over"); return http(r); },
     limiter: new RateLimiter(DEFAULT_RATE_LIMITS[kind], systemRuntime), retry: { ...DEFAULT_RETRY, maxAttempts: 2, maxRetryAfterMs: 1_000 }, rt: systemRuntime,
-    secrets: new Secrets(tron ? [key, ...Secrets.fromUrl(rpcUrl)] : Secrets.fromUrl(rpcUrl)), source: tron ? "tron-rpc" : "evm-rpc",
+    secrets: new Secrets(tron ? [key, ...Secrets.fromUrl(rpcUrl)] : Secrets.fromUrl(rpcUrl)), source: tron ? "tron-rpc" : kind,
   };
   if (network === "tron") return new TronIngestSource({ rpcUrl, tokens: TOKENS.filter((k) => k.network === "tron"), request, headers: { "TRON-PRO-API-KEY": key! } });
+  if (network === "solana") return new SolanaIngestSource({ rpcUrl, tokens: NETWORK_READ_SPECS.solana.tokens, request, ...SOLANA_STREAM_LIMITS });
   return new EvmIngestSource({ network, rpcUrl, tokens: streamTokens(network), request });
 }
 

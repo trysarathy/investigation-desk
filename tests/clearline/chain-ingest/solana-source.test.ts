@@ -85,7 +85,7 @@ class FakeSolana {
     }
   };
   request(source = "solana-rpc") { return { transport: this.transport, limiter: new RateLimiter({ capacity: 10_000, refillPerSec: 10_000 }, this.rt), retry: DEFAULT_RETRY, rt: this.rt, secrets: new Secrets([]), source }; }
-  source(maxSignaturePages?: number) { return new SolanaIngestSource({ rpcUrl: RPC, tokens: TOKENS, request: this.request(), ...(maxSignaturePages ? { maxSignaturePages } : {}) }); }
+  source(maxSignaturePages?: number, maxTransactions?: number) { return new SolanaIngestSource({ rpcUrl: RPC, tokens: TOKENS, request: this.request(), ...(maxSignaturePages ? { maxSignaturePages } : {}), ...(maxTransactions ? { maxTransactions } : {}) }); }
 }
 
 describe("SolanaIngestSource (B124)", () => {
@@ -141,6 +141,14 @@ describe("SolanaIngestSource (B124)", () => {
     const c = new FakeSolana(3);
     for (let i = 0; i < 1001; i++) c.pay(2, { name: `p${i}`, amount: 1n });
     await expect(c.source(1).transfers(WALLET, 0n, 1n)).rejects.toBeInstanceOf(RangeTooLargeError);
+  });
+
+  it("more transactions in a span than the cap becomes RangeTooLargeError before any getTransaction (B174)", async () => {
+    const c = new FakeSolana(10);
+    for (let i = 0; i < 4; i++) c.pay(2, { name: `q${i}`, amount: 1n });
+    await expect(c.source(undefined, 3).transfers(WALLET, 0n, 9n)).rejects.toBeInstanceOf(RangeTooLargeError);
+    expect(c.calls.filter((x) => x.method === "getTransaction")).toEqual([]);
+    expect(await c.source(undefined, 4).transfers(WALLET, 0n, 9n)).toHaveLength(4);
   });
 
   it("follows Solana with the same sync, asks only read methods, final only at or below the finalized slot", async () => {

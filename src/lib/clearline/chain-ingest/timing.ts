@@ -43,6 +43,13 @@
  *   block only makes these block counts cover MORE time (safer), so 3 s is both ends; 19 blocks of 3 s is the wait, and
  *   the node's own `finalized` (solidified) block must also be reached.
  *
+ * Solana, checked on 24 Dec 2026 (Solana's docs), decision B174 (a "block" here is a slot):
+ * - "The target slot time on mainnet is 200ms", observed slots slightly longer; since Alpenglow replaced TowerBFT on
+ *   mainnet (21 Oct 2026) a block is finalized in about 150 ms, before it "took about 32 slots to finalize":
+ *   https://solana.com/developers/docs/defi/finality . [ASSUMPTION] slowest 400 ms (the pre-Alpenglow target): a slower
+ *   chain only makes the slot counts cover more time. The reader still waits 32 slots of the fastest time AND the node's
+ *   own `finalized` slot, so the old rule stays as a margin.
+ *
  * Safety: the measured time is clamped to the documented range, and anything that cannot be measured counts as the
  * FASTEST documented block time, which gives the deepest wait. The depth here only adds to the network's own floor
  * (network_config, raised by the environment); the reader still also needs the node's own finalised block.
@@ -57,13 +64,14 @@ export interface NetworkTiming {
   finalAfterMs: number;
 }
 
-/** The networks read continuously (B117, B118, B119, B172). */
+/** The networks read continuously (B117, B118, B119, B172, B174). */
 export const NETWORK_TIMING = {
   base: { fastestMs: 200, slowestMs: 2_000, finalAfterMs: 20 * 60_000 },
   arbitrum_one: { fastestMs: 125, slowestMs: 250, finalAfterMs: 20 * 60_000 },
   ethereum: { fastestMs: 12_000, slowestMs: 12_000, finalAfterMs: 2 * 32 * 12_000 },
   polygon: { fastestMs: 1_000, slowestMs: 2_000, finalAfterMs: 5 * 60_000 },
   tron: { fastestMs: 3_000, slowestMs: 3_000, finalAfterMs: 19 * 3_000 },
+  solana: { fastestMs: 200, slowestMs: 400, finalAfterMs: 32 * 200 },
 } as const satisfies Record<string, NetworkTiming>;
 
 /** The times the reader works in, whatever the block speed. */
