@@ -25,7 +25,10 @@ test("an Auditor exports the payments of its period", async ({ page }, info) => 
   // the app requires a second factor for an Auditor (MFA_REQUIRED_ROLES); give this fictional one the suite's test authenticator
   expect(await enrolFictionalTotp(MERCHANT_E2E.ownerUrl, MERCHANT_E2E.authSecret, { emails: [email], roles: ["auditor"] })).toBe(1);
   await signIn(page, email, info, /\/control\/merchant(\/[a-z-]+)?$/);
-  await page.goto("/control/merchant/audit");
+  // the Auditor's landing can still be navigating (its own redirect) when signIn returns; a goto racing it is aborted
+  // (net::ERR_ABORTED, 1 in ~6 runs), so let the landing settle and retry only that abort
+  await page.waitForLoadState("load");
+  await expect(async () => { await page.goto("/control/merchant/audit"); }).toPass({ timeout: 30_000 });
   const table = page.getByRole("region", { name: "Payments in the period" });
   await expect(table.locator("tbody tr").first()).toBeVisible();
   const rows = await table.locator("tbody tr").count();
