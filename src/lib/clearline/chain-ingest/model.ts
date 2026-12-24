@@ -22,7 +22,11 @@ export interface IngestedTransfer {
   raw: RawTransferLog;
 }
 
-export const transferKey = (t: Pick<IngestedTransfer, "chainId" | "txHash" | "logIndex">) => `${t.chainId}|${t.txHash.toLowerCase()}|${t.logIndex}`;
+/**
+ * Hex ids (EVM `0x…`, TRON without 0x) do not depend on case, so they are keyed in lower case. A Solana signature is
+ * base58, which does (B173): it is kept exactly, or the store would look for a transaction id that is not there.
+ */
+export const transferKey = (t: Pick<IngestedTransfer, "chainId" | "txHash" | "logIndex">) => `${t.chainId}|${/^(0x)?[0-9a-fA-F]{64}$/.test(t.txHash) ? t.txHash.toLowerCase() : t.txHash}|${t.logIndex}`;
 
 export interface BlockRef { number: bigint; hash: string }
 

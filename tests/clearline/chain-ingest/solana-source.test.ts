@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { MemoryIngestStore } from "@/lib/clearline/chain-ingest/memory-store";
-import { IngestReadError, RangeTooLargeError } from "@/lib/clearline/chain-ingest/model";
+import { IngestReadError, RangeTooLargeError, transferKey } from "@/lib/clearline/chain-ingest/model";
 import { SOLANA_CHAIN_ID, SOLANA_INGEST_READ_METHODS, SOLANA_MAINNET_GENESIS, SolanaIngestSource } from "@/lib/clearline/chain-ingest/solana-source";
 import { syncStream } from "@/lib/clearline/chain-ingest/sync";
 import { SPL_TOKEN_PROGRAM, SolanaReader } from "@/lib/clearline/merchant/chain/solana";
@@ -161,4 +161,12 @@ describe("SolanaIngestSource (B124)", () => {
     await expect(s.rpc("sendTransaction", ["x"])).rejects.toThrow("refused");
     expect(c.calls).toEqual([]);
   });
+});
+
+it("a transfer's key keeps a Solana signature exactly, and hex ids in lower case (B173)", () => {
+  const sig = "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW"; // fictional
+  expect(transferKey({ chainId: SOLANA_CHAIN_ID, txHash: sig, logIndex: 1001 })).toBe(`${SOLANA_CHAIN_ID}|${sig}|1001`);
+  expect(transferKey({ chainId: SOLANA_CHAIN_ID, txHash: sig, logIndex: 0 })).not.toBe(transferKey({ chainId: SOLANA_CHAIN_ID, txHash: sig.toLowerCase(), logIndex: 0 }));
+  expect(transferKey({ chainId: 8453, txHash: `0x${"AB".repeat(32)}`, logIndex: 2 })).toBe(`8453|0x${"ab".repeat(32)}|2`);
+  expect(transferKey({ chainId: 728126428, txHash: "CD".repeat(32), logIndex: 0 })).toBe(`728126428|${"cd".repeat(32)}|0`);
 });

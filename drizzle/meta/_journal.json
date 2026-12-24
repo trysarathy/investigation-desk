@@ -869,6 +869,13 @@
       "when": 1797403600000,
       "tag": "0140_tron_stream_pass",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1797407200000,
+      "tag": "0141_solana_stream_events",
+      "breakpoints": true
     }
   ]
 }
