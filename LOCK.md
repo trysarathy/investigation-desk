@@ -1,1 +1,1 @@
-status: free 2026-12-24T15:28:13Z (opened #516 M7 Solana in the scheduled pass, B174, migration 0142; all checks green except control-db and merchant-e2e still running at the end. Next free: migration 0143, decision B175. Next: Solana wallets in the Wallets form.)
+status: running 2026-12-24T15:53:14Z scheduled-run
