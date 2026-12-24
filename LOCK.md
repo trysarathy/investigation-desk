@@ -1,1 +1,1 @@
-status: free 2026-12-24T21:09:14Z (merged v1/integrated into #521, docs only B178 before B179; opened #522 M5 GET /v1/matches/{id}, B180, stacked on #521, no migration; tsc, vitest, next build green locally. Next free: migration 0145, decision B181.)
+status: running 2026-12-24T21:53:09Z scheduled-run
