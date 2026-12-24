@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { resetMerchantDatabase } from "./db";
-import { expectNoAxeViolations, expectNoOverflow, settled, signIn, submitAndConfirm } from "./helpers";
+import { api, download, expectNoAxeViolations, expectNoOverflow, settled, signIn, submitAndConfirm } from "./helpers";
 
 /*
  * v4 (B134): an Admin raises a network's confirmation depth in Settings > Confirmation depths; the table above shows
@@ -21,6 +21,8 @@ test("an Admin raises a confirmation depth and the depth table uses it", async (
     await expect(page.getByTestId("depth-table")).toContainText("12 blocks");
     await expect(page.getByTestId("own-depths")).toContainText("Your Admin sets this.");
     await expect(page.locator("[data-testid^=depth-form-]")).toHaveCount(0);
+    await expect(page.getByTestId("export-depths-csv")).toHaveCount(0); // B166: Payment Operations does not export
+    expect((await api(page, "GET", "/api/control/merchant/exports/depths")).status()).toBe(403);
   });
 
   await test.step("the Admin raises Ethereum's depth", async () => {
@@ -46,5 +48,15 @@ test("an Admin raises a confirmation depth and the depth table uses it", async (
       await expectNoAxeViolations(page, `depths, ${theme} (${info.project.name})`);
       if (dir) await page.screenshot({ path: `${dir}/${phone ? 390 : 1440}-depths-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: true });
     }
+  });
+
+  await test.step("the Admin exports the depth table as shown (B166)", async () => {
+    const shown = await page.getByTestId("depth-table").locator("tbody tr").count();
+    const d = await download(page, () => page.getByTestId("export-depths-csv").click());
+    expect(d.name).toMatch(/^clearline-confirmation-depths-.+\.csv$/);
+    const lines = d.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(lines[0]).toBe("network,chain,minimum_depth_blocks,final_at,used_for_matching");
+    expect(lines.length - 1).toBe(shown);
+    expect(lines.find((l) => l.startsWith("ethereum,"))!.split(",")[2]).toBe("40");
   });
 });
