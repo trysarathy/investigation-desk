@@ -68,12 +68,14 @@ export default async function PaymentAllocationsPage({ params, searchParams }: {
         <h2 className={s.h2} id="covered">Invoices covered (approved)</h2>
         {can(ctx.role, "merchant_export") && a.approved.length > 0 ? <p><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/payment-allocations?payment=${encodeURIComponent(paymentId)}`} download data-testid="export-payment-allocations-csv">Export CSV</a></p> : null}
         {a.approved.length === 0 ? <p>No approved allocation yet.</p> : (
+          <div className={s.tableWrap} role="region" aria-label="Invoices covered table, scrolls sideways" tabIndex={0}>
           <table className={s.table} data-testid="covered-invoices">
-            <thead><tr><th scope="col">Invoice</th><th scope="col">Amount</th><th scope="col">Rule</th><th scope="col">Approval reason</th></tr></thead>
+            <thead><tr><th scope="col" className={m.nowrap}>Invoice</th><th scope="col" className={s.num}>Amount</th><th scope="col">Rule</th><th scope="col">Approval reason</th></tr></thead>
             <tbody>{a.approved.map((x) => (
-              <tr key={x.id}><th scope="row"><a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a></th><td>{x.amount}</td><td><Mono>{x.ruleId}</Mono></td><td>{x.decisionReason}</td></tr>
+              <tr key={x.id}><th scope="row" className={m.nowrap}><a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a></th><td className={s.num}>{x.amount}</td><td className={m.nowrap}><Mono>{x.ruleId}</Mono></td><td>{x.decisionReason}</td></tr>
             ))}</tbody>
           </table>
+          </div>
         )}
         {a.explanation ? <p data-testid="allocation-explanation">{a.explanation}</p> : null}
         {r && !r.rate ? null : <dl className={m.kv}>

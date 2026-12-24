@@ -20,8 +20,10 @@ test("payment allocations: Finance exports the approved split, Operations cannot
   }
   await ownerQuery(`insert into merchant_quotes (org_id, quote_id, order_id, network, token_contract, deposit_address, quoted_base_units, rate, rate_source, rate_at, created_at, expires_at)
     values ($1, 'Q-E2E-SPLIT', 'INV-E2E-S1', 'tron', $2, 'TE2eSplitFictionalAddress1', '2222470350', '1.35', 'fictional', '2026-11-20T03:00:00Z', '2026-11-20T03:00:00Z', '2026-11-20T03:30:00Z')`, [org.id, USDT_TRON]);
-  await ownerQuery(`insert into provider_payment_records (org_id, provider_payment_id, quote_id, status_claim, credited_minor, credited_currency, record)
-    values ($1, $2, 'Q-E2E-SPLIT', 'paid', 300050, 'SGD', '{"fictional": true}'::jsonb)`, [org.id, PAY]);
+  // the record as the provider file import stores it (merchant-store.ts), so every other screen reads it as usual
+  const record = { providerPaymentId: PAY, ref: { quoteId: "Q-E2E-SPLIT" }, statusClaim: "paid", receivedBaseUnits: "2222470350", creditedMinor: "300050", executedRate: "1.35", note: "provider statuses are claims, not proof", fictional: true };
+  await ownerQuery(`insert into provider_payment_records (org_id, provider_payment_id, quote_id, status_claim, received_base_units, credited_minor, credited_currency, executed_rate, record)
+    values ($1, $2, 'Q-E2E-SPLIT', 'paid', '2222470350', 300050, 'SGD', '1.35', $3::jsonb)`, [org.id, PAY, JSON.stringify(record)]);
 
   await signIn(page, "ops@straits-demo.example", info);
   const allocations = [{ orderId: "INV-E2E-S1", amount: "1000.00" }, { orderId: "INV-E2E-S2", amount: "1250.00" }, { orderId: "INV-E2E-S3", amount: "750.50" }];
