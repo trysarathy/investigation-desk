@@ -1,4 +1,4 @@
-/** v4 M7 part 4 (B122): TRON's JSON-RPC as a source of the continuous reader, against a small fictional TRON node. */
+/** v4 M7 part 4 (B122, B170): TRON's JSON-RPC as a source of the continuous reader, against a small fictional TRON node. */
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { MemoryIngestStore } from "@/lib/clearline/chain-ingest/memory-store";
@@ -18,7 +18,10 @@ const WALLET = tronHexToBase58(h("wallet", 20)), PAYER = tronHexToBase58(h("paye
 const topic = (base58: string) => "0x" + tronBase58ToHex20(base58).padStart(64, "0");
 const RPC = "https://tron.example.test/jsonrpc";
 
-interface Tx { name: string; amount: bigint; to?: string; contract?: string; failed?: boolean; before?: number }
+interface Tx { name: string; amount: bigint; to?: string; contract?: string; failed?: boolean; before?: number;
+  /** gettransactioninfobyid lists the payment first, before the transaction's other logs (receipt order differs). */
+  infoPaymentFirst?: boolean; /** The same transfer twice in one transaction. */ twice?: boolean }
+const OTHER = h("other-contract", 20);
 
 class FakeTron {
   blocks: { fork: string; txs: Tx[] }[];
@@ -44,14 +47,6 @@ class FakeTron {
       if (n === null || n > this.head) return null;
       return { number: hex(n), hash: this.hash(n), timestamp: hex(1_766_000_000 + 3 * n) };
     }
-    if (method === "eth_getTransactionReceipt") {
-      const id = String(params[0]);
-      for (let n = 0; n <= this.head; n++) for (const { t, at } of this.logsOf(n)) if ("0x" + h(`tx:${t.name}`) === id) {
-        const before = t.before ?? 0;
-        return { status: t.failed ? "0x0" : "0x1", blockHash: this.hash(n), logs: Array.from({ length: before + 1 }, (_, k) => ({ logIndex: hex(at - before + k) })) };
-      }
-      return null;
-    }
     const f = params[0] as { fromBlock: string; toBlock: string; address: string[]; topics: (string | null)[] };
     const from = Number(BigInt(f.fromBlock)), to = Number(BigInt(f.toBlock));
     if (to - from + 1 > this.maxSpan) throw new Error(`exceed max block range: ${this.maxSpan}`);
@@ -59,11 +54,25 @@ class FakeTron {
     for (let n = from; n <= Math.min(to, this.head); n++) for (const { t, at } of this.logsOf(n)) {
       const contract = "0x" + (t.contract ?? tronBase58ToHex20(USDT_TRON));
       if (!f.address.includes(contract) || topic(t.to ?? WALLET) !== f.topics[2]) continue;
-      out.push({ address: contract, topics: [SIG, topic(PAYER), topic(t.to ?? WALLET)], data: "0x" + t.amount.toString(16).padStart(64, "0"), blockNumber: hex(n), blockHash: this.hash(n), transactionHash: "0x" + h(`tx:${t.name}`), logIndex: hex(at), removed: false });
+      for (let k = 0; k < (t.twice ? 2 : 1); k++) out.push({ address: contract, topics: [SIG, topic(PAYER), topic(t.to ?? WALLET)], data: "0x" + t.amount.toString(16).padStart(64, "0"), blockNumber: hex(n), blockHash: this.hash(n), transactionHash: "0x" + h(`tx:${t.name}`), logIndex: hex(at + k * 100), removed: false });
     }
     return out;
   }
+  /** POST /wallet/gettransactioninfobyid, as TRON's HTTP API answers it (addresses and topics without 0x). */
+  txInfo(id: string): unknown {
+    for (let n = 0; n <= this.head; n++) for (const t of this.blocks[n].txs) if (h(`tx:${t.name}`) === id) {
+      const pay = { address: "41" + (t.contract ?? tronBase58ToHex20(USDT_TRON)), topics: [SIG, topic(PAYER), topic(t.to ?? WALLET)].map((x) => x.slice(2)), data: t.amount.toString(16).padStart(64, "0") };
+      const others = Array.from({ length: t.before ?? 0 }, (_, k) => ({ address: OTHER, topics: [SIG.slice(2), h(`o${k}`), h(`p${k}`)], data: "01".padStart(64, "0") }));
+      const pays = t.twice ? [pay, pay] : [pay];
+      return { id, blockNumber: n, blockTimeStamp: (1_766_000_000 + 3 * n) * 1000, receipt: { result: t.failed ? "REVERT" : "SUCCESS" }, log: t.infoPaymentFirst ? [...pays, ...others] : [...others, ...pays] };
+    }
+    return {};
+  }
   readonly transport: HttpTransport = async (req) => {
+    if (new URL(req.url).pathname === "/wallet/gettransactioninfobyid") {
+      this.calls.push({ method: "wallet/gettransactioninfobyid", params: [JSON.parse(req.body!).value] });
+      return { status: 200, headers: {}, body: JSON.stringify(this.txInfo(JSON.parse(req.body!).value)) };
+    }
     const { method, params } = JSON.parse(req.body!) as { method: string; params: unknown[] };
     this.calls.push({ method, params });
     try { return { status: 200, headers: {}, body: JSON.stringify({ jsonrpc: "2.0", id: 1, result: this.answer(method, params) }) }; } catch (e) {
@@ -96,7 +105,28 @@ describe("TronIngestSource (B122)", () => {
     const c = new FakeTron(30).pay(3, { name: "a", amount: 5n });
     c.finalizedAt = 29;
     await syncStream(c.source(), new MemoryIngestStore(), { address: WALLET, startBlock: 0n, finalDepth: 19, headLag: 0n });
-    expect(new Set(c.calls.map((x) => x.method))).toEqual(new Set(["eth_chainId", "eth_blockNumber", "eth_getBlockByNumber", "eth_getLogs", "eth_getTransactionReceipt"]));
+    expect(new Set(c.calls.map((x) => x.method))).toEqual(new Set(["eth_chainId", "eth_blockNumber", "eth_getBlockByNumber", "eth_getLogs", "wallet/gettransactioninfobyid"]));
+    expect(c.calls.filter((x) => x.method === "wallet/gettransactioninfobyid").map((x) => x.params[0])).toEqual([h("tx:a")]);
+  });
+
+  it("the place comes from gettransactioninfobyid's own list, whatever order the receipt has (B170)", async () => {
+    const c = new FakeTron(10).pay(3, { name: "first", amount: 4n, before: 2, infoPaymentFirst: true }).pay(4, { name: "two", amount: 6n, before: 1, twice: true });
+    const got = await c.source().transfers(WALLET, 0n, 9n);
+    // block-wide index 2 (after two other logs), but first in the transaction's own list: the per-check reader says 0 too
+    expect(got.map((t) => [t.txHash, t.logIndex, t.raw.logIndex])).toEqual([[h("tx:first"), 0, 2], [h("tx:two"), 1, 1], [h("tx:two"), 2, 101]]);
+    // one read per transaction, not per log
+    expect(c.calls.filter((x) => x.method === "wallet/gettransactioninfobyid")).toHaveLength(2);
+  });
+
+  it("refuses a transaction the node does not know, or in another block", async () => {
+    const c = new FakeTron(5).pay(2, { name: "x", amount: 3n });
+    const real = c.txInfo.bind(c);
+    c.txInfo = () => ({});
+    await expect(c.source().transfers(WALLET, 0n, 4n)).rejects.toThrow(/no such transaction/);
+    c.txInfo = (id) => ({ ...(real(id) as object), blockNumber: 1 });
+    await expect(c.source().transfers(WALLET, 0n, 4n)).rejects.toThrow(/another block/);
+    c.txInfo = (id) => ({ ...(real(id) as object), log: [] });
+    await expect(c.source().transfers(WALLET, 0n, 4n)).rejects.toThrow(/does not hold the log/);
   });
 
   it("follows TRON with the same sync: final only when deep enough and at or below TRON's finalized block", async () => {
