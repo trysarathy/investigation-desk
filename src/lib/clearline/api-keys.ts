@@ -32,8 +32,8 @@ export function apiKeyStatus(k: { expiresAt: string; revokedAt: string | null; r
 export function apiLogPath(pathname: string): string | null {
   const m = /^\/api\/control(\/v1\/[a-z_]{1,40})\/?$/.exec(pathname);
   if (m) return m[1];
-  // B179: one resource by its id is kept as the route's pattern, so an id is never written to the log (drizzle/0144)
-  const one = /^\/api\/control(\/v1\/exceptions)\/[^/]{1,300}\/?$/.exec(pathname);
+  // B179/B180: one resource by its id is kept as the route's pattern, so an id is never written to the log (drizzle/0144)
+  const one = /^\/api\/control(\/v1\/(?:exceptions|matches))\/[^/]{1,300}\/?$/.exec(pathname);
   return one ? `${one[1]}/{id}` : null;
 }
 /** A status in plain words for the Logs tab; the number is shown beside it. */
