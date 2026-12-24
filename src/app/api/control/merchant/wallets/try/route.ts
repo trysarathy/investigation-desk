@@ -10,7 +10,7 @@ import { firstCloseRunLimiter } from "@/server/first-close-limit";
 import { errorResponse, sameOriginOrNull } from "@/server/http";
 import { AccessDenied } from "@/server/tenant";
 import { demoContext, demoSessionOf } from "@/server/public-demo";
-import { demoWalletLimiter, TRY_DEMO_TOO_MANY, tryWalletClientFromEnv, tryWalletResponse } from "@/server/try-wallet";
+import { demoWalletLimiter, solanaTryOn, TRY_DEMO_TOO_MANY, tryWalletClientFromEnv, tryWalletResponse } from "@/server/try-wallet";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,10 +24,10 @@ export async function POST(req: Request): Promise<Response> {
     const demo = demoSessionOf(req.headers);
     if (demo) {
       if (!(await demoContext())) throw new AccessDenied(401, "The demo has ended. Open it again.");
-      return await tryWalletResponse(await jsonBody(req), tryWalletClientFromEnv(), demoWalletLimiter(demo.id, clientIp(req.headers)), { tooMany: TRY_DEMO_TOO_MANY });
+      return await tryWalletResponse(await jsonBody(req), tryWalletClientFromEnv(), demoWalletLimiter(demo.id, clientIp(req.headers)), { tooMany: TRY_DEMO_TOO_MANY, solana: solanaTryOn() });
     }
     const ctx = await tenantFrom(req);
     if (!can(ctx.role, "read")) throw new AccessDenied(403, "Your role cannot read wallets.");
-    return await tryWalletResponse(await jsonBody(req), tryWalletClientFromEnv(), firstCloseRunLimiter(ctx.userId, clientIp(req.headers)));
+    return await tryWalletResponse(await jsonBody(req), tryWalletClientFromEnv(), firstCloseRunLimiter(ctx.userId, clientIp(req.headers)), { solana: solanaTryOn() });
   } catch (e) { return errorResponse(e); }
 }

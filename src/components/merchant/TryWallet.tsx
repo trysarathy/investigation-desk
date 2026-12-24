@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { DataTable, HashLink, Mono, SkeletonRows, type Column } from "@/components/ui";
-import { detectWallet } from "@/lib/clearline/onboarding/wallets";
-import { TRY_DAYS, chainName, tryWalletCsv, type TryTransfer, type TryWalletResult } from "@/lib/clearline/onboarding/try-wallet";
+import { detectWallet, isSolanaAddress } from "@/lib/clearline/onboarding/wallets";
+import { TRY_DAYS, TRY_NO_SOLANA, chainName, tryPlaceholder, tryWalletCsv, type TryTransfer, type TryWalletResult } from "@/lib/clearline/onboarding/try-wallet";
 import { ChainBadge, TokenBadge } from "./chain-token";
 import s from "@/components/control/control.module.css";
 import x from "@/components/control/screens.module.css";
@@ -38,14 +38,19 @@ function save(r: TryWalletResult) {
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
-export function TryWallet() {
+/** `solana`: this deployment reads Solana wallets (server/try-wallet.ts `solanaTryOn`), decided on the server. */
+export function TryWallet({ solana = false }: { solana?: boolean }) {
   const [address, setAddress] = useState("");
   const [days, setDays] = useState<number>(7);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TryWalletResult | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const found = useMemo(() => (address.trim() ? detectWallet(address) : null), [address]);
+  const found = useMemo(() => {
+    const a = address.trim();
+    if (!a) return null;
+    return !solana && isSolanaAddress(a) ? { input: a, message: TRY_NO_SOLANA } : detectWallet(a, { solana });
+  }, [address, solana]);
   const problem = found && "message" in found ? found.message : null;
 
   async function run(e: FormEvent) {
@@ -65,7 +70,7 @@ export function TryWallet() {
       <form className={w.form} onSubmit={run} noValidate>
         <div className={`${s.field} ${w.address}`}>
           <label className={s.label} htmlFor="try-address">Wallet address</label>
-          <input ref={input} id="try-address" className={`${s.input} ${w.mono}`} value={address} onChange={(e) => { setAddress(e.target.value); setError(null); }} maxLength={200} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="0x… or T…" aria-describedby="try-hint" aria-invalid={!!problem} />
+          <input ref={input} id="try-address" className={`${s.input} ${w.mono}`} value={address} onChange={(e) => { setAddress(e.target.value); setError(null); }} maxLength={200} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={tryPlaceholder(solana)} aria-describedby="try-hint" aria-invalid={!!problem} />
         </div>
         <div className={s.field}>
           <label className={s.label} htmlFor="try-days">Period</label>

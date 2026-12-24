@@ -29,6 +29,11 @@ export interface TryWalletResult {
   /** Transactions that could not be confirmed in this read (left out, never guessed). */ unresolved: number;
 }
 
+/** v4 M7 (B183): what a Solana address gets while this deployment cannot read Solana. */
+export const TRY_NO_SOLANA = "Reading Solana wallets is not switched on here yet. Paste an Ethereum (0x…) or Tron (T…) address.";
+/** The address box's placeholder: Solana is named only while it is read. */
+export const tryPlaceholder = (solana: boolean): string => (solana ? "0x…, T… or a Solana address" : "0x… or T…");
+
 export const chainName = (n: string): string => NETWORKS.find((x) => x.network === n)?.name ?? n;
 
 /** Why a network could not be read, without the provider's own words (they can name hosts and settings). */

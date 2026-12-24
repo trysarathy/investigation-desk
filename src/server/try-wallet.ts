@@ -8,8 +8,9 @@ import "server-only";
 import { z } from "zod";
 import { BudgetedChainClient, LIVE_REQUEST_TIMEOUT_MS, liveChainClientFromEnv, type VerifyChainClient } from "@/lib/clearline/merchant/chain";
 import type { NetworkId } from "@/lib/clearline/merchant/types";
-import { isTryDays, tryWalletResult } from "@/lib/clearline/onboarding/try-wallet";
-import { detectWallet } from "@/lib/clearline/onboarding/wallets";
+import { isTryDays, TRY_NO_SOLANA, tryWalletResult } from "@/lib/clearline/onboarding/try-wallet";
+import { networkFlagOn } from "@/lib/clearline/merchant/chain/networks";
+import { detectWallet, isSolanaAddress } from "@/lib/clearline/onboarding/wallets";
 import type { RunLimiter } from "./first-close-own";
 import { json } from "./http";
 import { take } from "./rate-limit";
@@ -31,21 +32,31 @@ export function tryWalletClientFromEnv(env: NodeJS.ProcessEnv = process.env): Ve
 }
 
 /**
+ * v4 M7 (B183): a Solana address is read here only when this deployment can read Solana at all: live reads on, Solana
+ * reads on (CLEARLINE_CHAIN_SOLANA=1) and SOLANA_RPC_URL set, the same three things the live client needs to build a
+ * Solana reader (liveReadersFromEnv). One read of one wallet saves nothing, so it does not wait for the continuous
+ * Solana switch that adding a wallet needs (B175). The reader's own caps (20 signature pages, 400 transactions, at most
+ * 5 requests a second) and the 45 s budget turn a very busy wallet into "Choose a shorter period", never a partial sum.
+ */
+export function solanaTryOn(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.CLEARLINE_CHAIN_LIVE === "1" && networkFlagOn("solana", env) && !!env.SOLANA_RPC_URL;
+}
+
+/**
  * A 0x address exists on every EVM chain, but only Ethereum can be read here within a minute. The reader asks for 2,000
  * blocks at a time and Base makes five blocks a second since 5 Nov 2026 (https://docs.base.org/upgrades/denim/200ms-blocks),
  * so one day of Base alone is over 200 requests. The page names these chains as not read until M1's saved cursor covers them.
  */
-export const networksToRead = (kind: "ethereum" | "tron"): { read: NetworkId[]; notRead: NetworkId[] } =>
-  kind === "tron" ? { read: ["tron"], notRead: [] } : { read: ["ethereum"], notRead: ["base", "polygon", "arbitrum_one"] };
+export const networksToRead = (kind: "ethereum" | "tron" | "solana"): { read: NetworkId[]; notRead: NetworkId[] } =>
+  kind === "tron" ? { read: ["tron"], notRead: [] } : kind === "solana" ? { read: ["solana"], notRead: [] } : { read: ["ethereum"], notRead: ["base", "polygon", "arbitrum_one"] };
 
-export async function tryWalletResponse(body: unknown, client: VerifyChainClient | null, allowRun: RunLimiter, o: { now?: number; tooMany?: string } = {}): Promise<Response> {
+export async function tryWalletResponse(body: unknown, client: VerifyChainClient | null, allowRun: RunLimiter, o: { now?: number; tooMany?: string; solana?: boolean } = {}): Promise<Response> {
   const refuse = (status: number, code: string, message: string) => json(status, { error: { code, message } });
   const parsed = Body.safeParse(body);
   if (!parsed.success) return refuse(400, "BAD_REQUEST", "Send one wallet address and a period of 1, 7 or 30 days.");
-  const w = detectWallet(parsed.data.address);
+  if (!o.solana && isSolanaAddress(parsed.data.address.trim())) return refuse(400, "NOT_A_WALLET", TRY_NO_SOLANA);
+  const w = detectWallet(parsed.data.address, { solana: !!o.solana });
   if ("message" in w) return refuse(400, "NOT_A_WALLET", w.message);
-  // never reached: Solana is not offered here (detectWallet's default), so a Solana address was already a plain sentence
-  if (w.network === "solana") return refuse(400, "NOT_A_WALLET", "Try a real wallet reads Ethereum and Tron addresses only.");
   if (!client || client.mode === "none") return refuse(503, "CHAIN_NOT_CONFIGURED", TRY_NOT_CONFIGURED);
   // counted before the first chain read, so a refused run never spends the provider's quota
   if (!(await allowRun())) return refuse(429, "TOO_MANY_RUNS", o.tooMany ?? TRY_TOO_MANY);
