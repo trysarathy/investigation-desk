@@ -216,6 +216,19 @@ export async function apiInvoices(ctx: TenantContext, params: URLSearchParams): 
 }
 
 /**
+ * B181: one invoice by its id (the invoice_id in GET /v1/matches and a payment.matched webhook's data.id, and the id in
+ * GET /v1/invoices), from the same rows as the list and the Invoices screen (invoicesList), so its status words and open
+ * amount are identical. An id the member cannot see (another organisation, outside the member's entities, unknown) is
+ * "not found" in every case. No query parameters.
+ */
+export async function apiInvoiceById(ctx: TenantContext, id: string, params: URLSearchParams): Promise<ApiInvoice> {
+  if ([...params.keys()].length) throw new ApiRefused(400, "INVALID_PARAMETER", "This endpoint takes no parameters.");
+  const found = id ? (await invoicesList(ctx)).find((i) => i.orderId === id) : undefined;
+  if (!found) throw new ApiRefused(404, "NOT_FOUND", "No invoice with this id in this workspace.");
+  return apiInvoice(found);
+}
+
+/**
  * B139: one page of the wallets the organisation listed (the Wallets screen's Listed and Removed tabs, walletsView), by
  * id. Addresses only seen in transfers are not listed. The member's entity scope is kept; the cursor is the last id.
  */
