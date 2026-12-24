@@ -1,1 +1,1 @@
-status: running 2026-12-24T11:03:15Z scheduled-run
+status: free 2026-12-24T11:26:56Z (merged v1/integrated into #511 docs-only; opened #512 M7 TRON log place + 19-block wait checked, B170. #512 needs a docs-only merge after #511. Next free: migration 0139, decision B171.)
