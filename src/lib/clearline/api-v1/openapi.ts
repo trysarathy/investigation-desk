@@ -95,6 +95,10 @@ export const OPENAPI_V1 = {
         "400": error("A query parameter was sent"), "401": error("No key, or one that is unknown, expired or revoked"), "403": error("The key does not have the scope"), "404": error("No invoice with this id that this key may see"), "429": error("Too many requests; see Retry-After") } } },
     "/wallets": { get: { operationId: "listWallets", summary: "The wallets you listed, with how far each is read", description: "Needs the scope wallets:read. Read-only: Clearline holds no keys and no endpoint changes a wallet.",
       parameters: [{ name: "status", in: "query", schema: { ...str, enum: WALLET_STATUS } }, { name: "network", in: "query", schema: str }, entity, ...paging], responses: list("Wallet") } },
+    "/wallets/{id}": { get: { operationId: "getWallet", summary: "One listed wallet by its id", description: "Needs the scope wallets:read. The id is the one in GET /wallets (URL-encode it). Takes no query parameters.",
+      parameters: [{ name: "id", in: "path", required: true, schema: str }],
+      responses: { "200": { description: "The wallet", content: { "application/json": { schema: { $ref: "#/components/schemas/Wallet" } } } },
+        "400": error("A query parameter was sent"), "401": error("No key, or one that is unknown, expired or revoked"), "403": error("The key does not have the scope"), "404": error("No wallet with this id that this key may see"), "429": error("Too many requests; see Retry-After") } } },
   },
   components: {
     securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "Authorization: Bearer cl_live_… (or cl_test_…)" } },
