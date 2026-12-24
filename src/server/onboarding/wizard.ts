@@ -17,6 +17,8 @@ import { listOrgUsers } from "../org-admin";
 import { AccessDenied, requireUnscoped, type TenantContext, withTenant } from "../tenant";
 import { offsetOf, parseUtcOffset, SetupRefused, validTimeZone } from "../merchant-setup";
 import { invitationSender } from "../email";
+import { streamSwitchOn } from "../chain-ingest";
+import type { Env } from "@/lib/clearline/merchant/chain/guard";
 import { Email, invitationEmail, inviteAndDeliver } from "./invitations";
 
 /**
@@ -152,13 +154,20 @@ export async function addBankAccount(ctx: TenantContext, input: z.input<typeof B
  * (network, checksum, token contract pasted by mistake, zero address, duplicates, at most 50); every valid one is added
  * through the provisioning role (idempotent), and the problems come back line by line. Nothing is added when none is valid.
  */
+/**
+ * B175: Solana wallets are offered in the Wallets form only while the scheduled pass would follow them (both
+ * CLEARLINE_CHAIN_SOLANA=1 and CLEARLINE_CHAIN_STREAM_SOLANA=1, B174), so a listed Solana wallet is never silently unread.
+ */
+export const solanaWalletsOn = (env: Env = process.env): boolean => streamSwitchOn("solana", env);
+
 export const WalletsInput = z.object({ entityId: EntityId, addresses: z.string().max(10_000), label: z.string().trim().min(1).max(80) }).strict();
-export async function addWallets(ctx: TenantContext, input: z.input<typeof WalletsInput>) {
+export async function addWallets(ctx: TenantContext, input: z.input<typeof WalletsInput>, env: Env = process.env) {
   requireSetupAdmin(ctx);
   const v = WalletsInput.parse(input);
-  const parsed = parseWallets(v.addresses);
+  const solana = solanaWalletsOn(env);
+  const parsed = parseWallets(v.addresses, { solana });
   if (!parsed.wallets.length) {
-    throw new RequestRefused(422, "NO_WALLET", parsed.problems.length ? parsed.problems.map((p) => `${p.input}: ${p.message}`).join(" ") : "Paste at least one Ethereum (0x…) or Tron (T…) address.");
+    throw new RequestRefused(422, "NO_WALLET", parsed.problems.length ? parsed.problems.map((p) => `${p.input}: ${p.message}`).join(" ") : `Paste at least one Ethereum (0x…)${solana ? ", Tron (T…) or Solana" : " or Tron (T…)"} address.`);
   }
   const added = await prov(ctx, async (tx) => {
     const out: { walletId: string; network: string; address: string }[] = [];

@@ -108,7 +108,7 @@ describe("what the database refuses", () => {
   it("a stream for another entity, and a Base wallet through the setup path", async () => {
     await refused(as(ops, sql`insert into chain_streams (org_id, entity_id, wallet_id, chain_id, version, start_block, cursor_block, final_block, head_block, checkpoints) values (${ops.orgId}, 'ENT-OTHER', ${wallet}, 1, 1, 1, 1, 1, 1, '[]')`), /active wallet of its own entity|foreign key/);
     const def = String((await rows(sql`select pg_get_functiondef('prov_add_entity_wallet(text,text,text,text)'::regprocedure) as d`))[0].d);
-    expect(def).toContain("network is ethereum or tron");
+    expect(def).toContain("network is ethereum, tron or solana");
   });
 });
 
@@ -182,7 +182,7 @@ describe("the scheduled pass", () => {
     await refused(pgIngestStore(ops, arbWallet, BASE), /not read from chain 8453/);
     // the setup path still refuses an Arbitrum One wallet until the founder turns it on
     const def = String((await rows(sql`select pg_get_functiondef('prov_add_entity_wallet(text,text,text,text)'::regprocedure) as d`))[0].d);
-    expect(def).toContain("network is ethereum or tron");
+    expect(def).toContain("network is ethereum, tron or solana");
     await rows(sql`update entity_wallets set status = 'removed', removed_at = now() where id = ${arbWallet}`);
   });
 
@@ -232,7 +232,7 @@ describe("the scheduled pass", () => {
     await refused(pgIngestStore(ops, polWallet, BASE), /not read from chain 8453/);
     // the setup path still refuses a Polygon wallet until the founder turns it on
     const def = String((await rows(sql`select pg_get_functiondef('prov_add_entity_wallet(text,text,text,text)'::regprocedure) as d`))[0].d);
-    expect(def).toContain("network is ethereum or tron");
+    expect(def).toContain("network is ethereum, tron or solana");
     await rows(sql`update entity_wallets set status = 'removed', removed_at = now() where id = ${polWallet}`);
   });
 

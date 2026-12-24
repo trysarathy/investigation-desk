@@ -44,6 +44,8 @@ export async function tryWalletResponse(body: unknown, client: VerifyChainClient
   if (!parsed.success) return refuse(400, "BAD_REQUEST", "Send one wallet address and a period of 1, 7 or 30 days.");
   const w = detectWallet(parsed.data.address);
   if ("message" in w) return refuse(400, "NOT_A_WALLET", w.message);
+  // never reached: Solana is not offered here (detectWallet's default), so a Solana address was already a plain sentence
+  if (w.network === "solana") return refuse(400, "NOT_A_WALLET", "Try a real wallet reads Ethereum and Tron addresses only.");
   if (!client || client.mode === "none") return refuse(503, "CHAIN_NOT_CONFIGURED", TRY_NOT_CONFIGURED);
   // counted before the first chain read, so a refused run never spends the provider's quota
   if (!(await allowRun())) return refuse(429, "TOO_MANY_RUNS", o.tooMany ?? TRY_TOO_MANY);

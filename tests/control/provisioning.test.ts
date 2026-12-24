@@ -305,7 +305,12 @@ describe("the setup wizard (merchant Admin, provisioning role)", () => {
     // refusals: bad address for the network, unknown entity, another entity already watching the wallet
     await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'ethereum', '${eth.toUpperCase().replace("0X", "0x")}', 'x')`, as), /not a wallet address/);
     await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'tron', '${eth}', 'x')`, as), /not a wallet address/);
-    await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'base', '${eth}', 'x')`, as), /ethereum or tron/);
+    await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'base', '${eth}', 'x')`, as), /ethereum, tron or solana/);
+    // B175 (0143): a Solana account (base58, case kept) is accepted by the function; the app offers it only behind both switches
+    const sol = "4wBqpZM9xaSheZzJSMawUKKwhdpChKbZ5eu5ky4Vigw"; // fictional: base58 of the bytes 1..32
+    await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'solana', '${eth}', 'x')`, as), /not a wallet address/);
+    await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'solana', '0OIl${sol.slice(4)}', 'x')`, as), /not a wallet address/);
+    expect(String((await asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'solana', '${sol}', 'Solana receipts (fictional)') as id`, as))[0].id)).toMatch(/^[0-9a-f-]{36}$/); // rolled back by the helper
     await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-NOPE', 'ethereum', '${eth}', 'x')`, as), /no such entity/);
     await refused(asProvisioningLogin(`select prov_add_entity_wallet('ENT-B', 'ethereum', '${eth}', '   ')`, as), /label/);
     // the table itself: never re-pointed, never deleted, a removed wallet is never restored (schema owner, triggers still fire)
