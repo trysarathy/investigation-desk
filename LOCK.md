@@ -1,1 +1,1 @@
-status: free 2026-12-24T02:54:55Z (scheduled-run: merged v1/integrated into #503 and #504 after #502 (docs-only, B160 first; also restored the Build column on B145/B146/B150 that the branches had dropped). No new PR: the v4 order is built except founder-blocked items, and another docs PR would re-conflict the two waiting. #504 will need one more docs merge after #503. Next free: migration 0139, decision B163.)
+status: running 2026-12-24T03:52:58Z scheduled-run
