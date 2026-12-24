@@ -135,16 +135,34 @@ function matchOf(m: MatchRow, entityId: string, issuedAt: Date, utcOffsetMinutes
 /** One page of match decisions, by invoice id, so a new decision never moves a row to another page. */
 export async function apiMatches(ctx: TenantContext, params: URLSearchParams): Promise<{ data: ApiMatch[]; next_cursor: string | null }> {
   const { q, after } = pageQuery(MatchQuery, params, "status, entity_id", 1);
+  return matchesPage(ctx, q, after ? after[0] : null, null);
+}
+
+/**
+ * B180: one match by its invoice id (the id a payment.matched webhook carries in data.id), built by the same code as the
+ * list, so its decision, reasons and amounts are the same. An id the member cannot see (another organisation, outside
+ * the member's entities, unknown, or an invoice nobody matched) is "not found" in every case. No query parameters.
+ */
+export async function apiMatchById(ctx: TenantContext, id: string, params: URLSearchParams): Promise<ApiMatch> {
+  if ([...params.keys()].length) throw new ApiRefused(400, "INVALID_PARAMETER", "This endpoint takes no parameters.");
+  const { data } = id ? await matchesPage(ctx, { limit: 1 }, null, id) : { data: [] };
+  const found = data.find((x) => x.invoice_id === id);
+  if (!found) throw new ApiRefused(404, "NOT_FOUND", "No match for this invoice id in this workspace.");
+  return found;
+}
+
+async function matchesPage(ctx: TenantContext, q: { status?: string; entity_id?: string; limit: number }, afterId: string | null, only: string | null) {
+  const after = afterId === null ? null : [afterId];
   const m = t.matchRecords, i = t.invoices, id = sql`${m.orderId} collate "C"`;
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
     const e = t.merchantEntities;
     const rows = await tx.select({ m, entityId: i.entityId, issuedAt: i.issuedAt, offset: e.utcOffsetMinutes, amountMinor: i.amountMinor, currency: i.currency }).from(m).innerJoin(i, and(eq(i.orgId, m.orgId), eq(i.orderId, m.orderId)))
       .innerJoin(e, and(eq(e.orgId, i.orgId), eq(e.id, i.entityId)))
-      .where(and(eq(m.orgId, ctx.orgId), q.status ? eq(m.decision, q.status) : undefined, q.entity_id ? eq(i.entityId, q.entity_id) : undefined, after ? gt(id, after[0]) : undefined))
+      .where(and(eq(m.orgId, ctx.orgId), q.status ? eq(m.decision, q.status) : undefined, q.entity_id ? eq(i.entityId, q.entity_id) : undefined, after ? gt(id, after[0]) : undefined, only !== null ? eq(m.orderId, only) : undefined))
       .orderBy(asc(id)).limit(q.limit + 1);
     // B123: invoices only people matched (no run record) are listed too, in the same id order
     const byHand = q.status && q.status !== "matched" && q.status !== "matched_with_difference" && q.status !== "suggested_for_review" ? []
-      : await allocationOnlyInvoices(tx, ctx, { after: after ? after[0] : null, limit: q.limit + 1, entityId: q.entity_id });
+      : await allocationOnlyInvoices(tx, ctx, { after: after ? after[0] : null, limit: q.limit + 1, entityId: q.entity_id, ...(only !== null ? { orderId: only } : {}) });
     const approved = await approvedAllocationStates(tx, ctx, [...rows.map((r) => ({ orderId: r.m.orderId, entityId: r.entityId, amountMinor: r.amountMinor, currency: r.currency })), ...byHand]);
     // ids first, so a row dropped below (scope, status, nothing counted any more) never hides the next page
     const all = [...rows.map((r) => ({ id: r.m.orderId, entityId: r.entityId, out: () => [matchOf(r.m, r.entityId, r.issuedAt, r.offset, approved.get(r.m.orderId) ?? null)] })),

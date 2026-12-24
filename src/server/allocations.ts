@@ -320,10 +320,10 @@ export async function approvedAllocationStates(tx: Tx, ctx: TenantContext, invs:
 }
 
 /** Invoices that only people matched (approved allocations, no run record), by invoice id after `after`: /v1/matches lists them too. */
-export async function allocationOnlyInvoices(tx: Tx, ctx: TenantContext, o: { after: string | null; limit: number; entityId?: string }) {
+export async function allocationOnlyInvoices(tx: Tx, ctx: TenantContext, o: { after: string | null; limit: number; entityId?: string; orderId?: string }) {
   const i = t.invoices, a = t.paymentAllocations, id = sql`${i.orderId} collate "C"`;
   return tx.select({ orderId: i.orderId, entityId: i.entityId, amountMinor: i.amountMinor, currency: i.currency }).from(i)
-    .where(and(eq(i.orgId, ctx.orgId), o.entityId ? eq(i.entityId, o.entityId) : undefined, o.after ? sql`${id} > ${o.after}` : undefined,
+    .where(and(eq(i.orgId, ctx.orgId), o.entityId ? eq(i.entityId, o.entityId) : undefined, o.orderId !== undefined ? eq(i.orderId, o.orderId) : undefined, o.after ? sql`${id} > ${o.after}` : undefined,
       sql`not exists (select 1 from match_records m where m.org_id = ${i.orgId} and m.order_id = ${i.orderId})`,
       sql`exists (select 1 from payment_allocations where ${a.orgId} = ${i.orgId} and ${a.orderId} = ${i.orderId} and ${a.status} = 'approved' and ${allocationCounts(ctx.orgId)})`))
     .orderBy(asc(id)).limit(o.limit);
