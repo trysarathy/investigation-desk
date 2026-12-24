@@ -8,6 +8,13 @@ describe("API request log words (B121)", () => {
     expect(apiLogPath("/api/control/v1/openapi.json")).toBeNull();
     expect(apiLogPath("/api/control/merchant/api-keys")).toBeNull();
   });
+  it("keeps one exception by its id as the route's pattern, never the id (B179)", () => {
+    expect(apiLogPath("/api/control/v1/exceptions/unidentified%3Atron%3Aabc%3A0")).toBe("/v1/exceptions/{id}");
+    expect(apiLogPath("/api/control/v1/exceptions/EX-1/")).toBe("/v1/exceptions/{id}");
+    expect(apiLogPath("/api/control/v1/exceptions/a/b")).toBeNull();
+    expect(apiLogPath("/api/control/v1/matches/INV-1")).toBeNull();
+    expect(apiLogResult(404)).toEqual({ label: "Not found", ok: false });
+  });
   it("says each status in plain words", () => {
     expect(apiLogResult(200)).toEqual({ label: "OK", ok: true });
     expect(apiLogResult(403)).toEqual({ label: "Scope missing", ok: false });
