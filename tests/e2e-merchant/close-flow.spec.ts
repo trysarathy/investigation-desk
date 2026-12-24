@@ -132,6 +132,9 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await screen(page, info, "exception");
     await page.goto("/control/merchant/payments/BK-24823");
     await expect(page.getByTestId("deciding-step")).toBeVisible();
+    // B160: Payment Operations cannot export, so no Export CSV on the audit history, and the server refuses the link too
+    await expect(page.getByTestId("export-payment-audit-csv")).toHaveCount(0);
+    expect((await api(page, "GET", "/api/control/merchant/exports/payment-audit?order=BK-24823")).status()).toBe(403);
     await expect(page.getByTestId("part-chain")).toBeVisible();
     // v4 M3b: the lineage Chain event → Normalized transfer → Match → Journal entry → Xero sync, nothing written to Xero
     const lineage = page.getByTestId("tx-lineage");
@@ -397,6 +400,30 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
     expect(lines.length - 1).toBe(shown);
     for (const l of lines.slice(1)) expect(l).toContain(",Resolved,");
+  });
+
+  await test.step("v4 M3b (B160): a payment's Audit history gives Export CSV with the table's rows", async () => {
+    await page.goto("/control/merchant/payments/BK-24823");
+    const table = page.getByRole("region", { name: "Audit history table" });
+    await table.getByRole("row").nth(1).waitFor(); // past the loading skeleton
+    const shown = await table.getByRole("row").count() - 1;
+    const file = await download(page, () => page.getByTestId("export-payment-audit-csv").click());
+    expect(file.name).toMatch(/^clearline-payment-audit-.*-BK-24823\.csv$/);
+    const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(lines[0]).toBe("payment,seq,at_utc,who,action,what");
+    expect(lines.length - 1).toBe(shown);
+    for (const l of lines.slice(1)) expect(l.startsWith("BK-24823,")).toBe(true);
+    await expectNoAxeViolations(page, "payment audit history");
+    await expectNoOverflow(page, "payment audit history");
+    if (process.env.MERCHANT_SCREENSHOT_DIR) {
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await shot(page, info, `payment-audit-${theme}`, { scrollTo: "#audit" });
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+    }
   });
 
   await test.step("v4 M3b: Export CSV on Transactions gives the filtered list (approver may export)", async () => {
