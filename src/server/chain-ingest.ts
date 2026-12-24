@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { EVM_CHAIN_IDS, EvmIngestSource, streamTokens } from "@/lib/clearline/chain-ingest/evm-source";
+import { TRON_CHAIN_ID } from "@/lib/clearline/chain-ingest/tron-source";
 import { type IngestCommit, IngestReadError, type IngestSource, type IngestStore, type RawTransferLog, type StoredTransfer, StreamMovedError, type StreamState } from "@/lib/clearline/chain-ingest/model";
 import { blockBefore, syncStream } from "@/lib/clearline/chain-ingest/sync";
 import { NETWORK_TIMING, type ReadSizes, measureBlockTimeMs, readSizes } from "@/lib/clearline/chain-ingest/timing";
@@ -34,6 +35,23 @@ export interface PgIngestStore extends IngestStore {
   tried(at: Date, error: string | null, caughtUp: boolean): Promise<void>;
 }
 
+/**
+ * The chain a wallet's stream is read from: the EVM networks by their chain id, TRON by its own (B171, the id TRON's
+ * JSON-RPC answers to eth_chainId, checked in tron-source.ts). Anything else has no stream.
+ */
+export function streamChainIdOf(network: string): number | undefined {
+  return network === "tron" ? TRON_CHAIN_ID : (EVM_CHAIN_IDS as Record<string, number | undefined>)[network];
+}
+
+/**
+ * A stream block hash as the per-check reader writes it into a fact (B171): TRON's JSON-RPC gives `0x…`, but TRON's
+ * own `blockID` (wallet/getblock, which the per-check reader keeps) has no `0x`, so a TRON hash loses it. Then the same
+ * block is the same text whichever reader saw it, and a replaced block is found by either. EVM hashes are unchanged.
+ */
+export function factBlockHash(network: string, blockHash: string): string {
+  return network === "tron" ? blockHash.replace(/^0x/, "") : blockHash;
+}
+
 export async function pgIngestStore(ctx: TenantContext, walletId: string, chainId: number): Promise<PgIngestStore> {
   if (!can(ctx.role, "merchant_reconcile")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   const tenant = { userId: ctx.userId, orgId: ctx.orgId };
@@ -42,7 +60,7 @@ export async function pgIngestStore(ctx: TenantContext, walletId: string, chainI
   if (!wallet) throw new AccessDenied(404, "Not found.");
   requireEntity(ctx, wallet.entityId);
   // one stream is one wallet on ITS network: a source of another chain never writes into it (B117)
-  if ((EVM_CHAIN_IDS as Record<string, number | undefined>)[wallet.network] !== chainId) throw new Error(`a ${wallet.network} wallet is not read from chain ${chainId}`);
+  if (streamChainIdOf(wallet.network) !== chainId) throw new Error(`a ${wallet.network} wallet is not read from chain ${chainId}`);
 
   const S = t.chainStreams, E = t.chainEvents;
   const stream = and(eq(S.orgId, ctx.orgId), eq(S.walletId, walletId), eq(S.chainId, chainId));
@@ -105,7 +123,7 @@ export async function pgIngestStore(ctx: TenantContext, walletId: string, chainI
         for (const keys of chunks(c.rollBack)) gone.push(...await tx.update(E).set({ rolledBackAt: now, final: false }).where(and(live, or(...keys.map(parts)))).returning({ txHash: E.txHash, logIndex: E.logIndex, blockHash: E.blockHash }));
         if (gone.length !== c.rollBack.length) throw new Error("chain ingest: a transfer to roll back is not there");
         // matching must never see a transfer the chain no longer has: its fact is taken back in this same change
-        await takeBackFacts(tx, ctx, wallet.entityId, wallet.network as NetworkId, gone, now);
+        await takeBackFacts(tx, ctx, wallet.entityId, wallet.network as NetworkId, gone.map((g) => ({ ...g, blockHash: factBlockHash(wallet.network, g.blockHash) })), now);
         const rows = await sealRows(tx, ctx.orgId, "chain_events", c.add.map((x) => ({
           orgId: ctx.orgId, entityId: wallet.entityId, walletId, chainId: x.chainId, txHash: x.txHash, logIndex: x.logIndex, blockHash: x.blockHash, blockNumber: x.blockNumber, blockAt: new Date(x.timestamp),
           tokenContract: x.tokenContract, symbol: x.symbol, decimals: x.decimals, amountBaseUnits: x.amountBaseUnits.toString(), fromAddress: x.from, raw: x.raw, readAt: now,

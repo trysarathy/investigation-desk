@@ -855,6 +855,13 @@
       "when": 1797390000000,
       "tag": "0138_api_scope_wallets",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1797400000000,
+      "tag": "0139_tron_stream_events",
+      "breakpoints": true
     }
   ]
 }
