@@ -66,7 +66,12 @@ describe("hashes and explorers", () => {
     expect(explorerUrl("ethereum", "address", "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48")).toBe("https://etherscan.io/address/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
     expect(explorerUrl("tron", "address", "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")).toBe("https://tronscan.org/#/address/TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t");
     expect(explorerUrl("arbitrum_one", "tx", "0x1")).toBe("https://arbiscan.io/tx/0x1");
-    expect(explorerUrl("solana", "tx", "abc")).toBeNull();
+    // Solana: mainnet pages on the Solana Foundation explorer, base58 kept exactly (case-sensitive, no 0x)
+    expect(explorerUrl("solana", "tx", "5MmbYD6oUCDWQfpXQwRqD7LXbE1pnuEX58zBRQTPqSRbyzuvfp5yPb15EEzVAAqccHWpnh1EpycqEkrtmGi1HcQD"))
+      .toBe("https://explorer.solana.com/tx/5MmbYD6oUCDWQfpXQwRqD7LXbE1pnuEX58zBRQTPqSRbyzuvfp5yPb15EEzVAAqccHWpnh1EpycqEkrtmGi1HcQD");
+    expect(explorerUrl("solana", "address", "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")).toBe("https://explorer.solana.com/address/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+    expect(explorerUrl("solana", "tx", "5Mmb/../x")).toBeNull();
+    expect(explorerUrl("ton", "tx", "abc")).toBeNull();
     expect(explorerUrl(null, "tx", "abc")).toBeNull();
     expect(explorerUrl("ethereum", "tx", "0xabc\"><script>")).toBeNull();
   });
