@@ -1,1 +1,1 @@
-status: free 2026-12-24T07:53:13Z (follow-up: docs-only merge of v1/integrated into #509 after #507. #508 still open: #509 will need one more docs-only merge after it (B166 before B167). Next free: migration 0139, decision B168.)
+status: running 2026-12-24T08:53:10Z scheduled-run
