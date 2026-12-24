@@ -6,7 +6,10 @@ export const FIAT_DECIMALS: Readonly<Record<FiatCurrency, number>> = { SGD: CURR
 
 /** Seeded networks. TRON and Ethereum are enabled; the rest are present but disabled. */
 export const NETWORKS: readonly NetworkConfig[] = [
-  { network: "tron", name: "TRON", confirmationsRequired: 19, enabled: true }, // [ASSUMPTION] 19 confirmations
+  // 19: checked 24 Dec 2026 (B170), https://tronprotocol.github.io/documentation-en/mechanism-algorithm/dpos : a block is
+  // solidified once at least 70% of the active SRs (19 of 27) have built on it, i.e. its producer and 18 other distinct
+  // SRs; blocks come every ~3 s. The continuous reader also waits for TRON's own `finalized` (solidified) block.
+  { network: "tron", name: "TRON", confirmationsRequired: 19, enabled: true },
   { network: "ethereum", name: "Ethereum", chainId: 1, confirmationsRequired: 12, enabled: true }, // [ASSUMPTION] 12 confirmations
   { network: "polygon", name: "Polygon", chainId: 137, confirmationsRequired: 128, enabled: false },
   { network: "solana", name: "Solana", confirmationsRequired: 32, enabled: false },
