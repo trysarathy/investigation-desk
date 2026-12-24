@@ -378,7 +378,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const types = await download(page, () => page.getByTestId("export-close-types-csv").click());
     expect(types.name).toMatch(new RegExp(`^clearline-open-exceptions-by-type-.+-${ENTITY}-${MONTH}\\.csv$`));
     const typeLines = types.bytes.toString("utf8").trimEnd().split("\r\n");
-    expect(typeLines[0]).toBe("entity,month,type,currency,open,amount_to_explain,without_known_value,owners,exceptions");
+    expect(typeLines[0]).toBe("entity,month,type,currency,open,amount_to_explain,without_known_value,owners,exceptions,oldest_opened_at");
     expect(typeLines.slice(1).map((l) => l.split(",")[2])).toEqual(labels.map((l) => l.trim()));
     for (const theme of ["light", "dark"] as const) {
       await page.evaluate((th) => { document.documentElement.dataset.theme = th; }, theme);

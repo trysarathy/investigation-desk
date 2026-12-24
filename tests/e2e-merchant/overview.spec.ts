@@ -39,12 +39,23 @@ test("the v4 overview: five KPI cells, received by chain, exceptions by type, li
   const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
   expect(lines[0]).toBe("entity_id,month,source,type,wallets,last_block_or_file,lag,confirmation_depth,events_in_month,status");
   expect(lines.length - 1).toBe(shown);
+  // v4 M3b (B168): Exceptions by type links the Close screen's file for the same entity and month, one row per type
+  const types = await page.getByTestId("overview-exceptions").locator("tbody tr").count();
+  if (types > 0) {
+    const ebt = await page.getByTestId("export-overview-exceptions-csv").getAttribute("href");
+    expect(ebt).toMatch(/^\/api\/control\/merchant\/exports\/close-types\?entity=.+&month=\d{4}-\d{2}$/);
+    const f2 = await download(page, () => page.getByTestId("export-overview-exceptions-csv").click());
+    const l2 = f2.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(l2[0]).toBe("entity,month,type,currency,open,amount_to_explain,without_known_value,owners,exceptions,oldest_opened_at");
+    expect(l2.length - 1).toBe(types);
+  }
   await signOut(page);
   // Payment Operations cannot export: no button, and the server refuses the link too
   await signIn(page, "ops@straits-demo.example", info);
   await page.goto("/control/merchant/overview");
   await expect(page.getByTestId("overview-connectors")).toBeVisible();
   await expect(page.getByTestId("export-overview-connectors-csv")).toHaveCount(0);
+  await expect(page.getByTestId("export-overview-exceptions-csv")).toHaveCount(0);
   expect((await api(page, "GET", href!)).status()).toBe(403);
   await signOut(page);
 });
