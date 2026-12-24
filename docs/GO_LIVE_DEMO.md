@@ -32,6 +32,7 @@ Optional, later:
 | `CLEARLINE_CHAIN_BASE` and `BASE_RPC_URL` | `1`, and your Base provider's address (Sensitive) | Base USDC syncing for real workspaces. Not needed for the demo |
 | `CLEARLINE_CHAIN_ARBITRUM_ONE` and `ARBITRUM_ONE_RPC_URL` | `1`, and your Arbitrum One provider's address (Sensitive) | Arbitrum One USDC syncing for real workspaces, the same way as Base (B117). Not needed for the demo; adding an Arbitrum One wallet in the app also waits for your go-ahead |
 | `CLEARLINE_CHAIN_STREAM_ETHEREUM` | `1` | Ethereum USDC and USDT followed continuously for real workspaces, like Base (B118). Uses the `ETHEREUM_RPC_URL` that chain checks already use. Not needed for the demo |
+| `CLEARLINE_CHAIN_STREAM_TRON` | `1` | TRON USDT followed continuously for real workspaces, like Base (B172), instead of only when a payment is checked. Uses the `TRONGRID_API_KEY` that chain checks already use. Not needed for the demo |
 | `CLEARLINE_CHAIN_POLYGON` and `POLYGON_RPC_URL` | `1`, and your Polygon provider's address (Sensitive) | Polygon USDC syncing for real workspaces, the same way as Base (B119). Not needed for the demo; adding a Polygon wallet in the app also waits for your go-ahead |
 
 **Do not set** `CLEARLINE_XERO_POSTING`: real Xero posting stays off until you sign off F2.

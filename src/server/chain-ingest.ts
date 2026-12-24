@@ -2,11 +2,13 @@ import "server-only";
 import { and, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { EVM_CHAIN_IDS, EvmIngestSource, streamTokens } from "@/lib/clearline/chain-ingest/evm-source";
-import { TRON_CHAIN_ID } from "@/lib/clearline/chain-ingest/tron-source";
+import { TRON_CHAIN_ID, TronIngestSource } from "@/lib/clearline/chain-ingest/tron-source";
 import { type IngestCommit, IngestReadError, type IngestSource, type IngestStore, type RawTransferLog, type StoredTransfer, StreamMovedError, type StreamState } from "@/lib/clearline/chain-ingest/model";
 import { blockBefore, syncStream } from "@/lib/clearline/chain-ingest/sync";
 import { NETWORK_TIMING, type ReadSizes, measureBlockTimeMs, readSizes } from "@/lib/clearline/chain-ingest/timing";
 import { NETWORK_READ_SPECS, finalityPolicyFor, networkFlagOn } from "@/lib/clearline/merchant/chain";
+import { TRONGRID_DEFAULT_BASE_URL } from "@/lib/clearline/merchant/chain/tron";
+import { TOKENS } from "@/lib/clearline/merchant/config";
 import { type Env, assertLiveChainAllowed } from "@/lib/clearline/merchant/chain/guard";
 import { DEFAULT_RATE_LIMITS, DEFAULT_RETRY, RateLimiter, systemRuntime } from "@/lib/clearline/merchant/chain/resilience";
 import { Secrets, TransportError, fetchTransport } from "@/lib/clearline/merchant/chain/transport";
@@ -170,8 +172,8 @@ export interface ChainSyncOptions {
   /** Tests only: where each network is read from. */ sources?: Partial<Record<StreamNetwork, IngestSource>>;
 }
 
-/** The networks the continuous reader follows, all through the one EVM adapter (B117, B118, B119). */
-export const STREAM_NETWORKS = ["base", "arbitrum_one", "ethereum", "polygon"] as const satisfies readonly (keyof typeof NETWORK_TIMING)[];
+/** The networks the continuous reader follows: four through the one EVM adapter (B117, B118, B119), TRON through its own JSON-RPC (B172). */
+export const STREAM_NETWORKS = ["base", "arbitrum_one", "ethereum", "polygon", "tron"] as const satisfies readonly (keyof typeof NETWORK_TIMING)[];
 export type StreamNetwork = (typeof STREAM_NETWORKS)[number];
 const isStreamNetwork = (n: string): n is StreamNetwork => (STREAM_NETWORKS as readonly string[]).includes(n);
 
@@ -183,20 +185,36 @@ const isStreamNetwork = (n: string): n is StreamNetwork => (STREAM_NETWORKS as r
  * works for chain checks never starts the continuous reader by itself.
  */
 export function streamSwitchOn(network: StreamNetwork, env: Env): boolean {
+  // TRON's per-check reads are on whenever TRONGRID_API_KEY is set, so following it continuously has its own switch (B172)
+  if (network === "tron") return env.CLEARLINE_CHAIN_STREAM_TRON === "1";
   return networkFlagOn(network, env) && (network !== "ethereum" || env.CLEARLINE_CHAIN_STREAM_ETHEREUM === "1");
 }
 
-function evmSource(network: StreamNetwork, env: Env, clock: () => number, deadline: number): IngestSource | null {
-  const spec = NETWORK_READ_SPECS[network], rpcUrl = env[spec.primaryEnv];
+/**
+ * Where TRON is read continuously (B172): TronGrid's JSON-RPC, `https://api.trongrid.io/jsonrpc`
+ * (https://developers.tron.network/reference/json-rpc-api-overview), or the same path on TRONGRID_BASE_URL. Its key goes
+ * in the `TRON-PRO-API-KEY` header (https://developers.tron.network/reference/rate-limits); without a key TronGrid allows
+ * only 300 credits a second shared by everyone, so the continuous reader needs TRONGRID_API_KEY.
+ */
+export function tronStreamUrl(env: Env): string {
+  return `${(env.TRONGRID_BASE_URL || TRONGRID_DEFAULT_BASE_URL).replace(/\/+$/, "")}/jsonrpc`;
+}
+
+function streamSource(network: StreamNetwork, env: Env, clock: () => number, deadline: number): IngestSource | null {
+  const tron = network === "tron", key = env.TRONGRID_API_KEY;
+  const rpcUrl = tron ? (key ? tronStreamUrl(env) : undefined) : env[NETWORK_READ_SPECS[network].primaryEnv];
   if (env.CLEARLINE_CHAIN_LIVE !== "1" || !streamSwitchOn(network, env) || !rpcUrl) return null;
   assertLiveChainAllowed(env);
   const http = fetchTransport({ timeoutMs: 3_000, policy: merchantChainPolicy(env) });
-  return new EvmIngestSource({ network, rpcUrl, tokens: streamTokens(network), request: {
+  const kind = tron ? "trongrid" : "evm-rpc";
+  const request = {
     // no request starts after the pass's time is up
-    transport: (r) => { if (clock() >= deadline) throw new TransportError("timeout", "the pass is over"); return http(r); },
-    limiter: new RateLimiter(DEFAULT_RATE_LIMITS["evm-rpc"], systemRuntime), retry: { ...DEFAULT_RETRY, maxAttempts: 2, maxRetryAfterMs: 1_000 }, rt: systemRuntime,
-    secrets: new Secrets(Secrets.fromUrl(rpcUrl)), source: "evm-rpc",
-  } });
+    transport: (r: Parameters<typeof http>[0]) => { if (clock() >= deadline) throw new TransportError("timeout", "the pass is over"); return http(r); },
+    limiter: new RateLimiter(DEFAULT_RATE_LIMITS[kind], systemRuntime), retry: { ...DEFAULT_RETRY, maxAttempts: 2, maxRetryAfterMs: 1_000 }, rt: systemRuntime,
+    secrets: new Secrets(tron ? [key, ...Secrets.fromUrl(rpcUrl)] : Secrets.fromUrl(rpcUrl)), source: tron ? "tron-rpc" : "evm-rpc",
+  };
+  if (network === "tron") return new TronIngestSource({ rpcUrl, tokens: TOKENS.filter((k) => k.network === "tron"), request, headers: { "TRON-PRO-API-KEY": key! } });
+  return new EvmIngestSource({ network, rpcUrl, tokens: streamTokens(network), request });
 }
 
 /**
@@ -207,7 +225,7 @@ function evmSource(network: StreamNetwork, env: Env, clock: () => number, deadli
 export async function runDueChainSyncs(queue: Pick<NodePgDatabase<Record<string, never>>, "execute">, o: ChainSyncOptions = {}): Promise<ChainSyncPass | null> {
   const env = o.env ?? process.env, clock = o.clock ?? Date.now, deadline = o.deadline ?? clock() + CHAIN_SYNC_MS;
   const sources: Partial<Record<StreamNetwork, IngestSource>> = o.sources ?? (o.source ? { base: o.source } : {});
-  if (!o.sources && !o.source) for (const n of STREAM_NETWORKS) { const s = evmSource(n, env, clock, deadline); if (s) sources[n] = s; }
+  if (!o.sources && !o.source) for (const n of STREAM_NETWORKS) { const s = streamSource(n, env, clock, deadline); if (s) sources[n] = s; }
   if (Object.keys(sources).length === 0) return null;
   const out: ChainSyncPass = { wallets: 0, added: 0, finalised: 0, rolledBack: 0, handedOver: 0, failed: 0, stoppedForTime: false };
   // block counts from times (B109): each network's block time is measured once per pass, when its first wallet is due
@@ -217,7 +235,10 @@ export async function runDueChainSyncs(queue: Pick<NodePgDatabase<Record<string,
     if (!s) { s = measureBlockTimeMs(source, NETWORK_TIMING[n]).then((ms) => readSizes(ms, NETWORK_TIMING[n], finalityPolicyFor(n, 1, env).confirmations)); sizes.set(n, s); }
     return s;
   };
-  const due = (await queue.execute(sql`select * from chain_streams_due(${new Date(clock())}, 50)`)).rows as { org_id: string; wallet_id: string; network: string; acting_user: string | null }[];
+  // only wallets of networks that are on (B172): a wallet of a network that is off is never picked, so it can never
+  // fill the 50 places ahead of wallets that can be read
+  const on = sql.raw(`array[${Object.keys(sources).map((n) => `'${n.replace(/[^a-z_]/g, "")}'`).join(",")}]::text[]`);
+  const due = (await queue.execute(sql`select * from chain_streams_due(${new Date(clock())}, 50, ${on})`)).rows as { org_id: string; wallet_id: string; network: string; acting_user: string | null }[];
   for (const d of due) {
     if (clock() >= deadline) { out.stoppedForTime = true; break; }
     if (!d.acting_user) continue; // nobody in this workspace may reconcile: it waits for someone
