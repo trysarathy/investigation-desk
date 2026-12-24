@@ -1,1 +1,1 @@
-status: running 2026-12-24T09:52:59Z scheduled-run
+status: free 2026-12-24T10:09:24Z (merged v1/integrated into #510 docs-only; opened #511 Sign-ups Last 30 days CSV, B169. #511 needs a docs-only merge after #510. Next free: migration 0139, decision B170.)
