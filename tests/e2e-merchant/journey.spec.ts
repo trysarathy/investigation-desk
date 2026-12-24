@@ -186,6 +186,26 @@ test("Case 2 (one settlement, many payments): the bridge ties, the held payment 
   expect(csv).toContain("SANDBOX-JP-SETL-B-1125-SGD");
   expect(csv).toContain("pending_sign_off");
   expect(csv).toContain("sandbox/demo company only; posting rules pending sign-off");
+  // B167: with posting to Xero off, Ledger's "Posting preview" says to use the accounting export file; it now links the
+  // files for the entity and month it previews (before: no link, a dead end)
+  await page.goto("/control/merchant/ledger?entity=ENT-SG-02&month=2026-11");
+  await expect(page.getByTestId("posting-off")).toBeVisible();
+  await expect(page.getByTestId("post-preview")).toBeVisible();
+  const files = page.getByTestId("ledger-preview-files");
+  await expect(files.getByRole("link")).toHaveCount(3);
+  await expect(page.getByTestId("ledger-file-xero-draft")).toHaveAttribute("href", "/api/control/merchant/exports/journal-draft?entity=ENT-SG-02&month=2026-11&tool=xero");
+  const [jl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("ledger-file-journal-lines").click()]);
+  const jlLines = (await (await import("node:fs/promises")).readFile((await jl.path())!, "utf8")).trimEnd().split("\r\n");
+  expect(jlLines[0]).toBe("date,entry,entity,status,account,debit,credit,currency,invoice,batch,only_after_approval_of,memo");
+  expect(jlLines.slice(1).length).toBeGreaterThan(0);
+  expect(jlLines.slice(1).every((l) => l.split(",")[2] === "ENT-SG-02")).toBe(true);
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, `ledger posting preview with files, ${theme} (${info.project.name})`);
+    if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("section", { has: files }).screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-ledger-preview-files-${theme}.png` });
+  }
+  await check(page, info, "ledger posting preview with files");
 });
 
 test("Case 3 (AED, two chains, two links): the 14.16 write-off proposed by Finance, approved by a second person, evidence and journals", async ({ page }, info) => {

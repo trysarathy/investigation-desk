@@ -16,6 +16,7 @@ import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant";
 import { FiatAmount } from "@/components/merchant/FiatAmount";
 import m from "@/components/merchant/merchant.module.css";
 import { POSTING_STATUS as POST_STATUS } from "@/lib/clearline/merchant/ledger-postings-view";
+import { ledgerPreviewFiles } from "@/lib/clearline/merchant/ledger-preview-files";
 
 export const metadata: Metadata = { title: "Ledger" };
 export const dynamic = "force-dynamic";
@@ -32,6 +33,12 @@ const STATUS: Record<string, { label: string; tone: "ok" | "amber" | "warn" | "p
   active: { label: "Connected", tone: "ok" }, choose_tenant: { label: "Choose the organisation", tone: "amber" },
   needs_reconnect: { label: "Reconnect needed", tone: "warn" }, disconnected: { label: "Disconnected", tone: "plain" },
 };
+
+/** B167: the export files the screen points to ("use the accounting export file"), for the entity and month shown. Files only. */
+function PreviewFiles({ entity, month }: { entity: string; month: string }) {
+  return <div data-testid="ledger-preview-files"><p className={s.small}>To take the journals below into your ledger by hand, download a file (nothing is posted):</p>
+    <ul className={`${s.small} ${g.downloadList}`}>{ledgerPreviewFiles(entity, month).map((f) => <li key={f.id}><a href={f.href} download data-testid={`ledger-file-${f.id}`}>{f.label}</a>: {f.note}</li>)}</ul></div>;
+}
 
 /**
  * v1 phase 2.3: the organisation's ledger connections. Connect (Admin), reconnect when access expired or was revoked,
@@ -98,6 +105,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
         {postingOn ? <><p className={s.row}>{signed ? <Chip tone="ok" testId="post-rules-signed">Posting rules signed</Chip> : <Chip tone="warn" testId="post-rules-unsigned">Posting rules not signed</Chip>}
           <span className={s.small}>{signed ? "Only approved reconciliations post. Before anything is sent, Clearline checks Xero's base currency, timezone and lock dates, and that each invoice is open there." : "Nothing is posted until an Admin signs the posting rules. Use the accounting export file meanwhile."}</span></p>
         {pick && xero && mayPrepare ? <EntityMonthForm action="/control/merchant/ledger" entities={shell.entities} entity={pick.entity} month={pick.month} label="Choose entity and month" /> : null}
+        {!signed && me && pick && proposals.length > 0 && can(ctx.role, "merchant_export") ? <PreviewFiles entity={pick.entity.id} month={pick.month} /> : null}
         {xero && mayPrepare ? (proposals.length === 0 ? <Empty>No proposed journals for this entity and month.</Empty> : (
           <ul className={g.downloadList} data-testid="post-list">{proposals.map((j) => {
             const x = postingOf(j.id);
@@ -106,6 +114,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
           })}</ul>)) : <p className={s.small}>{mayPrepare ? "Connect Xero to post." : "Finance posts to Xero."}</p>}</> : <>
         <div className={s.warnBox} role="note" data-testid="posting-off"><strong>Nothing posts automatically. Posting to Xero is turned off on this server.</strong> These are previews of the proposed journals; use the accounting export file to take them into your ledger.</div>
         {pick && mayPrepare ? <EntityMonthForm action="/control/merchant/ledger" entities={shell.entities} entity={pick.entity} month={pick.month} label="Choose entity and month" /> : null}
+        {me && pick && proposals.length > 0 && can(ctx.role, "merchant_export") ? <PreviewFiles entity={pick.entity.id} month={pick.month} /> : null}
         {me ? (proposals.length === 0 ? <Empty>No proposed journals for this entity and month.</Empty> : (
           <ul className={g.downloadList} data-testid="post-preview">{proposals.map((j) => (
             <li key={j.id}><Mono>{j.id}</Mono> <Chip tone="plain">Preview, not posted</Chip>
