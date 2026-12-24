@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { resetMerchantDatabase } from "./db";
-import { expectNoAxeViolations, expectNoOverflow, settled, signIn, submitAndConfirm } from "./helpers";
+import { api, download, expectNoAxeViolations, expectNoOverflow, settled, signIn, submitAndConfirm } from "./helpers";
 
 /*
  * v4 P3 (B100): Payment Operations proposes an exchange rate with its source, and an Approver records it. Fictional data.
@@ -35,6 +35,8 @@ test("an exchange rate is recorded by two people", async ({ page, context }, inf
     await submitAndConfirm(page, () => page.getByRole("button", { name: "Send for approval" }).click(), /Sent for approval/);
     await expect(page.getByTestId("rates-waiting")).toContainText("1 USDT = 1.3400 SGD");
     await expect(page.getByTestId("rate-row").filter({ hasText: "Fictional Bank" })).toHaveCount(0);
+    await expect(page.getByTestId("export-rates-csv")).toHaveCount(0); // B163: Payment Operations does not export
+    expect((await api(page, "GET", "/api/control/merchant/exports/rates")).status()).toBe(403);
     await check("rates-settings");
   });
 
@@ -53,5 +55,16 @@ test("an exchange rate is recorded by two people", async ({ page, context }, inf
     await settled(page);
     await expect(page.getByTestId("rates-waiting")).toHaveCount(0);
     await expect(page.getByTestId("rate-row").filter({ hasText: "Fictional Bank" })).toHaveCount(1);
+  });
+
+  await test.step("the Approver exports the recorded rates the table shows (B163)", async () => {
+    const shown = await page.getByTestId("rate-row").count();
+    const d = await download(page, () => page.getByTestId("export-rates-csv").click());
+    expect(d.name).toMatch(/^clearline-exchange-rates-.+\.csv$/);
+    const lines = d.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(lines[0]).toBe("observed_at_utc,token,currency,rate,source,entity_id,entity");
+    expect(lines.length - 1).toBe(shown);
+    expect(lines.filter((l) => l.includes("Fictional Bank"))).toHaveLength(1);
+    await check("rates-export");
   });
 });

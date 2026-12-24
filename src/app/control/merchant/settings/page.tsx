@@ -215,6 +215,7 @@ async function Rates({ ctx, shell }: Member) {
         <div className={x.sectionHead}>
           <h2 id="rates-h">Exchange rates</h2>
           <p>A stablecoin is never assumed to be worth one dollar. A payment is valued at the latest rate recorded in the 24 hours before it; without one, no value is shown.</p>
+          {can(ctx.role, "merchant_export") && v.recorded.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href="/api/control/merchant/exports/rates" download data-testid="export-rates-csv">Export CSV</a> : null}
         </div>
         {v.waiting.length ? (
           <div className={x.card} data-testid="rates-waiting">
