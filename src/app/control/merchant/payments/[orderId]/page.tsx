@@ -309,9 +309,11 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
 
       <section className={s.section} aria-labelledby="audit">
         <h2 className={s.h2} id="audit">Audit history</h2>
+        {can(ctx.role, "merchant_export") && c.audit.length > 0 ? <p><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/payment-audit?order=${encodeURIComponent(orderId)}`} download data-testid="export-payment-audit-csv">Export CSV</a></p> : null}
         {c.audit.length === 0 ? <p>No recorded actions yet.</p> : (
           <div className={s.tableWrap} role="region" aria-label="Audit history table" tabIndex={0}>
-            <table className={s.table}>
+            {/* B160: on a phone the Who column broke names mid-word ("ficti onal"); the table keeps 40rem and its region scrolls */}
+            <table className={s.table} style={{ minWidth: "40rem" }}>
               <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th></tr></thead>
               <tbody>{c.audit.map((a) => <tr key={a.seq}><td>{when(a.at)}</td><td>{a.actor}</td><td>{a.summary}</td></tr>)}</tbody>
             </table>
