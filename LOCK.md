@@ -1,1 +1,1 @@
-status: free 2026-12-24T22:34:27Z (opened #523 M5 GET /v1/invoices/{id}, B181, and #524 M5 GET /v1/wallets/{id}, B182, stacked on #523; no migration; tsc, vitest, next build green locally; merchant-e2e still running on both at free time. Next free: migration 0145, decision B183.)
+status: running 2026-12-24T22:53:15Z scheduled-run
