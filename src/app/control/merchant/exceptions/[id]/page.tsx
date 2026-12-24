@@ -201,6 +201,7 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
       <section className={s.section} aria-labelledby="approvals">
         <h2 className={s.h2} id="approvals">Resolution requests</h2>
         <PendingProposal />
+        {can(ctx.role, "merchant_export") && d.requests.length > 0 ? <p><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/exception-requests?exception=${encodeURIComponent(e.id)}`} download data-testid="export-exception-requests-csv">Export CSV</a></p> : null}
         {d.requests.length === 0 ? <p>No resolution has been proposed.</p> : (
           <div className={s.tableWrap} role="region" aria-label="Resolution requests table" tabIndex={0}>
             <table className={s.table}>
