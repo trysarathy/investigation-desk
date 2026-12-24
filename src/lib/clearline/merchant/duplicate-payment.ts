@@ -13,6 +13,7 @@
  * record for a copy, no tolerance band because the entity has no policy), the answer is "no": the type stays the
  * engine's own, never guessed.
  */
+import { tokenKey } from "./config";
 
 export const OVERPAYMENT_RULES: ReadonlySet<string> = new Set(["M4.tolerance.overpayment", "M4.tolerance.overpayment_beyond_band"]);
 /** The exception type id. It contains "overpayment" on purpose: the fix amount is the excess, like any overpayment. */
@@ -37,7 +38,7 @@ export function isDuplicatePayment(x: DuplicateCheckInput, band: bigint | null):
   const invoice = BigInt(l.invoice.amountMinor);
   const copies = new Map<string, bigint>();
   for (const t of x.transfers) {
-    const key = `${t.network}|${t.tokenContract.toLowerCase()}|${BigInt(t.amountBaseUnits)}`;
+    const key = `${tokenKey(t.network, t.tokenContract)}|${BigInt(t.amountBaseUnits)}`;
     copies.set(key, (copies.get(key) ?? 0n) + 1n);
   }
   for (const [key, n] of copies) {

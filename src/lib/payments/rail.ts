@@ -12,7 +12,7 @@
  */
 import type { RailInput, RailState } from "@/components/ui/rail";
 import type { ContractCheck, HashPillInput } from "@/components/ui/safety";
-import { TOKENS } from "@/lib/clearline/merchant/config";
+import { TOKENS, tokenKey } from "@/lib/clearline/merchant/config";
 import type { WaterfallInput } from "@/components/ui/waterfall";
 import type { ChainTransferRecord, InstructionRecord, Leg, LegName, ProviderRecord } from "./types";
 
@@ -63,7 +63,7 @@ export function contractCheck(network: string, symbol?: string, contract?: strin
   if (!symbol || !contract) return "unchecked";
   const known = TOKENS.filter((k) => k.network === network && k.symbol === symbol);
   if (!known.length) return "unchecked";
-  return known.some((k) => k.contract.toLowerCase() === contract.toLowerCase()) ? "canonical" : "not_canonical";
+  return known.some((k) => tokenKey(network, k.contract) === tokenKey(network, contract)) ? "canonical" : "not_canonical";
 }
 
 const DECIMAL = /^([+-]?)(\d+)(?:\.(\d+))?$/;
