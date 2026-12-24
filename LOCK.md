@@ -1,1 +1,1 @@
-status: free 2026-12-24T04:15:44Z (scheduled-run: merged v1/integrated into #504 after #503 (docs-only, B161 first). Opened #505 Settings > Recorded exchange rates Export CSV (B163); needs a docs-only merge after #504. Next free: migration 0139, decision B164.)
+status: running 2026-12-24T04:53:07Z scheduled-run
