@@ -11,8 +11,16 @@ describe("open exceptions by type CSV", () => {
     ]);
     expect(head).toEqual([...CLOSE_TYPES_CSV_HEADER]);
     // beyond 2^53: never through a float
-    expect(rows[0]).toEqual(["ENT-1", "2026-11", "Underpaid", "SGD", "2", "9007199254740993.12", "1", "Finance, Operations", "EX-2 EX-1"]);
+    expect(rows[0]).toEqual(["ENT-1", "2026-11", "Underpaid", "SGD", "2", "9007199254740993.12", "1", "Finance, Operations", "EX-2 EX-1", ""]);
     expect(rows[1][5]).toBe("0.05");
+  });
+  it("B168: the oldest open exception of each type is its UTC time (not the screen's days), empty when not known", () => {
+    const [, a, b] = closeTypesCsvRows("ENT-1", "2026-11", "USD", [
+      { type: "underpaid", label: "Underpaid", count: 1, valueMinor: "100", valueUnknown: 0, owners: [], ids: ["EX-1"] },
+      { type: "unidentified", label: "Unidentified payment", count: 1, valueMinor: "100", valueUnknown: 0, owners: [], ids: ["EX-2"] },
+    ], { underpaid: "2026-11-03T08:15:00.000Z" });
+    expect(a.at(-1)).toBe("2026-11-03T08:15:00.000Z");
+    expect(b.at(-1)).toBe("");
   });
   it("nothing open is the header alone; AED uses two decimals as the screen does", () => {
     expect(closeTypesCsvRows("ENT-1", "2026-11", "USD", [])).toEqual([[...CLOSE_TYPES_CSV_HEADER]]);

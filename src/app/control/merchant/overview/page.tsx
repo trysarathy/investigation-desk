@@ -108,6 +108,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             </section>
             <section className={o.card} aria-labelledby="ebt-h">
               <h2 className={o.hd} id="ebt-h">Exceptions by type <a className={o.r} href="/control/merchant/exceptions">View queue</a></h2>
+              {can(ctx.role, "merchant_export") && ov.cockpit.exceptionsByType.length > 0 ? <p style={{ margin: 0, padding: "12px 12px 4px" }}><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/close-types?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} download data-testid="export-overview-exceptions-csv">Export CSV</a></p> : null}
               {ov.cockpit.exceptionsByType.length === 0 ? <p className={o.empty} data-testid="overview-no-exceptions">No open exceptions for {picked.month}.</p> : (
                 <table className={o.table} data-testid="overview-exceptions">
                   <thead><tr><th scope="col">Type</th><th scope="col" className={o.num}>Open</th><th scope="col" className={o.num}>Value ({cur})</th><th scope="col" className={o.num}>Oldest</th></tr></thead>

@@ -52,11 +52,14 @@ describe("Open exceptions by type Export CSV (B159)", () => {
       expect(lines[i + 1].startsWith(`ENT-SG-01,2026-11,`)).toBe(true);
       expect(lines[i + 1]).toContain(`,${cc.currency},${g.count},`);
       for (const id of g.ids) expect(lines[i + 1]).toContain(id);
+      // B168: the oldest open one of the type, as the Overview's "Oldest" column counts from
+      expect(lines[i + 1].endsWith(`,${cc.oldestOpenedAt[g.type]}`)).toBe(true);
     });
     // the held payment of the seed on ENT-SG-02: one "Held by the provider" exception, owned by Treasury, nothing to explain
     const sg2 = await closeTypesCsv(fin, "ENT-SG-02", "2026-11");
-    const cur2 = (await closeCockpitView(fin, "ENT-SG-02", "2026-11")).currency;
-    expect(sg2.body.trimEnd().split("\r\n").slice(1)).toEqual([`ENT-SG-02,2026-11,Held by the provider,${cur2},1,0.00,0,Treasury,EX-BK-24871`]);
+    const cc2 = await closeCockpitView(fin, "ENT-SG-02", "2026-11"), cur2 = cc2.currency;
+    expect(cc2.oldestOpenedAt[cc2.exceptionsByType[0].type]).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(sg2.body.trimEnd().split("\r\n").slice(1)).toEqual([`ENT-SG-02,2026-11,Held by the provider,${cur2},1,0.00,0,Treasury,EX-BK-24871,${cc2.oldestOpenedAt[cc2.exceptionsByType[0].type]}`]);
     expect(r.fileName).toMatch(/^clearline-open-exceptions-by-type-.+-ENT-SG-01-2026-11\.csv$/);
     const [rec] = await rows(sql`select actor_user_id, details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`);
     expect(rec.actor_user_id).toBe(fin.userId);
