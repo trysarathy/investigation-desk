@@ -1,1 +1,1 @@
-status: free 2026-12-24T07:18:44Z (scheduled-run: merged v1/integrated into #507 and #508 (docs only); opened #509 Ledger preview links the export files (B167). Next free: migration 0139, decision B168.)
+status: running 2026-12-24T07:52:43Z scheduled-run (follow-up on #509: docs-only merge)
