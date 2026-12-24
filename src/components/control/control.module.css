@@ -168,3 +168,6 @@
 .h4 { font-size: 14px; font-weight: 600; margin: 4px 0 0; }
 .timeline p { margin: 2px 0; }
 .timeline li { padding-bottom: 12px; }
+/* B158: the provider's view of a merchant's payments: on a phone the four columns scroll inside their region instead of squeezing to one letter a line */
+.paymentsTable { min-width: 720px; }
+.paymentsTable td:first-child { white-space: nowrap; }
