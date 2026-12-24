@@ -1,1 +1,1 @@
-status: free 2026-12-24T19:04:51Z (opened #520 M7 Wallets hint B178, no migration; tsc, vitest, next build green locally. #519 still waiting for the merge task. Next free: migration 0144, decision B179. Whichever of #519/#520 merges second needs a docs-only merge: B177 before B178.)
+status: running 2026-12-24T19:53:20Z scheduled-run
