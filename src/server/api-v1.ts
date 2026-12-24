@@ -234,13 +234,30 @@ export async function apiInvoiceById(ctx: TenantContext, id: string, params: URL
  */
 export async function apiWallets(ctx: TenantContext, params: URLSearchParams): Promise<{ data: ApiWallet[]; next_cursor: string | null }> {
   const { q, after } = pageQuery(WalletQuery, params, "status, network, entity_id", 1);
-  const view = await walletsView(ctx, Date.now());
-  const rows = [...view.rows.listed.map((w) => ({ w, removed: false })), ...view.rows.removed.map((w) => ({ w, removed: true }))]
-    .filter((r): r is { w: typeof r.w & { id: string }; removed: boolean } => r.w.id !== null)
+  const rows = (await listedWallets(ctx))
     .filter(({ w, removed }) => (!q.status || (q.status === "removed") === removed) && (!q.network || w.network === q.network) && (!q.entity_id || w.entityId === q.entity_id)
       && (!after || w.id > after[0]))
     // code-point order, so the cursor never depends on a database collation
     .sort((a, b) => (a.w.id < b.w.id ? -1 : a.w.id > b.w.id ? 1 : 0));
   const page = rows.slice(0, q.limit), last = page.at(-1);
   return { data: page.map(({ w, removed }) => apiWallet({ ...w, removed })), next_cursor: rows.length > q.limit && last ? encodeKey([last.w.id]) : null };
+}
+
+/** The Wallets screen's Listed and Removed rows that have an id (walletsView, entity scope kept), for the list and one wallet. */
+async function listedWallets(ctx: TenantContext) {
+  const view = await walletsView(ctx, Date.now());
+  return [...view.rows.listed.map((w) => ({ w, removed: false })), ...view.rows.removed.map((w) => ({ w, removed: true }))]
+    .filter((r): r is { w: typeof r.w & { id: string }; removed: boolean } => r.w.id !== null);
+}
+
+/**
+ * B182: one listed wallet by its id (the id GET /v1/wallets returns), from the same rows as the list and the Wallets
+ * screen, so its status and how far it is read are the same. An id the member cannot see (another organisation,
+ * outside the member's entities, unknown) is "not found" in every case. No query parameters.
+ */
+export async function apiWalletById(ctx: TenantContext, id: string, params: URLSearchParams): Promise<ApiWallet> {
+  if ([...params.keys()].length) throw new ApiRefused(400, "INVALID_PARAMETER", "This endpoint takes no parameters.");
+  const found = id ? (await listedWallets(ctx)).find((r) => r.w.id === id) : undefined;
+  if (!found) throw new ApiRefused(404, "NOT_FOUND", "No wallet with this id in this workspace.");
+  return apiWallet({ ...found.w, removed: found.removed });
 }

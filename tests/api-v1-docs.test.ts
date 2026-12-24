@@ -6,10 +6,10 @@ describe("API docs are built only from the OpenAPI description", () => {
   const eps = apiEndpoints();
   it("lists every path once, and nothing else", () => {
     expect(eps.map((e) => e.path)).toEqual(Object.keys(OPENAPI_V1.paths));
-    expect(eps.map((e) => e.url)).toEqual(["/api/control/v1/transfers", "/api/control/v1/matches", "/api/control/v1/matches/{id}", "/api/control/v1/exceptions", "/api/control/v1/exceptions/{id}", "/api/control/v1/invoices", "/api/control/v1/invoices/{id}", "/api/control/v1/wallets"]);
+    expect(eps.map((e) => e.url)).toEqual(["/api/control/v1/transfers", "/api/control/v1/matches", "/api/control/v1/matches/{id}", "/api/control/v1/exceptions", "/api/control/v1/exceptions/{id}", "/api/control/v1/invoices", "/api/control/v1/invoices/{id}", "/api/control/v1/wallets", "/api/control/v1/wallets/{id}"]);
   });
   it("gives each endpoint its scope and every field of its record", () => {
-    expect(eps.map((e) => e.scope)).toEqual(["transfers:read", "matches:read", "matches:read", "exceptions:read", "exceptions:read", "invoices:read", "invoices:read", "wallets:read"]);
+    expect(eps.map((e) => e.scope)).toEqual(["transfers:read", "matches:read", "matches:read", "exceptions:read", "exceptions:read", "invoices:read", "invoices:read", "wallets:read", "wallets:read"]);
     for (const e of eps) {
       const schema = (OPENAPI_V1.components.schemas as Record<string, { properties: object }>)[e.item!];
       expect(e.fields.map((f) => f.name)).toEqual(Object.keys(schema.properties));
@@ -29,6 +29,7 @@ describe("API docs are built only from the OpenAPI description", () => {
     expect(eps.find((e) => e.id === "getException")!.curl).toMatch(/\/v1\/exceptions\/<id>"$/);
     expect(eps.find((e) => e.id === "getMatch")!.curl).toMatch(/\/v1\/matches\/<id>"$/); // B180
     expect(eps.find((e) => e.id === "getInvoice")!.curl).toMatch(/\/v1\/invoices\/<id>"$/); // B181
+    expect(eps.find((e) => e.id === "getWallet")!.curl).toMatch(/\/v1\/wallets\/<id>"$/); // B182
   });
   it("reads a scope only from the stated sentence", () => {
     expect(scopeOf("Needs the scope matches:read. More.")).toBe("matches:read");
