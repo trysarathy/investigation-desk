@@ -43,6 +43,19 @@ test("runs: reconcile now records a run, the same data says 'No change', a daily
   await expect(page.getByRole("status").filter({ hasText: "Saved: ENT-SG-02 runs every day at 02:00 merchant time." }).first()).toBeVisible();
   await page.reload();
   await expect(page.getByTestId("schedule-ENT-SG-02")).toHaveText(/^Every day at 02:00 merchant time \(UTC\+08:00\), run for /);
+  // B186: the columns a person hides stay hidden after a reload
+  const rules = page.getByRole("columnheader", { name: /^Rules and policy/ });
+  await expect(rules).toBeVisible();
+  await page.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Rules and policy" }).uncheck();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.getByTestId("run-row").first().waitFor();
+  await expect(rules).toHaveCount(0);
+  await page.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Rules and policy" }).check();
+  await page.keyboard.press("Escape");
+  await expect(rules).toBeVisible();
   await axeBoth(page, info, "runs (ops)");
   // no sign-out: the next test starts in a new browser context, and the server's sign-out bucket is shared by the suite
 });

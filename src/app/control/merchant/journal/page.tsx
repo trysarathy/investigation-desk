@@ -77,7 +77,8 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
         {active ? <a href={`${PATH}${q({ status })}`} className={s.small}>Clear all</a> : null}
       </form>
       {shown.length === 0 ? <Empty>{all.length === 0 ? "No entries yet. They are proposed when payments are reconciled." : active ? "No entry matches these filters." : "Nothing here."}</Empty> : <>
-        <StaticTable columns={COLUMNS} rows={shown.flatMap(lineRows)} label="Journal lines" filterLabel="Search the journal" pageSize={50} />
+        <StaticTable columns={COLUMNS} rows={shown.flatMap(lineRows)} label="Journal lines" filterLabel="Search the journal" pageSize={50}
+          columnsKey={`clearline:journal:columns:${ctx.orgId}:${ctx.userId}`} />
         <p className={x.foot} data-testid="journal-balance">
           <span>{unbalanced.length ? <strong role="alert">{unbalanced.length} {unbalanced.length === 1 ? "entry does" : "entries do"} not balance: {unbalanced.slice(0, 5).join(", ")}{unbalanced.length > 5 ? "…" : ""}.</strong> : "Every entry balances."} {totals.map((t) => `Debits ${fiat(t.debit, t.currency)}, credits ${fiat(t.credit, t.currency)}`).join(" · ")}.</span>
         </p>
