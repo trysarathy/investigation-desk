@@ -110,7 +110,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       {rows.length === 0 ? <Empty>{all.length === 0 ? <>No invoices yet. {can(ctx.role, "merchant_upload") ? <Link href="/control/merchant/uploads">Upload an invoice file</Link> : "They appear once an invoice file is uploaded."}</> : active ? "No invoice matches these filters." : "Nothing here."}</Empty> : (
         <>
         {rows.some((r) => r.customer || r.dueOn) ? null : <p className={s.small} data-testid="invoices-due-note">Customer and due date come from your accounting system: they appear once its invoices are read in (Getting started, or Uploads).</p>}
-        <StaticTable columns={COLUMNS} rows={rows.map((r) => row(r, now, offset.get(r.entityId) ?? 0))} label="Invoices" filterLabel="Search invoices" pageSize={50} />
+        <StaticTable columns={COLUMNS} rows={rows.map((r) => row(r, now, offset.get(r.entityId) ?? 0))} label="Invoices" filterLabel="Search invoices" pageSize={50}
+          columnsKey={`clearline:invoices:columns:${ctx.orgId}:${ctx.userId}`} />
         </>
       )}
       <p className={x.foot} data-testid="invoices-open-total">

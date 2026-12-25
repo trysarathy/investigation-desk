@@ -113,7 +113,8 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       </nav>
       {rows.length === 0 ? <Empty>{EMPTY[tab]}</Empty> : (
         <div role="region" aria-label={`${WALLET_TAB_LABEL[tab]} table`}>
-          <StaticTable columns={columns(tab, manage)} rows={rows.map((r) => staticRow(r, manage))} label={WALLET_TAB_LABEL[tab]} filterLabel="Search wallets" pageSize={50} />
+          <StaticTable columns={columns(tab, manage)} rows={rows.map((r) => staticRow(r, manage))} label={WALLET_TAB_LABEL[tab]} filterLabel="Search wallets" pageSize={50}
+            columnsKey={`clearline:wallets:${tab}:columns:${ctx.orgId}:${ctx.userId}`} />
         </div>
       )}
       <div className={w.cards}>
