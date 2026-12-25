@@ -1,4 +1,5 @@
 /** rc6 merchant reconciliation entry point. Pure: same input, same output; no I/O, no clock, no randomness. */
+import { failedBatchChecks } from "./batch-checks";
 import { indexesOf } from "./indexes";
 import { applyIssuerFreezes } from "./issuer-freeze";
 import { resolveClaimedTransfers } from "./claims";
@@ -96,7 +97,7 @@ function applyStep5(rec: MatchRecord, bridges: BatchBridge[], groupings: Propose
   if (reused?.singleUse && active(SINGLE_USE_RULE)) return { decision: "exception", ruleId: SINGLE_USE_RULE, attention: reused.singleUse };
   const untied = mine.find((b) => !b.tied);
   if (untied && active("M5.batch.not_tied"))
-    return { decision: "exception", ruleId: "M5.batch.not_tied", attention: { owner: "Payment Operations", reason: `Settlement batch ${untied.batchId} does not tie to the cent (${Object.entries(untied.checks).filter(([, v]) => !v).map(([k]) => k).join(", ")}).`, nextStep: "Get the settlement report and the bank statement for this batch and find the gap." } };
+    return { decision: "exception", ruleId: "M5.batch.not_tied", attention: { owner: "Payment Operations", reason: `Settlement batch ${untied.batchId} does not tie to the cent. ${failedBatchChecks(untied.checks)}`, nextStep: "Get the settlement report and the bank statement for this batch and find the gap." } };
   const unverified = mine.find((b) => !b.settlementVerified);
   if (unverified && e.decision === "matched" && active("M5.batch.tied_evidence_separate")) {
     const note: HistoryEntry = { step: 5, ruleId: "M5.bank.imported_not_verified", outcome: "note", detail: `Batch ${unverified.batchId} ties to the cent; its bank line is imported, not bank-authenticated, so settlement is not verified. ${BANK_EVIDENCE_LABEL[rec.bank.evidence]}. Shown apart; it does not decide the match.` };
