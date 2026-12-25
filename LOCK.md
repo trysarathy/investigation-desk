@@ -1,1 +1,1 @@
-status: free 2026-12-25T12:27:40Z (opened #538 M3b Provider console > a merchant's payments as StaticTable, B196; no migration; tsc, vitest, next build green locally; CI green except merchant-e2e still running and clearline-marketing Vercel known failing. Next free: migration 0145, decision B197.)
+status: running 2026-12-25T12:53:17Z scheduled-run
