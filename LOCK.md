@@ -1,1 +1,1 @@
-status: free 2026-12-25T02:06:24Z (opened #528 M3b columns kept on Journal and Runs, B186; no migration; tsc, vitest, next build, journal/runs e2e green locally. Next free: migration 0145, decision B187.)
+status: running 2026-12-25T02:52:51Z scheduled-run
