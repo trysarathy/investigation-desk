@@ -17,6 +17,7 @@ import { FiatAmount } from "@/components/merchant/FiatAmount";
 import m from "@/components/merchant/merchant.module.css";
 import { POSTING_STATUS as POST_STATUS } from "@/lib/clearline/merchant/ledger-postings-view";
 import { ledgerPreviewFiles } from "@/lib/clearline/merchant/ledger-preview-files";
+import { StaticTable } from "@/components/merchant/StaticTable";
 
 export const metadata: Metadata = { title: "Ledger" };
 export const dynamic = "force-dynamic";
@@ -132,22 +133,37 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
           {can(ctx.role, "merchant_export") && postings.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/ledger-postings" download data-testid="export-postings-csv">Export CSV</a> : null}
         </div>
         {postings.length === 0 ? <Empty>Nothing has been posted to Xero yet.</Empty> : (
-          <div className={s.tableWrap}><table className={s.table} data-testid="posting-log">
-            <thead><tr><th scope="col">Journal</th><th scope="col">Status</th><th scope="col">In Xero</th><th scope="col">Why not posted</th><th scope="col">Tries</th><th scope="col">Last change</th><th scope="col"><span className="sr-only">Action</span></th></tr></thead>
-            <tbody>{postings.map((x) => (
-              <tr key={x.id}>
-                <td><Mono>{x.proposalId}</Mono></td>
-                <td><Chip tone={POST_STATUS[x.status].tone}>{POST_STATUS[x.status].label}</Chip>{x.status === "posted" && x.reversal.length ? <span className={s.small}> {x.reversal.length} of {x.parts.filter((p) => p.externalId).length} taken back</span> : null}</td>
-                <td>{x.parts.length ? <ul className={s.plainList}>{x.parts.map((p) => <li key={`${p.kind}-${p.ref}`}>{p.kind === "payment" ? `Payment of ${p.ref}` : "Manual journal (draft in Xero)"} {p.amount}: {p.externalId ? <Mono>{p.externalId}</Mono> : "not yet"}</li>)}</ul> : "Nothing"}</td>
-                <td>{x.error ?? ""}</td>
-                <td>{x.attempts}</td>
-                <td>{x.updatedAt.slice(0, 16).replace("T", " ")} UTC</td>
-                <td>{postingOn && mayPrepare && !["posted", "sending", "reversed"].includes(x.status) && live.some((c) => c.id === x.connectionId && c.status === "active") ? <PostToXeroButton connectionId={x.connectionId} proposalId={x.proposalId} retry /> : null}
-                  {x.status === "posted" && reversals.get(x.id) === "pending" ? <Chip tone="amber">Reversal waiting for approval</Chip> : null}
-                  {postingOn && x.status === "posted" && reversals.get(x.id) === "approved" && (mayPrepare || mayDecide) ? <RetryReversalButton postingId={x.id} proposalId={x.proposalId} /> : null}
-                  {postingOn && mayPrepare && x.status === "posted" && !reversals.has(x.id) ? <ReverseInXeroForm postingId={x.id} proposalId={x.proposalId} /> : null}</td>
-              </tr>))}</tbody>
-          </table></div>)}
+          // B191: the log is a StaticTable like every other list (sort, filter, hide a column, kept per person, pages of 50)
+          <div role="region" aria-label="Posting log table" tabIndex={0} className={g.region}>
+            <StaticTable label="Posting log" filterLabel="Filter postings" testId="posting-log" pageSize={50} columnsKey={`clearline:ledger-postings:columns:${ctx.orgId}:${ctx.userId}`}
+              initialSort={{ id: "updated", dir: "desc" }}
+              columns={[
+                { id: "journal", header: "Journal", sortable: true, hideable: false, rowHeader: true },
+                { id: "status", header: "Status", sortable: true },
+                { id: "xero", header: "In Xero" },
+                { id: "error", header: "Why not posted", sortable: true },
+                { id: "tries", header: "Tries", numeric: true, sortable: true },
+                { id: "updated", header: "Last change", sortable: true },
+                { id: "action", header: "Action", hideable: false },
+              ]}
+              rows={postings.map((x) => ({
+                key: x.id, testId: "posting-row",
+                sort: { journal: x.proposalId, status: POST_STATUS[x.status].label, error: x.error ?? "", tries: x.attempts, updated: x.updatedAt },
+                filter: x.parts.map((p) => `${p.ref} ${p.externalId ?? ""}`).join(" "),
+                cells: {
+                  journal: <Mono>{x.proposalId}</Mono>,
+                  status: <><Chip tone={POST_STATUS[x.status].tone}>{POST_STATUS[x.status].label}</Chip>{x.status === "posted" && x.reversal.length ? <span className={s.small}> {x.reversal.length} of {x.parts.filter((p) => p.externalId).length} taken back</span> : null}</>,
+                  xero: x.parts.length ? <ul className={s.plainList}>{x.parts.map((p) => <li key={`${p.kind}-${p.ref}`}>{p.kind === "payment" ? `Payment of ${p.ref}` : "Manual journal (draft in Xero)"} {p.amount}: {p.externalId ? <Mono>{p.externalId}</Mono> : "not yet"}</li>)}</ul> : "Nothing",
+                  error: x.error ?? "",
+                  tries: x.attempts,
+                  updated: <>{x.updatedAt.slice(0, 16).replace("T", " ")} UTC</>,
+                  action: <>{postingOn && mayPrepare && !["posted", "sending", "reversed"].includes(x.status) && live.some((c) => c.id === x.connectionId && c.status === "active") ? <PostToXeroButton connectionId={x.connectionId} proposalId={x.proposalId} retry /> : null}
+                    {x.status === "posted" && reversals.get(x.id) === "pending" ? <Chip tone="amber">Reversal waiting for approval</Chip> : null}
+                    {postingOn && x.status === "posted" && reversals.get(x.id) === "approved" && (mayPrepare || mayDecide) ? <RetryReversalButton postingId={x.id} proposalId={x.proposalId} /> : null}
+                    {postingOn && mayPrepare && x.status === "posted" && !reversals.has(x.id) ? <ReverseInXeroForm postingId={x.id} proposalId={x.proposalId} /> : null}</>,
+                },
+              }))} />
+          </div>)}
       </section>
 
       <section className={s.section} aria-labelledby="drafts">
