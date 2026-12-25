@@ -122,6 +122,10 @@ test("Explore the demo workspace: the first record of each list opens, read only
   if (size === 1440) {
     await page.goto("/control/merchant/reconciliation");
     await expect(page.getByTestId("wb-payment").first()).toBeVisible();
+    // B205 (mockup 04): the open invoices name their customer and due date, as on the Invoices screen
+    const inv = page.getByTestId("open-invoices");
+    for (const h of ["Invoice", "Customer", "Open amount", "Due"]) await expect(inv.getByRole("columnheader", { name: h, exact: true })).toBeVisible();
+    await expect(inv.getByTestId("wb-invoice").filter({ hasText: "(sample)" }).first()).toBeVisible();
     for (const id of ["unmatched-payments", "open-invoices"]) {
       const wide = await page.getByTestId(id).evaluate((sec) => [...sec.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && !e.classList.contains("sr-only")).length);
       expect(wide, `${id} scrolls sideways at 1440 px`).toBe(0);

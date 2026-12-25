@@ -4,6 +4,7 @@ import { toFiatMinor } from "@/lib/clearline/merchant/amounts";
 import { FIAT_DECIMALS, tokenKey } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { fullyAllocated, openAmount, policiesFromWire, suggestMatches, type WbInvoice, type WbPayment, type WbPolicyWire } from "@/lib/clearline/merchant/workbench";
+import { ledgerFacts, withOwnDue } from "@/lib/clearline/merchant/invoices-view";
 import { can } from "./authz";
 import { receivedBySymbol, recordedValueOf } from "@/lib/clearline/merchant/received-amount";
 import { receiptId } from "@/lib/clearline/merchant/receipt";
@@ -44,6 +45,11 @@ export async function reconciliationWorkbench(ctx: TenantContext) {
       .leftJoin(t.matchRecords, and(eq(t.matchRecords.orgId, t.invoices.orgId), eq(t.matchRecords.orderId, t.invoices.orderId)))
       .where(and(eq(t.invoices.orgId, o), eq(t.invoices.status, "open"), sql`coalesce(${t.matchRecords.decision}, '') not in ('matched', 'matched_with_difference')`))
       .orderBy(asc(t.invoices.issuedAt), asc(t.invoices.orderId))).filter((r) => inEntityScope(ctx, r.i.entityId));
+    // B205: customer and due date exactly as the Invoices screen reads them (B127, B131): the sealed customer is opened, the
+    // accounting system's invoice wins, entity scope kept
+    const openedInv = await openRows(tx, o, "invoices", invRows.map((r) => r.i));
+    invRows.forEach((r, n) => { r.i = openedInv[n]; });
+    const facts = ledgerFacts(await openRows(tx, o, "ledger_invoices", (await tx.select().from(t.ledgerInvoices).where(eq(t.ledgerInvoices.orgId, o))).filter((l) => inEntityScope(ctx, l.entityId))));
 
     // transfers no closed match uses
     const xfers = (await openRows(tx, o, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, o), sql`${t.chainTransfers.source} <> 'provider_export'`,
@@ -112,7 +118,7 @@ export async function reconciliationWorkbench(ctx: TenantContext) {
       const policy = policies[i.entityId];
       const open = i.amountMinor !== null && isFiat(i.currency) && policy ? openAmount(i.amountMinor, i.currency, approvedBy((a) => a.orderId === i.orderId), policy) : i.amountMinor;
       if (i.amountMinor !== null && open === null) return [];
-      return [{ orderId: i.orderId, entityId: i.entityId, currency: i.currency, issuedAt: i.issuedAt.toISOString(), network: networkOf.get(i.orderId) ?? null, openMinor: open?.toString() ?? null, amountMinor: i.amountMinor?.toString() ?? null }];
+      return [{ orderId: i.orderId, entityId: i.entityId, currency: i.currency, issuedAt: i.issuedAt.toISOString(), network: networkOf.get(i.orderId) ?? null, openMinor: open?.toString() ?? null, amountMinor: i.amountMinor?.toString() ?? null, ...withOwnDue(facts(i.entityId, i.orderId), i.dueOn, i.customer) }];
     });
     return { payments, invoices, suggestions: suggestMatches(payments, invoices, policies), policies: wire, entities: ents.filter((e) => inEntityScope(ctx, e.id)).map((e) => ({ id: e.id, name: e.name, currency: e.functionalCurrency, utcOffsetMinutes: e.utcOffsetMinutes })), canPropose: can(ctx.role, "merchant_investigate") };
   }, { read: true });

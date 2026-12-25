@@ -31,6 +31,8 @@ export interface WbInvoice {
   orderId: string; entityId: string; currency: string; issuedAt: string; network: string | null;
   /** Fiat amount still open after approved allocations; null for a token-priced invoice (compared by its own rule). */
   openMinor: string | null; amountMinor: string | null;
+  /** B205: the customer and due date (YYYY-MM-DD) as the Invoices screen shows them (accounting system first, then the orders file); null when unknown. */
+  customer: string | null; dueOn: string | null;
 }
 export type WbPolicies = Record<string, TolerancePolicy | undefined>;
 /** A policy as it crosses to the browser (the absolute band as text). */

@@ -60,10 +60,14 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   ];
   const invCols: Column<WbInvoice>[] = [
     { id: "pick", header: <span className="sr-only">Pick</span>, headerText: "Pick", hideable: false,
-      cell: (x) => <input type="checkbox" className={w.box} checked={inv.includes(x.orderId)} onChange={() => toggle(x.orderId)} aria-label={`Pick invoice ${x.orderId}`} /> },
+      cell: (x) => <input type="checkbox" className={w.box} checked={inv.includes(x.orderId)} onChange={() => toggle(x.orderId)} aria-label={`Pick invoice ${x.orderId}${x.customer ? ` for ${x.customer}` : ""}`} /> },
     { id: "invoice", header: "Invoice", rowHeader: true, sortValue: (x) => x.orderId, cell: (x) => <a className={s.mono} href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a> },
+    // Customer and Due as in mockup 04 (B205), from the same sources as the Invoices screen; Issued stays one click away
+    { id: "customer", header: "Customer", sortValue: (x) => x.customer, filterValue: (x) => `${x.orderId} ${x.customer ?? ""}`, cell: (x) => x.customer ?? <span className={s.muted}>–</span> },
     { id: "open", header: "Open amount", numeric: true, sortValue: (x) => (x.openMinor ? Number(x.openMinor) : null), cell: (x) => (x.openMinor ? <FiatAmount minor={x.openMinor} currency={x.currency} /> : <span className={s.muted}>Priced in a token</span>) },
-    { id: "issued", header: "Issued", sortValue: (x) => x.issuedAt, cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.issuedAt} title={timeTitle(x.issuedAt, offset(x.entityId)).slice(0, 10)}>{localDayText(x.issuedAt, offset(x.entityId))}</time> },
+    { id: "due", header: "Due", sortValue: (x) => x.dueOn,
+      cell: (x) => (x.dueOn ? <time className={`${s.mono} ${s.muted}`} dateTime={x.dueOn} title={x.dueOn}>{localDayText(`${x.dueOn}T00:00:00Z`, 0)}</time> : <span className={s.muted}>–</span>) },
+    { id: "issued", header: "Issued", defaultHidden: true, sortValue: (x) => x.issuedAt, cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.issuedAt} title={timeTitle(x.issuedAt, offset(x.entityId)).slice(0, 10)}>{localDayText(x.issuedAt, offset(x.entityId))}</time> },
     { id: "entity", header: "Entity", defaultHidden: true, sortValue: (x) => x.entityId, cell: (x) => x.entityId },
     { id: "suggested", header: "Suggested", sortValue: (x) => (suggested?.orderId === x.orderId ? 0 : 1), cell: (x) => (suggested?.orderId === x.orderId ? <Band band={suggested.band} /> : null) },
   ];

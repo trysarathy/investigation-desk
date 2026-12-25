@@ -8,7 +8,7 @@ const pay = (o: Partial<WbPayment> = {}): WbPayment => ({
   key: "tron|TX1|0", entityId: "E1", network: "tron", txHash: "TX1", at: "2026-11-05T03:00:00.000Z", from: "TSender", symbol: "USDT", decimals: 6, baseUnits: "1000000000", finalised: true,
   claimOrderId: "INV-1", paymentId: "PP-1", creditedMinor: "100000", currency: "SGD", exceptionId: null, proposal: null, ...o,
 });
-const inv = (o: Partial<WbInvoice> = {}): WbInvoice => ({ orderId: "INV-1", entityId: "E1", currency: "SGD", issuedAt: "2026-11-01T00:00:00.000Z", network: "tron", openMinor: "100000", amountMinor: "100000", ...o });
+const inv = (o: Partial<WbInvoice> = {}): WbInvoice => ({ orderId: "INV-1", entityId: "E1", currency: "SGD", issuedAt: "2026-11-01T00:00:00.000Z", network: "tron", openMinor: "100000", amountMinor: "100000", customer: null, dueOn: null, ...o });
 
 describe("suggested matches", () => {
   it("suggests the invoice whose address was paid, with its band, type and plain reasons", () => {
