@@ -367,6 +367,9 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 /* B155: an eight-column table next to no-wrap number columns must not squeeze its text columns to one letter a line on a phone; its region scrolls instead */
 .wideTable { min-width: 1120px; }
 .wideTable th:first-child { min-width: 12rem; }
+/* B198: Pilot metrics per merchant (a DataTable, nine numeric columns): keep B156's width, scroll inside the region */
+.widePilot table { min-width: 1240px; }
+.widePilot th:first-child { min-width: 12rem; }
 
 /* v4 M3b B162: short identifiers (an invoice, a rule) never break mid-word; a narrow screen scrolls the table instead. */
 .nowrap { white-space: nowrap; }

@@ -5,6 +5,8 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { Empty } from "@/components/merchant/ui";
 import { EXCEPTION_RATE_DEFINITION, rateText } from "@/lib/clearline/merchant/exception-rate";
+import { StaticTable } from "@/components/merchant/StaticTable";
+import g2 from "@/components/merchant/screens-g2.module.css";
 
 export const metadata: Metadata = { title: "Pilot metrics" };
 
@@ -35,19 +37,43 @@ export default async function ProviderPilotPage() {
           {p.merchants.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/provider-pilot" download data-testid="export-provider-pilot-csv">Export CSV</a> : null}
         </div>
         {p.merchants.length === 0 ? <Empty>No merchants yet.</Empty> : (
-          <div className={s.tableWrap} role="region" aria-label="Pilot metrics per merchant table" tabIndex={0}>
-            {/* B156: nine columns of no-wrap numbers squeezed the merchant name to one letter a line; the region scrolls instead */}
-            <table className={s.table} style={{ minWidth: "1240px" }}>
-              <thead><tr><th scope="col" style={{ minWidth: "12rem" }}>Merchant</th><th scope="col" className={s.num}>Payments</th><th scope="col" className={s.num}>Matched automatically</th><th scope="col" className={s.num}>Wrong in reviewed sample</th><th scope="col" className={s.num}>Exceptions per 100</th><th scope="col" className={s.num}>Batch not tied</th><th scope="col" className={s.num}>Median time to resolve</th><th scope="col" className={s.num}>Batches tied</th><th scope="col" className={s.num}>Minutes logged</th></tr></thead>
-              <tbody>{p.merchants.map((x) => (
-                <tr key={x.merchantOrgId}>
-                  <td>{x.name}</td><td className={s.num}>{x.payments}</td><td className={s.num}>{x.autoMatchedPct === null ? "—" : `${x.autoMatchedPct}%`}</td>
-                  <td className={s.num}>{x.reviewed === 0 ? "None reviewed yet" : `${x.reviewedWrong} of ${x.reviewed}`}</td><td className={s.num}>{rateText(x.exceptionsPer100)}</td><td className={s.num}>{x.exceptionRate.openBatchNotTied}</td>
-                  <td className={s.num}>{x.medianMinutesToResolve === null ? "No exception resolved yet" : fmtMin(x.medianMinutesToResolve)}</td>
-                  <td className={s.num}>{x.batchesTied} of {x.batches}</td><td className={s.num}>{x.minutesLogged}</td>
-                </tr>
-              ))}</tbody>
-            </table>
+          // B198: a StaticTable like every other list (sort, filter, hide a column kept per organisation and person, pages
+          // of 50); the server's order (the Export CSV's order) until someone sorts. Nine columns of numbers: the table keeps
+          // its B156 minimum width and the region scrolls sideways instead of squeezing the merchant name.
+          <div role="region" aria-label="Pilot metrics per merchant table" tabIndex={0} className={`${g2.region} ${m.widePilot}`}>
+            <StaticTable label="Pilot metrics per merchant" filterLabel="Filter merchants" testId="provider-pilot-table" pageSize={50}
+              columnsKey={`clearline:provider-pilot:columns:${ctx.orgId}:${ctx.userId}`}
+              columns={[
+                { id: "merchant", header: "Merchant", sortable: true, hideable: false, rowHeader: true },
+                { id: "payments", header: "Payments", numeric: true, sortable: true },
+                { id: "auto", header: "Matched automatically", numeric: true, sortable: true },
+                { id: "wrong", header: "Wrong in reviewed sample", numeric: true, sortable: true },
+                { id: "per100", header: "Exceptions per 100", numeric: true, sortable: true },
+                { id: "notTied", header: "Batch not tied", numeric: true, sortable: true },
+                { id: "median", header: "Median time to resolve", numeric: true, sortable: true },
+                { id: "tied", header: "Batches tied", numeric: true, sortable: true },
+                { id: "minutes", header: "Minutes logged", numeric: true, sortable: true },
+              ]}
+              rows={p.merchants.map((x) => ({
+                key: x.merchantOrgId, testId: "pilot-merchant-row",
+                // numbers sort as numbers; "not measured yet" (null) sorts last
+                sort: {
+                  merchant: x.name, payments: x.payments, auto: x.autoMatchedPct, wrong: x.reviewed === 0 ? null : x.reviewedWrong,
+                  per100: x.exceptionsPer100, notTied: x.exceptionRate.openBatchNotTied, median: x.medianMinutesToResolve,
+                  tied: x.batchesTied, minutes: x.minutesLogged,
+                },
+                cells: {
+                  merchant: x.name,
+                  payments: x.payments,
+                  auto: x.autoMatchedPct === null ? "—" : `${x.autoMatchedPct}%`,
+                  wrong: x.reviewed === 0 ? "None reviewed yet" : `${x.reviewedWrong} of ${x.reviewed}`,
+                  per100: rateText(x.exceptionsPer100),
+                  notTied: x.exceptionRate.openBatchNotTied,
+                  median: x.medianMinutesToResolve === null ? "No exception resolved yet" : fmtMin(x.medianMinutesToResolve),
+                  tied: `${x.batchesTied} of ${x.batches}`,
+                  minutes: x.minutesLogged,
+                },
+              }))} />
           </div>
         )}
       </section>
