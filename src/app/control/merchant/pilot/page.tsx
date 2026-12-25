@@ -7,6 +7,9 @@ import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { MinutesForm, ReviewButtons } from "@/components/merchant/forms";
 import { Chip, DecisionChip, Empty } from "@/components/merchant/ui";
+import { StaticTable } from "@/components/merchant/StaticTable";
+import g2 from "@/components/merchant/screens-g2.module.css";
+import { DECISION_WORDS } from "@/lib/clearline/merchant/pilot-sample-csv";
 import { EXCEPTION_RATE_DEFINITION, rateText } from "@/lib/clearline/merchant/exception-rate";
 
 export const metadata: Metadata = { title: "Pilot metrics" };
@@ -41,21 +44,31 @@ export default async function MerchantPilotPage() {
         </div>
         <p className={s.small}>Up to 20 automatic matches, evenly spaced through the order numbers. Open each payment, check its five records, then mark the match correct or wrong. {mayReview ? "" : "Payment Operations, Finance and Approvers review; your role reads."}</p>
         {sample.sample.length === 0 ? <Empty>No automatic matches yet. Run reconciliation first.</Empty> : (
-          <div className={s.tableWrap} role="region" aria-label="Reviewed sample table" tabIndex={0}>
-            <table className={s.table}>
-              <thead><tr><th scope="col">Payment</th><th scope="col">Explanation</th><th scope="col">Reviews</th>{mayReview ? <th scope="col">Your review</th> : null}</tr></thead>
-              <tbody>{sample.sample.map((x) => {
+          // B194: a StaticTable like every other list (sort, filter, hide a column, kept per person, pages of 50); the
+          // sample's own order (the Export CSV's order) until someone sorts
+          <div role="region" aria-label="Reviewed sample table" tabIndex={0} className={g2.region}>
+            <StaticTable label="Reviewed sample" filterLabel="Filter the sample" testId="pilot-sample" pageSize={50}
+              columnsKey={`clearline:pilot-sample:columns:${ctx.orgId}:${ctx.userId}`}
+              columns={[
+                { id: "payment", header: "Payment", sortable: true, hideable: false, rowHeader: true },
+                { id: "explanation", header: "Explanation", sortable: true },
+                { id: "reviews", header: "Reviews", sortable: true },
+                ...(mayReview ? [{ id: "mine", header: "Your review", hideable: false }] : []),
+              ]}
+              rows={sample.sample.map((x) => {
                 const mine = x.reviews.find((r) => r.mine);
-                return (
-                  <tr key={x.orderId}>
-                    <td><a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a></td>
-                    <td><DecisionChip decision={x.decision} /></td>
-                    <td>{x.reviews.length ? x.reviews.map((r, i) => <span key={i}>{i ? " · " : ""}<Chip tone={r.verdict === "correct" ? "ok" : "warn"}>{r.verdict}</Chip> {r.name}</span>) : <span className={s.muted}>Not reviewed</span>}</td>
-                    {mayReview ? <td><ReviewButtons orderId={x.orderId} current={(mine?.verdict as "correct" | "wrong" | undefined) ?? null} /></td> : null}
-                  </tr>
-                );
-              })}</tbody>
-            </table>
+                const reviews = x.reviews.map((r) => `${r.verdict} ${r.name}`).join(" · ");
+                return {
+                  key: x.orderId, testId: "pilot-sample-row",
+                  sort: { payment: x.orderId, explanation: DECISION_WORDS[x.decision] ?? x.decision, reviews: reviews || "Not reviewed" },
+                  cells: {
+                    payment: <a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a>,
+                    explanation: <DecisionChip decision={x.decision} />,
+                    reviews: x.reviews.length ? x.reviews.map((r, i) => <span key={i}>{i ? " · " : ""}<Chip tone={r.verdict === "correct" ? "ok" : "warn"}>{r.verdict}</Chip> {r.name}</span>) : <span className={s.muted}>Not reviewed</span>,
+                    ...(mayReview ? { mine: <ReviewButtons orderId={x.orderId} current={(mine?.verdict as "correct" | "wrong" | undefined) ?? null} /> } : {}),
+                  },
+                };
+              })} />
           </div>
         )}
       </section>
