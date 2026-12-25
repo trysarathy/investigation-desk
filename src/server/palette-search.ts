@@ -41,7 +41,7 @@ export async function paletteSearch(ctx: TenantContext, query: string): Promise<
     };
     const hex = q.length >= PALETTE_HEX_MIN;
     // v4 M3a (B150, mockup top bar "Search tx hash, address, invoice, counterparty"): a transaction hash finds the payment
-    // its stored match names; a watched wallet's address (or its label) finds the Wallets screen; a customer name from
+    // its stored match names; a watched wallet's address (or its label) finds that wallet's transactions (B187); a customer name from
     // the orders file finds its payments. Same RLS read transaction, organisation filter and entity scope as above.
     const txs = hex ? (await tx.execute(sql`select x->>'txHash' as label, m.order_id as id, i.entity_id as "entityId"
         from match_records m join invoices i on i.org_id = m.org_id and i.order_id = m.order_id
