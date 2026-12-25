@@ -10,7 +10,7 @@ export interface ProviderMerchantPaymentsCsvInput {
 export const PROVIDER_MERCHANT_PAYMENTS_CSV_HEADER = ["order", "explanation", "rule", "bank_evidence", "settled"] as const;
 
 /** The screen's words for the Explanation chip (the same words as `DecisionChip`). */
-const DECISION_WORDS: Record<string, string> = {
+export const DECISION_WORDS: Record<string, string> = {
   matched: "Matched", matched_with_difference: "Matched with difference", suggested_for_review: "Suggested for review", exception: "Exception",
 };
 

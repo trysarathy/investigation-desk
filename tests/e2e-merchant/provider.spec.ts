@@ -73,6 +73,12 @@ test("provider console: aggregates only without a grant; merchant URLs refused; 
   expect(mpLines[0]).toBe("order,explanation,rule,bank_evidence,settled");
   expect(mpLines).toHaveLength(1 + await page.getByRole("region", { name: "Merchant payments table" }).locator("tbody tr").count());
   expect(mpLines.some((l) => l.startsWith("BK-24817,"))).toBe(true);
+  // B196: the table keeps the CSV's order (by order id) and the filter narrows it to the order typed
+  const prow = page.getByTestId("merchant-payment-row");
+  expect(mpLines.slice(1, 51).map((l) => l.split(",")[0])).toEqual(await prow.locator("> :first-child").allTextContents());
+  await page.getByLabel("Filter payments").fill("BK-24817");
+  await expect(prow).toHaveCount(1);
+  await page.getByLabel("Filter payments").fill("");
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
