@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { earliestTime, localTimeText, offsetLabel, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
+import { earliestTime, localDayText, localMinuteText, localTimeText, offsetLabel, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
 
 describe("v4 M3b Transactions Time column", () => {
   it("takes the earliest transfer time and ignores unreadable ones", () => {
@@ -25,3 +25,13 @@ describe("v4 M3b Transactions Time column", () => {
     expect(timeHeader([])).toBe("Time");
   });
 });
+
+describe("workbench times (B204, mockup 04)", () => {
+  it("shows day, month and minute at the entity's offset, and a day without the year", () => {
+    expect(localMinuteText("2026-12-20T23:59:30Z", 480)).toBe("21 Dec 07:59");
+    expect(localMinuteText("2026-12-01T02:14:22Z", 0)).toBe("1 Dec 02:14");
+    expect(localDayText("2026-10-22T17:00:00Z", 480)).toBe("23 Oct");
+    expect(localDayText("2026-10-22T17:00:00Z", 0)).toBe("22 Oct");
+  });
+});
+

@@ -27,6 +27,17 @@ export function localTimeText(iso: string, minutes: number): string {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
 }
 
+/** v4 M3b (mockup 04-reconciliation-dark, B204): "1 Dec 10:14" at the offset, the workbench's narrower Time column. */
+export function localMinuteText(iso: string, minutes: number): string {
+  return localTimeText(iso, minutes).slice(0, -3);
+}
+
+/** "23 Oct" at the offset: a day without the year (the title text has it). */
+export function localDayText(iso: string, minutes: number): string {
+  const d = new Date(Date.parse(iso) + minutes * 60_000);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+
 /** Full text for the hover title: "2026-12-01 10:14:22 GMT+8 (02:14:22 UTC)". */
 export function timeTitle(iso: string, minutes: number): string {
   const local = new Date(Date.parse(iso) + minutes * 60_000).toISOString().replace("T", " ").slice(0, 19);
