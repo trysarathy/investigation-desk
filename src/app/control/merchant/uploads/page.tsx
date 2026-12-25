@@ -56,7 +56,7 @@ export default async function UploadsPage() {
         <p className={s.small}>Each file and the data derived only from it are deleted after {v.retentionDays} days (the delete-after date is set when the file is uploaded).</p>
         {v.uploads.length === 0 ? <Empty>No uploads yet.{mayUpload && usesUploadPipeline(v.dataMode) ? " Upload a file above to start." : ""}</Empty> : (
           <div role="region" aria-label="Uploads table" tabIndex={0} className={g.region}>
-            <StaticTable label="Uploads" filterLabel="Filter uploads"
+            <StaticTable label="Uploads" filterLabel="Filter uploads" columnsKey={`clearline:uploads:columns:${ctx.orgId}:${ctx.userId}`}
               columns={[
                 { id: "file", header: "File", sortable: true, hideable: false, rowHeader: true },
                 { id: "type", header: "Type", sortable: true },

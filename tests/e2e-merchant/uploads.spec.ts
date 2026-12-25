@@ -334,6 +334,20 @@ test("live merchant: upload, map, validate, confirm (bank by a second person), r
   expect(upLines[0]).toBe("uploaded_utc,file,type,entity,status,rows,accepted,warnings,rejected,duplicates,uploaded_by,confirmed_by,delete_after,content_sha256,upload_id");
   expect(upLines).toHaveLength((await page.getByTestId("upload-row").count()) + 1);
   await axeBoth(page, info, "uploads with Export CSV");
+  // B188: the columns a person hides on Uploads stay hidden after a reload
+  const upTable = page.getByRole("region", { name: "Uploads table" });
+  const by = upTable.getByRole("columnheader", { name: /^Uploaded by/ });
+  await expect(by).toBeVisible();
+  await upTable.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Uploaded by" }).uncheck();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.getByTestId("upload-row").first().waitFor();
+  await expect(by).toHaveCount(0);
+  await upTable.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Uploaded by" }).check();
+  await page.keyboard.press("Escape");
+  await expect(by).toBeVisible();
   if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-uploads-export.jpg`, type: "jpeg", quality: 80 });
   await page.goto("/control/merchant/settings?tab=data");
   await expect(page.getByTestId("retention-days")).toContainText("90 days");

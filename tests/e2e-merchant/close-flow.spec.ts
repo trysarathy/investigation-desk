@@ -362,6 +362,20 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     expect(file).toContain(hash);
     expect(file).toContain("Reviewed the payload and the cited evidence (fictional).");
     expect(file).toContain("please cite it (fictional).");
+    // B188: the columns a person hides on Approvals stay hidden after a reload
+    const closed = page.getByRole("region", { name: "Decided and superseded requests table" });
+    const by = closed.getByRole("columnheader", { name: /^Prepared by/ });
+    await expect(by).toBeVisible();
+    await closed.getByRole("button", { name: "Columns" }).click();
+    await page.getByRole("checkbox", { name: "Prepared by" }).uncheck();
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await page.getByTestId("approval-closed-row").first().waitFor();
+    await expect(by).toHaveCount(0);
+    await closed.getByRole("button", { name: "Columns" }).click();
+    await page.getByRole("checkbox", { name: "Prepared by" }).check();
+    await page.keyboard.press("Escape");
+    await expect(by).toBeVisible();
   });
 
   await test.step("certificate (PDF) and the signed month-end pack from the Close cockpit", async () => {
