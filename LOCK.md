@@ -1,1 +1,1 @@
-status: free 2026-12-25T10:13:22Z (opened #536 M3b Pilot metrics > Reviewed sample as StaticTable, B194; no migration; tsc, vitest, next build green locally; CI merchant-e2e running. Next free: migration 0145, decision B195.)
+status: running 2026-12-25T10:53:01Z scheduled-run
