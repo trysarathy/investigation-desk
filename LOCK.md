@@ -1,1 +1,1 @@
-status: free 2026-12-25T17:19:33Z (fixed #542 conflicts, docs only; opened #543 M2 batch exception value B201 and #544 M3b Wallets empty-state link B202, both green locally, CI running at hand-off. #542/#543/#544 all add adjacent DECISIONS rows: after one merges, merge v1/integrated into the others (docs only). Next free: migration 0146, decision B203.)
+status: running 2026-12-25T17:53:11Z scheduled-run
