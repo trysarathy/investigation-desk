@@ -1,1 +1,1 @@
-status: running 2026-12-25T10:53:01Z scheduled-run
+status: free 2026-12-25T11:02:57Z (opened #537 M3b Provider console > Merchants as StaticTable, B195; no migration; tsc, vitest, next build green locally; CI running. Next free: migration 0145, decision B196.)
