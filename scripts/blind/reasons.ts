@@ -53,7 +53,7 @@ export function blockingReason(r: Pick<MatchRecord, "explanation" | "attention" 
     case "M5.bank.imported_not_verified":
       return { ruleId: rule, condition: `batch ties, but its bank line is imported, not bank-authenticated (flag off)${tag}` };
     case "M5.batch.not_tied": {
-      const failed = /\(([^)]*)\)\.?$/.exec(r.attention?.reason ?? "")?.[1] ?? "unknown check";
+      const failed = /to the cent\. (.+)$/.exec(r.attention?.reason ?? "")?.[1] ?? "unknown check"; // B200: the failed checks in words
       return { ruleId: rule, condition: `the batch does not tie to the cent (failed: ${failed})${tag}` };
     }
     case "M5.evidence.single_use": return { ruleId: rule, condition: "evidence already used by another payment or batch, or claimed by two at once (single use)" };
