@@ -36,8 +36,14 @@ test("an Auditor exports the payments of its period", async ({ page }, info) => 
   expect(dl.suggestedFilename()).toMatch(/^clearline-audit-payments-.+\.csv$/);
   const lines = (await readFile((await dl.path())!, "utf8")).trimEnd().split("\r\n");
   expect(lines[0]).toBe("payment,entity,months_in_period,decision,bank_evidence,settled");
-  expect(lines).toHaveLength(rows + 1);
-  expect(lines.slice(1).map((l) => l.split(",")[0])).toEqual(await table.locator("tbody tr td:first-child").allTextContents());
+  // B193: the table pages at 50 and keeps the CSV's order until sorted; the payment is the row header (th)
+  expect(rows).toBe(Math.min(50, lines.length - 1));
+  expect(lines.slice(1, rows + 1).map((l) => l.split(",")[0])).toEqual(await table.locator("tbody tr > :first-child").allTextContents());
+  // the filter narrows the list to the one payment typed
+  const first = lines[1].split(",")[0];
+  await page.getByLabel("Filter payments").fill(first);
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await page.getByLabel("Filter payments").fill("");
   await expectNoAxeViolations(page, "audit page with Export CSV");
   await expectNoOverflow(page, "audit page with Export CSV");
   if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-audit-export.jpg`, type: "jpeg", quality: 80 });

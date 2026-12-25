@@ -6,6 +6,8 @@ import { merchantPage } from "@/server/merchant-page";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { Empty } from "@/components/merchant/ui";
+import { StaticTable } from "@/components/merchant/StaticTable";
+import g2 from "@/components/merchant/screens-g2.module.css";
 
 export const metadata: Metadata = { title: "Audit" };
 
@@ -35,14 +37,32 @@ export default async function AuditPage() {
           {v.payments.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/audit/payments" download data-testid="export-audit-payments-csv">Export CSV</a> : null}
         </div>
         {v.payments.length === 0 ? <Empty>No payment in this period.</Empty> : (
-          <div className={s.tableWrap} role="region" aria-label="Payments in the period" tabIndex={0}>
-            <table className={s.table}>
-              <thead><tr><th scope="col">Payment</th><th scope="col">Entity</th><th scope="col">Decision</th><th scope="col">Bank evidence</th><th scope="col">Evidence pack</th></tr></thead>
-              <tbody>{v.payments.map((p) => (
-                <tr key={p.orderId}><td className={s.mono}>{p.orderId}</td><td>{p.entityId}</td><td>{p.decision.replace(/_/g, " ")}</td><td>{p.bankEvidence}</td>
-                  <td><a href={ev(`order=${encodeURIComponent(p.orderId)}`, "pdf")}>PDF</a> · <a href={ev(`order=${encodeURIComponent(p.orderId)}`, "json")}>JSON</a></td></tr>
-              ))}</tbody>
-            </table>
+          // B193: a StaticTable like every other list (sort, filter, hide a column, kept per person, pages of 50); the
+          // grant's own order (the Export CSV's order) until the Auditor sorts
+          <div role="region" aria-label="Payments in the period" tabIndex={0} className={g2.region}>
+            <StaticTable label="Payments in the period" filterLabel="Filter payments" testId="audit-payments" pageSize={50}
+              columnsKey={`clearline:audit-payments:columns:${ctx.orgId}:${ctx.userId}`}
+              columns={[
+                { id: "payment", header: "Payment", sortable: true, hideable: false, rowHeader: true },
+                { id: "entity", header: "Entity", sortable: true },
+                { id: "decision", header: "Decision", sortable: true },
+                { id: "bank", header: "Bank evidence", sortable: true },
+                { id: "pack", header: "Evidence pack", hideable: false },
+              ]}
+              rows={v.payments.map((p) => {
+                const decision = p.decision.replace(/_/g, " ");
+                return {
+                  key: p.orderId, testId: "audit-payment-row",
+                  sort: { payment: p.orderId, entity: p.entityId, decision, bank: p.bankEvidence },
+                  cells: {
+                    payment: <span className={s.mono}>{p.orderId}</span>,
+                    entity: p.entityId,
+                    decision,
+                    bank: p.bankEvidence,
+                    pack: <><a href={ev(`order=${encodeURIComponent(p.orderId)}`, "pdf")}>PDF</a> · <a href={ev(`order=${encodeURIComponent(p.orderId)}`, "json")}>JSON</a></>,
+                  },
+                };
+              })} />
           </div>
         )}
       </section>
