@@ -41,6 +41,25 @@ test("Invoices: status tabs, filters, links and CSV", async ({ page }, info) => 
     await expect(page).toHaveURL(/status=paid/);
   });
 
+  await test.step("the columns a person hides stay hidden after a reload (B185)", async () => {
+    await page.goto("/control/merchant/invoices");
+    const age = page.getByRole("columnheader", { name: /^Age/ });
+    await expect(age).toBeVisible();
+    await page.getByRole("button", { name: "Columns" }).click();
+    await page.getByRole("checkbox", { name: "Age" }).uncheck();
+    await page.keyboard.press("Escape");
+    await expect(age).toHaveCount(0);
+    await page.reload();
+    await page.getByTestId("invoice-row").first().waitFor();
+    await expect(age).toHaveCount(0);
+    await page.getByRole("button", { name: "Columns" }).click();
+    await page.getByRole("checkbox", { name: "Age" }).check();
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await page.getByTestId("invoice-row").first().waitFor();
+    await expect(age).toBeVisible();
+  });
+
   await test.step("the CSV holds the tab's rows", async () => {
     await page.goto("/control/merchant/invoices?status=exception");
     const rows = await page.getByTestId("invoice-row").count();
