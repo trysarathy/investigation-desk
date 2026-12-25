@@ -15,7 +15,8 @@ describe("API request log words (B121)", () => {
     expect(apiLogPath("/api/control/v1/matches/INV-1")).toBe("/v1/matches/{id}"); // B180
     expect(apiLogPath("/api/control/v1/invoices/INV-1")).toBe("/v1/invoices/{id}"); // B181
     expect(apiLogPath("/api/control/v1/wallets/W-1")).toBe("/v1/wallets/{id}"); // B182
-    expect(apiLogPath("/api/control/v1/transfers/T-1")).toBeNull();
+    expect(apiLogPath("/api/control/v1/transfers/base%3A0xab%3A3")).toBe("/v1/transfers/{id}"); // B184
+    expect(apiLogPath("/api/control/v1/transfers/a/b")).toBeNull();
     expect(apiLogResult(404)).toEqual({ label: "Not found", ok: false });
   });
   it("says each status in plain words", () => {
