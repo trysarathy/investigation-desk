@@ -24,6 +24,12 @@ export interface CockpitRecord {
   /** Amount still to explain, entity minor units: the open balance, or the overpayment on an over-credited invoice; null when it needs a recorded rate. */
   openBalanceMinor: string | null;
   closedByPerson: boolean;
+  /**
+   * B201: the payment's credit in entity minor units, set by the server for every record (null when it needs a recorded
+   * rate). A batch-level exception (BATCH_VALUE_TYPES) is valued by it, because the invoice itself is paid (open balance
+   * 0): what is still to explain is whether that money reached the bank. Omitted, the open balance is used as before.
+   */
+  creditedMinor?: string | null;
 }
 /** `duplicate`: the overpaid invoice was paid twice with identical transfers (duplicate-payment.ts), so its type reads "Duplicate payment". */
 export interface CockpitException { id: string; orderId: string | null; ruleId: string | null; ownerRole: string; duplicate?: boolean }
@@ -89,6 +95,12 @@ const TYPE_LABELS: Partial<Record<RuleId, string>> = {
   "M5.evidence.single_use": "Evidence claimed twice",
 };
 export const REORG_TYPE = "chain.reorg";
+/**
+ * B201: exception types about the settlement batch, not the invoice. The invoice is paid, so its open balance is 0;
+ * the value shown is the payment's credit whose settlement the batch does not yet prove. One payment counts once, so
+ * a batch of three payments is valued at their three credits, never at the batch's net three times.
+ */
+export const BATCH_VALUE_TYPES: ReadonlySet<string> = new Set(["M5.batch.not_tied", "M5.batch.currency_mismatch", "M5.evidence.single_use"]);
 /** Every exception type a finance user can see. */
 export const EXCEPTION_TYPES: readonly string[] = [...Object.keys(TYPE_LABELS), DUPLICATE_PAYMENT_TYPE, REORG_TYPE];
 export const exceptionTypeLabel = (type: string) =>
@@ -119,7 +131,8 @@ export function closeCockpit(records: CockpitRecord[], exceptions: CockpitExcept
     const type = exceptionType(e);
     const g = groups.get(type) ?? { ids: [], orders: new Set<string>(), value: 0n, unknown: 0, owners: new Set<string>() };
     g.ids.push(e.id); g.owners.add(e.ownerRole); if (e.orderId && byOrder.has(e.orderId)) g.orders.add(e.orderId);
-    const bal = e.orderId ? byOrder.get(e.orderId)?.openBalanceMinor : undefined;
+    const rec = e.orderId ? byOrder.get(e.orderId) : undefined;
+    const bal = rec && BATCH_VALUE_TYPES.has(type) && rec.creditedMinor !== undefined ? rec.creditedMinor : rec?.openBalanceMinor;
     // a value is counted only when it is known: an unrated balance or an exception with no invoice is counted apart
     if (bal === undefined || bal === null) g.unknown += 1; else g.value += BigInt(bal);
     groups.set(type, g);
