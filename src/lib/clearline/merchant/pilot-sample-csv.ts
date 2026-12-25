@@ -9,7 +9,7 @@ export interface PilotSampleCsvInput {
 export const PILOT_SAMPLE_CSV_HEADER = ["payment", "explanation", "rule", "reviewed", "correct", "wrong", "reviews"] as const;
 
 /** The screen's words for the two decisions the sample can hold (the same words as the Explanation chip). */
-const DECISION_WORDS: Record<string, string> = { matched: "Matched", matched_with_difference: "Matched with difference" };
+export const DECISION_WORDS: Record<string, string> = { matched: "Matched", matched_with_difference: "Matched with difference" };
 
 /**
  * Pilot metrics > Reviewed sample "Export CSV" (B154): one row per sampled automatic match in the screen's order, the

@@ -147,6 +147,12 @@ test("pilot metrics: a reviewer marks sampled matches, minutes are logged, the p
   expect(psLines).toHaveLength(1 + await rows.count());
   expect(psLines[1]).toMatch(/,yes,1,0,correct /);
   expect(psLines[2]).toMatch(/,yes,0,1,wrong /);
+  // B194: the table keeps the CSV's order and the filter narrows it to the one payment typed
+  expect(psLines.slice(1).map((l) => l.split(",")[0])).toEqual(await rows.locator("> :first-child").allTextContents());
+  const firstId = psLines[1].split(",")[0];
+  await page.getByLabel("Filter the sample").fill(firstId);
+  await expect.poll(async () => (await rows.locator("> :first-child").allTextContents()).every((t) => t.includes(firstId)) && await rows.count() < psLines.length - 1).toBe(true);
+  await page.getByLabel("Filter the sample").fill("");
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     // the theme change animates colours: axe must read the settled ones, not a mid-transition blend
