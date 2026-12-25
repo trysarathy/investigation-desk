@@ -25,6 +25,15 @@ export interface TokenName { network: string; contract: string; symbol: string }
 export const WALLET_TABS = ["listed", "deposit", "counterparty", "removed"] as const;
 export type WalletTab = (typeof WALLET_TABS)[number];
 export const WALLET_TAB_LABEL: Record<WalletTab, string> = { listed: "Your wallets", deposit: "Deposit addresses", counterparty: "Counterparty wallets", removed: "Removed" };
+/**
+ * B202: "Your wallets" with none listed is not a dead end when payments already arrived on deposit addresses (a
+ * company that receives through its payment provider, as the Kestrelbay sample does): the empty state links the
+ * Deposit addresses tab with its count. Null when there is none to show.
+ */
+export function depositLinkWhenNoneListed(listed: number, deposit: number): { href: string; text: string } | null {
+  if (listed > 0 || deposit <= 0) return null;
+  return { href: "?tab=deposit", text: `See the ${deposit.toLocaleString("en-US")} deposit address${deposit === 1 ? "" : "es"} payments arrived on.` };
+}
 export const walletTab = (v: string | null | undefined): WalletTab => (WALLET_TABS as readonly string[]).includes(v ?? "") ? (v as WalletTab) : "listed";
 
 export interface WalletRow {

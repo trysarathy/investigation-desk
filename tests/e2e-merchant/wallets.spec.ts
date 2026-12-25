@@ -19,9 +19,20 @@ test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", 
   await nav(page, "Wallets");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Wallets");
   await expect(page.getByText("No wallet listed yet.")).toBeVisible();
+  // B202: the empty state links the addresses payments already arrived on, so it is not a dead end
+  await expect(page.getByTestId("wallets-empty-deposit-link")).toContainText(/^See the \d[\d,]* deposit address(es)? payments arrived on\.$/);
   await expect(page.getByTestId("depth-table")).toContainText("Ethereum's finalized checkpoint");
   await expectNoAxeViolations(page, where("wallets, empty"));
   await expectNoOverflow(page, where("wallets, empty"));
+  if (dir) for (const theme of ["dark", "light"] as const) { // B202: the empty state with its link, both themes
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, where(`wallets, empty, ${theme}`));
+    await page.screenshot({ path: `${dir}/${phone ? 390 : 1440}-wallets-empty-${theme}.jpg`, type: "jpeg", quality: 80 });
+  }
+  await page.getByTestId("wallets-empty-deposit-link").click();
+  await expect(page.getByTestId("wallet-tab-deposit")).toHaveAttribute("aria-current", "page");
+  await page.goto("/control/merchant/wallets");
 
   await test.step("the addresses payments arrived on, and the senders, come from the stored transfers", async () => {
     for (const tab of ["deposit", "counterparty"]) {
