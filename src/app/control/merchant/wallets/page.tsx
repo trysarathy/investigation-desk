@@ -7,7 +7,7 @@ import { pageNow } from "@/server/demo-build";
 import { walletAdmin, walletsView, type WalletAdmin } from "@/server/wallets";
 import { solanaWalletsOn } from "@/server/onboarding/wizard";
 import { walletAddressHint } from "@/lib/clearline/onboarding/wallets";
-import { WALLET_TABS, WALLET_TAB_LABEL, walletTab, type WalletRow, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
+import { WALLET_TABS, WALLET_TAB_LABEL, depositLinkWhenNoneListed, walletTab, type WalletRow, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
 import { lagWords } from "@/lib/clearline/merchant/sync-view";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
@@ -81,6 +81,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
   const [v, admin] = await Promise.all([walletsView(ctx, pageNow(shell.dataMode)), walletAdmin(ctx)]);
   const tab = walletTab(one((await searchParams).tab));
   const rows = v.rows[tab], manage = admin === "open" && tab === "listed";
+  const depositLink = depositLinkWhenNoneListed(v.rows.listed.length, v.rows.deposit.length);
   return (
     <>
       <p className={o.crumb}>Setup</p>
@@ -111,7 +112,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
           {WALLET_TABS.map((t) => <li key={t}><a href={t === "listed" ? PATH : `${PATH}?tab=${t}`} aria-current={t === tab ? "page" : undefined} data-testid={`wallet-tab-${t}`}>{WALLET_TAB_LABEL[t]} <span className={m.statusTabCount}>{n(v.rows[t].length)}</span></a></li>)}
         </ul>
       </nav>
-      {rows.length === 0 ? <Empty>{EMPTY[tab]}</Empty> : (
+      {rows.length === 0 ? <Empty>{EMPTY[tab]}{tab === "listed" && depositLink ? <> <a href={depositLink.href} data-testid="wallets-empty-deposit-link">{depositLink.text}</a></> : null}</Empty> : (
         <div role="region" aria-label={`${WALLET_TAB_LABEL[tab]} table`}>
           <StaticTable columns={columns(tab, manage)} rows={rows.map((r) => staticRow(r, manage))} label={WALLET_TAB_LABEL[tab]} filterLabel="Search wallets" pageSize={50}
             columnsKey={`clearline:wallets:${tab}:columns:${ctx.orgId}:${ctx.userId}`} />
