@@ -137,8 +137,14 @@ const FINALITY_WORDS: Record<string, string> = {
 const READER_KIND: Record<string, string> = { tron: "Onchain · TRC-20 (TronGrid)", solana: "Onchain · SPL transfers" };
 const SEEDED = new Set(["recorded_fixture", "seed_fictional"]);
 
-export interface ConnectorFact { network: string; block: number; source: string; blockTime: string; readAt: string | null }
-export interface ConnectorRow { key: string; source: string; type: string; wallets: number | null; lastBlock: string; /** How far behind the network's newest block; "–" when the chain is only read at a reconciliation. */ lag: string; depth: string; events: number | null; status: string; tone: "ok" | "warn" | "neutral" }
+/** `to`: an opaque key of the receiving address (its blind index where sealed), only to count distinct deposit addresses. */
+export interface ConnectorFact { network: string; block: number; source: string; blockTime: string; readAt: string | null; to?: string | null }
+export interface ConnectorRow { key: string; source: string; type: string; wallets: number | null;
+  /** B203: with no listed wallet on the chain, how many distinct addresses its transfers arrived on (the Wallets > Deposit addresses tab); null otherwise. */
+  deposits: number | null; lastBlock: string; /** How far behind the network's newest block; "–" when the chain is only read at a reconciliation. */ lag: string; depth: string; events: number | null; status: string; tone: "ok" | "warn" | "neutral" }
+
+/** B203: the Connectors "Wallets" cell for a chain with no listed wallet, linking the Wallets > Deposit addresses tab. */
+export const depositWords = (n: number) => `${n.toLocaleString("en-US")} deposit address${n === 1 ? "" : "es"}`;
 
 /**
  * The Overview's Connectors table: one row per chain that has stored facts or listed wallets, then the provider and
@@ -178,6 +184,7 @@ export function connectorRows(i: {
       key: network, source: chainLabel(network), type: READER_KIND[network] ?? "Onchain · ERC-20 logs",
       // no listed wallet on a chain with transfers means they came to per-invoice deposit addresses: "–", not "0"
       wallets: i.walletNetworks.filter((n) => n === network).length || null,
+      deposits: i.walletNetworks.includes(network) ? null : new Set(fs.map((f) => f.to).filter((x): x is string => !!x)).size || null,
       lastBlock: last >= 0 ? (network === "solana" ? `slot ${last.toLocaleString("en-US")}` : last.toLocaleString("en-US")) : "–",
       lag: lagWords(sync?.lag),
       depth,
@@ -187,7 +194,7 @@ export function connectorRows(i: {
     };
   });
   const file = (key: string, source: string, type: string, f: { at: string } | null): ConnectorRow => ({
-    key, source, type, wallets: null, lastBlock: f ? f.at.slice(0, 10) : "–", lag: "–", depth: "–", events: null,
+    key, source, type, wallets: null, deposits: null, lastBlock: f ? f.at.slice(0, 10) : "–", lag: "–", depth: "–", events: null,
     status: f ? `Newest ${f.at.slice(0, 10)}` : "No file yet", tone: f ? "ok" : "neutral",
   });
   return [...rows, file("provider", "Provider export", "File · payments and settlements", i.provider), file("bank", "Bank statement", "File · statement lines", i.bank)];
