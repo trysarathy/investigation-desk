@@ -153,8 +153,10 @@ it("a Solana wallet is picked only when Solana is on, so it never takes a place 
   const due = async (nets: string) => (await jobsDb().execute(sql`select wallet_id::text as w from chain_streams_due(${at}, 50, ${sql.raw(`array[${nets}]::text[]`)})`)).rows.map((r) => (r as { w: string }).w);
   expect(await due("'base', 'tron'")).not.toContain(wallet);
   expect(await due("'solana'")).toContain(wallet);
-  // the older two-argument form (a previous release still running) never returns a Solana wallet
-  expect((await jobsDb().execute(sql`select wallet_id::text as w from chain_streams_due(${at}, 50)`)).rows.map((r) => (r as { w: string }).w)).not.toContain(wallet);
+  // the older two-argument form is gone (B199, 0145): no release calls it, so nothing can pick a wallet without the switches
+  await expect(jobsDb().execute(sql`select wallet_id::text as w from chain_streams_due(${at}, 50)`)).rejects.toMatchObject({ cause: { code: "42883" } }); // undefined_function
+  expect((await jobsDb().execute(sql`select pg_get_function_identity_arguments(oid) as a from pg_proc where proname = 'chain_streams_due'`)).rows)
+    .toEqual([{ a: "p_at timestamp with time zone, p_limit integer, p_networks text[]" }]);
   expect(await runDueChainSyncs(jobsDb(), { sources: { base: chain }, clock: () => at.getTime(), deadline: at.getTime() + 1 })).toMatchObject({ wallets: 0, failed: 0 });
   expect(await rows(sql`select 1 from chain_stream_tries where wallet_id = ${wallet}::uuid`)).toEqual([]);
 });
