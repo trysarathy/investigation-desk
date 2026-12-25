@@ -9,6 +9,7 @@
  * Pure. It explains; it changes no decision.
  */
 import { fmtFiat } from "./amounts";
+import { BATCH_CHECK_WORDS } from "./batch-checks";
 import { structuredRefs, type BatchBridge } from "./bridge";
 import type { BankLine, FiatCurrency } from "./types";
 
@@ -25,16 +26,7 @@ export interface BatchView {
 
 const signed = (v: bigint, c: FiatCurrency) => (v < 0n ? `−${fmtFiat(-v, c)}` : v > 0n ? `+${fmtFiat(v, c)}` : fmtFiat(0n, c));
 
-const CHECK_WORDS: Record<string, [string, string]> = {
-  linesEqualGross: ["The payments in the batch add up to its gross, to the cent.", "The payments in the batch do not add up to its gross."],
-  bridgeEqualsGross: ["Every amount between your day and the gross is explained.", "Part of the gross is not explained by your day's payments."],
-  grossLessFeesRefundsEqualsNet: ["Gross − fees − refunds = net, to the cent.", "Gross − fees − refunds does not equal the net."],
-  netEqualsBankLine: ["The bank credit equals the net, to the cent.", "No bank credit equals the net."],
-  noUnexplained: ["Nothing is unexplained.", "Some amount is unexplained."],
-  perPaymentLines: ["The per-payment settlement file agrees with the batch.", "The per-payment settlement file disagrees with the batch."],
-  currencyAgrees: ["Every payment and the bank credit are in the batch's currency.", "A payment or the bank credit is in another currency; nothing is converted to tie."],
-  bankLineSingleUse: ["This bank credit settles this batch only.", "This bank credit is already used by another batch."],
-};
+const CHECK_WORDS = BATCH_CHECK_WORDS;
 
 export function batchView(bridge: BatchBridge, bankLines: readonly (Pick<BankLine, "bankLineId" | "currency" | "amountMinor" | "valueDate" | "description"> & Partial<Pick<BankLine, "endToEndId" | "remittanceRef">>)[]): BatchView {
   const c = bridge.currency;
