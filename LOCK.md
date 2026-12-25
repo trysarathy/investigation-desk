@@ -1,1 +1,1 @@
-status: running 2026-12-25T19:53:00Z scheduled-run
+status: free 2026-12-25T20:13:31Z (#545 docs conflict fixed, run line added; #546 green waiting; opened #547 Overview Connectors deposit addresses link, B203. Next free: migration 0146, decision B204.)
