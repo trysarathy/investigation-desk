@@ -8,12 +8,14 @@
  */
 import { invoicePaidState, paymentRemainder, toleranceBand, type TolerancePolicy } from "./allocations";
 import { fmtFiat } from "./amounts";
-import { FIAT_DECIMALS } from "./config";
+import { FIAT_DECIMALS, normAddress } from "./config";
 import { rankCandidates, type MatchBandLevel } from "./rank";
 import type { FiatCurrency, NetworkId } from "./types";
 
 export interface WbPayment {
   key: string; entityId: string | null; network: string; txHash: string; at: string; from: string;
+  /** B206: the customer this sender has paid before, from closed matches only; null when unknown or when it paid more than one customer. */
+  counterparty?: string | null;
   symbol: string; decimals: number; baseUnits: string; finalised: boolean;
   /** The order the receiving address (or the provider's record) names, when there is one. */
   claimOrderId: string | null;
@@ -34,6 +36,26 @@ export interface WbInvoice {
   /** B205: the customer and due date (YYYY-MM-DD) as the Invoices screen shows them (accounting system first, then the orders file); null when unknown. */
   customer: string | null; dueOn: string | null;
 }
+/** A transfer a closed match uses, with the customer of the invoice it settled (null when the invoice names none). */
+export interface PaidBefore { entityId: string; network: string; from: string; customer: string | null }
+const senderKey = (entityId: string, network: string, from: string) => `${entityId}|${network}|${normAddress(network, from)}`;
+
+/**
+ * B206 (mockup 04 "Counterparty"): a sender's name is the customer it has already paid, read only from closed matches in
+ * the same entity. A sender seen paying two customers, or an invoice with no customer, gives no name: the workbench then
+ * says "Unknown" with the address, never a guess.
+ */
+export function senderNames(paid: readonly PaidBefore[]): (p: { entityId: string | null; network: string; from: string }) => string | null {
+  const seen = new Map<string, Set<string | null>>();
+  for (const x of paid) { const k = senderKey(x.entityId, x.network, x.from); seen.set(k, (seen.get(k) ?? new Set()).add(x.customer?.trim() || null)); }
+  return (p) => {
+    if (!p.entityId) return null;
+    const names = seen.get(senderKey(p.entityId, p.network, p.from));
+    if (!names || names.size !== 1) return null;
+    return [...names][0];
+  };
+}
+
 export type WbPolicies = Record<string, TolerancePolicy | undefined>;
 /** A policy as it crosses to the browser (the absolute band as text). */
 export type WbPolicyWire = Record<string, { bps: number; absMinor: string; combine: "larger" | "smaller" }>;
