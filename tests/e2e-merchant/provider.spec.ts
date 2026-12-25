@@ -182,6 +182,12 @@ test("pilot metrics: a reviewer marks sampled matches, minutes are logged, the p
   await expect(t).toContainText("1 of 2");
   await expect(t).toContainText("35");
   expect(await page.locator("main").innerText()).not.toMatch(/BK-\d/);
+  // B198: the table filters to the merchant typed
+  const pilotRows = await page.getByTestId("pilot-merchant-row").count();
+  await page.getByLabel("Filter merchants").fill("Straits");
+  await expect(page.getByTestId("pilot-merchant-row")).toHaveCount(1);
+  await page.getByLabel("Filter merchants").fill("");
+  await expect(page.getByTestId("pilot-merchant-row")).toHaveCount(pilotRows);
   await shot(page, info, "09-provider-pilot-metrics");
   // B156: "Export CSV" of the Per merchant table holds its rows, aggregates only
   const [pp] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-provider-pilot-csv").click()]);
