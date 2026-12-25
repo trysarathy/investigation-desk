@@ -99,6 +99,30 @@ export async function apiTransfers(ctx: TenantContext, params: URLSearchParams):
   }, { read: true });
 }
 
+/**
+ * B184: one transfer by the id GET /v1/transfers returns (network:tx_hash:log_index), the id a match carries in
+ * transfer_ids and an exception in transfer_id. Same rows and the same rule as the list: a provider's claim is never a
+ * transfer, and a chain read wins over a recorded copy of the same transfer, so the answer equals the list's row. The
+ * hash is compared as the list compares it (lower case). Another organisation or unknown = 404; no query parameters.
+ */
+export async function apiTransferById(ctx: TenantContext, id: string, params: URLSearchParams): Promise<ApiTransfer> {
+  if ([...params.keys()].length) throw new ApiRefused(400, "INVALID_PARAMETER", "This endpoint takes no parameters.");
+  const m = /^([a-z0-9_-]{1,40}):([^:\s]{1,120}):(\d{1,9})$/.exec(id);
+  const missing = () => new ApiRefused(404, "NOT_FOUND", "No transfer with this id in this workspace.");
+  if (!m) throw missing();
+  const [, network, hash, log] = m, c = t.chainTransfers;
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const found = await tx.select().from(c)
+      .where(and(eq(c.orgId, ctx.orgId), ne(c.source, "provider_export"), eq(c.network, network), sql`lower(${c.txHash}) = ${hash.toLowerCase()}`, eq(c.logIndex, Number(log))))
+      .orderBy(sql`(${c.source} = 'chain_client') desc`).limit(1);
+    const [f] = await openRows(tx, ctx.orgId, "chain_transfers", found);
+    if (!f) throw missing();
+    const symbols = new Map((await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract, symbol: t.tokenConfig.symbol }).from(t.tokenConfig).where(eq(t.tokenConfig.network, f.network)))
+      .map((x) => [tokenKey(x.network, x.contract), x.symbol]));
+    return apiTransfer(f, symbols.get(tokenKey(f.network, f.tokenContract)) ?? null);
+  }, { read: true });
+}
+
 const Paged = z.object({ limit: Query.shape.limit, cursor: Query.shape.cursor });
 const MatchQuery = Paged.extend({ status: z.enum(["matched", "matched_with_difference", "suggested_for_review", "exception"]).optional(), entity_id: z.string().min(1).max(64).optional() }).strict();
 const ExceptionQuery = Paged.extend({ status: z.enum(["open", "investigating", "resolved", "written_off"]).optional(), type: z.string().refine((v) => EXCEPTION_TYPES.includes(v)).optional(), entity_id: z.string().min(1).max(64).optional() }).strict();
