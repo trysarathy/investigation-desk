@@ -70,3 +70,41 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
   await page.goto("/control/merchant");
   await expect(page).toHaveURL(/\/control\/sign-in$/);
 });
+
+/*
+ * v4 P1 follow-up: a visitor does not stop at the menu. From each list they open the first record (a payment,
+ * an exception, a settlement batch, an upload): each opens in the demo session with the strip, a heading and no error
+ * page, passes axe and has no sideways scroll, and nothing is written.
+ */
+test("Explore the demo workspace: the first record of each list opens, read only", async ({ page }, info) => {
+  test.setTimeout(300_000);
+  const size = info.project.name === "mobile" ? 390 : 1440;
+  await page.goto("/control/sign-in");
+  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
+  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  const notice = page.getByTestId("public-demo-notice");
+  const lists = [
+    ["/control/merchant/payments", "/control/merchant/payments/"],
+    ["/control/merchant/exceptions", "/control/merchant/exceptions/"],
+    ["/control/merchant/batches", "/control/merchant/batches/"],
+    ["/control/merchant/uploads", "/control/merchant/uploads/"],
+  ] as const;
+  let opened = 0;
+  for (const [list, prefix] of lists) {
+    const res = await page.goto(list);
+    expect(res!.status(), list).toBe(200);
+    const href = await page.locator(`main a[href^='${prefix}']`).first().getAttribute("href", { timeout: 5_000 }).catch(() => null);
+    if (!href) continue; // this sample has no record of that kind
+    const open = await page.goto(href);
+    expect(open!.status(), href).toBe(200);
+    await expect(notice, href).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }).first(), href).toBeVisible();
+    await expect(page.getByRole("heading", { name: /went wrong|not found/i }), href).toHaveCount(0);
+    await expectNoAxeViolations(page, `demo ${href}`);
+    await expectNoOverflow(page, `demo ${href}`);
+    if (dir) await page.screenshot({ path: `${dir}/${size}-demo-record${prefix.replace("/control/merchant", "").replaceAll("/", "-")}.jpg`, type: "jpeg", quality: 80 });
+    opened++;
+  }
+  expect(opened, "at least a payment and an exception open").toBeGreaterThanOrEqual(2);
+  expect((await owner(`select 1 from audit_events where actor_user_id = 'svc-demo-visitor'`)).length).toBe(0); // it wrote nothing
+});
