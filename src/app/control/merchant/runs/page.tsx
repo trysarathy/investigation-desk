@@ -85,7 +85,7 @@ export default async function RunsPage() {
         </div>
         {v.runs.length === 0 ? <Empty>No runs yet.</Empty> : (
           <div role="region" aria-label="Runs table" tabIndex={0} className={g.region}>
-            <StaticTable label="Recent runs" filterLabel="Filter runs" testId="runs-table"
+            <StaticTable label="Recent runs" filterLabel="Filter runs" testId="runs-table" columnsKey={`clearline:runs:columns:${ctx.orgId}:${ctx.userId}`}
               columns={[
                 { id: "started", header: "Started", sortable: true, hideable: false },
                 { id: "entity", header: "Entity", sortable: true },

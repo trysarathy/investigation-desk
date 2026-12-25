@@ -25,6 +25,21 @@ test("Journal: balanced lines, filters and CSV", async ({ page }, info) => {
       await page.screenshot({ path: `${dir}/${phone ? 390 : 1440}-journal-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: true });
     }
   }
+  // B186: the columns a person hides stay hidden after a reload
+  const invoice = page.getByRole("columnheader", { name: /^Invoice/ });
+  await expect(invoice).toBeVisible();
+  await page.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Invoice" }).uncheck();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.getByTestId("journal-line").first().waitFor();
+  await expect(invoice).toHaveCount(0);
+  await page.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Invoice" }).check();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.getByTestId("journal-line").first().waitFor();
+  await expect(invoice).toBeVisible();
   const lines = await page.getByTestId("journal-line").count();
   expect(lines).toBeLessThanOrEqual(50);
   const file = await download(page, () => page.getByTestId("export-journal-csv").click());
