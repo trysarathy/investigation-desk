@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { expectNoAxeViolations, nav, signIn, signOut } from "./helpers";
 import { resetMerchantDatabase, ownerQuery } from "./db";
@@ -20,6 +21,12 @@ test.describe("trade finance (CLEARLINE_TRADE_FINANCE=1)", () => {
     await expect(row).toContainText("100,000.00 USD");
     await expect(row).toContainText("3 open of 3");
     await expect(page.getByTestId("trade-case-WW-2026-0471-C")).toContainText("0");
+    // B190: the table's "Export CSV" downloads the same cases, newest first
+    const download = page.waitForEvent("download");
+    await page.getByTestId("export-trade-cases-csv").click();
+    const csv = readFileSync((await (await download).path())!, "utf8").trimEnd().split("\r\n");
+    expect(csv[0]).toMatch(/^reference,title,exporter,importer,/);
+    expect(csv.slice(1).map((l) => l.split(",")[0]).sort()).toEqual(["WW-2026-0471", "WW-2026-0471-C"]);
     await row.getByRole("link", { name: "WW-2026-0471" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Trade case WW-2026-0471" })).toBeVisible();
     for (const code of ["LATE_SHIPMENT", "INVOICE_OVER_TOLERANCE", "PORT_OF_DISCHARGE_MISMATCH"]) await expect(page.getByTestId(`finding-${code}`)).toBeVisible();
