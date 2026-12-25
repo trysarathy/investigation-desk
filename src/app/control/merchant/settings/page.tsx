@@ -123,7 +123,7 @@ function Members({ ctx }: Pick<Member, "ctx">) {
   );
 }
 
-function Entities({ shell }: Pick<Member, "shell">) {
+function Entities({ ctx, shell }: Member) {
   const columns = [
     { id: "name", header: "Entity", sortable: true, hideable: false, rowHeader: true }, { id: "id", header: "ID", sortable: true },
     { id: "currency", header: "Books in", sortable: true }, { id: "ledger", header: "Accounting system", sortable: true },
@@ -133,7 +133,7 @@ function Entities({ shell }: Pick<Member, "shell">) {
     <section className={x.section} aria-labelledby="entities-h">
       <div className={x.sectionHead}><h2 id="entities-h">Entities</h2><p>Each entity keeps its own books, currency and matching rules.</p></div>
       {shell.entities.length === 0 ? <Empty>No entities yet.</Empty> : (
-        <StaticTable columns={columns} label="Entities" filterLabel="Search entities" rows={shell.entities.map((e) => ({
+        <StaticTable columns={columns} label="Entities" filterLabel="Search entities" columnsKey={`clearline:entities:columns:${ctx.orgId}:${ctx.userId}`} rows={shell.entities.map((e) => ({
           key: e.id, testId: "entity-row", filter: e.timezone,
           cells: { name: e.name, id: <Mono>{e.id}</Mono>, currency: e.currency, ledger: LEDGER_LABEL[e.ledger] ?? e.ledger, day: <>00:00 <Mono>{gmtOffset(e.utcOffsetMinutes)}</Mono> <span className={s.muted}>{e.timezone}</span></>, months: <Mono>{e.months.length}</Mono> },
           sort: { name: e.name, id: e.id, currency: e.currency, ledger: LEDGER_LABEL[e.ledger] ?? e.ledger, months: e.months.length },
@@ -225,7 +225,7 @@ async function Rates({ ctx, shell }: Member) {
           </div>
         ) : null}
         {v.recorded.length === 0 ? <Empty>No rate is recorded yet.</Empty> : (
-          <StaticTable columns={columns} label="Recorded exchange rates" filterLabel="Search rates" rows={v.recorded.map((r) => ({
+          <StaticTable columns={columns} label="Recorded exchange rates" filterLabel="Search rates" columnsKey={`clearline:rates:columns:${ctx.orgId}:${ctx.userId}`} rows={v.recorded.map((r) => ({
             key: `${r.pair}|${r.source}|${r.observedAt}`, testId: "rate-row",
             cells: { from: whenIn(r.observedAt, ent(r.entityId)), rate: <Mono>{rateText(r.pair, r.rate)}</Mono>, source: r.source, entity: ent(r.entityId)?.name ?? "All entities" },
             sort: { from: r.observedAt, rate: `${r.pair} ${r.rate}`, source: r.source, entity: ent(r.entityId)?.name ?? "" },
@@ -346,7 +346,7 @@ export default async function MerchantSettingsPage({ searchParams }: { searchPar
       </nav>
       {tab === "org" ? <Organisation ctx={ctx} shell={shell} /> : null}
       {tab === "members" ? <Members ctx={ctx} /> : null}
-      {tab === "entities" ? <Entities shell={shell} /> : null}
+      {tab === "entities" ? <Entities ctx={ctx} shell={shell} /> : null}
       {tab === "rules" ? <Rules ctx={ctx} shell={shell} /> : null}
       {tab === "rates" ? <Rates ctx={ctx} shell={shell} /> : null}
       {tab === "depths" ? <Depths ctx={ctx} /> : null}
