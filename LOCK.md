@@ -1,1 +1,1 @@
-status: free 2026-12-25T14:25:50Z (opened #540 M3b Provider Pilot metrics per merchant as StaticTable, B198; no migration; tsc, vitest, next build green locally; CI running at hand-off, no failures yet. Next free: migration 0145, decision B199.)
+status: running 2026-12-25T14:53:00Z scheduled-run
