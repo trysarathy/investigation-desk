@@ -87,7 +87,7 @@ test("Create your account: a visitor signs up with an e-mailed code and lands on
     await expect(page.getByTestId("mfa-grace")).toContainText("Set up two-factor sign-in");
     await expect(page.getByTestId("mfa-grace").getByRole("link", { name: "Set up now" })).toHaveAttribute("href", "/control/security");
     await expect(page.getByTestId("org-switcher")).toBeVisible();
-    await expect(page.getByTestId("org-switcher-select").locator("option")).toHaveText([`${company} (current)`, "Sample company (fictional) · Sample"]);
+    await expect(page.getByTestId("org-switcher-select").locator("option")).toHaveText([`${company} (current)`, "Kestrelbay Pte. Ltd. (fictional) · Sample"]);
     await expectNoAxeViolations(page, "get started after sign-up");
     await expectNoOverflow(page, "get started after sign-up");
     const [u] = await owner<{ id: string }>(`select id from users where email = $1 and email_verified`, [email]);

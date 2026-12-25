@@ -70,3 +70,51 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
   await page.goto("/control/merchant");
   await expect(page).toHaveURL(/\/control\/sign-in$/);
 });
+
+/*
+ * v4 P1 follow-up: a visitor does not stop at the menu. From each list they open the first record of the 60-day
+ * Kestrelbay world (./sample-company.ts builds it through the console's own code path): a payment (its detail panel,
+ * then the full payment page), an exception, a settlement batch, and an upload when the sample has one (it has none:
+ * its data arrives through the adapters, not files). Each opens in the demo session with the strip, a heading and no
+ * error page, passes axe and has no sideways scroll, and nothing is written.
+ */
+test("Explore the demo workspace: the first record of each list opens, read only", async ({ page }, info) => {
+  test.setTimeout(300_000);
+  const size = info.project.name === "mobile" ? 390 : 1440;
+  await page.goto("/control/sign-in");
+  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
+  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  const notice = page.getByTestId("public-demo-notice");
+  const firstHref = (sel: string) => page.locator(sel).first().getAttribute("href", { timeout: 10_000 }).catch(() => null);
+  const check = async (href: string, name: string) => {
+    const res = await page.goto(href);
+    expect(res!.status(), href).toBe(200);
+    await expect(notice, href).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }).first(), href).toBeVisible();
+    await expect(page.getByRole("heading", { name: /went wrong|not found/i }), href).toHaveCount(0);
+    await expectNoAxeViolations(page, `demo ${href}`);
+    await expectNoOverflow(page, `demo ${href}`);
+    if (dir) await page.screenshot({ path: `${dir}/${size}-demo-record-${name}.jpg`, type: "jpeg", quality: 80 });
+  };
+
+  await page.goto("/control/merchant/payments");
+  const panel = await firstHref("main a[href*='open=']");
+  expect(panel, "a payment row opens its detail panel").toBeTruthy();
+  await check(panel!, "payment-panel");
+  const full = await firstHref("a[aria-label='Open the full payment page']");
+  expect(full, "the panel links the full payment page").toMatch(/^\/control\/merchant\/payments\/[^/?#]+$/);
+  await check(full!, "payment");
+
+  for (const [list, prefix, name, required] of [
+    ["/control/merchant/exceptions", "/control/merchant/exceptions/", "exception", true],
+    ["/control/merchant/batches", "/control/merchant/batches/", "batch", true],
+    ["/control/merchant/uploads", "/control/merchant/uploads/", "upload", false],
+  ] as const) {
+    const res = await page.goto(list);
+    expect(res!.status(), list).toBe(200);
+    const href = await firstHref(`main a[href^='${prefix}']`);
+    if (required) expect(href, `${list} lists a record`).toBeTruthy();
+    if (href) await check(href, name);
+  }
+  expect((await owner(`select 1 from audit_events where actor_user_id = 'svc-demo-visitor'`)).length).toBe(0); // it wrote nothing
+});
