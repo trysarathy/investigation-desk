@@ -1,1 +1,1 @@
-status: free 2026-12-25T01:14:55Z (opened #527 M3b columns kept on Invoices/Wallets, B185; no migration; tsc, vitest, next build, invoices/wallets e2e green locally. Next free: migration 0145, decision B186.)
+status: running 2026-12-25T01:52:50Z scheduled-run
