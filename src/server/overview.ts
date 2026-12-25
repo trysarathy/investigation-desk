@@ -8,6 +8,7 @@ import { sourceFreshness } from "./merchant-ui";
 import * as t from "./db/schema";
 import { dataModeOf } from "./mapping-templates";
 import { networkConfigOf } from "./network-config";
+import { isEvm } from "@/lib/clearline/merchant/poisoning";
 import { closeCockpitView, entityOnly } from "./merchant";
 import { withTenant, type TenantContext } from "./tenant";
 
@@ -22,13 +23,15 @@ export async function overviewView(ctx: TenantContext, entityId: string, month: 
     const ent = await entityOnly(tx, ctx, entityId);
     const rows = await tx.select({ network: t.chainTransfers.network, txHash: t.chainTransfers.txHash, logIndex: t.chainTransfers.logIndex, amountBaseUnits: t.chainTransfers.amountBaseUnits,
       decimals: t.chainTransfers.decimals, blockTime: t.chainTransfers.blockTime, source: t.chainTransfers.source, block: t.chainTransfers.block,
-      fetchedAt: t.chainTransfers.fetchedAt, observedAt: t.chainTransfers.observedAt })
+      fetchedAt: t.chainTransfers.fetchedAt, observedAt: t.chainTransfers.observedAt, toPlain: t.chainTransfers.toAddress })
       .from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, ctx.orgId), eq(t.chainTransfers.entityId, entityId)));
     const wallets = await tx.select({ network: t.entityWallets.network }).from(t.entityWallets)
       .where(and(eq(t.entityWallets.orgId, ctx.orgId), eq(t.entityWallets.entityId, entityId), eq(t.entityWallets.status, "active")));
     const depth = Object.fromEntries((await networkConfigOf(tx, ctx.orgId)).map((n) => [n.network, n.confirmationsRequired]));
     return { fictional: isSampleCompanyMode((await dataModeOf(tx, ctx.orgId)).dataMode), offset: ent.utcOffsetMinutes, wallets: wallets.map((w) => w.network), depth, sync: networkSync(await syncRecords(tx, ctx, entityId), Date.now()),
-      rows: rows.map((r) => ({ ...r, amountBaseUnits: String(r.amountBaseUnits), blockTime: r.blockTime.toISOString(), readAt: (r.fetchedAt ?? r.observedAt)?.toISOString() ?? null })) };
+      // B203: the receiving address, only to count distinct deposit addresses (the plaintext copy is kept until the
+      // documented contract step of 0084; EVM addresses compare case-blind, as on the Wallets screen)
+      rows: rows.map(({ toPlain, ...r }) => ({ ...r, to: isEvm(r.network) ? toPlain.toLowerCase() : toPlain, amountBaseUnits: String(r.amountBaseUnits), blockTime: r.blockTime.toISOString(), readAt: (r.fetchedAt ?? r.observedAt)?.toISOString() ?? null })) };
   }, { read: true });
   return {
     cockpit,

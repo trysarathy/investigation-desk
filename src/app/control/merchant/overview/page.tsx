@@ -12,7 +12,7 @@ import { FreshnessStrip } from "@/components/merchant/freshness";
 import { BANK_EVIDENCE_SHORT, fmtFiat, type FiatCurrency } from "@/lib/clearline/merchant";
 import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
 import { Mono } from "@/components/ui";
-import { overviewKpis, type ReceivedByChain } from "@/lib/clearline/merchant/overview";
+import { depositWords, overviewKpis, type ReceivedByChain } from "@/lib/clearline/merchant/overview";
 import { overviewView } from "@/server/overview";
 import { xeroPostingEnabled } from "@/server/ledger-posting";
 import o from "@/components/merchant/overview.module.css";
@@ -133,7 +133,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                 <tbody>{ov.connectors.map((r) => (
                   <tr key={r.key} data-testid={`connector-${r.key}`}>
                     <td>{r.source}</td><td className={o.muted}>{r.type}</td>
-                    <td className={o.num}><Mono>{r.wallets ?? "–"}</Mono></td>
+                    <td className={o.num}>{r.wallets == null && r.deposits ? <a href="/control/merchant/wallets?tab=deposit" data-testid={`connector-${r.key}-deposits`} title="No wallet listed on this chain: payments arrived on these deposit addresses">{depositWords(r.deposits)}</a> : <Mono>{r.wallets ?? "–"}</Mono>}</td>
                     <td className={o.num}><Mono>{r.lastBlock}</Mono></td>
                     <td className={o.num}><Mono>{r.lag}</Mono></td>
                     <td className={o.muted}>{r.depth}</td>

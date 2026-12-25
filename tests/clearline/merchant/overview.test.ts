@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chainFactsOnce, connectorRows, overviewKpis, receivedByChain, trimUnits, type ChainFact } from "@/lib/clearline/merchant/overview";
+import { chainFactsOnce, connectorRows, depositWords, overviewKpis, receivedByChain, trimUnits, type ChainFact } from "@/lib/clearline/merchant/overview";
 
 const f = (o: Partial<ChainFact>): ChainFact => ({ network: "base", txHash: "0xaa", logIndex: 0, amountBaseUnits: "1000000", decimals: 6, blockTime: "2026-11-03T04:00:00Z", source: "chain_client", ...o });
 
@@ -67,7 +67,7 @@ describe("v4 overview: KPI strip", () => {
 
 
 describe("v4 overview: connectors", () => {
-  const cf = (o: Partial<{ network: string; block: number; source: string; blockTime: string; readAt: string | null }>) => ({ network: "ethereum", block: 100, source: "chain_client", blockTime: "2026-11-03T04:00:00Z", readAt: "2026-11-20T08:30:00.000Z", ...o });
+  const cf = (o: Partial<{ network: string; block: number; source: string; blockTime: string; readAt: string | null; to: string | null }>) => ({ network: "ethereum", block: 100, source: "chain_client", blockTime: "2026-11-03T04:00:00Z", readAt: "2026-11-20T08:30:00.000Z", ...o });
   it("one row per chain with facts or wallets, then the provider and bank files", () => {
     const rows = connectorRows({
       facts: [cf({ block: 21_904_117 }), cf({ block: 21_900_000, blockTime: "2026-10-03T04:00:00Z", readAt: "2026-11-21T09:00:00.000Z" }), cf({ network: "tron", source: "recorded_fixture", block: 68_220_415 }), cf({ network: "base", source: "provider_export" })],
@@ -88,6 +88,19 @@ describe("v4 overview: connectors", () => {
     expect(connectorRows({ ...i, fictional: true }).map((r) => r.status).join(" ")).not.toMatch(/\bRead 2/);
     expect(connectorRows(i)[0]).toMatchObject({ wallets: null, status: "Read 2026-11-20 08:30 UTC", tone: "ok" }); // a real company is unchanged
     expect(connectorRows(i)[1]).toMatchObject({ key: "solana", wallets: 1 });
+  });
+  it("B203: a chain with no listed wallet counts the distinct deposit addresses its transfers arrived on", () => {
+    const i = { depth: {}, month: "2026-11", utcOffsetMinutes: 0, provider: null, bank: null };
+    const rows = connectorRows({ ...i, walletNetworks: ["base"], facts: [
+      cf({ to: "0xd1" }), cf({ to: "0xd2" }), cf({ to: "0xd1" }), cf({}), // ethereum: two addresses, one fact without one
+      cf({ network: "base", to: "0xb1" }), // base has a listed wallet: its count stays the wallet count
+      cf({ network: "base", source: "provider_export", to: "0xb9" }),
+    ] });
+    expect(rows.find((r) => r.key === "ethereum")).toMatchObject({ wallets: null, deposits: 2 });
+    expect(rows.find((r) => r.key === "base")).toMatchObject({ wallets: 1, deposits: null });
+    expect(rows.filter((r) => r.key === "provider" || r.key === "bank").every((r) => r.deposits === null)).toBe(true);
+    expect(connectorRows({ ...i, walletNetworks: [], facts: [cf({})] })[0].deposits).toBeNull(); // nothing known: still a dash
+    expect([depositWords(1), depositWords(1234)]).toEqual(["1 deposit address", "1,234 deposit addresses"]);
   });
   it("never says synced", () => {
     const rows = connectorRows({ facts: [cf({})], walletNetworks: [], depth: {}, month: "2026-11", utcOffsetMinutes: 0, provider: null, bank: null });

@@ -31,6 +31,13 @@ test("the v4 overview: five KPI cells, received by chain, exceptions by type, li
     await expectNoOverflow(page, `overview ${theme}`);
     if (shots) await page.screenshot({ path: `${shots}/overview-${info.project.name === "mobile" ? 390 : 1440}-${theme}.png`, fullPage: info.project.name !== "mobile" });
   }
+  // B203: a chain with no listed wallet (the e2e company lists none) is not a bare dash: it links the deposit addresses
+  const deposits = page.locator('[data-testid^="connector-"][data-testid$="-deposits"]').first();
+  await expect(deposits).toHaveText(/^\d[\d,]* deposit address(es)?$/);
+  await deposits.click();
+  await expect(page.getByTestId("wallet-tab-deposit")).toHaveAttribute("aria-current", "page");
+  await page.goto("/control/merchant/overview");
+  await settled(page);
   // v4 M3b (B165): the Connectors table's Export CSV gives the table's rows
   const shown = await page.getByTestId("overview-connectors").locator("tbody tr").count();
   const href = await page.getByTestId("export-overview-connectors-csv").getAttribute("href");
