@@ -130,7 +130,7 @@ export default async function ApprovalsPage() {
         </div>
         {closed.length === 0 ? <p>None yet.</p> : (
           <div role="region" aria-label="Decided and superseded requests table" tabIndex={0} className={g.region}>
-            <StaticTable label="Decided and superseded requests" filterLabel="Filter decided requests"
+            <StaticTable label="Decided and superseded requests" filterLabel="Filter decided requests" columnsKey={`clearline:approvals:columns:${ctx.orgId}:${ctx.userId}`}
               columns={[
                 { id: "request", header: "Request", sortable: true, hideable: false, rowHeader: true },
                 { id: "status", header: "Status", sortable: true },
@@ -139,7 +139,7 @@ export default async function ApprovalsPage() {
                 { id: "sha", header: "SHA-256" },
               ]}
               rows={closed.map((r) => ({
-                key: r.id,
+                key: r.id, testId: "approval-closed-row",
                 sort: { request: approvalRequestLabel(r), status: r.status, by: r.requestedByName,
                   decision: r.decisions.map((d) => `${d.decision} ${d.by} ${d.reason}`).join(" "), sha: r.payloadSha256 },
                 cells: {
