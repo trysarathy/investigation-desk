@@ -1,1 +1,1 @@
-status: free 2026-12-25T06:36:59Z (opened #532 M3b Trade cases Export CSV, B190; no migration; tsc, vitest, next build, trade control + e2e green locally; CI green except merchant-e2e still running at release. Next free: migration 0145, decision B191.)
+status: running 2026-12-25T06:53:14Z scheduled-run
