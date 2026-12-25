@@ -1,1 +1,1 @@
-status: free 2026-12-25T07:30:10Z (opened #533 M3b Ledger Posting log as StaticTable, B191; no migration; tsc, vitest, next build green locally; CI green except merchant-e2e still running at release. Next free: migration 0145, decision B192.)
+status: running 2026-12-25T07:52:54Z scheduled-run
