@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { DataTable, type Column } from "@/components/ui";
 import { shortenMiddle } from "@/components/ui/logic";
 import { fmtToken } from "@/lib/clearline/merchant/amounts";
+import { localDayText, localMinuteText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
 import { WB_TYPE_LABEL, compareSelection, policiesFromWire, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
 import s from "@/components/control/control.module.css";
 import { ChainBadge, networkName } from "./chain-token";
@@ -13,7 +14,6 @@ import w from "./workbench.module.css";
 interface Entity { id: string; name: string; utcOffsetMinutes: number }
 /** Past this many rows a list scrolls inside its card (the shared table's windowing), so sort and filter cover every row. */
 const WINDOW = { virtualizeAbove: 12, maxHeight: 420 } as const;
-const local = (iso: string, offset: number) => new Date(Date.parse(iso) + offset * 60_000).toISOString();
 
 /**
  * v4 M3b (mockup 04-reconciliation-dark): the two lists, the selection bar and the suggested matches. Picking rows only
@@ -46,10 +46,15 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   const payCols: Column<WbPayment>[] = [
     { id: "pick", header: <span className="sr-only">Pick</span>, headerText: "Pick", hideable: false,
       cell: (x) => <input type="checkbox" className={w.box} checked={pay === x.key} onChange={() => setPay(pay === x.key ? null : x.key)} aria-label={`Pick payment ${amount(x)} from ${shortenMiddle(x.from, 6, 4)}`} /> },
-    { id: "time", header: "Time", sortValue: (x) => x.at, cell: (x) => { const l = local(x.at, offset(x.entityId)); return <time className={`${s.mono} ${s.muted}`} dateTime={x.at}>{l.slice(0, 10)} {l.slice(11, 16)}</time>; } },
+    // "1 Dec 10:14" as in mockup 04 (B204): the year and seconds are in the title, so the Amount column fits at 1440 px
+    { id: "time", header: timeHeader(shownPay.map((x) => offset(x.entityId))), headerText: "Time", sortValue: (x) => x.at,
+      cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.at} title={timeTitle(x.at, offset(x.entityId))}>{localMinuteText(x.at, offset(x.entityId))}</time> },
     { id: "chain", header: "Chain", sortValue: (x) => x.network, cell: (x) => <ChainBadge network={x.network} /> },
     { id: "from", header: "Sender", rowHeader: true, sortValue: (x) => x.from, filterValue: (x) => `${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
-    { id: "amount", header: "Amount", numeric: true, sortValue: (x) => Number(x.baseUnits) / 10 ** x.decimals, filterValue: amount, cell: (x) => <span className={s.mono}>{amount(x)}</span> },
+    { id: "amount", header: "Amount", numeric: true, sortValue: (x) => Number(x.baseUnits) / 10 ** x.decimals, filterValue: amount,
+      // the number and the token stay whole but may sit on two lines, so a long token name ("Unlisted token") never
+      // pushes the column out of the card, whatever monospace font the reader's computer has (B204)
+      cell: (x) => <span className={`${s.mono} ${w.amount}`}><span>{fmtToken(BigInt(x.baseUnits), x.decimals, "").trim()}</span> <span>{x.symbol}</span></span> },
     { id: "credited", header: "Value", numeric: true, defaultHidden: true, sortValue: (x) => (x.creditedMinor ? Number(x.creditedMinor) : null), cell: (x) => (x.creditedMinor ? <FiatAmount minor={x.creditedMinor} currency={x.currency!} /> : <span className={s.muted}>Not recorded</span>) },
     { id: "tx", header: "Transaction", defaultHidden: true, sortValue: (x) => x.txHash, cell: (x) => <span className={s.mono} title={x.txHash}>{shortenMiddle(x.txHash, 6, 4)}</span> },
   ];
@@ -58,7 +63,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
       cell: (x) => <input type="checkbox" className={w.box} checked={inv.includes(x.orderId)} onChange={() => toggle(x.orderId)} aria-label={`Pick invoice ${x.orderId}`} /> },
     { id: "invoice", header: "Invoice", rowHeader: true, sortValue: (x) => x.orderId, cell: (x) => <a className={s.mono} href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a> },
     { id: "open", header: "Open amount", numeric: true, sortValue: (x) => (x.openMinor ? Number(x.openMinor) : null), cell: (x) => (x.openMinor ? <FiatAmount minor={x.openMinor} currency={x.currency} /> : <span className={s.muted}>Priced in a token</span>) },
-    { id: "issued", header: "Issued", sortValue: (x) => x.issuedAt, cell: (x) => <span className={`${s.mono} ${s.muted}`}>{local(x.issuedAt, offset(x.entityId)).slice(0, 10)}</span> },
+    { id: "issued", header: "Issued", sortValue: (x) => x.issuedAt, cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.issuedAt} title={timeTitle(x.issuedAt, offset(x.entityId)).slice(0, 10)}>{localDayText(x.issuedAt, offset(x.entityId))}</time> },
     { id: "entity", header: "Entity", defaultHidden: true, sortValue: (x) => x.entityId, cell: (x) => x.entityId },
     { id: "suggested", header: "Suggested", sortValue: (x) => (suggested?.orderId === x.orderId ? 0 : 1), cell: (x) => (suggested?.orderId === x.orderId ? <Band band={suggested.band} /> : null) },
   ];

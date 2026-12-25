@@ -116,5 +116,16 @@ test("Explore the demo workspace: the first record of each list opens, read only
     if (required) expect(href, `${list} lists a record`).toBeTruthy();
     if (href) await check(href, name);
   }
+
+  // B204 (mockup 04): with the 60-day world's long token names the workbench's payments list still fits its card at
+  // 1440 px, so the Amount column is never cut off behind a sideways scroll
+  if (size === 1440) {
+    await page.goto("/control/merchant/reconciliation");
+    await expect(page.getByTestId("wb-payment").first()).toBeVisible();
+    for (const id of ["unmatched-payments", "open-invoices"]) {
+      const wide = await page.getByTestId(id).evaluate((sec) => [...sec.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && !e.classList.contains("sr-only")).length);
+      expect(wide, `${id} scrolls sideways at 1440 px`).toBe(0);
+    }
+  }
   expect((await owner(`select 1 from audit_events where actor_user_id = 'svc-demo-visitor'`)).length).toBe(0); // it wrote nothing
 });
