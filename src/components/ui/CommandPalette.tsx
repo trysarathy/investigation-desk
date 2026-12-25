@@ -17,7 +17,9 @@ export interface PaletteLabelledResult { transactions: PaletteHit[]; wallets: Pa
 const HIT_GROUP: Record<keyof PaletteLabelledResult, { group: string; hint: string; href: (id: string) => string }> = {
   transactions: { group: "Transactions", hint: "Transaction", href: (id) => `/control/merchant/payments/${encodeURIComponent(id)}` },
   customers: { group: "Customers", hint: "Customer", href: (id) => `/control/merchant/payments/${encodeURIComponent(id)}` },
-  wallets: { group: "Wallets", hint: "Wallet", href: () => "/control/merchant/wallets" },
+  // v4 M3a (B187): a wallet opens Transactions filtered to that wallet (the toolbar's own "Wallet" filter), not the
+  // generic Wallets list, so searching an address shows the payments it received
+  wallets: { group: "Wallets", hint: "Wallet transactions", href: (id) => `/control/merchant/payments?wallet=${encodeURIComponent(id)}` },
 };
 
 /** Turns the labelled part of a search answer into palette rows (exported for the unit test). */
