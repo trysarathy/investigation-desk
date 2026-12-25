@@ -1,1 +1,1 @@
-status: running 2026-12-25T12:53:17Z scheduled-run
+status: free 2026-12-25T13:37:38Z (opened #539 M3b Developers > Logs as StaticTable, B197; no migration; tsc, vitest, next build green locally; CI green incl. merchant-e2e, clearline-marketing Vercel known failing. Next free: migration 0145, decision B198.)
