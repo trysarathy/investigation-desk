@@ -10,6 +10,7 @@ import w from "@/components/merchant/wallets.module.css";
 import d from "@/components/merchant/developers.module.css";
 import { DeveloperTabs } from "@/components/merchant/developer-tabs";
 import { Mono } from "@/components/ui";
+import { StaticTable } from "@/components/merchant/StaticTable";
 
 export const metadata: Metadata = { title: "API logs" };
 
@@ -38,21 +39,33 @@ export default async function ApiLogsPage() {
           <section className={`${o.card} ${d.keys} ${d.logs}`} aria-labelledby="logs-h" data-testid="api-logs">
             <h2 className={o.hd} id="logs-h">API requests <span className={o.r}>{rows.length ? `${refused} refused · ` : ""}latest {API_LOG_LIMIT} · last 30 days · UTC</span></h2>
             {rows.length === 0 ? <p className={o.empty} data-testid="api-logs-empty">No request yet. Each call made with one of your API keys is listed here, with its answer and how long it took.</p> : (
-              <div className={o.scroll} role="region" aria-label="API requests table" tabIndex={0}><table className={o.table}>
-                <thead><tr><th scope="col">Time</th><th scope="col">Key</th><th scope="col">Request</th><th scope="col">Response</th><th scope="col" className={o.num}>Duration</th></tr></thead>
-                <tbody>{rows.map((r) => {
-                  const res = apiLogResult(r.status);
-                  return (
-                    <tr key={r.id} data-testid="api-log-row">
-                      <td><Mono>{r.at.slice(11, 19)}</Mono><span className={w.sub}>{r.at.slice(0, 10)}</span></td>
-                      <td>{r.keyName}<span className={w.sub}><Mono>{r.key}</Mono></span></td>
-                      <td><Mono>{r.method} {r.path}</Mono></td>
-                      <td><span className={res.ok ? o.stOk : o.stBreak}>{r.status} · {res.label}</span></td>
-                      <td className={o.num}><Mono>{r.durationMs} ms</Mono></td>
-                    </tr>
-                  );
-                })}</tbody>
-              </table></div>
+              // B197: a StaticTable like every other Control list (sort, filter, hide a column kept per person, pages of 50);
+              // newest first as the server reads them (no initial sort, so requests in the same second keep that order)
+              <div className={o.scroll} role="region" aria-label="API requests table" tabIndex={0}>
+                <StaticTable label="API requests" filterLabel="Filter requests" testId="api-logs-table" pageSize={50}
+                  columnsKey={`clearline:developers-api-logs:columns:${ctx.orgId}:${ctx.userId}`}
+                  columns={[
+                    { id: "at", header: "Time", sortable: true, rowHeader: true, hideable: false },
+                    { id: "key", header: "Key", sortable: true },
+                    { id: "request", header: "Request", sortable: true },
+                    { id: "response", header: "Response", sortable: true },
+                    { id: "duration", header: "Duration", numeric: true, sortable: true },
+                  ]}
+                  rows={rows.map((r) => {
+                    const res = apiLogResult(r.status);
+                    return {
+                      key: String(r.id), testId: "api-log-row",
+                      sort: { at: r.at, key: `${r.keyName} ${r.key}`, request: `${r.method} ${r.path}`, response: `${r.status} · ${res.label}`, duration: r.durationMs },
+                      cells: {
+                        at: <><Mono>{r.at.slice(11, 19)}</Mono><span className={w.sub}>{r.at.slice(0, 10)}</span></>,
+                        key: <>{r.keyName}<span className={w.sub}><Mono>{r.key}</Mono></span></>,
+                        request: <Mono>{r.method} {r.path}</Mono>,
+                        response: <span className={res.ok ? o.stOk : o.stBreak}>{r.status} · {res.label}</span>,
+                        duration: <Mono>{r.durationMs} ms</Mono>,
+                      },
+                    };
+                  })} />
+              </div>
             )}
           </section>
           <p className={`${s.small} ${d.keys}`}>Only the path is kept, never the query, the key or the caller&apos;s address. Requests sent without a working key belong to no organisation and are not listed.</p>
