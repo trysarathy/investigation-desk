@@ -20,7 +20,8 @@ import { GET as TRANSFERS } from "../../src/app/api/control/v1/transfers/route";
 import { GET as ONE } from "../../src/app/api/control/v1/transfers/[id]/route";
 
 const ADMIN = "admin@straits-demo.example", OPS = "ops@straits-demo.example";
-let seed: Awaited<ReturnType<typeof seedMerchantCases>>, admin: TenantContext, key: string, n = 0, listed: ApiTransfer[] = [];
+let seed: Awaited<ReturnType<typeof seedMerchantCases>>, admin: TenantContext, key: string, n = 0;
+const listed: ApiTransfer[] = [];
 const rows = async (q: ReturnType<typeof sql>) => (await ownerDb().execute(q)).rows as Record<string, unknown>[];
 const make = async (scopes: string[]) => (await createApiKey(admin, { name: `Transfer key ${++n}`, scopes, days: 30 }, `apiv1t1-${n}-${Date.now()}`)).body.key!;
 const one = async (id: string, query = "", k = key) => {
