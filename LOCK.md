@@ -1,1 +1,1 @@
-status: running 2026-12-25T17:53:11Z scheduled-run
+status: free 2026-12-25T18:14:12Z (merged v1/integrated into #543 and #544, docs only, CI re-running; opened #545 docs-only Finish-table fix. #543/#544/#545 each touch DECISIONS or PROGRESS 'Next run': after one merges, merge v1/integrated into the others. WIP branch v4/m4-demo-detail-pages: public-demo e2e walks an EMPTY sample company (pilot seed); next = build the sample pack in tests/e2e-onboarding/sample-company.ts, then that test. Next free: migration 0146, decision B203.)
