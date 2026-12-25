@@ -19,6 +19,10 @@ import { resolveTenant, withTenant, type TenantContext } from "../../src/server/
 import * as t from "../../src/server/db/schema";
 import { createWebhook, queueWebhooks, removeWebhook, sendDueWebhooks, webhooksView, webhookTriesCsv } from "../../src/server/webhooks";
 import { GET as exportTries } from "../../src/app/api/control/merchant/exports/webhook-deliveries/route";
+import { GET as exportEndpoints } from "../../src/app/api/control/merchant/exports/webhook-endpoints/route";
+import { GET as exportKeys } from "../../src/app/api/control/merchant/exports/api-keys/route";
+import { apiKeysCsv, webhookEndpointsCsv } from "../../src/server/developer-exports";
+import { createApiKey } from "../../src/server/api-keys";
 
 const ADMIN = "admin@straits-demo.example", FINANCE = "finance@straits-demo.example";
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
@@ -190,5 +194,47 @@ describe("signed webhooks", () => {
     const res = await exportTries(new Request("http://127.0.0.1/api/control/merchant/exports/webhook-deliveries"));
     expect([401, 403]).toContain(res.status);
     expect(await res.text()).not.toContain("payment.matched");
+  });
+});
+
+describe("Developers > Webhook endpoints and API keys Export CSV (B192)", () => {
+  it("endpoints: the screen's endpoints, short address and id only, never the secret; audited", async () => {
+    const view = await webhooksView(admin);
+    const r = await webhookEndpointsCsv(admin);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("endpoint,endpoint_id,events,created_utc,created_by,tries_24h,answered_2xx_24h,success_24h");
+    expect(lines.slice(1).map((l) => l.split(",")[1])).toEqual(view.endpoints.map((e) => e.id));
+    expect(r.rows).toBe(view.endpoints.length);
+    for (const e of view.endpoints) expect(r.body).not.toContain(e.url);
+    expect(r.body).not.toMatch(/whsec_|ce1\./);
+    const [rec] = await ownerDb().select().from(t.auditEvents).where(and(eq(t.auditEvents.orgId, admin.orgId), eq(t.auditEvents.action, "webhook_endpoints_exported"))).orderBy(desc(t.auditEvents.seq)).limit(1);
+    expect(rec.actorUserId).toBe(admin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", counts: { rows: view.endpoints.length }, sha256: createHash("sha256").update(r.body).digest("hex") });
+  });
+
+  it("API keys: masked only, never the key or its fingerprint; audited", async () => {
+    const made = await createApiKey(admin, { name: "Fictional ERP reader", scopes: ["transfers:read"], days: "90" }, key());
+    const secret = made.body.key!;
+    const r = await apiKeysCsv(admin);
+    expect(r.body.split("\r\n")[0]).toBe("name,key,scopes,status,created_utc,created_by,last_used_utc,expires_utc");
+    expect(r.body).toContain("Fictional ERP reader");
+    expect(r.body).toContain(`${secret.slice(0, 12)}${"•".repeat(12)}${secret.slice(-4)}`);
+    expect(r.body).not.toContain(secret);
+    const [{ key_sha256 }] = await rows(sql`select key_sha256 from api_keys where id = ${made.body.id}`);
+    expect(r.body).not.toContain(String(key_sha256));
+    const [rec] = await ownerDb().select().from(t.auditEvents).where(and(eq(t.auditEvents.orgId, admin.orgId), eq(t.auditEvents.action, "api_keys_exported"))).orderBy(desc(t.auditEvents.seq)).limit(1);
+    expect(rec.details).toMatchObject({ format: "csv", counts: { rows: r.rows } });
+  });
+
+  it("both are refused to Finance and to a scoped Admin; the routes need a session", async () => {
+    for (const run of [webhookEndpointsCsv, apiKeysCsv]) {
+      await expect(run(finance)).rejects.toMatchObject({ status: 403 });
+      await expect(run({ ...admin, entityScope: ["ENT-SG-01"] })).rejects.toMatchObject({ status: 403 });
+    }
+    for (const [get, path] of [[exportEndpoints, "webhook-endpoints"], [exportKeys, "api-keys"]] as const) {
+      const res = await get(new Request(`http://127.0.0.1/api/control/merchant/exports/${path}`));
+      expect([401, 403]).toContain(res.status);
+      expect(await res.text()).not.toMatch(/endpoint_id|expires_utc/);
+    }
   });
 });

@@ -59,32 +59,43 @@ function row(k: ApiKeyRow): StaticRow {
 type Webhooks = Awaited<ReturnType<typeof webhooksView>>;
 const clock = (iso: string) => iso.slice(11, 19);
 
-function Endpoints({ hooks }: { hooks: Webhooks }) {
+function Endpoints({ hooks, orgId, userId }: { hooks: Webhooks; orgId: string; userId: string }) {
   return (
     <section className={o.card} aria-labelledby="hooks-h" data-testid="webhook-endpoints">
       <div className={d.cardHead}>
         <h2 className={d.cardTitle} id="hooks-h">Webhook endpoints</h2>
+        {hooks.endpoints.length > 0 ? <a className={o.btn} href="/api/control/merchant/exports/webhook-endpoints" download data-testid="export-webhook-endpoints-csv">Export CSV</a> : null}
         <details className={w.add} data-testid="add-webhook"><summary className={o.btn}>+ Add endpoint</summary><div className={w.addForm}><AddWebhookForm /></div></details>
       </div>
       {hooks.endpoints.length === 0 ? <p className={o.empty}>No endpoint yet. Add one and Clearline tells your system when a payment is matched or needs a person.</p> : (
-        <div className={o.scroll} role="region" aria-label="Webhook endpoints table" tabIndex={0}><table className={o.table}>
-          <thead><tr><th scope="col">Endpoint</th><th scope="col">Events</th><th scope="col" className={o.num}>24 h success</th><th scope="col">Change</th></tr></thead>
-          <tbody>{hooks.endpoints.map((e) => (
-            <tr key={e.id} data-testid="webhook-row">
-              <td><span className={d.url}><Mono>{e.url}</Mono></span></td>
-              <td className={o.muted}>{e.events.map((v) => <span key={v} className={d.event}>{v}</span>)}</td>
-              <td className={o.num}>{successRate(e.ok24h, e.tries24h) ?? <span className={o.muted}>Nothing sent</span>}</td>
-              <td><details className={`${w.remove} ${d.danger}`}><summary>Remove<span className={o.sr}> {e.url}</span></summary>
-                <p>Nothing more is sent here, including what is waiting.</p>
-                <ActionButton flashKey={FLASH} url="/api/control/merchant/webhooks/remove" body={{ endpointId: e.id }} label="Remove endpoint" success="Saved: the endpoint was removed." variant="danger" /></details></td>
-            </tr>))}</tbody>
-        </table></div>)}
+        // B192: a StaticTable like every other Control list (sort, filter, hide a column kept per person, pages of 50)
+        <div className={o.scroll} role="region" aria-label="Webhook endpoints table" tabIndex={0}>
+          <StaticTable label="Webhook endpoints" filterLabel="Filter endpoints" testId="webhook-endpoints-table" pageSize={50} columnsKey={`clearline:developers-webhooks:columns:${orgId}:${userId}`}
+            columns={[
+              { id: "url", header: "Endpoint", sortable: true, rowHeader: true, hideable: false },
+              { id: "events", header: "Events", sortable: true },
+              { id: "rate", header: "24 h success", numeric: true, sortable: true },
+              { id: "change", header: "Change", hideable: false },
+            ]}
+            rows={hooks.endpoints.map((e) => ({
+              key: e.id, testId: "webhook-row",
+              sort: { url: e.url, events: e.events.join(" "), rate: e.tries24h ? e.ok24h / e.tries24h : null },
+              cells: {
+                url: <span className={d.url}><Mono>{e.url}</Mono></span>,
+                events: <span className={o.muted}>{e.events.map((v) => <span key={v} className={d.event}>{v}</span>)}</span>,
+                rate: successRate(e.ok24h, e.tries24h) ?? <span className={o.muted}>Nothing sent</span>,
+                change: <details className={`${w.remove} ${d.danger}`}><summary>Remove<span className={o.sr}> {e.url}</span></summary>
+                  <p>Nothing more is sent here, including what is waiting.</p>
+                  <ActionButton flashKey={FLASH} url="/api/control/merchant/webhooks/remove" body={{ endpointId: e.id }} label="Remove endpoint" success="Saved: the endpoint was removed." variant="danger" /></details>,
+              },
+            }))} />
+        </div>)}
       <p className={w.note}>Signed with HMAC-SHA256 (<Mono>Clearline-Signature</Mono> header). A message carries ids and a status, never an amount or an address. Up to seven tries in 24 hours; the same event keeps its id.</p>
     </section>
   );
 }
 
-function Deliveries({ hooks }: { hooks: Webhooks }) {
+function Deliveries({ hooks, orgId, userId }: { hooks: Webhooks; orgId: string; userId: string }) {
   return (
     <section className={o.card} aria-labelledby="tries-h" data-testid="webhook-tries">
       <div className={d.cardHead}>
@@ -94,17 +105,28 @@ function Deliveries({ hooks }: { hooks: Webhooks }) {
         {hooks.tries.length > 0 ? <a className={o.btn} href="/api/control/merchant/exports/webhook-deliveries" download data-testid="export-webhook-deliveries-csv">Export CSV</a> : null}
       </div>
       {hooks.tries.length === 0 ? <p className={o.empty}>{hooks.waiting ? "Nothing sent yet. The first messages go out within a minute or two." : "Nothing sent yet. Each try is listed here with its answer."}</p> : (
-        <div className={`${o.scroll} ${d.tries}`} role="region" aria-label="Recent deliveries table" tabIndex={0}><table className={o.table}>
-          <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Endpoint</th><th scope="col">Response</th><th scope="col" className={o.num}>Attempt</th></tr></thead>
-          <tbody>{hooks.tries.map((x) => (
-            <tr key={x.id} data-testid="webhook-try">
-              <td><Mono>{clock(x.at)}</Mono><span className={w.sub}>{day(x.at)}</span></td>
-              <td><Mono>{x.event}</Mono></td>
-              <td className={o.muted} title={x.url}><span aria-hidden="true">{shortEndpoint(x.url)}</span><span className={o.sr}>{x.url}</span></td>
-              <td><span className={tryOk(x) ? o.stOk : o.stBreak}>{tryResult(x)}</span>{x.nextAt ? <span className={w.sub}>again {clock(x.nextAt).slice(0, 5)}</span> : null}</td>
-              <td className={o.num}>{x.attempt}</td>
-            </tr>))}</tbody>
-        </table></div>)}
+        // B192: newest first as the server reads them (no initial sort, so tries in the same second keep that order)
+        <div className={`${o.scroll} ${d.tries}`} role="region" aria-label="Recent deliveries table" tabIndex={0}>
+          <StaticTable label="Recent deliveries" filterLabel="Filter deliveries" testId="webhook-tries-table" pageSize={50} columnsKey={`clearline:developers-deliveries:columns:${orgId}:${userId}`}
+            columns={[
+              { id: "at", header: "Time", sortable: true, rowHeader: true, hideable: false },
+              { id: "event", header: "Event", sortable: true },
+              { id: "url", header: "Endpoint", sortable: true },
+              { id: "response", header: "Response", sortable: true },
+              { id: "attempt", header: "Attempt", numeric: true, sortable: true },
+            ]}
+            rows={hooks.tries.map((x) => ({
+              key: x.id, testId: "webhook-try",
+              sort: { at: x.at, event: x.event, url: x.url, response: tryResult(x), attempt: x.attempt },
+              cells: {
+                at: <><Mono>{clock(x.at)}</Mono><span className={w.sub}>{day(x.at)}</span></>,
+                event: <Mono>{x.event}</Mono>,
+                url: <span className={o.muted} title={x.url}><span aria-hidden="true">{shortEndpoint(x.url)}</span><span className={o.sr}>{x.url}</span></span>,
+                response: <><span className={tryOk(x) ? o.stOk : o.stBreak}>{tryResult(x)}</span>{x.nextAt ? <span className={w.sub}>again {clock(x.nextAt).slice(0, 5)}</span> : null}</>,
+                attempt: x.attempt,
+              },
+            }))} />
+        </div>)}
     </section>
   );
 }
@@ -135,12 +157,16 @@ export default async function DevelopersPage() {
       {manage ? <DeveloperTabs current="keys" keys={working} hooks={hooks?.endpoints.length ?? 0} /> : null}
       {!manage ? <p className={s.small} data-testid="api-keys-note">An Admin with access to every entity manages API keys.</p> : (
         <section aria-labelledby="keys-h" className={d.keys}>
-          <h2 className={s.h2} id="keys-h">API keys <span className={m.titleCount} data-testid="api-keys-count">{working}</span></h2>
+          <div className={m.titleRow}>
+            <h2 className={s.h2} id="keys-h">API keys <span className={m.titleCount} data-testid="api-keys-count">{working}</span></h2>
+            {/* B192: masked keys only; the key itself is never stored */}
+            {keys.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/api-keys" download data-testid="export-api-keys-csv">Export CSV</a> : null}
+          </div>
           {keys.length === 0 ? <Empty>No API key yet. Create one to let another system read your Clearline data.</Empty>
             : <div role="region" aria-label="API keys table"><StaticTable columns={COLUMNS} rows={keys.map(row)} label="API keys" filterLabel="Search keys" columnsKey={`clearline:developers-keys:columns:${ctx.orgId}:${ctx.userId}`} /></div>}
         </section>
       )}
-      {hooks ? <div className={d.hooks} id="webhooks"><Endpoints hooks={hooks} /><Deliveries hooks={hooks} /></div> : null}
+      {hooks ? <div className={d.hooks} id="webhooks"><Endpoints hooks={hooks} orgId={ctx.orgId} userId={ctx.userId} /><Deliveries hooks={hooks} orgId={ctx.orgId} userId={ctx.userId} /></div> : null}
       <div className={w.cards}>
         <section className={o.card} aria-labelledby="ro-h">
           <h2 className={o.hd} id="ro-h">Read-only by design</h2>

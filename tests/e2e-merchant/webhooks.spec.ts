@@ -68,6 +68,18 @@ test("Developers: add a webhook endpoint, see its secret once, read the retry lo
   expect(file.trimEnd().split("\r\n")).toHaveLength(5);
   expect(file).toContain("No answer in 5 s");
   expect(file).not.toContain("ops.kestrelbay.example");
+  // B192: the endpoints list exports too, short address plus id; the API keys list exports masked keys only
+  const [hooksFile] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-webhook-endpoints-csv").click()]);
+  expect(hooksFile.suggestedFilename()).toMatch(/^clearline-webhook-endpoints-.+\.csv$/);
+  const hooksCsv = await (await import("node:fs/promises")).readFile((await hooksFile.path())!, "utf8");
+  expect(hooksCsv.trimEnd().split("\r\n")).toHaveLength(2);
+  expect(hooksCsv).toContain("ops…/clearline");
+  expect(hooksCsv).not.toContain("ops.kestrelbay.example");
+  // B192: both lists filter like every other one
+  await tries.getByLabel("Filter deliveries").fill("no answer");
+  await expect(page.getByTestId("webhook-try")).toHaveCount(1);
+  await tries.getByLabel("Filter deliveries").fill("");
+  await expect(page.getByTestId("webhook-try")).toHaveCount(4);
   await expectNoOverflow(page, where("webhooks, retry log"));
   // a squeezed column breaks words letter by letter, which neither axe nor the overflow check sees: every row stays low
   for (const id of ["webhook-row", "webhook-try"]) for (const r of await page.getByTestId(id).all()) expect((await r.boundingBox())!.height, where(id)).toBeLessThanOrEqual(76);
