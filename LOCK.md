@@ -1,1 +1,1 @@
-status: free 2026-12-25T08:34:20Z (opened #534 M3b Developers webhook tables + endpoints/API keys Export CSV, B192; no migration; tsc, vitest, next build, webhooks e2e green locally; all CI checks green. Next free: migration 0145, decision B193.)
+status: running 2026-12-25T08:52:59Z scheduled-run
