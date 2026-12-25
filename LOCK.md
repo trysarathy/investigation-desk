@@ -1,1 +1,1 @@
-status: free 2026-12-25T19:31:09Z (#544 and #545 all green, waiting for the merge task. Opened #546, tests only: the onboarding e2e builds the full 60-day Kestrelbay sample company through the console code path and the public demo opens a payment, an exception and a batch; all 14 onboarding tests pass locally. #546 has no docs edits: once #544/#545 merge, add its Finish-table/Next-run line to PROGRESS. Next free: migration 0146, decision B203 (B202 is in #544).)
+status: running 2026-12-25T19:53:00Z scheduled-run
