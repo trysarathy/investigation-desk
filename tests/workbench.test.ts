@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseReceiptId, paymentName, receiptId } from "@/lib/clearline/merchant/receipt";
-import { bpsAsPercent, compareSelection, fullyAllocated, openAmount, policiesFromWire, spreadPayment, suggestMatches, toleranceSummary, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
+import { bpsAsPercent, compareSelection, fullyAllocated, openAmount, policiesFromWire, senderNames, spreadPayment, suggestMatches, toleranceSummary, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
 
 // v4 M3b Reconciliation workbench: suggest and compare only, exact amounts, a stated reason whenever it refuses.
 const policies = policiesFromWire({ E1: { bps: 0, absMinor: "500", combine: "larger" } });
@@ -116,5 +116,28 @@ describe("the tolerance in the workbench header (mockup 04)", () => {
     expect(toleranceSummary(two, ents, null)).toBe("set per entity");
     expect(toleranceSummary({}, ents, null)).toBeNull();
     expect(toleranceSummary(two, ents, "E9")).toBeNull();
+  });
+});
+
+describe("counterparty names (B206)", () => {
+  const paid = [
+    { entityId: "E1", network: "base", from: "0xAbC1", customer: "Lumen Retail" },
+    { entityId: "E1", network: "base", from: "0xabc1", customer: " Lumen Retail " },
+    { entityId: "E1", network: "tron", from: "TTwo", customer: "Orbit Labs" },
+    { entityId: "E1", network: "tron", from: "TTwo", customer: "Atlas Freight" },
+    { entityId: "E1", network: "tron", from: "TNone", customer: null },
+  ];
+  const name = senderNames(paid);
+  it("names a sender by the one customer it already paid, ignoring the case of an EVM address", () => {
+    expect(name({ entityId: "E1", network: "base", from: "0xABC1" })).toBe("Lumen Retail");
+  });
+  it("gives no name for two customers, no customer, another entity, another chain, a case-changed TRON address or a new sender", () => {
+    expect(name({ entityId: "E1", network: "tron", from: "TTwo" })).toBeNull();
+    expect(name({ entityId: "E1", network: "tron", from: "TNone" })).toBeNull();
+    expect(name({ entityId: "E2", network: "base", from: "0xabc1" })).toBeNull();
+    expect(name({ entityId: "E1", network: "ethereum", from: "0xabc1" })).toBeNull();
+    expect(name({ entityId: "E1", network: "tron", from: "ttwo" })).toBeNull();
+    expect(name({ entityId: null, network: "base", from: "0xabc1" })).toBeNull();
+    expect(name({ entityId: "E1", network: "base", from: "0xdef2" })).toBeNull();
   });
 });

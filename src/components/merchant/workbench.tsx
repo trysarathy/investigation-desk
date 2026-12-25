@@ -41,16 +41,21 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   const shownInv = suggested ? [...invoices].sort((a, b) => Number(b.orderId === suggested.orderId) - Number(a.orderId === suggested.orderId)) : invoices;
   const toggle = (id: string) => setInv((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
   const amount = (x: WbPayment) => fmtToken(BigInt(x.baseUnits), x.decimals, x.symbol);
-  const sender = (x: WbPayment) => <span className={s.mono} title={x.from}>{shortenMiddle(x.from, 6, 4)}</span>;
+  const short = (x: WbPayment) => shortenMiddle(x.from, 6, 4);
+  // Counterparty as in mockup 04 (B206): the customer this address already paid in a closed match, else "Unknown · 0x5c1d…a903"
+  const sender = (x: WbPayment) => (x.counterparty
+    ? <span className={w.customer} title={`${x.from} · paid ${x.counterparty} before`}>{x.counterparty}</span>
+    : <span className={w.sender} title={x.from}><span className={s.muted}>Unknown ·</span> <span className={s.mono}>{short(x)}</span></span>);
+  const senderText = (x: WbPayment) => x.counterparty ?? `Unknown ${short(x)}`;
 
   const payCols: Column<WbPayment>[] = [
     { id: "pick", header: <span className="sr-only">Pick</span>, headerText: "Pick", hideable: false,
-      cell: (x) => <input type="checkbox" className={w.box} checked={pay === x.key} onChange={() => setPay(pay === x.key ? null : x.key)} aria-label={`Pick payment ${amount(x)} from ${shortenMiddle(x.from, 6, 4)}`} /> },
+      cell: (x) => <input type="checkbox" className={w.box} checked={pay === x.key} onChange={() => setPay(pay === x.key ? null : x.key)} aria-label={`Pick payment ${amount(x)} from ${senderText(x)}`} /> },
     // "1 Dec 10:14" as in mockup 04 (B204): the year and seconds are in the title, so the Amount column fits at 1440 px
     { id: "time", header: timeHeader(shownPay.map((x) => offset(x.entityId))), headerText: "Time", sortValue: (x) => x.at,
       cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.at} title={timeTitle(x.at, offset(x.entityId))}>{localMinuteText(x.at, offset(x.entityId))}</time> },
     { id: "chain", header: "Chain", sortValue: (x) => x.network, cell: (x) => <ChainBadge network={x.network} /> },
-    { id: "from", header: "Sender", rowHeader: true, sortValue: (x) => x.from, filterValue: (x) => `${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
+    { id: "from", header: "Counterparty", rowHeader: true, sortValue: (x) => senderText(x), filterValue: (x) => `${x.counterparty ?? ""} ${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
     { id: "amount", header: "Amount", numeric: true, sortValue: (x) => Number(x.baseUnits) / 10 ** x.decimals, filterValue: amount,
       // the number and the token stay whole but may sit on two lines, so a long token name ("Unlisted token") never
       // pushes the column out of the card, whatever monospace font the reader's computer has (B204)
@@ -73,7 +78,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   ];
   const compare = (x: WbSuggestion) => { setPay(x.key); setInv([x.orderId]); requestAnimationFrame(() => { bar.current?.scrollIntoView({ block: "nearest" }); bar.current?.focus({ preventScroll: true }); }); };
   const sugCols: Column<WbSuggestion>[] = [
-    { id: "payment", header: "Payment", hideable: false, rowHeader: true, sortValue: (x) => byPay.get(x.key)!.at, filterValue: (x) => `${byPay.get(x.key)!.from} ${amount(byPay.get(x.key)!)}`,
+    { id: "payment", header: "Payment", hideable: false, rowHeader: true, sortValue: (x) => byPay.get(x.key)!.at, filterValue: (x) => `${byPay.get(x.key)!.counterparty ?? ""} ${byPay.get(x.key)!.from} ${amount(byPay.get(x.key)!)}`,
       cell: (x) => { const y = byPay.get(x.key)!; return <>{sender(y)} · <span className={s.mono}>{amount(y)}</span></>; } },
     { id: "invoice", header: "Invoice", sortValue: (x) => x.orderId, cell: (x) => <span className={s.mono}>{x.orderId}</span> },
     { id: "type", header: "Type", sortValue: (x) => WB_TYPE_LABEL[x.type], cell: (x) => <span className={w.tag} data-tone={x.type === "one_to_one" ? "plain" : "review"}>{WB_TYPE_LABEL[x.type]}</span> },
@@ -102,7 +107,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
       </div>
 
       <section className={w.bar} aria-label="Selection" ref={bar} tabIndex={-1} data-testid="selection-bar">
-        <div className={w.cell}><span>Selected payment</span><strong>{p ? <span className={s.mono}>{amount(p)}</span> : "None"}</strong>
+        <div className={w.cell}><span>Selected payment</span><strong>{p ? <>{p.counterparty ? `${p.counterparty} · ` : null}<span className={s.mono}>{amount(p)}</span></> : "None"}</strong>
           {p?.creditedMinor ? <small>{p.receipt ? "valued at" : "credited"} <FiatAmount minor={p.creditedMinor} currency={p.currency!} /></small> : null}</div>
         <div className={w.cell}><span>{picked.length > 1 ? "Selected invoices" : "Selected invoice"}</span><strong className={s.mono}>{picked.length ? picked.map((x) => x.orderId).join(", ") : "None"}</strong>
           {cmp.ok ? <small>open <FiatAmount minor={cmp.openMinor} currency={cmp.currency} /></small> : null}</div>

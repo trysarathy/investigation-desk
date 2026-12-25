@@ -56,6 +56,37 @@ describe("reconciliation workbench", () => {
     for (const i of v.invoices) expect({ customer: i.customer, dueOn: i.dueOn }, i.orderId).toEqual(list.get(i.orderId));
   });
 
+  it("names a sender only by the one customer it paid in a closed match of the same entity (B206)", async () => {
+    const v = await reconciliationWorkbench(ops);
+    const paid = (await rows(sql`select i.entity_id e, x->>'network' n, x->>'from' f, i.order_id o from match_records m join invoices i on i.org_id = m.org_id and i.order_id = m.order_id
+      cross join lateral jsonb_array_elements(m.chain->'transfers') x where m.org_id = ${seed.orgs.sg} and m.decision in ('matched','matched_with_difference')`));
+    const customers = new Map((await invoicesList(ops)).map((i) => [i.orderId, i.customer]));
+    const norm = (n: string, a: string) => (n === "tron" || n === "solana" ? a : a.toLowerCase());
+    for (const p of v.payments) {
+      const before = new Set(paid.filter((r) => r.e === p.entityId && r.n === p.network && norm(p.network, String(r.f)) === norm(p.network, p.from)).map((r) => customers.get(String(r.o)) ?? null));
+      expect(p.counterparty ?? null, p.key).toBe(before.size === 1 ? [...before][0] : null);
+    }
+    const ur = v.payments.find((p) => p.txHash.includes("UR-WB"))!;
+    expect(ur.counterparty).toBeNull(); // a new sender is "Unknown", never a guess
+  });
+
+  it("names a new payment from an address that already paid a named customer, and only in that entity (B206)", async () => {
+    // test-only fixture: the seed's invoices name no customer, and the database writes a customer once, with the invoice
+    const [m] = await rows(sql`select i.entity_id e, x->>'from' f, i.order_id o from match_records m join invoices i on i.org_id = m.org_id and i.order_id = m.order_id
+      cross join lateral jsonb_array_elements(m.chain->'transfers') x where m.org_id = ${seed.orgs.sg} and m.decision = 'matched' and x->>'network' = 'tron' order by i.order_id limit 1`);
+    const db = ownerDb();
+    await db.execute(sql`alter table invoices disable trigger user`);
+    await db.execute(sql`update invoices set customer = 'Lumen Retail (fictional)' where org_id = ${seed.orgs.sg} and order_id = ${m.o}`);
+    await db.execute(sql`alter table invoices enable trigger user`);
+    const again = (tag: string) => transfer(USDT, tag, walletAddress("tron", `FICT_${tag}_TO`), String(m.f), "5.00", "2026-11-25T02:05:00.000Z", 9_200_000);
+    await db.transaction((tx) => writeIngested(tx, seed.orgs.sg, String(m.e), { transfers: [again("WB-KNOWN")] }, { chainSource: "seed_fictional" }));
+    const other = String(m.e) === "ENT-SG-01" ? "ENT-SG-02" : "ENT-SG-01";
+    await db.transaction((tx) => writeIngested(tx, seed.orgs.sg, other, { transfers: [again("WB-OTHER-ENT")] }, { chainSource: "seed_fictional" }));
+    const v = await reconciliationWorkbench(ops);
+    expect(v.payments.find((p) => p.txHash.includes("WB-KNOWN"))!.counterparty).toBe("Lumen Retail (fictional)");
+    expect(v.payments.find((p) => p.txHash.includes("WB-OTHER-ENT"))!.counterparty).toBeNull();
+  });
+
   it("keeps a scoped member to their entities, and changes nothing", async () => {
     const count = () => rows(sql`select (select count(*) from audit_events) a, (select count(*) from payment_allocations) p, (select count(*) from match_records) m`);
     const before = await count();

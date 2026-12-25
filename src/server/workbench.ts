@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { toFiatMinor } from "@/lib/clearline/merchant/amounts";
 import { FIAT_DECIMALS, tokenKey } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
-import { fullyAllocated, openAmount, policiesFromWire, suggestMatches, type WbInvoice, type WbPayment, type WbPolicyWire } from "@/lib/clearline/merchant/workbench";
+import { fullyAllocated, openAmount, policiesFromWire, senderNames, suggestMatches, type WbInvoice, type WbPayment, type WbPolicyWire } from "@/lib/clearline/merchant/workbench";
 import { ledgerFacts, withOwnDue } from "@/lib/clearline/merchant/invoices-view";
 import { can } from "./authz";
 import { receivedBySymbol, recordedValueOf } from "@/lib/clearline/merchant/received-amount";
@@ -78,6 +78,19 @@ export async function reconciliationWorkbench(ctx: TenantContext) {
     const currencies = await invoiceCurrencies(tx, o, ents.map((e) => e.id));
     const fx = rates.map((r) => ({ entityId: r.entityId, pair: r.pair, rate: normRate(r.rate), source: r.source, timestamp: r.observedAt.toISOString() }));
 
+    // B206: who a sender is, from the customers it already paid in closed matches (same entity, never by amount)
+    const closedRecs = (await tx.select({ orderId: t.matchRecords.orderId, chain: t.matchRecords.chain }).from(t.matchRecords)
+      .where(and(eq(t.matchRecords.orgId, o), inArray(t.matchRecords.decision, CLOSED))));
+    const paidInv = closedRecs.length ? (await openRows(tx, o, "invoices", await tx.select().from(t.invoices)
+      .where(and(eq(t.invoices.orgId, o), inArray(t.invoices.orderId, closedRecs.map((r) => r.orderId)))))).filter((i) => inEntityScope(ctx, i.entityId)) : [];
+    const paidBy = new Map(paidInv.map((i) => [i.orderId, i]));
+    const nameOf = senderNames(closedRecs.flatMap((r) => {
+      const i = paidBy.get(r.orderId);
+      if (!i) return [];
+      const customer = withOwnDue(facts(i.entityId, i.orderId), i.dueOn, i.customer).customer;
+      return ((r.chain as { transfers?: { network: string; from: string }[] }).transfers ?? []).map((x) => ({ entityId: i.entityId, network: x.network, from: x.from, customer }));
+    }));
+
     const payments: WbPayment[] = xfers.flatMap((x) => {
       const named = rules.ordersAt(x);
       const orderId = named.length === 1 ? named[0] : null;
@@ -107,7 +120,7 @@ export async function reconciliationWorkbench(ctx: TenantContext) {
       const proposal = mine.find((a) => a.status !== "approved")?.status ?? null;
       const ex = exceptions.find((e) => e.id === `EX-UR-${x.network}-${x.txHash}-${x.logIndex}`) ?? (orderId ? exceptions.find((e) => e.orderId === orderId) : undefined);
       return [{
-        ...base, entityId, from: x.fromAddress,
+        ...base, entityId, from: x.fromAddress, counterparty: nameOf({ entityId, network: x.network, from: x.fromAddress }),
         symbol: tok?.symbol ?? "Unlisted token", decimals: x.decimals, baseUnits: x.amountBaseUnits.toString(), finalised: x.finalised,
         claimOrderId: orderId, paymentId, receipt, creditedMinor: credited?.toString() ?? null, currency: credited !== null ? cur : null,
         exceptionId: ex?.id ?? null, proposal: proposal as WbPayment["proposal"],

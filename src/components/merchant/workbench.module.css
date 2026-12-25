@@ -27,6 +27,9 @@
 .amount > span { white-space: nowrap; }
 /* B205: a long customer name may sit on two lines, so Open invoices still fits its card at 1440 px with the Suggested column in view */
 .customer { white-space: normal; overflow-wrap: anywhere; min-width: 9ch; }
+/* B206: "Unknown · 0x59d2…24C5" may sit on two lines (between the word and the address), so Amount stays in view */
+.sender { white-space: normal; }
+.sender > span { white-space: nowrap; }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; background: var(--cl-st-awaiting-bg); color: var(--cl-st-awaiting-fg); }
 .tag[data-tone="good"] { background: var(--cl-st-matched-bg); color: var(--cl-st-matched-fg); }
 .tag[data-tone="review"] { background: var(--cl-st-review-bg); color: var(--cl-st-review-fg); }

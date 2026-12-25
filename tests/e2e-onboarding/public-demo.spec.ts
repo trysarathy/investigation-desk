@@ -122,6 +122,10 @@ test("Explore the demo workspace: the first record of each list opens, read only
   if (size === 1440) {
     await page.goto("/control/merchant/reconciliation");
     await expect(page.getByTestId("wb-payment").first()).toBeVisible();
+    // B206 (mockup 04): the payments name their counterparty, or say "Unknown" beside the address
+    const pays = page.getByTestId("unmatched-payments");
+    await expect(pays.getByRole("columnheader", { name: "Counterparty", exact: true })).toBeVisible();
+    await expect(pays.getByTestId("wb-payment").first()).toContainText(/\S/);
     // B205 (mockup 04): the open invoices name their customer and due date, as on the Invoices screen
     const inv = page.getByTestId("open-invoices");
     for (const h of ["Invoice", "Customer", "Open amount", "Due"]) await expect(inv.getByRole("columnheader", { name: h, exact: true })).toBeVisible();
