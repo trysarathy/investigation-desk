@@ -12,6 +12,7 @@ import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant
 import { writeIngested } from "../../src/server/merchant-store";
 import { runReconciliation } from "../../src/server/merchant";
 import { reconciliationWorkbench } from "../../src/server/workbench";
+import { invoicesList } from "../../src/server/invoices";
 import { USDT, depositAddress, transfer, walletAddress } from "../../src/lib/clearline/merchant/fixtures/common";
 
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>, ops: TenantContext;
@@ -46,6 +47,13 @@ describe("reconciliation workbench", () => {
     const want = (await rows(sql`select i.order_id from invoices i left join match_records m on m.org_id = i.org_id and m.order_id = i.order_id where i.org_id = ${seed.orgs.sg} and i.status = 'open' and coalesce(m.decision,'') not in ('matched','matched_with_difference')`)).map((r) => r.order_id).sort();
     expect(v.invoices.map((i) => i.orderId).sort()).toEqual(want);
     for (const s of v.suggestions) expect(want).toContain(s.orderId);
+  });
+
+  it("shows each open invoice's customer and due date exactly as the Invoices screen does (B205)", async () => {
+    const v = await reconciliationWorkbench(ops);
+    const list = new Map((await invoicesList(ops)).map((i) => [i.orderId, { customer: i.customer, dueOn: i.dueOn }]));
+    expect(v.invoices.length).toBeGreaterThan(0);
+    for (const i of v.invoices) expect({ customer: i.customer, dueOn: i.dueOn }, i.orderId).toEqual(list.get(i.orderId));
   });
 
   it("keeps a scoped member to their entities, and changes nothing", async () => {

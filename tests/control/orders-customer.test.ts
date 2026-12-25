@@ -14,6 +14,7 @@ import type { TenantContext } from "../../src/server/tenant";
 import { createUpload, decideUpload, setUploadMapping, validateUpload } from "../../src/server/uploads";
 import { normaliseUpload } from "../../src/server/normalise";
 import { invoicesList } from "../../src/server/invoices";
+import { reconciliationWorkbench } from "../../src/server/workbench";
 import type { Mapping } from "../../src/lib/clearline/mapping";
 
 let s: LiveSeed, fin: TenantContext, n = 0;
@@ -51,6 +52,13 @@ describe("the orders file's customer (B131)", () => {
     // with field encryption on (CLEARLINE_TEST_ENCRYPTION=on) every customer also has its sealed copy, never the plaintext in it
     const sealed = (await ownerDb().execute(sql`select count(*)::int n from invoices where org_id = ${s.orgs.a} and customer is not null and (customer_enc is null or position(customer in customer_enc) > 0)`)).rows as { n: number }[];
     expect(sealed[0].n).toBe(process.env.CLEARLINE_KMS_KEYS ? 0 : 2);
+  });
+
+  it("shows in the Reconciliation workbench's open invoices too, opened from its sealed copy (B205)", async () => {
+    const by = new Map((await reconciliationWorkbench(fin)).invoices.map((i) => [i.orderId, i.customer]));
+    expect(by.get(named[0].orderId)).toBe(NAMES[0]);
+    expect(by.get(named[1].orderId)).toBe(NAMES[1]);
+    expect(by.get(without[0].orderId)).toBeNull();
   });
 
   it("can never be changed once written, nor a sealed copy added without its plaintext", async () => {
