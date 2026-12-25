@@ -18,7 +18,7 @@ export const PROVIDER_MERCHANTS_CSV_HEADER = [
 ] as const;
 
 /** The screen's words for the access chip. */
-const ACCESS_WORDS: Record<ProviderMerchantsCsvInput["grantScope"], string> = { full: "Full access granted", aggregates: "Aggregates only" };
+export const ACCESS_WORDS: Record<ProviderMerchantsCsvInput["grantScope"], string> = { full: "Full access granted", aggregates: "Aggregates only" };
 
 /**
  * Provider console > Merchants "Export CSV" (B155): one row per merchant in the screen's order (by name), the same

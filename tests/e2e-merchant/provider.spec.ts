@@ -29,6 +29,14 @@ test("provider console: aggregates only without a grant; merchant URLs refused; 
   expect(pmLines).toHaveLength(1 + await page.getByTestId("merchant-row").count());
   expect(pmText).toContain(",91.3,");
   expect(pmText).not.toMatch(/BK-\d/);
+  // B195: the table keeps the CSV's order (by name) and the filter narrows it to the merchant typed
+  const mrows = page.getByTestId("merchant-row");
+  expect(pmLines.slice(1).map((l) => l.split(",")[0])).toEqual(await mrows.locator("> :first-child").allTextContents());
+  await page.getByLabel("Filter merchants").fill("Straits");
+  await expect(mrows).toHaveCount(1);
+  await expect(mrows.first()).toContainText("Straits");
+  await page.getByLabel("Filter merchants").fill("");
+  await expect(mrows).toHaveCount(2);
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     // the theme change animates colours: axe must read the settled ones, not a mid-transition blend
