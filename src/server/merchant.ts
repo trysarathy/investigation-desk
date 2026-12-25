@@ -917,7 +917,8 @@ export async function closeCockpitView(ctx: TenantContext, entityId: string, mon
       exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) });
     const model = closeCockpit(
       recs.map((r) => ({ orderId: r.row.orderId, decision: r.rec.decision, ruleId: r.row.ruleId, closedByPerson: byPerson.has(r.row.orderId),
-        openBalanceMinor: unknownFiat(r.rec.ledger).open ? null : amountToExplain(r.rec.ledger) })),
+        openBalanceMinor: unknownFiat(r.rec.ledger).open ? null : amountToExplain(r.rec.ledger),
+        creditedMinor: unknownFiat(r.rec.ledger).invoice ? null : String(r.rec.ledger.creditedMinor ?? 0) })),
       ex.map((e) => ({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) })),
     );
     const lastRunAt = recs.map((r) => r.row.computedAt.toISOString()).sort().at(-1) ?? null;
