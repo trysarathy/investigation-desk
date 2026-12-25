@@ -1,1 +1,1 @@
-status: free 2026-12-25T00:42:01Z (opened #526 M5 GET /v1/transfers/{id}, B184; no migration; tsc, vitest, next build, control-db, ci, lint green; merchant-e2e running at free time. Next free: migration 0145, decision B185.)
+status: running 2026-12-25T00:53:06Z scheduled-run
