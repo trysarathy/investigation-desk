@@ -1,1 +1,1 @@
-status: running 2026-12-25T16:13:52Z scheduled-run (v4/m2-batch-reason-words)
+status: free 2026-12-25T16:17:12Z (opened #542 M2 batch reason in plain words, B200, no migration; tsc, vitest, next build green locally, CI running at hand-off. #541 green, waiting for merge. Next: Kestrelbay demo own wallets (sample pack), Overview batch exception value. Next free: migration 0146, decision B201.)
