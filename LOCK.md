@@ -1,1 +1,1 @@
-status: running 2026-12-25T15:00:01Z scheduled-run (pushed v4/m1-drop-two-arg-streams-due)
+status: free 2026-12-25T15:15:51Z (opened #541 M1/M7 drop two-arg chain_streams_due, B199, migration 0145; tsc, vitest, test:control, next build green locally; CI control-db and merchant-e2e running at hand-off. Next free: migration 0146, decision B200.)
