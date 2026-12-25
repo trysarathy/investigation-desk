@@ -58,6 +58,11 @@ test("Developers: create a key, see it once, rotate it, revoke it", async ({ pag
     await expect(page.getByTestId("api-log-row").first()).toContainText("GET /v1/exceptions");
     await expect(page.getByTestId("api-log-row").first()).toContainText("403 · Scope missing");
     await expect(page.getByTestId("api-log-row").filter({ hasText: "GET /v1/transfers" })).toContainText("200 · OK");
+    // B197: the table filters to the requests typed and sorts the duration as a number
+    await page.getByLabel("Filter requests").fill("/v1/exceptions");
+    await expect(page.getByTestId("api-log-row")).toHaveCount(1);
+    await page.getByLabel("Filter requests").fill("");
+    await expect(page.getByTestId("api-log-row")).toHaveCount(3);
     const html = await page.content();
     expect(html).not.toContain(key);
     expect(html).not.toContain("limit=2");
