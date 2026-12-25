@@ -3,6 +3,7 @@ import { can } from "@/server/authz";
 import { listTradeCases } from "@/server/trade";
 import { tradeMember } from "@/server/trade-page";
 import s from "@/components/control/control.module.css";
+import m from "@/components/merchant/merchant.module.css";
 import { Chip, DataChip, Empty } from "@/components/merchant/ui";
 import { StaticTable } from "@/components/merchant/StaticTable";
 import { NewCaseForm } from "@/components/trade/forms";
@@ -19,7 +20,11 @@ export default async function TradeCasesPage() {
       {shell.dataMode === "sample_company" ? <p className={s.row} data-testid="trade-sample-label"><DataChip label={shell.label} /><span className={s.small}>Fictional trade cases: Wool World Pty Ltd (fictional exporter) and CoatsRUs Pte Ltd (fictional importer), credit issued by Dragon Bank (fictional).</span></p> : null}
       <p className={s.lede}>Each trade case links one documentary trade end to end: the letter of credit&apos;s terms, the presented documents, the possible discrepancies Clearline found between them, the examiner&apos;s decisions, and the payments. Clearline never declares a presentation compliant and does not move money; a document examiner decides.</p>
       <section className={s.section} aria-labelledby="cases">
-        <h2 className={s.h2} id="cases">Cases ({cases.length})</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="cases">Cases ({cases.length})</h2>
+          {/* B190: the same cases, newest first; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && cases.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/trade-cases" download data-testid="export-trade-cases-csv">Export CSV</a> : null}
+        </div>
         {cases.length === 0 ? <Empty>No trade cases yet.</Empty> : (
           <StaticTable label="Trade cases" testId="trade-cases" columnsKey={`clearline:trade-cases:columns:${ctx.orgId}:${ctx.userId}`} columns={[
             { id: "ref", header: "Reference", rowHeader: true, sortable: true },

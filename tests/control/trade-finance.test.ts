@@ -22,6 +22,7 @@ import {
   addTradeParty, createTradeCase, decideTradeFinding, importMt700, linkTradePayment, listTradeCases, runTradeCrossCheck, saveManualTerms, tradeCaseDetail, tradeDocumentFile, uploadTradeDocument,
 } from "../../src/server/trade";
 import { GET as casesGET, POST as casesPOST } from "../../src/app/api/control/merchant/trade/cases/route";
+import { tradeCasesCsv } from "../../src/server/trade-cases-csv";
 
 const DIR = path.resolve(__dirname, "../../samples/trade");
 const TABLES = ["trade_cases", "trade_parties", "trade_documents", "trade_lc_terms", "trade_check_runs", "trade_findings", "trade_finding_decisions", "trade_case_payments"];
@@ -216,6 +217,24 @@ describe("row-level security: organisation B never sees or writes organisation A
     const fid = (await rows(sql`select id from trade_findings where org_id = ${fin.orgId} limit 1`))[0].id as string;
     await dbRefuses(as(apprB, finB.orgId, sql`insert into trade_finding_decisions (org_id, case_id, finding_id, decision, reason, decided_by) values (${finB.orgId}, ${otherCaseB}, ${fid}, 'accept', 'cross', ${apprB.userId})`), /foreign key|violates|not one of this case/);
   });
+  it("Trade cases Export CSV (B190): the screen's cases and words, own organisation only, audited; payment ops and a scoped member refused", async () => {
+    const list = await listTradeCases(fin);
+    const r = await tradeCasesCsv(fin);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("reference,title,exporter,importer,lc_number,credit_amount,currency,expiry,documents_presented,possible_discrepancies,open_discrepancies,paid,opened_utc,case_id");
+    expect(lines.slice(1).map((l) => l.split(",")[0])).toEqual(list.map((c) => c.reference));
+    expect(r.rows).toBe(list.length);
+    expect(r.body).not.toContain("B-ONLY-1");
+    const b = await tradeCasesCsv(finB);
+    expect(b.body).toContain("B-ONLY-1");
+    expect(b.body).not.toContain("WW-2026-0471");
+    expect(await tradeCasesCsv(appr)).toMatchObject({ rows: list.length });
+    await refused(tradeCasesCsv(ops), status(403));
+    await refused(tradeCasesCsv(viewer), status(403));
+    await refused(tradeCasesCsv({ ...fin, entityScope: ["ENT-LIVE-US"] }), status(404));
+    const ev = await rows(sql`select details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' and details->>'scope' = 'trade_cases'`);
+    expect(ev.some((e) => (e.details as { sha256: string }).sha256 === r.sha256)).toBe(true);
+  });
   it("an entity-scoped member does not see trade cases; an Auditor-hidden table set; the orphan sweep keeps trade files", async () => {
     await refused(listTradeCases({ ...fin, entityScope: ["ENT-LIVE-US"] }), status(404));
     const keys = (await rows(sql`select storage_key from trade_documents where org_id = ${fin.orgId}`)).map((r) => `${fin.orgId}/${r.storage_key}`);
@@ -238,6 +257,7 @@ describe("the feature flag (CLEARLINE_TRADE_FINANCE)", () => {
     try {
       await refused(listTradeCases(fin), status(404));
       await refused(tradeCaseDetail(fin, caseId), status(404));
+      await refused(tradeCasesCsv(fin), status(404));
       await refused(createTradeCase(fin, { reference: "OFF-1", title: "Flag off case" }, key()), status(404));
       expect((await casesGET(new Request("http://127.0.0.1/api/control/merchant/trade/cases"))).status).toBe(404);
       expect((await casesPOST(new Request("http://127.0.0.1/api/control/merchant/trade/cases", { method: "POST", body: "{}" }))).status).toBe(404);
