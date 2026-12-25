@@ -38,6 +38,20 @@ test("Reports: reconciliation, aging, files and CSV", async ({ page }, info) => 
     await expect(page.getByTestId("aging-due-note")).toContainText("accounting system");
     expect(text).not.toContain("ENT-SG-02");
   });
+  await test.step("B189: a column hidden on the aging table stays hidden after a reload", async () => {
+    const issued = page.getByRole("columnheader", { name: /^Issued/ });
+    await expect(issued).toBeVisible();
+    await page.getByRole("button", { name: "Columns" }).click();
+    await page.getByRole("checkbox", { name: "Issued" }).uncheck();
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await page.getByTestId("aged-invoice").first().waitFor();
+    await expect(issued).toHaveCount(0);
+    await page.getByRole("button", { name: "Columns" }).click();
+    await page.getByRole("checkbox", { name: "Issued" }).check();
+    await page.keyboard.press("Escape");
+    await expect(issued).toBeVisible();
+  });
   await test.step("changing the month on the files tab stays on it, and a pack downloads", async () => {
     await page.goto("/control/merchant/reports?tab=files&entity=ENT-SG-01&month=2026-11");
     await page.getByRole("button", { name: "Show" }).click();

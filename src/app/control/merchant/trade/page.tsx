@@ -21,7 +21,7 @@ export default async function TradeCasesPage() {
       <section className={s.section} aria-labelledby="cases">
         <h2 className={s.h2} id="cases">Cases ({cases.length})</h2>
         {cases.length === 0 ? <Empty>No trade cases yet.</Empty> : (
-          <StaticTable label="Trade cases" testId="trade-cases" columns={[
+          <StaticTable label="Trade cases" testId="trade-cases" columnsKey={`clearline:trade-cases:columns:${ctx.orgId}:${ctx.userId}`} columns={[
             { id: "ref", header: "Reference", rowHeader: true, sortable: true },
             { id: "parties", header: "Exporter → importer" },
             { id: "amount", header: "Credit amount", numeric: true },

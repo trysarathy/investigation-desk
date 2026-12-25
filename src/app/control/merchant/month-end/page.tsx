@@ -184,7 +184,7 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
         </div>
         {v.receivableFromProvider.length === 0 ? <p>None: every payment the provider confirmed this month is in a batch verified against a bank line.</p> : (
           <div role="region" aria-label="Receivable from the provider table" tabIndex={0} className={g.region}>
-            <StaticTable label="Receivable from the provider" filterLabel="Filter batches"
+            <StaticTable label="Receivable from the provider" filterLabel="Filter batches" columnsKey={`clearline:receivable:columns:${ctx.orgId}:${ctx.userId}`}
               columns={[
                 { id: "batch", header: "Batch", sortable: true, hideable: false, rowHeader: true },
                 { id: "amount", header: "Confirmed by the provider", numeric: true, sortable: true },

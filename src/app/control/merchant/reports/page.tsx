@@ -66,7 +66,7 @@ const AGED: StaticColumn[] = [
   { id: "open", header: "Still open", numeric: true, sortable: true },
 ];
 
-function Aging({ rows, now, entities }: { rows: InvoiceRow[]; now: number; entities: EntitySummary[] }) {
+function Aging({ rows, now, entities, columnsKey }: { rows: InvoiceRow[]; now: number; entities: EntitySummary[]; columnsKey: string }) {
   const offset = new Map(entities.map((e) => [e.id, e.utcOffsetMinutes]));
   const { lines, invoices: aged } = agingReport(rows, now, (id) => offset.get(id) ?? 0), noDue = aged.filter((a) => a.from === "issued").length;
   if (!aged.length) return <Empty>Nothing is open.</Empty>;
@@ -84,7 +84,7 @@ function Aging({ rows, now, entities }: { rows: InvoiceRow[]; now: number; entit
       </Card>
       <p className={s.small} data-testid="aging-due-note">Days past due count from the due date in your accounting system.{noDue ? <> {invoices(noDue)} {noDue === 1 ? "has" : "have"} no due date there, so {noDue === 1 ? "it is" : "they are"} taken as due on the day {noDue === 1 ? "it was" : "they were"} issued.</> : null}</p>
       <h2 className={s.h2}>{invoices(aged.length)} still open</h2>
-      <StaticTable columns={AGED} label="Open invoices by days past due" filterLabel="Search open invoices" initialSort={{ id: "days", dir: "desc" }} pageSize={50} rows={aged.map(({ row: r, days, from }) => ({
+      <StaticTable columns={AGED} label="Open invoices by days past due" filterLabel="Search open invoices" columnsKey={columnsKey} initialSort={{ id: "days", dir: "desc" }} pageSize={50} rows={aged.map(({ row: r, days, from }) => ({
         key: r.orderId, testId: "aged-invoice",
         cells: {
           invoice: r.hasPayment ? <a className={s.mono} href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`}>{r.orderId}</a> : <span className={s.mono}>{r.orderId}</span>,
@@ -145,7 +145,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <select id="f-entity" name="entity" defaultValue={scope.entity ?? ""}><option value="">All</option>{shell.entities.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}</select></div>
           <button type="submit" className={`${s.button} ${m.txApply}`}>Apply filters</button>
         </form>
-        <Aging rows={aged} now={pageNow(shell.dataMode)} entities={shell.entities} />
+        <Aging rows={aged} now={pageNow(shell.dataMode)} entities={shell.entities} columnsKey={`clearline:aging:columns:${ctx.orgId}:${ctx.userId}`} />
       </> : <>
         {tab === "files" && !mayExport ? null : <EntityMonthForm action={PATH} entities={shell.entities} entity={pick.entity} month={pick.month} label="Entity and month for the report" hidden={tab === "files" ? { tab } : undefined} />}
         {tab === "files" ? mayExport ? <Files entity={pick.entity} month={pick.month} /> : <p className={s.small} data-testid="export-not-allowed">Evidence packs and month-end files are downloaded by Finance, an Approver or an Admin.</p>

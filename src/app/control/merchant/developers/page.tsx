@@ -137,7 +137,7 @@ export default async function DevelopersPage() {
         <section aria-labelledby="keys-h" className={d.keys}>
           <h2 className={s.h2} id="keys-h">API keys <span className={m.titleCount} data-testid="api-keys-count">{working}</span></h2>
           {keys.length === 0 ? <Empty>No API key yet. Create one to let another system read your Clearline data.</Empty>
-            : <div role="region" aria-label="API keys table"><StaticTable columns={COLUMNS} rows={keys.map(row)} label="API keys" filterLabel="Search keys" /></div>}
+            : <div role="region" aria-label="API keys table"><StaticTable columns={COLUMNS} rows={keys.map(row)} label="API keys" filterLabel="Search keys" columnsKey={`clearline:developers-keys:columns:${ctx.orgId}:${ctx.userId}`} /></div>}
         </section>
       )}
       {hooks ? <div className={d.hooks} id="webhooks"><Endpoints hooks={hooks} /><Deliveries hooks={hooks} /></div> : null}

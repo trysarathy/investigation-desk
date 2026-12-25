@@ -75,7 +75,7 @@ export default async function IntegrationsPage() {
         {can(ctx.role, "merchant_export") && v.log.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/sync-log" download data-testid="export-sync-log-csv">Export CSV</a> : null}
       </div>
       {v.log.length === 0 ? <Empty>Nothing has come in or gone out yet. Files you upload and journals sent to Xero are listed here.</Empty>
-        : <StaticTable columns={LOG} rows={v.log.map(logRow)} label="Sync log" filterLabel="Search the sync log" initialSort={{ id: "time", dir: "desc" }} pageSize={50} />}
+        : <StaticTable columns={LOG} rows={v.log.map(logRow)} label="Sync log" filterLabel="Search the sync log" columnsKey={`clearline:sync-log:columns:${ctx.orgId}:${ctx.userId}`} initialSort={{ id: "time", dir: "desc" }} pageSize={50} />}
 
       <section className={`${o.card} ${o.wide} ${o.after}`} aria-labelledby="set-h">
         <h2 className={o.hd} id="set-h">Change a connection</h2>
