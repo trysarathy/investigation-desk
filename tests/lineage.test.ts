@@ -22,6 +22,12 @@ describe("buildLineage (v4 M3b transaction detail)", () => {
     const big = buildLineage({ ...base, transfer: { ...base.transfer!, amountBaseUnits: "123456789012345678901234", decimals: 18, symbol: "X" } })[1];
     expect(big.line.startsWith("123,456.78")).toBe(true);
   });
+  it("tags the normalized transfer 'Verified issuer contract' only when its contract is on the issuer list (B228)", () => {
+    expect(buildLineage({ ...base, transfer: { ...base.transfer!, issuerContract: true } })[1].badge).toBe("Verified issuer contract");
+    expect(buildLineage({ ...base, transfer: { ...base.transfer!, issuerContract: false } })[1].badge).toBeUndefined();
+    expect(buildLineage(base)[1].badge).toBeUndefined(); // not known: no claim
+    expect(buildLineage({ ...base, transfer: null }).some((x) => x.badge)).toBe(false);
+  });
   it("marks a not-final transfer as waiting", () => {
     expect(buildLineage({ ...base, transfer: { ...base.transfer!, finality: { state: "pending", label: "Confirmed (12 of 19)" } } })[0].state).toBe("waiting");
   });

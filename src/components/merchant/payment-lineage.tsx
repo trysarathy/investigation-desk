@@ -1,8 +1,9 @@
 import type { TenantContext } from "@/server/tenant";
 import type { merchantPaymentDetail } from "@/server/merchant";
-import { paymentJournal, receivingWallets, type StoredExplanation, type StoredLedger, type StoredTransfer, type paymentContext } from "@/server/merchant-ui";
+import { issuerContractKeys, paymentJournal, receivingWallets, type StoredExplanation, type StoredLedger, type StoredTransfer, type paymentContext } from "@/server/merchant-ui";
 import { xeroPostingEnabled } from "@/server/ledger-posting";
 import { buildLineage } from "@/lib/clearline/merchant/lineage";
+import { tokenKey } from "@/lib/clearline/merchant/config";
 import { matchReasonLine } from "@/lib/clearline/merchant/match-reason";
 import { NEEDS_A_RATE, differenceNeedsRate } from "@/lib/clearline/merchant/fiat-value";
 import { TxLineage } from "./lineage";
@@ -12,7 +13,7 @@ import { differenceLabel, fiat, networkLabel } from "./ui";
 export async function PaymentLineage({ ctx, orderId, d, c, utcOffsetMinutes }: {
   ctx: TenantContext; orderId: string; utcOffsetMinutes: number; d: Awaited<ReturnType<typeof merchantPaymentDetail>>; c: Awaited<ReturnType<typeof paymentContext>>;
 }) {
-  const [jr, wallets] = await Promise.all([paymentJournal(ctx, orderId), receivingWallets(ctx)]);
+  const [jr, wallets, issuers] = await Promise.all([paymentJournal(ctx, orderId), receivingWallets(ctx), issuerContractKeys(ctx)]);
   const chain = d.parts.chain as { transfers: StoredTransfer[]; pending: unknown[] };
   const ledger = d.parts.ledger as StoredLedger;
   const ex = d.explanation as StoredExplanation;
@@ -25,6 +26,7 @@ export async function PaymentLineage({ ctx, orderId, d, c, utcOffsetMinutes }: {
     transfer: first ? { network: first.network, networkLabel: networkLabel(first.network), txHash: first.txHash, logIndex: first.logIndex, block: first.block, confirmations: first.confirmations,
       symbol: first.symbol, tokenContract: first.tokenContract, amountBaseUnits: first.amountBaseUnits, decimals: first.decimals, to: first.to,
       toLabel: wallets.find((w) => w.network === first.network && w.address.toLowerCase() === first.to.toLowerCase())?.label ?? null,
+      issuerContract: issuers.has(tokenKey(first.network, first.tokenContract)),
       finality: row ? { state: row.finalityState === "final" ? "final" : "pending", label: row.finality } : null } : null,
     differences: ex.differences.map((x) => `${differenceLabel(x.type)} ${differenceNeedsRate(x.type, ledger) ? NEEDS_A_RATE : fiat(x.amountMinor, x.currency)}`),
     reason: matchReasonLine({ decision: d.decision, differences: ex.differences.length, transfers: chain.transfers, records: provider.records, issuedAt: c.issuedAt, utcOffsetMinutes }),
