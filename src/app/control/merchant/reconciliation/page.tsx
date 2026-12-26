@@ -6,6 +6,7 @@ import { invoiceSourceNote, toleranceSummary } from "@/lib/clearline/merchant/wo
 import { one } from "@/components/merchant/ui";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
+import o from "@/components/merchant/overview.module.css";
 import w from "@/components/merchant/workbench.module.css";
 
 export const metadata: Metadata = { title: "Reconciliation" };
@@ -24,6 +25,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const n = (k: number, word: string) => `${k.toLocaleString("en-US")} ${word}${k === 1 ? "" : "s"}`;
   return (
     <>
+      <p className={o.crumb} data-testid="crumb">Workspace / Reconciliation</p>
       <div className={m.titleRow}>
         <h1 className={s.title}>Reconciliation workbench <span className={w.count} data-testid="workbench-count">{n(payments.length, "unmatched payment")} · {n(invoices.length, "open invoice")}</span></h1>
         <div className={w.headActions}>

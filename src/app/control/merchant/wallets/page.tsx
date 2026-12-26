@@ -85,7 +85,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
   const depositLink = depositLinkWhenNoneListed(v.rows.listed.length, v.rows.deposit.length);
   return (
     <>
-      <p className={o.crumb}>Setup</p>
+      <p className={o.crumb} data-testid="crumb">Setup / Wallets</p>
       {/* before the forms, so the confirmation shows here and not inside a closed form after the reload */}
       <FlashMessage flashKey={FLASH} />
       <div className={w.head}>
