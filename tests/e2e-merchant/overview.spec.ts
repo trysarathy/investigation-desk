@@ -20,6 +20,14 @@ test("the v4 overview: five KPI cells, received by chain, exceptions by type, li
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Overview");
     await expect(page.getByTestId("overview-kpis").getByRole("listitem")).toHaveCount(5);
     await expect(page.getByTestId("kpi-matched")).toContainText(/\d+(\.\d)?%|–/);
+    // B232 (mockup 01): the thin bar under Matched; its segments add up to the whole width
+    const bar = page.getByTestId("kpi-matched-bar");
+    if (await bar.count()) {
+      await expect(bar).toHaveAttribute("aria-hidden", "true");
+      await expect(bar).toHaveAttribute("title", /\d[\d,]* (matched by the system|approved by a person|missing data|open)/);
+      const widths = await bar.locator("[data-segment]").evaluateAll((els) => els.map((e) => parseFloat((e as HTMLElement).style.width)));
+      expect(widths.reduce((a, w) => a + w, 0)).toBeCloseTo(100, 5);
+    }
     await expect(page.getByTestId("kpi-accounting")).toContainText(/Preview only|Posting on/);
     await expect(page.getByTestId("received-chart")).toBeAttached();
     await expect(page.getByTestId("received-days")).toContainText(/^1 [A-Z][a-z]{2}6 /); // B220: every fifth day under the bars
