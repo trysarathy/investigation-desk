@@ -14,6 +14,7 @@ import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMo
 import { Mono } from "@/components/ui";
 import { depositWords, overviewKpis, type ReceivedByChain } from "@/lib/clearline/merchant/overview";
 import { overviewView } from "@/server/overview";
+import { ChainBadge, isNetwork } from "@/components/merchant/chain-token";
 import { dayTicks, niceTicks, tickLabel } from "@/lib/clearline/merchant/chart-axis";
 import { xeroPostingEnabled } from "@/server/ledger-posting";
 import o from "@/components/merchant/overview.module.css";
@@ -141,7 +142,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                 <thead><tr><th scope="col">Source</th><th scope="col">Type</th><th scope="col" className={o.num}>Wallets</th><th scope="col" className={o.num}>Last block / file</th><th scope="col" className={o.num}>Lag</th><th scope="col">Confirmation depth</th><th scope="col" className={o.num}>Events in {picked.month}</th><th scope="col">Status</th></tr></thead>
                 <tbody>{ov.connectors.map((r) => (
                   <tr key={r.key} data-testid={`connector-${r.key}`}>
-                    <td>{r.source}</td><td className={o.muted}>{r.type}</td>
+                    {/* B221 (mockup 01): a chain's row starts with its round letter mark, as on Transactions; a file's row has none */}
+                    <td>{isNetwork(r.key) ? <ChainBadge network={r.key} label={r.source} /> : r.source}</td><td className={o.muted}>{r.type}</td>
                     <td className={o.num}>{r.wallets == null && r.deposits ? <a href="/control/merchant/wallets?tab=deposit" data-testid={`connector-${r.key}-deposits`} title="No wallet listed on this chain: payments arrived on these deposit addresses">{depositWords(r.deposits)}</a> : <Mono>{r.wallets ?? "–"}</Mono>}</td>
                     <td className={o.num}><Mono>{r.lastBlock}</Mono></td>
                     <td className={o.num}><Mono>{r.lag}</Mono></td>
