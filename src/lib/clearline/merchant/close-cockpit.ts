@@ -94,6 +94,26 @@ const TYPE_LABELS: Partial<Record<RuleId, string>> = {
   "M5.grouping.proposed_needs_confirmation": "Settlement batch to confirm",
   "M5.evidence.single_use": "Evidence claimed twice",
 };
+/**
+ * B214: rules that only ever match a payment. No run opens an exception with them, but a closed exception shows the
+ * rule its payment matched with afterwards (the queue reads the payment's current decision), so each has a plain name
+ * too and no rule id reaches a customer. They are not exception types: not in EXCEPTION_TYPES, never an API filter.
+ */
+const OUTCOME_LABELS: Partial<Record<RuleId, string>> = {
+  "M4.match.no_difference": "Paid exactly",
+  "M4.exact.no_quote_terms": "Paid exactly",
+  "M4.exact.token_priced": "Paid exactly in the token",
+  "M4.tolerance.within_band": "Difference within policy",
+  "M4.tolerance.sender_side_fee": "Network fee paid by the sender",
+  "M4.tolerance.requote_after_expiry": "Re-quoted after expiry",
+  "M4.tolerance.rate_difference": "Rate difference",
+  "M5.bridge.timing_prior_batch": "Settled in an earlier batch",
+  "M5.bridge.timing_next_batch": "Settled in the next batch",
+  "M5.bridge.held_by_provider": "Held by the provider",
+  "M5.batch.tied_verified": "Batch ties, bank verified",
+  "M5.batch.tied_evidence_separate": "Batch ties, bank line imported",
+  "M5.grouping.matched_settlement_unlinked": "Matched, batch totals only",
+};
 export const REORG_TYPE = "chain.reorg";
 /**
  * B201: exception types about the settlement batch, not the invoice. The invoice is paid, so its open balance is 0;
@@ -104,7 +124,7 @@ export const BATCH_VALUE_TYPES: ReadonlySet<string> = new Set(["M5.batch.not_tie
 /** Every exception type a finance user can see. */
 export const EXCEPTION_TYPES: readonly string[] = [...Object.keys(TYPE_LABELS), DUPLICATE_PAYMENT_TYPE, REORG_TYPE];
 export const exceptionTypeLabel = (type: string) =>
-  type === REORG_TYPE ? "Chain reorganisation" : type === DUPLICATE_PAYMENT_TYPE ? "Duplicate payment" : type === "unknown" ? "Not classified" : TYPE_LABELS[type as RuleId] ?? type;
+  type === REORG_TYPE ? "Chain reorganisation" : type === DUPLICATE_PAYMENT_TYPE ? "Duplicate payment" : type === "unknown" ? "Not classified" : TYPE_LABELS[type as RuleId] ?? OUTCOME_LABELS[type as RuleId] ?? type;
 
 /** An exception's type: the rule of the decision it belongs to, else what its id says (unidentified receipt, reorg). */
 export function exceptionType(e: CockpitException): string {

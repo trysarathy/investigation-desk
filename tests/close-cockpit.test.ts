@@ -96,12 +96,17 @@ describe("typeFilter: the inbox's filter by type", () => {
 });
 
 describe("v4 M2: every exception type has a plain name", () => {
-  /** Rules that only ever match a payment or leave a note on one: no exception or review carries them (match.ts, reconcile.ts). */
+  /** Rules that only ever match a payment or leave a note on one: no run opens an exception with them (match.ts, reconcile.ts). */
   const NEVER_AN_EXCEPTION = ["M4.match.no_difference", "M4.exact.no_quote_terms", "M4.exact.token_priced", "M4.tolerance.within_band", "M4.tolerance.sender_side_fee", "M4.tolerance.requote_after_expiry",
     "M4.tolerance.rate_difference", "M5.bridge.timing_prior_batch", "M5.bridge.timing_next_batch", "M5.bridge.held_by_provider", "M5.batch.tied_verified", "M5.batch.tied_evidence_separate", "M5.grouping.matched_settlement_unlinked"];
   it("names every rule that can stop a payment, so no rule id reaches the screen, the CSV or the API", () => {
-    const unnamed = Object.keys(RULES).filter((r) => exceptionTypeLabel(r) === r);
-    expect(unnamed.sort()).toEqual([...NEVER_AN_EXCEPTION].sort()); // a new rule must be named, or listed here with a reason
+    expect(Object.keys(RULES).filter((r) => exceptionTypeLabel(r) === r)).toEqual([]); // a new rule must be named
+    // B214: a closed exception shows the rule its payment matched with later ("M5.batch.tied_verified" in the 60-day
+    // demo): those get plain names too, but stay out of the exception types (and so out of the API filter)
+    for (const r of NEVER_AN_EXCEPTION) expect(EXCEPTION_TYPES, r).not.toContain(r);
+    expect(exceptionTypeLabel("M5.batch.tied_verified")).toBe("Batch ties, bank verified");
+    expect(exceptionTypeLabel("M4.tolerance.within_band")).toBe("Difference within policy");
+    for (const r of NEVER_AN_EXCEPTION) expect(exceptionTypeLabel(r).length, r).toBeLessThanOrEqual(36);
     expect(exceptionTypeLabel("unknown")).toBe("Not classified");
   });
   it("keeps the names short, and accepts every named type as an API filter", () => {
