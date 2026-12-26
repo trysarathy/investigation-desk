@@ -14,7 +14,7 @@ import { FlashMessage } from "@/components/control/forms";
 import { ActionButton } from "@/components/onboarding/forms";
 import { AddWebhookForm, CreateApiKeyForm, RotateApiKey } from "@/components/merchant/ApiKeyForms";
 import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
-import { Empty } from "@/components/merchant/ui";
+import { ApiKeysCard } from "@/components/merchant/ApiKeysCard";
 import { DeveloperTabs } from "@/components/merchant/developer-tabs";
 import { Mono } from "@/components/ui";
 
@@ -138,7 +138,7 @@ export default async function DevelopersPage() {
   const working = keys.filter((k) => k.status === "active" || k.status === "stopping").length;
   return (
     <>
-      <p className={o.crumb}>Setup</p>
+      <p className={o.crumb}>Setup / Developers</p>
       <FlashMessage flashKey={FLASH} />
       <div className={w.head}>
         <h1 className={s.title}>Developers <span className={m.titleCount}>API v1 · read-only scopes</span></h1>
@@ -147,24 +147,12 @@ export default async function DevelopersPage() {
           <a className={`${s.button} ${s.buttonSecondary} ${d.headLink}`} href="/api/control/v1/openapi.json" data-testid="openapi-link">OpenAPI spec ↗</a>
           <a className={`${s.button} ${s.buttonSecondary} ${d.headLink}`} href="/control/merchant/developers/api" data-testid="api-docs-link">API docs ↗</a>
         </p>
-        {manage ? (
-          <details className={w.add} data-testid="create-key">
-            <summary className={s.button}>+ Create key</summary>
-            <div className={w.addForm}><CreateApiKeyForm /></div>
-          </details>
-        ) : null}
       </div>
       {manage ? <DeveloperTabs current="keys" keys={working} hooks={hooks?.endpoints.length ?? 0} /> : null}
       {!manage ? <p className={s.small} data-testid="api-keys-note">An Admin with access to every entity manages API keys.</p> : (
-        <section aria-labelledby="keys-h" className={d.keys}>
-          <div className={m.titleRow}>
-            <h2 className={s.h2} id="keys-h">API keys <span className={m.titleCount} data-testid="api-keys-count">{working}</span></h2>
-            {/* B192: masked keys only; the key itself is never stored */}
-            {keys.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/api-keys" download data-testid="export-api-keys-csv">Export CSV</a> : null}
-          </div>
-          {keys.length === 0 ? <Empty>No API key yet. Create one to let another system read your Clearline data.</Empty>
-            : <div role="region" aria-label="API keys table"><StaticTable columns={COLUMNS} rows={keys.map(row)} label="API keys" filterLabel="Search keys" columnsKey={`clearline:developers-keys:columns:${ctx.orgId}:${ctx.userId}`} /></div>}
-        </section>
+        <ApiKeysCard working={working} total={keys.length}
+          exportCsv={<a className={`${o.btn} ${d.headEnd}`} href="/api/control/merchant/exports/api-keys" download data-testid="export-api-keys-csv">Export CSV</a>} createForm={<CreateApiKeyForm />}
+          table={<StaticTable columns={COLUMNS} rows={keys.map(row)} label="API keys" filterLabel="Search keys" columnsKey={`clearline:developers-keys:columns:${ctx.orgId}:${ctx.userId}`} />} />
       )}
       {hooks ? <div className={d.hooks} id="webhooks"><Endpoints hooks={hooks} orgId={ctx.orgId} userId={ctx.userId} /><Deliveries hooks={hooks} orgId={ctx.orgId} userId={ctx.userId} /></div> : null}
       <div className={w.cards}>
