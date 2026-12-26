@@ -89,6 +89,17 @@ export function openValue(rows: readonly { amount: QueueAmount }[]): { totals: {
 }
 
 /** The transfer an unidentified-receipt exception names (match.ts writes the id as EX-UR-network-txHash-logIndex). */
+/**
+ * B215 (mockup 05 "Payment / invoice"): what a receipt no invoice claims is called in the queue. The sender is what a
+ * controller recognises ("0x5c1d…a903 · Base"); a receipt whose transfer is not on file says "Sender not on file" (as in
+ * the mockup), never the transaction hash in its place. The full hash stays in `title`.
+ */
+export function receiptSubject(receipt: { network: string; txHash: string }, sender: string | null, network: string): { text: string; title: string; known: boolean } {
+  const short = (v: string) => (v.length > 12 ? `${v.slice(0, 6)}…${v.slice(-4)}` : v);
+  const s = sender?.trim() || null;
+  return { text: `${s ? short(s) : "Sender not on file"} · ${network}`, title: `${s ? `Sender ${s}` : "Sender not on file"}. Transaction ${receipt.txHash}.`, known: !!s };
+}
+
 export function receiptOf(id: string): { network: string; txHash: string; logIndex: number } | null {
   const x = /^EX-UR-([a-z0-9_]+)-(.+)-(\d+)$/.exec(id);
   return x ? { network: x[1], txHash: x[2], logIndex: Number(x[3]) } : null;

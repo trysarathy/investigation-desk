@@ -56,6 +56,9 @@ export async function exceptionQueue(ctx: TenantContext) {
     const fix = suggestFix({ type, amountMinor: fixAmountMinor(type, l, unknownFiat(l).open), currency: l?.invoice.currency ?? "" }).options.find((f) => f.recommended);
     const entityId = invoiceEntity ?? e.entityId;
     return {
+      // B215 (mockup 05 "0x5c1d…a903 · Base"): who sent a receipt no invoice claims, read from the stored transfer (opened
+      // from its sealed copy); null when that transfer is not on file, never guessed. Screen only, like the customer (B213).
+      sender: x?.fromAddress ?? null,
       id: e.id, orderId: e.orderId, entityId, type, amount, receipt: at, customer: (e.orderId && extra.customer.get(e.orderId)) || null,
       targetDays: slaDays(type, (entityId ? extra.targets.get(entityId) : undefined) ?? undefined),
       ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: e.ownerUserId ? v?.ownerName ?? ownerName ?? "A former member" : null,

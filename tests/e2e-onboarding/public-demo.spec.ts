@@ -123,6 +123,11 @@ test("Explore the demo workspace: the first record of each list opens, read only
     // B213 (mockup 05 "Lumen Retail · INV-20481"): an exception on an invoice names the invoice's customer before it
     await page.goto("/control/merchant/exceptions?status=all");
     await expect(page.getByTestId("exception-customer").filter({ hasText: "(sample)" }).first()).toBeVisible();
+    // B215 (mockup 05 "0x5c1d…a903 · Base"): a receipt no invoice claims is named by its sender and network, never its hash
+    const sender = page.getByTestId("exception-sender").first();
+    await expect(sender).toHaveText(/^(\S{1,6}…\S{4}|\S{1,12}|Sender not on file) · \S/);
+    expect(await sender.getAttribute("title")).toMatch(/Transaction \S+\.$/);
+    if (dir) { await sender.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${dir}/${size}-demo-exceptions-sender.jpg`, type: "jpeg", quality: 80 }); }
     await expectNoOverflow(page, "exceptions with customers (1440)");
     if (dir) await page.screenshot({ path: `${dir}/${size}-demo-exceptions-customer.jpg`, type: "jpeg", quality: 80 });
     await page.goto("/control/merchant/reconciliation");

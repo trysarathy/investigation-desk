@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageTargetsLine, ageTargetsOf, filterQueue, inTab, ledgerAmount, openValue, overSla, queueStatus, queueTab, queueTabs, receiptOf, slaDays, typeTone } from "../src/lib/clearline/merchant/exception-queue";
+import { ageTargetsLine, ageTargetsOf, filterQueue, inTab, ledgerAmount, openValue, overSla, queueStatus, queueTab, queueTabs, receiptOf, receiptSubject, slaDays, typeTone } from "../src/lib/clearline/merchant/exception-queue";
 
 const NOW = Date.parse("2026-12-10T00:00:00.000Z"), DAY = 86_400_000;
 const base = { status: "open", noteCount: 0, evidenceCount: 0, pendingResolution: false, writtenOff: false };
@@ -78,5 +78,19 @@ describe("exception queue (v4 M3b)", () => {
     expect(receiptOf("EX-UR-tron-ab-cd-3")).toEqual({ network: "tron", txHash: "ab-cd", logIndex: 3 });
     expect(receiptOf("EX-BK-24823")).toBeNull();
     expect([typeTone(UNDER), typeTone("M4.tolerance.overpayment"), typeTone("M3.currency.token_mismatch")]).toEqual(["exception", "review", "review"]);
+  });
+
+  it("names a receipt no invoice claims by its sender, as in mockup 05 (B215)", () => {
+    const r = { network: "base", txHash: "0xabcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789" };
+    expect(receiptSubject(r, "0x5c1d000000000000000000000000000000a903", "Base")).toEqual({ text: "0x5c1d…a903 · Base", known: true,
+      title: `Sender 0x5c1d000000000000000000000000000000a903. Transaction ${r.txHash}.` });
+    // the transaction hash is never shown in the sender's place
+    for (const missing of [null, "  "]) {
+      const v = receiptSubject(r, missing, "Tron");
+      expect(v).toMatchObject({ text: "Sender not on file · Tron", known: false });
+      expect(v.text).not.toContain("0xabcd");
+      expect(v.title).toContain(r.txHash);
+    }
+    expect(receiptSubject(r, "TShort", "Tron").text).toBe("TShort · Tron");
   });
 });

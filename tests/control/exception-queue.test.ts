@@ -40,6 +40,8 @@ describe("exception queue", () => {
     const ur = (await exceptionQueue(ops)).exceptions.find((e) => e.id.startsWith("EX-UR-") && e.id.includes("UR-XQ"))!;
     expect(ur.amount).toEqual({ kind: "token", base: "12340000", decimals: 6, symbol: "USDT" });
     expect(ur.receipt).toMatchObject({ network: "tron" });
+    // B215: the sender, read from the stored transfer (opened from its sealed copy when field encryption is on)
+    expect(ur.sender).toBe(walletAddress("tron", "FICT_UR_XQ_SENDER"));
   });
 
   it("follows the stored facts: a note, then closed, then closed with an approved write-off", async () => {
