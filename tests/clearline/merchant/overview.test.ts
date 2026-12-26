@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chainFactsOnce, connectorRows, depositWords, overviewKpis, receivedByChain, trimUnits, type ChainFact } from "@/lib/clearline/merchant/overview";
+import { chainFactsOnce, connectorRows, depositWords, overviewKpis, receivedByChain, trimUnits, unreconciledSummary, unreconciledWords, type ChainFact } from "@/lib/clearline/merchant/overview";
 
 const f = (o: Partial<ChainFact>): ChainFact => ({ network: "base", txHash: "0xaa", logIndex: 0, amountBaseUnits: "1000000", decimals: 6, blockTime: "2026-11-03T04:00:00Z", source: "chain_client", ...o });
 
@@ -57,6 +57,22 @@ describe("v4 overview: KPI strip", () => {
     expect(kpis[3].sub).toBe("2 open · 1 missing data");
     expect(kpis[1].href).toBe("/control/merchant/month-end?entity=ENT-SG-01&month=2026-11");
     expect(kpis.some((k) => /[▲▼↑↓%]\s*vs|previous/i.test(`${k.value} ${k.sub}`))).toBe(false);
+  });
+  it("B233: says the unreconciled invoices' invoiced value and the oldest one's age, as mockup 01", () => {
+    const now = Date.parse("2026-11-30T12:00:00Z");
+    const k = overviewKpis({ cockpit, received: receivedByChain([], "2026-11", 0), currency: "SGD", month: "2026-11", entityId: "E", postingEnabled: false, formatMinor: (m) => `SGD ${(Number(m) / 100).toFixed(2)}`,
+      unreconciled: { invoices: [{ invoiceMinor: "6000000", issuedAt: "2026-11-21T09:00:00Z" }, { invoiceMinor: "190500", issuedAt: "2026-11-25T00:00:00Z" }, { invoiceMinor: null, issuedAt: "2026-11-28T00:00:00Z" }], nowMs: now } });
+    expect(k[3].value).toBe("3");
+    expect(k[3].sub).toBe("SGD 61905.00 invoiced · oldest 9 days · 1 without a known value");
+  });
+  it("B233: sums exact integers beyond 2^53, one day is singular, nothing open says so, never a negative age", () => {
+    const now = Date.parse("2026-11-02T00:00:00Z");
+    const u = unreconciledSummary([{ invoiceMinor: "9007199254740993", issuedAt: "2026-11-01T00:00:00Z" }, { invoiceMinor: "1", issuedAt: "2026-12-01T00:00:00Z" }], now);
+    expect(u).toEqual({ count: 2, valueMinor: "9007199254740994", withoutValue: 0, oldestDays: 1 });
+    expect(unreconciledWords(u, (m) => `USD ${m}`)).toBe("USD 9007199254740994 invoiced · oldest 1 day");
+    expect(unreconciledSummary([{ invoiceMinor: "1", issuedAt: "2026-12-01T00:00:00Z" }], now).oldestDays).toBe(0);
+    expect(unreconciledWords(unreconciledSummary([], now), (m) => m)).toBe("nothing left to reconcile");
+    expect(unreconciledWords(unreconciledSummary([{ invoiceMinor: null, issuedAt: "2026-11-01T00:00:00Z" }], now), (m) => m)).toBe("no known value · oldest 1 day");
   });
   it("says posting is on only when it is", () => {
     const on = overviewKpis({ cockpit, received: receivedByChain([], "2026-11", 0), currency: "SGD", month: "2026-11", entityId: "E", postingEnabled: true, formatMinor: (m) => m });

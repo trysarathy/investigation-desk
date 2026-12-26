@@ -28,6 +28,8 @@ test("the v4 overview: five KPI cells, received by chain, exceptions by type, li
       const widths = await bar.locator("[data-segment]").evaluateAll((els) => els.map((e) => parseFloat((e as HTMLElement).style.width)));
       expect(widths.reduce((a, w) => a + w, 0)).toBeCloseTo(100, 5);
     }
+    // B233 (mockup 01 "61,905.00 USD · oldest 9 days"): the unreconciled invoices' value and the oldest one's age
+    await expect(page.getByTestId("kpi-unreconciled")).toContainText(/invoiced · oldest \d[\d,]* days?|no known value|nothing left to reconcile/);
     await expect(page.getByTestId("kpi-accounting")).toContainText(/Preview only|Posting on/);
     await expect(page.getByTestId("received-chart")).toBeAttached();
     await expect(page.getByTestId("received-days")).toContainText(/^1 [A-Z][a-z]{2}6 /); // B220: every fifth day under the bars

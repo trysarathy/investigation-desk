@@ -87,11 +87,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const audit = integ ? auditBadge(integ.chain) : null;
   const cur = (ov?.cockpit.currency ?? "USD") as FiatCurrency;
   const fmt = (minor: string) => fmtFiat(BigInt(minor), cur);
-  const kpis = ov && picked ? overviewKpis({ cockpit: ov.cockpit, received: ov.received, currency: cur, month: picked.month, entityId: picked.entity.id, postingEnabled: xeroPostingEnabled(), formatMinor: fmt }) : [];
-  // B232 (mockup 01): the thin bar under "Matched"; decoration, the counts are said in words on the Reconciliation report
-  const bar = ov ? matchedBar(ov.cockpit.completeness) : [];
   const asOf = dataAsOf(shell.entities);
   const ref = asOf ? Date.parse(asOf) : Date.now();
+  // B233 (mockup 01): "Unreconciled invoices" says their invoiced value and the oldest one's age, from the same "now" as "Oldest"
+  const kpis = ov && picked ? overviewKpis({ cockpit: ov.cockpit, received: ov.received, currency: cur, month: picked.month, entityId: picked.entity.id, postingEnabled: xeroPostingEnabled(), formatMinor: fmt,
+    unreconciled: { invoices: ov.cockpit.unreconciledInvoices, nowMs: ref } }) : [];
+  // B232 (mockup 01): the thin bar under "Matched"; decoration, the counts are said in words on the Reconciliation report
+  const bar = ov ? matchedBar(ov.cockpit.completeness) : [];
   const demo = demoBuild() && shell.dataMode === "demo";
   const evaluated = Object.values(c.decisions).reduce((a, x) => a + (x ?? 0), 0);
   return (

@@ -110,6 +110,8 @@ export function overviewKpis(i: {
   postingEnabled: boolean;
   /** The entity's functional-currency amount, with its currency ("SGD 324.00"). */
   formatMinor: (minor: string) => string;
+  /** B233: the open and missing-data invoices (amount, issue date) and the page's "now", for value and oldest age. */
+  unreconciled?: { invoices: readonly UnreconciledInvoice[]; nowMs: number };
 }): Kpi[] {
   const q = `entity=${encodeURIComponent(i.entityId)}&month=${i.month}`;
   const openCount = i.cockpit.exceptionsByType.reduce((a, g) => a + g.count, 0);
@@ -122,9 +124,36 @@ export function overviewKpis(i: {
     { key: "received", label: "Received on chain", value: i.received.transfers.toLocaleString("en-US"), sub: `transfers on ${chains} ${chains === 1 ? "chain" : "chains"} · token amounts below`, href: "/control/merchant/payments" },
     { key: "matched", label: "Matched by the system", value: i.cockpit.autoMatch.percent, sub: `${i.cockpit.autoMatch.matched.toLocaleString("en-US")} of ${i.cockpit.autoMatch.n.toLocaleString("en-US")} invoices`, href: `/control/merchant/month-end?${q}` },
     { key: "exceptions", label: "Open exceptions", value: openCount.toLocaleString("en-US"), sub: `${i.formatMinor(openValue.toString())} to explain${unknown ? ` · ${unknown} without a known value` : ""}`, href: "/control/merchant/exceptions" },
-    { key: "unreconciled", label: "Unreconciled invoices", value: unreconciled.toLocaleString("en-US"), sub: `${c.open} open · ${c.missingData} missing data`, href: `/control/merchant/month-end?${q}` },
+    { key: "unreconciled", label: "Unreconciled invoices", value: unreconciled.toLocaleString("en-US"), sub: i.unreconciled ? unreconciledWords(unreconciledSummary(i.unreconciled.invoices, i.unreconciled.nowMs), i.formatMinor) : `${c.open} open · ${c.missingData} missing data`, href: `/control/merchant/month-end?${q}` },
     { key: "accounting", label: "Xero", value: i.postingEnabled ? "Posting on" : "Preview only", sub: i.postingEnabled ? "posts only after an Approver approves" : "nothing is written until posting is signed off", href: "/control/merchant/accounting" },
   ];
+}
+
+export interface UnreconciledInvoice { invoiceMinor: string | null; issuedAt: string }
+export interface UnreconciledSummary { count: number; valueMinor: string; withoutValue: number; oldestDays: number | null }
+
+/**
+ * B233 (mockup 01 "Unreconciled invoices 27 · 61,905.00 USD · oldest 9 days"): the summed invoice amounts (exact
+ * integers, minor units) of the month's open and missing-data invoices, how many have no amount in the entity's currency
+ * (a token price waiting for a rate, never guessed), and the age in whole days of the oldest one from its issue date.
+ */
+export function unreconciledSummary(invoices: readonly UnreconciledInvoice[], nowMs: number): UnreconciledSummary {
+  let value = 0n, withoutValue = 0, oldest: number | null = null;
+  for (const x of invoices) {
+    if (x.invoiceMinor === null) withoutValue++; else value += BigInt(x.invoiceMinor);
+    const t = Date.parse(x.issuedAt);
+    if (Number.isFinite(t) && (oldest === null || t < oldest)) oldest = t;
+  }
+  return { count: invoices.length, valueMinor: value.toString(), withoutValue, oldestDays: oldest === null ? null : Math.max(0, Math.floor((nowMs - oldest) / 86_400_000)) };
+}
+
+/** "SGD 61,905.00 invoiced · oldest 9 days" (· "N without a known value"); nothing open says so. */
+export function unreconciledWords(u: UnreconciledSummary, formatMinor: (minor: string) => string): string {
+  if (!u.count) return "nothing left to reconcile";
+  const parts = [u.withoutValue === u.count ? "no known value" : `${formatMinor(u.valueMinor)} invoiced`];
+  if (u.oldestDays !== null) parts.push(`oldest ${u.oldestDays.toLocaleString("en-US")} ${u.oldestDays === 1 ? "day" : "days"}`);
+  if (u.withoutValue && u.withoutValue < u.count) parts.push(`${u.withoutValue} without a known value`);
+  return parts.join(" · ");
 }
 
 export type MatchedSegmentKey = "system" | "person" | "missing" | "open";
