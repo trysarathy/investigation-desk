@@ -149,6 +149,9 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // B229: the fixture's hash is fictional ("fict_…", not a chain hash), so it is never linked to an explorer
     await expect(page.getByTestId("lineage-chain")).toContainText("40 confirmations");
     await expect(page.getByTestId("lineage-chain-explorer")).toHaveCount(0);
+    // B230 (mockup 03 "RAW EVENT"): the stored Transfer event under the lineage
+    await expect(page.getByTestId("tx-raw-event").getByRole("heading", { name: "Raw event" })).toBeVisible();
+    await expect(page.getByTestId("tx-raw-event-json")).toContainText('"event": "Transfer"');
     await expect(page.getByTestId("lineage-sync")).toContainText("Xero");
     // W3: the same five stages on the payment page; the chain stage is proven (a final on-chain transfer is linked)
     const rail = page.getByTestId("payment-rail").getByRole("list", { name: "Clear line" });

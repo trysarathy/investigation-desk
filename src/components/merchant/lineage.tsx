@@ -1,4 +1,4 @@
-import type { LineageStep } from "@/lib/clearline/merchant/lineage";
+import { rawEventJson, type LineageStep, type RawEventTransfer } from "@/lib/clearline/merchant/lineage";
 import m from "./merchant.module.css";
 
 const STATE_WORDS = { done: "done", waiting: "waiting", not_started: "not started" } as const;
@@ -26,5 +26,15 @@ export function TxLineage({ steps }: { steps: LineageStep[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** B230 (mockup 03 "RAW EVENT"): the stored Transfer event under the lineage, in full, in a box that wraps rather than scrolls sideways. */
+export function TxRawEvent({ transfer }: { transfer: RawEventTransfer }) {
+  return (
+    <section aria-labelledby="tx-raw-event-h" data-testid="tx-raw-event">
+      <h3 className={m.rawEventH} id="tx-raw-event-h">Raw event</h3>
+      <pre className={m.rawEvent} data-testid="tx-raw-event-json">{rawEventJson(transfer)}</pre>
+    </section>
   );
 }

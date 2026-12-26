@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { buildLineage, type LineageInput } from "@/lib/clearline/merchant/lineage";
-import { TxLineage } from "@/components/merchant/lineage";
+import { buildLineage, rawEventJson, type LineageInput } from "@/lib/clearline/merchant/lineage";
+import { TxLineage, TxRawEvent } from "@/components/merchant/lineage";
 
 const base: LineageInput = {
   orderId: "INV-1", pendingTransfers: 0, decision: "matched_with_difference", ruleId: "R-TOL-1", differences: ["Underpaid USD -12.40"], postingEnabled: false,
@@ -71,5 +71,24 @@ describe("buildLineage (v4 M3b transaction detail)", () => {
     expect(steps[0]).toMatchObject({ state: "not_started", line: "No on-chain transfer recorded for this invoice" });
     expect(steps[3].line).toBe("Proposed once the payment is matched");
     expect(steps[2].state).toBe("waiting");
+  });
+});
+
+describe("raw event under the lineage (B230, mockup 03 \"RAW EVENT\")", () => {
+  const t = { txHash: "9f3a7c0e00000000000000000000c21e", block: 68220388, logIndex: 3, from: "TJk7mQ2aaaaaaaaaaaaaaaaaaaaa8QwP", to: "TXc2rB9bbbbbbbbbbbbbbbbbbbbb1mNa",
+    amountBaseUnits: "123456789012345678901234", tokenContract: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", network: "tron", symbol: "USDT" };
+  it("is the stored Transfer event, every value in full and the amount as the exact base-unit string", () => {
+    expect(JSON.parse(rawEventJson(t))).toEqual({ tx_hash: t.txHash, block: 68220388, event: "Transfer", log_index: 3, from: t.from, to: t.to,
+      value: "123456789012345678901234", token_contract: t.tokenContract });
+  });
+  it("adds nothing the stored record does not hold (no block hash, no network or symbol)", () => {
+    const keys = Object.keys(JSON.parse(rawEventJson(t)));
+    expect(keys).toEqual(["tx_hash", "block", "event", "log_index", "from", "to", "value", "token_contract"]);
+  });
+  it("renders under a 'Raw event' heading, escaped, in a box", () => {
+    const html = renderToStaticMarkup(h(TxRawEvent, { transfer: { ...t, from: "<script>" } }));
+    expect(html).toContain(">Raw event</h3>");
+    expect(html).toContain("&quot;tx_hash&quot;: &quot;9f3a7c0e00000000000000000000c21e&quot;");
+    expect(html).not.toContain("<script>");
   });
 });

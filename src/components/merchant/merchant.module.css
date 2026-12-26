@@ -361,6 +361,10 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 /* B228 (mockup 03 "Verified issuer contract"): a quiet blue tag under the step */
 .lineageBadge { display: inline-block; margin: 6px 0 0; padding: 2px 8px; border-radius: var(--cl-radius); background: var(--cl-tint); color: var(--cl-accent); font-size: 12px; font-weight: 500; }
 
+/* B230 (mockup 03 "RAW EVENT"): a small caps section title and a quiet mono box under the lineage; long hashes wrap, never scroll sideways */
+.rawEventH { margin: 4px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cl-muted); }
+.rawEvent { margin: 0; padding: 10px 12px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); background: var(--cl-bg); color: var(--cl-muted); font-family: var(--mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* v4 M3b (mockup 03-transaction-detail): the detail panel, 460 px beside the list. In the page flow, never an overlay: below 1100 px it takes the list's place (the page title stays, so the page keeps its h1) until it is closed */
 .mmain:has(.txSplit) { max-width: none; }
 .txSplit { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 24px; align-items: start; }

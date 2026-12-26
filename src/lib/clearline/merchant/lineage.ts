@@ -96,3 +96,16 @@ export function buildLineage(x: LineageInput): LineageStep[] {
 function fmtMinor(minor: string, currency: string): string {
   return currency in FIAT_DECIMALS ? fmtFiat(BigInt(minor), currency as FiatCurrency) : `${minor} minor units ${currency}`;
 }
+
+/** The stored transfer fields the "Raw event" block shows (B230); a subset of StoredTransfer. */
+export interface RawEventTransfer { txHash: string; block: number; logIndex: number; from: string; to: string; amountBaseUnits: string; tokenContract: string }
+
+/**
+ * B230 (mockup 03 "RAW EVENT" under the lineage): the decoded Transfer event exactly as Clearline stored it, as JSON.
+ * Every value is the stored one, in full (never shortened, never rounded: `value` stays the base-unit string);
+ * nothing is added that the record does not hold (no block hash: the stored transfer has none). The full provider
+ * log stays on the Raw tab.
+ */
+export function rawEventJson(t: RawEventTransfer): string {
+  return JSON.stringify({ tx_hash: t.txHash, block: t.block, event: "Transfer", log_index: t.logIndex, from: t.from, to: t.to, value: t.amountBaseUnits, token_contract: t.tokenContract }, null, 2);
+}
