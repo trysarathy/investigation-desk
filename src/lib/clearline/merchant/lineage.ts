@@ -15,6 +15,8 @@ export interface LineageStep {
   key: "chain" | "normalized" | "match" | "journal" | "sync"; title: string; state: LineageState; line: string; detail: string[];
   /** B228: a short stated fact shown as a tag under the step, e.g. "Verified issuer contract"; never a guess. */
   badge?: string;
+  /** B229 (mockup 03 "9f3a…c21e Tronscan ↗"): the transaction on its block explorer; `hash` is how detail[0] starts. */
+  explorer?: { href: string; label: string; hash: string };
 }
 
 export interface LineageTransfer {
@@ -23,6 +25,8 @@ export interface LineageTransfer {
   finality: { state: "final" | "pending" | "unknown"; label: string } | null;
   /** B228: the token contract is on Clearline's list of the issuers' own contracts (token_config). */
   issuerContract?: boolean;
+  /** B229: the transaction's block-explorer page and the explorer's name, or null for a network without one. */
+  explorer?: { href: string; label: string } | null;
 }
 export interface LineageJournal { id: string; status: string; lines: { side: "debit" | "credit"; account: string; amountMinor: string }[]; currency: string; requiresApproval: boolean }
 export interface LineageSync { status: string; postedAt: string | null }
@@ -57,7 +61,8 @@ export function buildLineage(x: LineageInput): LineageStep[] {
   const chain: LineageStep = t
     ? { key: "chain", title: "Chain event", state: t.finality?.state === "final" ? "done" : "waiting",
         line: `${t.networkLabel} · block ${t.block.toLocaleString("en-US")} · Transfer · log ${t.logIndex}`,
-        detail: [`${short(t.txHash)} · ${t.confirmations.toLocaleString("en-US")} confirmations${t.finality ? ` · ${t.finality.label}` : ""}`] }
+        detail: [`${short(t.txHash)} · ${t.confirmations.toLocaleString("en-US")} confirmations${t.finality ? ` · ${t.finality.label}` : ""}`],
+        ...(t.explorer ? { explorer: { ...t.explorer, hash: short(t.txHash) } } : {}) }
     : { key: "chain", title: "Chain event", state: x.pendingTransfers ? "waiting" : "not_started",
         line: x.pendingTransfers ? `${x.pendingTransfers} transfer${x.pendingTransfers === 1 ? "" : "s"} seen, not final yet` : "No on-chain transfer recorded for this invoice", detail: [] };
   const normalized: LineageStep = t

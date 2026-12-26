@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  compareDecimal, compareValues, explorerUrl, filterRows, formatDecimal, isPaletteKey, isShortcutSheetKey, isTypingTarget, matchItems,
+  compareDecimal, compareValues, explorerName, explorerUrl, filterRows, formatDecimal, isPaletteKey, isShortcutSheetKey, isTypingTarget, matchItems,
   minorToDecimal, shortenMiddle, shouldPause, SHORTCUTS, sortRows, updatedAgo, windowRange,
 } from "../src/components/ui/logic";
 import { Amount } from "../src/components/ui/Amount";
@@ -59,6 +59,16 @@ describe("hashes and explorers", () => {
   it("shortens the middle and keeps short values whole", () => {
     expect(shortenMiddle("0x1234567890abcdef1234")).toBe("0x1234…1234");
     expect(shortenMiddle("abc")).toBe("abc");
+  });
+  it("names the explorer of every network that has one, and no other (B229)", () => {
+    expect(explorerName("tron")).toBe("Tronscan");
+    expect(explorerName("BASE")).toBe("Basescan");
+    expect(explorerName("solana")).toBe("Solana Explorer");
+    expect(explorerName("ton")).toBeNull();
+    expect(explorerName(null)).toBeNull();
+    for (const n of ["tron", "ethereum", "bsc", "polygon", "base", "arbitrum", "arbitrum_one", "solana", "optimism"]) {
+      expect(explorerUrl(n, "tx", "ab12") !== null).toBe(explorerName(n) !== null);
+    }
   });
   it("links only the networks the code knows, and only safe values", () => {
     expect(explorerUrl("tron", "tx", "abcdef01")).toBe("https://tronscan.org/#/transaction/abcdef01");

@@ -13,7 +13,14 @@ export function TxLineage({ steps }: { steps: LineageStep[] }) {
           <div>
             <p className={m.lineageTitle}>{x.title} <span className="sr-only">({STATE_WORDS[x.state]})</span></p>
             <p className={m.lineageLine}>{x.line}</p>
-            {x.detail.map((d, i) => <p key={i} className={i === 0 && (x.key === "chain" || x.key === "normalized") ? `${m.lineageDetail} ${m.lineageMono}` : m.lineageDetail}>{d}</p>)}
+            {x.detail.map((d, i) => <p key={i} className={i === 0 && (x.key === "chain" || x.key === "normalized") ? `${m.lineageDetail} ${m.lineageMono}` : m.lineageDetail}>
+              {i === 0 && x.explorer && d.startsWith(x.explorer.hash) ? <>
+                {x.explorer.hash}{" "}
+                <a className={m.lineageLink} href={x.explorer.href} target="_blank" rel="noopener noreferrer" data-testid={`lineage-${x.key}-explorer`}
+                  aria-label={`Open this transaction in ${x.explorer.label} (new tab)`}>{x.explorer.label} ↗</a>
+                {d.slice(x.explorer.hash.length)}
+              </> : d}
+            </p>)}
             {x.badge ? <p className={m.lineageBadge} data-testid={`lineage-${x.key}-badge`}>{x.badge}</p> : null}
           </div>
         </li>

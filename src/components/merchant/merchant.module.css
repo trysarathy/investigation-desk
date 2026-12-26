@@ -356,6 +356,8 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .lineageLine { margin: 2px 0 0; color: var(--cl-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .lineageMono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .lineageDetail { margin: 4px 0 0; color: var(--cl-muted); font-size: 13px; overflow-wrap: anywhere; }
+/* B229 (mockup 03 "Tronscan ↗"): the explorer link beside the hash, in the body font like the mockup's .lnk */
+.lineageLink { font-family: var(--sans); color: var(--cl-accent); }
 /* B228 (mockup 03 "Verified issuer contract"): a quiet blue tag under the step */
 .lineageBadge { display: inline-block; margin: 6px 0 0; padding: 2px 8px; border-radius: var(--cl-radius); background: var(--cl-tint); color: var(--cl-accent); font-size: 12px; font-weight: 500; }
 

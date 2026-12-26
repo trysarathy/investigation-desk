@@ -66,6 +66,17 @@ const EXPLORERS: Readonly<Record<string, { tx: (h: string) => string; address: (
 
 const SAFE_VALUE = /^[A-Za-z0-9]+$/;
 
+/** B229 (mockup 03 "Tronscan ↗"): the name each explorer above calls itself, for a link's visible words. */
+const EXPLORER_NAMES: Readonly<Record<string, string>> = {
+  tron: "Tronscan", ethereum: "Etherscan", bsc: "BscScan", polygon: "PolygonScan", base: "Basescan",
+  arbitrum: "Arbiscan", arbitrum_one: "Arbiscan", solana: "Solana Explorer", optimism: "Optimism Etherscan",
+};
+
+/** The explorer's name for a known network, or null. */
+export function explorerName(network: string | null | undefined): string | null {
+  return network ? EXPLORER_NAMES[network.toLowerCase()] ?? null : null;
+}
+
 /** The explorer URL for a transaction or address on a known network, or null (unknown network or an unsafe value). */
 export function explorerUrl(network: string | null | undefined, kind: HashKind, value: string): string | null {
   const e = network ? EXPLORERS[network.toLowerCase()] : undefined;
