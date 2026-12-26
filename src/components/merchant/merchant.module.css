@@ -295,7 +295,10 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .receivedUsd { font-size: 12px; color: var(--muted); white-space: nowrap; }
 
 /* v4 M3b (mockup 02-transactions): "Export CSV" in the title row, a link styled as the secondary button */
-.titleRow > a.exportLink { display: inline-flex; align-items: center; text-decoration: none; }
+.titleRow > a.exportLink, .titleActions > a.exportLink { display: inline-flex; align-items: center; text-decoration: none; }
+.titleActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* B225: a primary button that is a link keeps the button's text colour over `.root a` */
+.titleActions > a.runLink, .titleActions > a.runLink:hover { color: var(--cl-on-strong); }
 /* v4 M3b (mockup 02-transactions): the count beside the page title, quieter and in tabular numerals */
 .titleCount { font-size: 0.62em; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 6px; }
 
