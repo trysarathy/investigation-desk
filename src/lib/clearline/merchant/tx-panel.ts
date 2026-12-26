@@ -45,3 +45,13 @@ export function matchSteps(history: readonly { outcome: string; detail: string }
   return history.filter((h) => h.detail).map((h) => (h.outcome === "pass" ? { sign: "+", word: "Passed", text: h.detail }
     : h.outcome === "fail" ? { sign: "−", word: "Failed", text: h.detail } : { sign: "·", word: "Note", text: h.detail }));
 }
+
+/**
+ * B223 (mockup 03 "2,487.60 USDT from Lumen Retail" with the invoice as a chip): the title names who paid only when the
+ * engine matched the transfer to this invoice and a source names the invoice's customer. Otherwise it keeps naming the
+ * invoice ("for INV-…"), so an unmatched or doubtful transfer is never said to come from a customer.
+ */
+export const PANEL_NAMES_PAYER = new Set(["matched", "matched_with_difference"]);
+export const titleTail = (customer: string | null | undefined, orderId: string, decision: string) =>
+  customer?.trim() && PANEL_NAMES_PAYER.has(decision) ? `from ${customer.trim()}` : `for ${orderId}`;
+export const panelNamesPayer = (customer: string | null | undefined, decision: string) => titleTail(customer, "", decision).startsWith("from ");

@@ -172,6 +172,17 @@ describe("read models", () => {
     expect(p.timeline.map((x) => x.kind)).toEqual(expect.arrayContaining(["chain", "provider", "reconciliation", "exception", "note", "evidence", "approval", "decision"]));
     expect(p.audit.some((a) => a.action === "merchant_resolution_approved")).toBe(true);
     await refused(paymentContext(await ctx("finance@dunehaven-demo.example", "ae"), "BK-24823"), "ACCESS_404");
+    // B223 (mockup 03 "… from Lumen Retail"): the invoice's customer, as Invoices reads it; none on file → null, never guessed
+    expect(p.customer).toBeNull();
+    const up = "00000000-0000-4000-8000-00000000b223";
+    await ownerDb().execute(sql`alter table ledger_invoices disable trigger user`);
+    try {
+      await ownerDb().execute(sql`insert into ledger_invoices (org_id, entity_id, invoice_number, order_ref, contact, currency, total_minor, status, issued_on, due_on, upload_id, source_row, uploaded_by)
+        values (${fin.orgId}, ${p.entityId}, 'BK-24823', null, '  Lumen Retail (fictional) ', 'SGD', 100, 'open', '2026-11-01', '2026-11-30', ${up}, 1, ${fin.userId})`);
+    } finally { await ownerDb().execute(sql`alter table ledger_invoices enable trigger user`); }
+    try {
+      expect((await paymentContext(fin, "BK-24823")).customer).toBe("Lumen Retail (fictional)");
+    } finally { await ownerDb().execute(sql`delete from ledger_invoices where upload_id = ${up}`); }
   });
   it("month-end: the held payment is a receivable from the provider; exceptions by age; FX note data", async () => {
     const fin = await ctx("finance@straits-demo.example", "sg");
