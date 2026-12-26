@@ -45,6 +45,8 @@ test("Reconciliation workbench: pick a payment and an invoice, see the differenc
     // B209 (mockup 04): what the approved match does with the difference, and never a write-off a match does not record
     await expect(page.getByTestId("selection-bar").getByRole("status")).toHaveText(/^(The amounts are equal\.|Short [A-Z]{3} [\d,]+\.\d\d, within your tolerance of [A-Z]{3} [\d,]+\.\d\d: the invoice counts as paid\.|Over [A-Z]{3} [\d,]+\.\d\d, within your tolerance of .* is owed to the customer\.|Outside your tolerance .*)/);
     await expect(page.getByTestId("selection-bar")).not.toContainText(/write-off/i);
+    // B212 (mockup 04): one invoice reads "INV-… · 2,500.00 USD" in the bar
+    await expect(page.getByTestId("selected-invoice")).toHaveText(/^\S+ · \D*[\d,]+\.\d\d\D*$/);
     await expect(page.getByTestId("unmatched-payments").getByRole("checkbox", { checked: true })).toHaveCount(1);
     await expect(page.getByTestId("open-invoices").getByRole("checkbox", { checked: true })).toHaveCount(1);
     await expectNoAxeViolations(page, where("workbench, selected"));

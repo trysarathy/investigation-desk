@@ -14,6 +14,9 @@
 @media (forced-colors: active) { .root input.box { appearance: auto; } }
 .card tr:has(.box:checked) > * { background: var(--cl-tint); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 12px 16px; background: var(--cl-tint); border: 1px solid var(--cl-accent); border-radius: 8px; }
+.swap { font-size: 18px; color: var(--cl-muted); }
+.rule { align-self: stretch; width: 1px; min-height: 34px; background: var(--cl-accent); }
+@media (max-width: 640px) { .swap, .rule { display: none; } }
 .cell { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
 .cell > span:first-child { font-size: 12px; color: var(--cl-text); }
 .cell strong { font-weight: 600; overflow-wrap: anywhere; }
