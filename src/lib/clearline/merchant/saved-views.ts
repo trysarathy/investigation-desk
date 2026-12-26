@@ -11,7 +11,9 @@ const SCHEMES: Record<ViewScreen, Scheme> = {
   // "status=open" is the Exceptions default tab, so a view never needs it
   exceptions: {
     keys: ["status", "type", "owner", "sla", "entity"],
-    builtIns: [{ name: "All open", query: "" }, { name: "My queue", query: "owner=me" }, { name: "Unassigned", query: "owner=none" }, { name: "Over target", query: "sla=over" }],
+    // B235 (mockup 05): "My queue" is the chip it shows, "Owner: Me, Unassigned" (owner=mine, B234)
+    builtIns: [{ name: "All open", query: "" }, { name: "My queue", query: "owner=mine" }, { name: "Assigned to me", query: "owner=me" }, { name: "Unassigned", query: "owner=none" },
+      { name: "Over target", query: "sla=over" }, { name: "Older than 2 days", query: "sla=2d" }],
     dropped: { status: "open" },
   },
   // the Transactions toolbar, the "+ Filter" panel and the status tabs (result / pending); never `page` or `open`

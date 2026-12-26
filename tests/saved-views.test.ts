@@ -7,7 +7,11 @@ describe("saved exception views", () => {
     expect(viewQuery("status=all")).toBe("status=all");
   });
   it("names the button from the filters", () => {
-    expect([currentView([], ""), currentView([], "owner=me"), currentView([], "type=x"), currentView([{ name: "Late", query: "type=x" }], "type=x")]).toEqual(["All open", "My queue", "Custom", "Late"]);
+    expect([currentView([], ""), currentView([], "owner=me"), currentView([], "type=x"), currentView([{ name: "Late", query: "type=x" }], "type=x")]).toEqual(["All open", "Assigned to me", "Custom", "Late"]);
+  });
+  it("calls Me and unassigned \"My queue\", as mockup 05's chip does, and names the 2-day age filter (B235)", () => {
+    expect([currentView([], "owner=mine"), currentView([], "sla=2d"), currentView([], "owner=none"), currentView([], "sla=over")]).toEqual(["My queue", "Older than 2 days", "Unassigned", "Over target"]);
+    expect(addView([], "assigned to ME", "")).toHaveProperty("error");
   });
   it("saves, replaces under the same name, removes, and refuses a built-in or empty name", () => {
     const a = addView([], "  Tron  late ", "entity=E1");
