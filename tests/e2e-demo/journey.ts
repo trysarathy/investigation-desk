@@ -59,7 +59,11 @@ export async function runJourney(page: Page, info: TestInfo, o: JourneyOptions =
   await test.step("3. Payments: filters and search", async () => {
     await nav(page, "Transactions");
     await expect(page.getByTestId("payments-count")).toContainText("1471 of 1471 payments");
-    await expect(page.getByTestId("payments-pager")).toContainText("Showing 1–100 of 1471");
+    await expect(page.getByTestId("payments-pager")).toContainText("Showing 1–100 of 1471 · amounts in token units");
+    // B226 mockup 02 pager: page 1 is the current page, the last page (15) has its own link
+    const pager = page.getByRole("navigation", { name: "Pages of payments" });
+    await expect(pager.locator('[aria-current="page"]')).toHaveText("Page 1");
+    await expect(pager.getByRole("link", { name: "Page 15", exact: true })).toHaveAttribute("href", /page=15/);
     await check("payments");
     const filter = async (f: Record<string, string>) => {
       // v4 M3b: status is a tab (?result=), Chain/Token/Search sit in the toolbar, the rest behind "+ Filter"

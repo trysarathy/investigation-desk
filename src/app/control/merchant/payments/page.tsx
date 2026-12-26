@@ -5,6 +5,7 @@ import { PaymentFilters, merchantPaymentsPage } from "@/server/merchant";
 import { batchIds, dataAsOf, partsSummaryOf, receivingWallets } from "@/server/merchant-ui";
 import { merchantMember } from "@/server/merchant-page";
 import { pageContext } from "@/server/control-page";
+import { pageItems, shownRange } from "@/lib/clearline/merchant/page-numbers";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import o from "@/components/merchant/overview.module.css";
@@ -179,12 +180,22 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       {shownCount === 0 ? <Empty>{total === 0 && !active ? "No payments are reconciled yet. Run reconciliation from the daily report." : "No payment matches these filters."}</Empty> : (
         <PaymentsTable rows={visible.map((r) => ({ ...r, panelHref: txPanelHref(sp, r.orderId) }))} openOrder={openOrder} columnsKey={`clearline:transactions:columns:${ctx.orgId}:${ctx.userId}`} />
       )}
-      {pages > 1 ? (
-        <nav className={m.pager} aria-label="Pages of payments" data-testid="payments-pager">
-          <span className={s.small}>Showing {(pageNo - 1) * PAGE + 1}–{Math.min(pageNo * PAGE, shownCount)} of {shownCount} · page {pageNo} of {pages}</span>
-          {pageNo > 1 ? <a href={pageHref(pageNo - 1)} rel="prev">Previous page</a> : null}
-          {pageNo < pages ? <a href={pageHref(pageNo + 1)} rel="next">Next page</a> : null}
-        </nav>
+      {shownCount > 0 ? (
+        <div className={m.pagerRow} data-testid="payments-footer">
+          {/* B226 mockup 02 footer: the rows shown, and what the amounts are; the USD figure is only ever from a recorded rate */}
+          <p className={s.small} data-testid="payments-pager">Showing {shownRange(pageNo, PAGE, shownCount)} · amounts in token units · USD equivalent at a recorded rate, where there is one</p>
+          {pages > 1 ? (
+            <nav className={m.pager} aria-label="Pages of payments">
+              {pageNo > 1 ? <a href={pageHref(pageNo - 1)} rel="prev" aria-label="Previous page">‹ Prev</a> : null}
+              {pageItems(pageNo, pages).map((it) => it.kind === "gap"
+                ? <span key={it.key} aria-hidden="true">…</span>
+                : it.current
+                  ? <span key={it.n} aria-current="page" className={m.pagerCurrent}><span className="sr-only">Page </span>{it.n}</span>
+                  : <a key={it.n} href={pageHref(it.n)} aria-label={`Page ${it.n}`}>{it.n}</a>)}
+              {pageNo < pages ? <a href={pageHref(pageNo + 1)} rel="next" aria-label="Next page">Next ›</a> : null}
+            </nav>
+          ) : null}
+        </div>
       ) : null}
     </>
   );

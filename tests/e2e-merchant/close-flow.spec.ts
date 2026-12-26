@@ -606,6 +606,19 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await signOut(page);
     await signIn(page, "ops@straits-demo.example", info);
     await page.goto("/control/merchant/payments");
+    // B226 (mockup 02 footer): the rows shown and what the amounts are, under the list
+    await expect(page.getByTestId("payments-pager")).toContainText(/^Showing 1–\d+ of \d+ · amounts in token units · USD equivalent at a recorded rate/);
+    if (shots) {
+      const w = info.project.name === "mobile" ? 390 : 1440;
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: new URL(page.url()).origin }]);
+        await page.goto("/control/merchant/payments");
+        await page.getByTestId("payments-footer").scrollIntoViewIfNeeded();
+        await expectNoOverflow(page, `Transactions footer (${theme})`);
+        await page.screenshot({ path: `${shots}/transactions-footer-${w}-${theme}.png` });
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "dark", url: new URL(page.url()).origin }]);
+    }
     await page.getByTestId("transactions-run-matching").click();
     await expect(page).toHaveURL(/\/control\/merchant\/runs#(sch-|schedule-h)/); // the seed has several entities
     await expect(page.getByRole("button", { name: /Run reconciliation for/ }).first()).toBeVisible();

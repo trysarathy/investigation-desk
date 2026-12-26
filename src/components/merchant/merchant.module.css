@@ -199,6 +199,12 @@
 }
 .pager { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0 0; }
 .pager a { display: inline-block; padding: 6px 0; }
+/* B226 mockup 02: rows shown on the left, page links on the right; wraps under each other on a phone */
+.pagerRow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin: 12px 0 0; }
+.pagerRow > p { margin: 0; }
+.pagerRow .pager { margin: 0; gap: 4px 12px; }
+.pagerRow .pager a, .pagerCurrent { display: inline-block; min-width: 24px; min-height: 24px; padding: 4px 2px; text-align: center; }
+.pagerCurrent { font-weight: 600; color: var(--ink); }
 
 /* Demo build only: presenter guide (side panel) and "Note feedback" */
 .demoButton { font: inherit; font-size: 0.875rem; min-height: 32px; padding: 0.15rem 0.6rem; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
