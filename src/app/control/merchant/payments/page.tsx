@@ -24,6 +24,9 @@ import { invoiceCustomers } from "@/server/payment-payers";
 import { fromNamesPayer, mayNamePayer } from "@/lib/clearline/merchant/tx-from";
 import { runMatchingHref } from "@/lib/clearline/merchant/run-matching-link";
 
+/** B227: where the payments table puts its Columns menu, at the right of the filter row. */
+const COLUMNS_SLOT = "tx-columns-slot";
+
 export const metadata: Metadata = { title: "Transactions" };
 
 const num = (v: string | undefined) => (v && /^\d{1,4}$/.test(v) ? Number(v) : undefined);
@@ -120,10 +123,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           ))}
         </ul>
       </nav>
-      {/* v4 M3b (mockup 02-transactions "View: Default"): built-in and own filter sets, kept in this browser only (B136);
-          outside the toolbar form because it holds its own small form */}
-      <SavedViews screen="transactions" path="/control/merchant/payments" storageKey={`clearline:transactions:views:${ctx.orgId}:${ctx.userId}`}
-        query={new URLSearchParams(Object.entries(flat).filter((e): e is [string, string] => !!e[1])).toString()} />
+      {/* B227 (mockup 02): one row: the filters at the left, "View: Default" and "Columns" at the right; wraps on a phone */}
+      <div className={m.txToolbarRow} data-testid="tx-toolbar-row">
       {/* v4 M3b (mockup 02-transactions): one compact toolbar row (search, Chain, Token, "+ Filter"), then the active
           filters as removable chips; plain GET form, so it works without JavaScript */}
       <form className={m.txToolbar} method="get" action="/control/merchant/payments" role="search" aria-label="Filter payments" data-testid="tx-toolbar">
@@ -169,6 +170,15 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         {f.success && f.data.pending ? <input type="hidden" name="pending" value="1" /> : null}
         <button type="submit" className={`${s.button} ${m.txApply}`}>Apply filters</button>
       </form>
+      <div className={m.txViewCols} data-testid="tx-view-columns">
+        {/* v4 M3b (mockup 02-transactions "View: Default"): built-in and own filter sets, kept in this browser only (B136);
+            outside the toolbar form because it holds its own small form */}
+        <SavedViews screen="transactions" path="/control/merchant/payments" storageKey={`clearline:transactions:views:${ctx.orgId}:${ctx.userId}`}
+          query={new URLSearchParams(Object.entries(flat).filter((e): e is [string, string] => !!e[1])).toString()} />
+        {/* the table's Columns menu is placed here (B227); empty while no table is shown */}
+        <div id={COLUMNS_SLOT} className={m.txColumnsSlot} />
+      </div>
+      </div>
       {chips.length ? (
         <ul className={m.txChips} aria-label="Active filters" data-testid="tx-filter-chips">
           {chips.map((c) => <li key={c.key}><span>{c.label}</span><a href={c.removeHref} aria-label={`Remove filter ${c.label}`}>×</a></li>)}
@@ -178,7 +188,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       {!f.success ? <p role="alert" className={`${s.result} ${s.resultError}`}>Some filters were not valid and were ignored.</p> : null}
       <p className={s.small} role="status" data-testid="payments-count">{shownCount} of {total} payments{orders.length ? ` (the ${orders.length} payments behind one bridge line)` : ""}. Age is measured from the latest data ({asOf ? asOf.slice(0, 10) : "none"}){shell.dataMode !== "sample" ? "." : ", so illustrative data ages the same way every day."}</p>
       {shownCount === 0 ? <Empty>{total === 0 && !active ? "No payments are reconciled yet. Run reconciliation from the daily report." : "No payment matches these filters."}</Empty> : (
-        <PaymentsTable rows={visible.map((r) => ({ ...r, panelHref: txPanelHref(sp, r.orderId) }))} openOrder={openOrder} columnsKey={`clearline:transactions:columns:${ctx.orgId}:${ctx.userId}`} />
+        <PaymentsTable rows={visible.map((r) => ({ ...r, panelHref: txPanelHref(sp, r.orderId) }))} openOrder={openOrder} columnsSlotId={COLUMNS_SLOT} columnsKey={`clearline:transactions:columns:${ctx.orgId}:${ctx.userId}`} />
       )}
       {shownCount > 0 ? (
         <div className={m.pagerRow} data-testid="payments-footer">

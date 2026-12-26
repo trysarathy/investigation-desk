@@ -322,6 +322,18 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .txMore[open] > summary { color: var(--cl-text); background: var(--cl-tint); border-style: solid; }
 .txMorePanel { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: min(640px, 100%); display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); background: var(--cl-surface); box-shadow: var(--cl-shadow); }
 .txApply { min-height: 36px; }
+/* B227 (mockup 02): the filters at the left, "View: Default" and "Columns" at the right of the same row; on a narrow
+   screen the right group wraps under the filters and starts at the left */
+.txToolbarRow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; margin: 12px 0 8px; }
+.txToolbarRow > .txToolbar { flex: 1 1 520px; min-width: 0; margin: 0; }
+.txViewCols { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.txViewCols > details { margin: 0; }
+.txViewCols > details > summary { min-height: 36px; }
+/* the View menu opens to the left from the right edge, so it never runs off the page */
+.txViewCols > details > div { left: auto; right: 0; }
+.txColumnsSlot { display: contents; }
+.txColumnsSlot button { min-height: 36px; }
+@media (max-width: 720px) { .txViewCols { margin-left: 0; } .txViewCols > details > div { left: 0; right: auto; } }
 .txChips { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px; }
 .txChips li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--cl-accent); border-radius: var(--cl-radius); background: var(--cl-tint); color: var(--cl-text); font-size: 13px; }
 .txChips li a { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; color: var(--cl-text); text-decoration: none; border-radius: 4px; }
