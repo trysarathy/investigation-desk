@@ -40,7 +40,19 @@ describe("the selection bar", () => {
   });
   it("says what stays open, and whether it is inside the tolerance", () => {
     expect(compareSelection(pay({ creditedMinor: "98760" }), [inv()], policies)).toMatchObject({ ok: true, type: "underpaid", note: "Outside your tolerance of SGD 5.00: SGD 12.40 stays open." });
-    expect(compareSelection(pay({ creditedMinor: "99900" }), [inv()], policies)).toMatchObject({ ok: true, note: "Within your tolerance of SGD 5.00." });
+    expect(compareSelection(pay({ creditedMinor: "99900" }), [inv()], policies)).toMatchObject({ ok: true, note: "Short SGD 1.00, within your tolerance of SGD 5.00: the invoice counts as paid." });
+    expect(compareSelection(pay({ creditedMinor: "100300" }), [inv()], policies)).toMatchObject({ ok: true, note: "Over SGD 3.00, within your tolerance of SGD 5.00: the invoice counts as paid and SGD 3.00 is owed to the customer." });
+  });
+  it("B209: names the journal draft only for a receipt in the entity's own currency, and never a write-off", () => {
+    const r = (creditedMinor: string) => pay({ receipt: true, paymentId: "onchain:tron:TX1:0", creditedMinor });
+    const note = (p: WbPayment, cur: string | null) => { const c = compareSelection(p, [inv()], policies, cur); if (!c.ok) throw new Error(c.reason); return c.note; };
+    expect(note(r("100300"), "SGD")).toBe("Over SGD 3.00, within your tolerance of SGD 5.00: the invoice counts as paid and SGD 3.00 is owed to the customer. Creates a balanced journal draft: SGD 1,003.00 to the wallet, SGD 1,000.00 off receivables, SGD 3.00 to Customer overpayments.");
+    expect(note(r("99900"), "SGD")).toMatch(/Creates a balanced journal draft: SGD 999\.00 to the wallet and off receivables\.$/);
+    expect(note(r("100000"), "SGD")).toBe("The amounts are equal. Creates a balanced journal draft: SGD 1,000.00 to the wallet and off receivables.");
+    expect(note(r("99900"), "USD")).not.toMatch(/journal/); // another functional currency: that rule is not signed off
+    expect(note(pay({ creditedMinor: "99900" }), "SGD")).not.toMatch(/journal/); // a provider payment is booked from the provider's record
+    expect(note(r("98760"), "SGD")).not.toMatch(/journal/); // outside the tolerance nothing is said about booking
+    for (const c of ["99900", "100300", "100000"]) expect(note(r(c), "SGD")).not.toMatch(/write-off|written off/i);
   });
   it("refuses with a reason", () => {
     const no = (p: WbPayment | undefined, i: WbInvoice[]) => { const c = compareSelection(p, i, policies); if (c.ok) throw new Error("expected a refusal"); return c.reason; };
