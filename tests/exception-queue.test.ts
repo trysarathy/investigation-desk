@@ -58,6 +58,11 @@ describe("exception queue (v4 M3b)", () => {
     expect(f({ owner: "none" })).toEqual([2]);
     expect(f({ owner: "u2", sla: "over" })).toEqual([1]);
     expect(f({ entity: "E2", type: RECEIPT })).toEqual([2]);
+    // B234, mockup 05: "Me and unassigned" and "Older than 2 days"
+    expect(f({ owner: "mine" })).toEqual([0, 2]);
+    expect(f({ sla: "2d" })).toEqual([1]);
+    expect(f({ owner: "mine", sla: "2d" })).toEqual([]);
+    expect(filterQueue([{ ...rows[1], queueStatus: "resolved" as const }], { entity: null, type: null, owner: null, sla: "2d" }, "u1", NOW)).toEqual([]);
     expect(f({ sla: "x" })).toEqual([]);
     expect(f({ type: "x" })).toEqual([]);
   });
