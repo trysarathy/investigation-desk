@@ -14,6 +14,7 @@ import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMo
 import { Mono } from "@/components/ui";
 import { depositWords, overviewKpis, type ReceivedByChain } from "@/lib/clearline/merchant/overview";
 import { overviewView } from "@/server/overview";
+import { dayTicks, niceTicks, tickLabel } from "@/lib/clearline/merchant/chart-axis";
 import { xeroPostingEnabled } from "@/server/ledger-posting";
 import o from "@/components/merchant/overview.module.css";
 import { integrityStatus } from "@/server/integrity/status";
@@ -42,22 +43,30 @@ const ageDays = (fromIso: string, ref: number) => Math.max(0, Math.floor((ref - 
 function ReceivedChart({ r }: { r: ReceivedByChain }) {
   const H = 160, W = 720, gap = 2;
   const totals = r.days.map((d) => r.series.reduce((a, s) => a + Number(s.byDay[d] ?? 0), 0));
-  const max = Math.max(0, ...totals);
+  // B220 (mockup 01): bars sit on a round scale (0 · 50k · … · 200k) shown at the right, days every five under them
+  const ticks = niceTicks(Math.max(0, ...totals));
+  const max = ticks[ticks.length - 1];
   const bw = (W - gap * (r.days.length - 1)) / r.days.length;
+  const at = (i: number) => `${((i * (bw + gap) + bw / 2) / W) * 100}%`;
   return (
     <figure className={o.chart}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="rbc-title" preserveAspectRatio="none" className={o.svg} data-testid="received-chart">
-        <title id="rbc-title">{`Stablecoin received per day in ${r.month}, by chain: ${r.series.map((s) => `${s.label} ${s.total}`).join(", ") || "none"}`}</title>
-        {[0.25, 0.5, 0.75, 1].map((f) => <line key={f} className={o.grid} x1="0" x2={W} y1={H - f * H} y2={H - f * H} />)}
-        {max > 0 ? r.days.map((d, i) => {
-          let y = H;
-          return <g key={d}>{r.series.map((s, k) => {
-            const h = (Number(s.byDay[d] ?? 0) / max) * (H - 4);
-            y -= h;
-            return h > 0 ? <rect key={s.network} className={o[`v${(k % 4) + 1}`]} x={i * (bw + gap)} y={y} width={bw} height={h} /> : null;
-          })}</g>;
-        }) : null}
-      </svg>
+      <div className={o.plot}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="rbc-title" preserveAspectRatio="none" className={o.svg} data-testid="received-chart">
+          <title id="rbc-title">{`Stablecoin received per day in ${r.month}, by chain: ${r.series.map((s) => `${s.label} ${s.total}`).join(", ") || "none"}`}</title>
+          {ticks.slice(1).map((t) => <line key={t} className={o.grid} x1="0" x2={W} y1={H - (t / max) * (H - 4)} y2={H - (t / max) * (H - 4)} />)}
+          {max > 0 ? r.days.map((d, i) => {
+            let y = H;
+            return <g key={d}>{r.series.map((s, k) => {
+              const h = (Number(s.byDay[d] ?? 0) / max) * (H - 4);
+              y -= h;
+              return h > 0 ? <rect key={s.network} className={o[`v${(k % 4) + 1}`]} x={i * (bw + gap)} y={y} width={bw} height={h} /> : null;
+            })}</g>;
+          }) : null}
+        </svg>
+        {max > 0 ? <div className={o.yAxis} aria-hidden="true" data-testid="received-scale">{ticks.map((t) => (
+          <span key={t} style={{ top: `${(1 - (t / max) * ((H - 4) / H)) * 100}%` }}>{tickLabel(t)}</span>))}</div> : null}
+        <div className={o.xAxis} aria-hidden="true" data-testid="received-days">{dayTicks(r.days).map((t) => <span key={t.index} style={{ left: at(t.index) }}>{t.label}</span>)}</div>
+      </div>
       <figcaption className={o.legend}>
         {r.series.length ? r.series.map((s, k) => (
           <span key={s.network} className={o.legendItem}><span className={`${o.swatch} ${o[`v${(k % 4) + 1}`]}`} aria-hidden="true" />{s.label} <Mono>{s.total}</Mono> <span className={o.muted}>· {s.transfers} {s.transfers === 1 ? "transfer" : "transfers"}</span></span>

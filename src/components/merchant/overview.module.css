@@ -24,6 +24,13 @@
 a.r { color: var(--cl-accent); }
 .chart { margin: 0; padding: 14px; }
 .svg { display: block; width: 100%; height: 180px; }
+/* B220 (mockup 01): scale at the right of the bars, every fifth day under them; text kept out of the stretched SVG */
+.plot { display: grid; grid-template-columns: minmax(0, 1fr) 40px; grid-template-rows: 180px 20px; column-gap: 8px; }
+.yAxis, .xAxis { position: relative; font-size: 11px; color: var(--cl-muted); font-variant-numeric: tabular-nums; }
+.yAxis span { position: absolute; left: 0; transform: translateY(-50%); white-space: nowrap; }
+.xAxis { grid-column: 1; }
+.xAxis span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
+.xAxis span:first-child { transform: none; }
 .grid { stroke: var(--cl-border); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .v1 { fill: var(--az-viz-1); background: var(--az-viz-1); }
 .v2 { fill: var(--az-viz-2); background: var(--az-viz-2); }

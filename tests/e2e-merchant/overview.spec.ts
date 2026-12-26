@@ -22,6 +22,9 @@ test("the v4 overview: five KPI cells, received by chain, exceptions by type, li
     await expect(page.getByTestId("kpi-matched")).toContainText(/\d+(\.\d)?%|–/);
     await expect(page.getByTestId("kpi-accounting")).toContainText(/Preview only|Posting on/);
     await expect(page.getByTestId("received-chart")).toBeAttached();
+    await expect(page.getByTestId("received-days")).toContainText(/^1 [A-Z][a-z]{2}6 /); // B220: every fifth day under the bars
+    const scale = page.getByTestId("received-scale"); // B220: present once the month has a transfer, starting at 0
+    if (await scale.count()) await expect(scale.locator("span").first()).toHaveText("0");
     await expect(page.getByTestId("overview-exceptions").or(page.getByTestId("overview-no-exceptions"))).toBeVisible();
     await expect(page.getByTestId("overview-connectors").getByRole("row")).not.toHaveCount(0);
     await expect(page.getByTestId("connector-provider")).toBeVisible();
