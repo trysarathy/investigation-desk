@@ -221,3 +221,15 @@ export function readHiddenColumns(stored: string | null, hideableIds: readonly s
     return ids.size >= columnCount ? null : ids;
   } catch { return null; }
 }
+
+/**
+ * B227 (mockup 02 "View: Default · Columns" at the right of the filter row): where a table's Columns menu goes.
+ * "table" in the table's own tools row; "slot" in the page's element of that id; "wait" until the first client render
+ * has looked for it (the server's HTML and the first render agree, and the button does not jump). A slot that the page
+ * did not render falls back to the table, so the menu is never lost.
+ */
+export function columnsMenuHome(slotId: string | undefined, looked: boolean, found: boolean): "table" | "slot" | "wait" {
+  if (!slotId) return "table";
+  if (!looked) return "wait";
+  return found ? "slot" : "table";
+}

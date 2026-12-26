@@ -163,8 +163,20 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     if (info.project.name !== "mobile") await expect(table.getByRole("columnheader", { name: "Status" })).toBeInViewport({ ratio: 1 });
     // a payment that is not closed names its cause; the engine's decision stays beside it for a screen reader
     await expect(rows.filter({ hasText: "BK-24823" }).getByTestId("payment-cause")).toHaveText("Underpaid");
-    await table.getByRole("button", { name: "Columns" }).click();
-    await table.getByRole("checkbox", { name: "Clear line" }).check();
+    // B227 (mockup 02): "View: Default" and "Columns" sit at the right of the filter row; at 1440 px on the same line
+    const viewCols = page.getByTestId("tx-view-columns");
+    await expect(viewCols.getByText(/^View: /)).toBeVisible();
+    await expect(viewCols.getByRole("button", { name: "Columns" })).toBeVisible();
+    await expect(table.getByRole("button", { name: "Columns" })).toHaveCount(0);
+    if (info.project.name !== "mobile") {
+      const search = await page.getByTestId("tx-toolbar").getByRole("searchbox").boundingBox();
+      const colsBox = await viewCols.getByRole("button", { name: "Columns" }).boundingBox();
+      expect(search && colsBox && Math.abs(search.y + search.height / 2 - (colsBox.y + colsBox.height / 2))).toBeLessThan(4);
+      expect(colsBox!.x).toBeGreaterThan(search!.x + search!.width);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await viewCols.getByRole("button", { name: "Columns" }).click();
+    await viewCols.getByRole("checkbox", { name: "Clear line" }).check();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("payment-minirail")).toHaveCount(await rows.count());
     await expect(page.getByTestId("payment-minirail").first().getByRole("img")).toHaveAttribute("aria-label", /.+/);
@@ -172,14 +184,14 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await page.reload();
     await rows.first().waitFor();
     await expect(page.getByTestId("payment-minirail")).toHaveCount(await rows.count());
-    await table.getByRole("button", { name: "Columns" }).click();
-    await table.getByRole("checkbox", { name: "Clear line" }).uncheck();
+    await viewCols.getByRole("button", { name: "Columns" }).click();
+    await viewCols.getByRole("checkbox", { name: "Clear line" }).uncheck();
     await page.keyboard.press("Escape");
     await page.reload();
     await rows.first().waitFor();
     await expect(page.getByTestId("payment-minirail")).toHaveCount(0);
-    await table.getByRole("button", { name: "Columns" }).click();
-    await table.getByRole("checkbox", { name: "Clear line" }).check();
+    await viewCols.getByRole("button", { name: "Columns" }).click();
+    await viewCols.getByRole("checkbox", { name: "Clear line" }).check();
     await page.keyboard.press("Escape");
     // v4: the transaction column: a truncated hash with its copy button (the full hash is the accessible name)
     const tx = page.getByTestId("payment-tx").first();
