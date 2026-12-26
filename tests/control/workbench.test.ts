@@ -4,6 +4,8 @@
  * Test mode · illustrative data.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Client } from "pg";
+import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { PASSWORD, closeOwner, ownerDb, resetAndSeed } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
@@ -85,6 +87,30 @@ describe("reconciliation workbench", () => {
     const v = await reconciliationWorkbench(ops);
     expect(v.payments.find((p) => p.txHash.includes("WB-KNOWN"))!.counterparty).toBe("Lumen Retail (fictional)");
     expect(v.payments.find((p) => p.txHash.includes("WB-OTHER-ENT"))!.counterparty).toBeNull();
+  });
+
+  it("says where open invoices were read from and when, from the upload that brought them in (B208)", async () => {
+    const before = await reconciliationWorkbench(ops);
+    const [a, b] = before.invoices.filter((i) => i.entityId === "ENT-SG-01");
+    expect(a && b).toBeTruthy();
+    // the sample organisation takes no uploads (check_upload), so the two rows are written as a superuser with triggers off
+    const su = new Client({ connectionString: process.env.CLEARLINE_TEST_SUPER_URL ?? process.env.CLEARLINE_TEST_OWNER_URL!.replace(/\/\/[^@]+@/, "//postgres@") });
+    await su.connect();
+    try {
+      await su.query("begin"); await su.query("set local session_replication_role = replica");
+      const up = async (name: string, type: string, at: string) => (await su.query(`insert into uploads (org_id, entity_id, file_type, file_format, original_name, byte_size, content_sha256, encrypted, uploaded_by, delete_after, created_at)
+        values ($1, 'ENT-SG-01', $2, 'csv', $3, 10, $4, false, $5, now() + interval '30 days', $6::timestamptz) returning id`, [seed.orgs.sg, type, name, createHash("sha256").update(`wb-src-${name}`).digest("hex"), seed.users["ops@straits-demo.example"], at])).rows[0].id as string;
+      const pull = await up("Xero demo company invoices 2026-12-26.csv", "ledger_invoices", "2026-12-26T00:59:00Z");
+      const file = await up("orders.csv", "orders_invoices", "2026-12-25T00:00:00Z");
+      await su.query("update invoices set upload_id = $1 where org_id = $2 and order_id = $3", [pull, seed.orgs.sg, a.orderId]);
+      await su.query("update invoices set upload_id = $1 where org_id = $2 and order_id = $3", [file, seed.orgs.sg, b.orderId]);
+      await su.query("commit");
+    } finally { await su.end(); }
+    const v = await reconciliationWorkbench(ops);
+    expect(v.invoices.find((i) => i.orderId === a.orderId)!.source).toEqual({ kind: "xero", at: "2026-12-26T00:59:00.000Z" });
+    expect(v.invoices.find((i) => i.orderId === b.orderId)!.source).toEqual({ kind: "invoice_file", at: "2026-12-25T00:00:00.000Z" });
+    // an invoice no file brought in (here the seed's) says nothing about a source
+    expect(v.invoices.filter((i) => ![a.orderId, b.orderId].includes(i.orderId) && i.source)).toEqual([]);
   });
 
   it("keeps a scoped member to their entities, and changes nothing", async () => {
