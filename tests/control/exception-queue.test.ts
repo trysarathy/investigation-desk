@@ -42,6 +42,7 @@ describe("exception queue", () => {
     expect(ur.receipt).toMatchObject({ network: "tron" });
     // B215: the sender, read from the stored transfer (opened from its sealed copy when field encryption is on)
     expect(ur.sender).toBe(walletAddress("tron", "FICT_UR_XQ_SENDER"));
+    expect(ur.senderCustomer, "a new sender is never named by a guess").toBeNull();
   });
 
   it("follows the stored facts: a note, then closed, then closed with an approved write-off", async () => {
@@ -60,5 +61,27 @@ describe("exception queue", () => {
     const q = await exceptionQueue({ ...ops, entityScope: ["ENT-SG-02"] });
     expect(q.exceptions.filter((e) => e.entityId !== "ENT-SG-02")).toEqual([]);
     expect(await count()).toEqual(before);
+  });
+
+  it("names a receipt's sender after the one customer it already paid in that entity (B216)", async () => {
+    // test-only fixture, as in workbench.test.ts (B206): the seed's invoices name no customer, and the database writes one once
+    const [m] = await run(sql`select x->>'from' f, i.order_id o from match_records m join invoices i on i.org_id = m.org_id and i.order_id = m.order_id
+      cross join lateral jsonb_array_elements(m.chain->'transfers') x where m.org_id = ${seed.orgs.sg} and i.entity_id = 'ENT-SG-02' and m.decision = 'matched' and x->>'network' = 'tron' order by i.order_id limit 1`);
+    expect(m, "the seed has a closed Tron match in ENT-SG-02").toBeTruthy();
+    const db = ownerDb();
+    await db.execute(sql`alter table invoices disable trigger user`);
+    await db.execute(sql`update invoices set customer = 'Lumen Retail (fictional)' where org_id = ${seed.orgs.sg} and order_id = ${m.o}`);
+    await db.execute(sql`alter table invoices enable trigger user`);
+    // sent to another order's deposit address, so the match that names the sender stays closed
+    const [other] = await run(sql`select order_id o from match_records where org_id = ${seed.orgs.sg} and decision = 'matched' and order_id <> ${m.o} and chain->'transfers'->0->>'network' = 'tron'
+      and order_id in (select order_id from invoices where org_id = ${seed.orgs.sg} and entity_id = 'ENT-SG-02') order by order_id limit 1`);
+    const again = transfer(USDT, "UR-KNOWN", depositAddress(USDT, String(other.o)), String(m.f), "7.77", "2026-11-25T02:05:00.000Z", 9_200_000);
+    await db.transaction((tx) => writeIngested(tx, seed.orgs.sg, "ENT-SG-02", { transfers: [again] }, { chainSource: "seed_fictional" }));
+    await runReconciliation(ops, "ENT-SG-02", `xq-known-${Date.now()}`);
+    const q = (await exceptionQueue(ops)).exceptions;
+    const known = q.find((e) => e.id.startsWith("EX-UR-") && e.id.includes("UR-KNOWN"));
+    expect(known, `the new receipt is an unidentified receipt: ${q.filter((e) => e.id.startsWith("EX-UR-")).map((e) => e.id).join(", ")}`).toBeTruthy();
+    expect(known!).toMatchObject({ sender: String(m.f), senderCustomer: "Lumen Retail (fictional)" });
+    expect(q.find((e) => e.id.includes("UR-XQ"))!.senderCustomer).toBeNull();
   });
 });

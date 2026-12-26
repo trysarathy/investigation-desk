@@ -82,15 +82,20 @@ describe("exception queue (v4 M3b)", () => {
 
   it("names a receipt no invoice claims by its sender, as in mockup 05 (B215)", () => {
     const r = { network: "base", txHash: "0xabcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789" };
-    expect(receiptSubject(r, "0x5c1d000000000000000000000000000000a903", "Base")).toEqual({ text: "0x5c1d…a903 · Base", known: true,
+    expect(receiptSubject(r, "0x5c1d000000000000000000000000000000a903", "Base")).toEqual({ text: "0x5c1d…a903 · Base", address: true,
       title: `Sender 0x5c1d000000000000000000000000000000a903. Transaction ${r.txHash}.` });
     // the transaction hash is never shown in the sender's place
     for (const missing of [null, "  "]) {
       const v = receiptSubject(r, missing, "Tron");
-      expect(v).toMatchObject({ text: "Sender not on file · Tron", known: false });
+      expect(v).toMatchObject({ text: "Sender not on file · Tron", address: false });
       expect(v.text).not.toContain("0xabcd");
       expect(v.title).toContain(r.txHash);
     }
     expect(receiptSubject(r, "TShort", "Tron").text).toBe("TShort · Tron");
+    // B216: a sender that already paid one customer is named after it; the address stays in the title
+    expect(receiptSubject(r, "0x5c1d000000000000000000000000000000a903", "Base", "Kite Studio (fictional)")).toEqual({ text: "Kite Studio (fictional) · Base", address: false,
+      title: `Sender 0x5c1d000000000000000000000000000000a903, which paid Kite Studio (fictional) before. Transaction ${r.txHash}.` });
+    expect(receiptSubject(r, null, "Base", "Kite Studio (fictional)").text, "no sender, no name").toBe("Sender not on file · Base");
+    expect(receiptSubject(r, "0x5c1d000000000000000000000000000000a903", "Base", " ").text).toBe("0x5c1d…a903 · Base");
   });
 });

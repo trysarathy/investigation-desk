@@ -6,6 +6,7 @@ import { ageTargetsOf, ledgerAmount, queueStatus, receiptOf, slaDays, type Queue
 import { unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 import { fixAmountMinor, suggestFix } from "@/lib/clearline/merchant/suggest-fix";
 import { ledgerFacts, withOwnDue } from "@/lib/clearline/merchant/invoices-view";
+import { senderNames } from "@/lib/clearline/merchant/workbench";
 import { openRows } from "./crypto/fields";
 import * as t from "./db/schema";
 import { duplicateOrders } from "./duplicate-payments";
@@ -43,9 +44,20 @@ export async function exceptionQueue(ctx: TenantContext) {
     // (B127 the accounting system's contact first, B131 the orders file's sealed customer opened at read), entity scope kept.
     // Screen only: the CSV and /v1 map their own fields and do not carry it (B127).
     const invs = orders.length ? (await openRows(tx, o, "invoices", await tx.select().from(t.invoices).where(and(eq(t.invoices.orgId, o), inArray(t.invoices.orderId, orders))))).filter((i) => inEntityScope(ctx, i.entityId)) : [];
-    const facts = ledgerFacts(invs.length ? await openRows(tx, o, "ledger_invoices", (await tx.select().from(t.ledgerInvoices).where(eq(t.ledgerInvoices.orgId, o))).filter((l) => inEntityScope(ctx, l.entityId))) : []);
-    const customer = new Map(invs.map((i) => [i.orderId, withOwnDue(facts(i.entityId, i.orderId), i.dueOn, i.customer).customer]));
-    return { rows, writtenOff, xfers, symbol, dup, targets, customer };
+    // B216 (mockup 05, as the workbench's Counterparty, B206): a receipt's sender is named after the customer it already
+    // paid, read only from closed matches in the same entity; a sender seen paying two customers stays unnamed
+    const closedRecs = xfers.length ? await tx.select({ orderId: r.orderId, chain: r.chain }).from(r).where(and(eq(r.orgId, o), inArray(r.decision, ["matched", "matched_with_difference"]))) : [];
+    const paidInv = closedRecs.length ? (await openRows(tx, o, "invoices", await tx.select().from(t.invoices)
+      .where(and(eq(t.invoices.orgId, o), inArray(t.invoices.orderId, closedRecs.map((c) => c.orderId)))))).filter((i) => inEntityScope(ctx, i.entityId)) : [];
+    const facts = ledgerFacts(invs.length || paidInv.length ? await openRows(tx, o, "ledger_invoices", (await tx.select().from(t.ledgerInvoices).where(eq(t.ledgerInvoices.orgId, o))).filter((l) => inEntityScope(ctx, l.entityId))) : []);
+    const customerOf = (i: (typeof invs)[number]) => withOwnDue(facts(i.entityId, i.orderId), i.dueOn, i.customer).customer;
+    const customer = new Map(invs.map((i) => [i.orderId, customerOf(i)]));
+    const paidBy = new Map(paidInv.map((i) => [i.orderId, i]));
+    const senderName = senderNames(closedRecs.flatMap((c) => {
+      const i = paidBy.get(c.orderId);
+      return i ? ((c.chain as { transfers?: { network: string; from: string }[] } | null)?.transfers ?? []).map((x) => ({ entityId: i.entityId, network: x.network, from: x.from, customer: customerOf(i) })) : [];
+    }));
+    return { rows, writtenOff, xfers, symbol, dup, targets, customer, senderName };
   });
   const open = new Map(view.exceptions.map((x) => [x.id, x]));
   const exceptions = extra.rows.map(({ e, ruleId, ledger, invoiceEntity, ownerName }) => {
@@ -58,7 +70,7 @@ export async function exceptionQueue(ctx: TenantContext) {
     return {
       // B215 (mockup 05 "0x5c1d…a903 · Base"): who sent a receipt no invoice claims, read from the stored transfer (opened
       // from its sealed copy); null when that transfer is not on file, never guessed. Screen only, like the customer (B213).
-      sender: x?.fromAddress ?? null,
+      sender: x?.fromAddress ?? null, senderCustomer: x ? extra.senderName({ entityId: x.entityId ?? e.entityId, network: x.network, from: x.fromAddress }) : null,
       id: e.id, orderId: e.orderId, entityId, type, amount, receipt: at, customer: (e.orderId && extra.customer.get(e.orderId)) || null,
       targetDays: slaDays(type, (entityId ? extra.targets.get(entityId) : undefined) ?? undefined),
       ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: e.ownerUserId ? v?.ownerName ?? ownerName ?? "A former member" : null,
