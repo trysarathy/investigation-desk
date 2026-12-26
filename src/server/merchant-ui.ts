@@ -9,6 +9,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { BANK_EVIDENCE_LABEL, BANK_EVIDENCE_SHORT, MERCHANT_ACCOUNTS, fmtFiat, localDate, reconcile, type BankEvidenceLevel, type FiatCurrency } from "@/lib/clearline/merchant";
 import { safeTheme, type SafeTheme } from "@/lib/clearline/merchant/theme";
+import { tokenKey } from "@/lib/clearline/merchant/config";
 import { splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { NEEDS_A_RATE, NEEDS_RATE_STATUS, differenceNeedsRate, ledgerWire, minorOrNull } from "@/lib/clearline/merchant/fiat-value";
 import type { Tx } from "./db/client";
@@ -237,6 +238,16 @@ export async function batchIds(ctx: TenantContext): Promise<string[]> {
 }
 
 /** v4 M3b Wallet pill: the active receiving wallets (entity_wallets) the member may see, with their names. */
+/**
+ * B228 (mockup 03 "Verified issuer contract"): the token contracts Clearline counts as payment (token_config: the
+ * issuers' own USDT/USDC contracts, each migration citing its source: 0007, 0022, 0118 Circle's USDC address page). Keys
+ * are tokenKey(network, contract), so a TRON or Solana contract differing only in case is not on the list.
+ */
+export async function issuerContractKeys(ctx: TenantContext): Promise<Set<string>> {
+  require(ctx, "read");
+  return tenantRead(ctx, async (tx) => new Set((await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract }).from(t.tokenConfig)).map((k) => tokenKey(k.network, k.contract))));
+}
+
 export async function receivingWallets(ctx: TenantContext): Promise<{ network: string; address: string; label: string }[]> {
   require(ctx, "read");
   return tenantRead(ctx, async (tx) => (await tx.select({ entityId: t.entityWallets.entityId, network: t.entityWallets.network, address: t.entityWallets.address, label: t.entityWallets.label }).from(t.entityWallets)

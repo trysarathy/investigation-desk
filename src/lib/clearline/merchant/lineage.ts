@@ -11,12 +11,18 @@ import type { FiatCurrency } from "./types";
 import { BAND_RULE, type MatchBand } from "./explain";
 
 export type LineageState = "done" | "waiting" | "not_started";
-export interface LineageStep { key: "chain" | "normalized" | "match" | "journal" | "sync"; title: string; state: LineageState; line: string; detail: string[] }
+export interface LineageStep {
+  key: "chain" | "normalized" | "match" | "journal" | "sync"; title: string; state: LineageState; line: string; detail: string[];
+  /** B228: a short stated fact shown as a tag under the step, e.g. "Verified issuer contract"; never a guess. */
+  badge?: string;
+}
 
 export interface LineageTransfer {
   network: string; networkLabel: string; txHash: string; logIndex: number; block: number; confirmations: number;
   symbol: string; tokenContract: string; amountBaseUnits: string; decimals: number; toLabel: string | null; to: string;
   finality: { state: "final" | "pending" | "unknown"; label: string } | null;
+  /** B228: the token contract is on Clearline's list of the issuers' own contracts (token_config). */
+  issuerContract?: boolean;
 }
 export interface LineageJournal { id: string; status: string; lines: { side: "debit" | "credit"; account: string; amountMinor: string }[]; currency: string; requiresApproval: boolean }
 export interface LineageSync { status: string; postedAt: string | null }
@@ -57,7 +63,8 @@ export function buildLineage(x: LineageInput): LineageStep[] {
   const normalized: LineageStep = t
     ? { key: "normalized", title: "Normalized transfer", state: "done",
         line: `${fmtToken(BigInt(t.amountBaseUnits), t.decimals, t.symbol)} → ${t.toLabel ?? short(t.to)}`,
-        detail: [`raw ${t.amountBaseUnits} · decimals ${t.decimals} · contract ${short(t.tokenContract)}`] }
+        detail: [`raw ${t.amountBaseUnits} · decimals ${t.decimals} · contract ${short(t.tokenContract)}`],
+        ...(t.issuerContract ? { badge: "Verified issuer contract" } : {}) }
     : { key: "normalized", title: "Normalized transfer", state: "not_started", line: "Nothing to normalize yet", detail: [] };
   const band = bandOf(x.decision);
   const closed = x.decision === "matched" || x.decision === "matched_with_difference";

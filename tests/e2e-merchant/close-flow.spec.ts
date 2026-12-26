@@ -144,6 +144,8 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const lineage = page.getByTestId("tx-lineage");
     await expect(lineage.getByRole("listitem")).toHaveCount(5);
     await expect(page.getByTestId("lineage-normalized")).toContainText("decimals");
+    // B228 (mockup 03): the fixture's TRON USDT is the issuer's own contract, so the step says so
+    await expect(page.getByTestId("lineage-normalized-badge")).toHaveText("Verified issuer contract");
     await expect(page.getByTestId("lineage-sync")).toContainText("Xero");
     // W3: the same five stages on the payment page; the chain stage is proven (a final on-chain transfer is linked)
     const rail = page.getByTestId("payment-rail").getByRole("list", { name: "Clear line" });
