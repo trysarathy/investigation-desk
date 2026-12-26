@@ -27,3 +27,20 @@ describe("Transactions detail panel links (v4 M3b, mockup 03)", () => {
       .toEqual([{ sign: "+", word: "Passed", text: "Identity" }, { sign: "−", word: "Failed", text: "Short" }, { sign: "·", word: "Note", text: "n/a" }]);
   });
 });
+
+describe("B223 panel title names the payer only for a match", () => {
+  it("says who paid when the engine matched and a source names the customer", async () => {
+    const { titleTail, panelNamesPayer } = await import("@/lib/clearline/merchant/tx-panel");
+    expect(titleTail("Lumen Retail", "INV-20481", "matched_with_difference")).toBe("from Lumen Retail");
+    expect(titleTail("  Harbor & Co ", "INV-1", "matched")).toBe("from Harbor & Co");
+    expect(panelNamesPayer("Lumen Retail", "matched")).toBe(true);
+  });
+  it("keeps naming the invoice when the customer is unknown or the match is not made", async () => {
+    const { titleTail, panelNamesPayer } = await import("@/lib/clearline/merchant/tx-panel");
+    expect(titleTail(null, "INV-1", "matched")).toBe("for INV-1");
+    expect(titleTail("  ", "INV-1", "matched")).toBe("for INV-1");
+    expect(titleTail("Lumen Retail", "INV-1", "suggested_for_review")).toBe("for INV-1");
+    expect(titleTail("Lumen Retail", "INV-1", "exception")).toBe("for INV-1");
+    expect(panelNamesPayer("Lumen Retail", "exception")).toBe(false);
+  });
+});

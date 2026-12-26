@@ -19,6 +19,7 @@ import { VERIFIERS, publishedKeys } from "./integrity/signing";
 import { checkSignature } from "@/lib/clearline/integrity/algorithms";
 import { fromBase64, utf8 } from "@/lib/clearline/integrity/bytes";
 import { openRows } from "./crypto/fields";
+import { ledgerFacts, withOwnDue } from "@/lib/clearline/merchant/invoices-view";
 import { can, isAppRole, type Permission } from "./authz";
 import { Decision, IdempotencyKey, canonical, idempotent, serverAudit } from "./control";
 import { decideWriteoff, entityOnly, monthEnd } from "./merchant";
@@ -309,8 +310,14 @@ export async function paymentContext(ctx: TenantContext, orderId: string) {
     for (const r of reqs) tl.push({ at: r.createdAt.toISOString(), kind: "approval", title: `${r.subjectKind === "merchant_writeoff" ? "Write-off" : "Resolution"} v${r.version} submitted for approval`, detail: `By ${who(r.requestedBy)} · sha256 ${r.payloadSha256.slice(0, 12)}… · ${r.status}`, independent: false });
     for (const d of decisions) tl.push({ at: d.createdAt.toISOString(), kind: "decision", title: `${d.decision === "approve" ? "Approved" : "Rejected"} by a second person`, detail: `${who(d.decidedBy)}: ${d.reason}`, independent: false });
     tl.sort((a, b) => a.at.localeCompare(b.at));
+    // B223 (mockup 03 "2,487.60 USDT from Lumen Retail"): the invoice's customer, read exactly as the Invoices screen and
+    // the Exceptions queue read it (B127 the accounting system's contact first, B131 the orders file's sealed customer).
+    // Same entity only; null when no source names one, never guessed. Screen only.
+    const [own] = await openRows(tx, ctx.orgId, "invoices", [inv]);
+    const ledgerRows = await openRows(tx, ctx.orgId, "ledger_invoices", await tx.select().from(t.ledgerInvoices).where(and(eq(t.ledgerInvoices.orgId, ctx.orgId), eq(t.ledgerInvoices.entityId, inv.entityId))));
+    const customer = withOwnDue(ledgerFacts(ledgerRows)(inv.entityId, orderId), own?.dueOn, own?.customer).customer;
     return {
-      label, issuedAt: inv.issuedAt.toISOString(), entityId: inv.entityId, timeline: tl,
+      label, issuedAt: inv.issuedAt.toISOString(), entityId: inv.entityId, timeline: tl, customer,
       chainRows: chainRows.map((c) => ({ txHash: c.txHash, logIndex: c.logIndex, network: c.network, block: c.block, confirmations: c.confirmations, finalised: c.finalised, source: c.source, ...chainStatusOf(c, req) })),
       batches: batches.map((b) => ({ batchId: b.batchId, providerDay: b.dayStart.toISOString().slice(0, 10), netMinor: b.netMinor.toString(), currency: b.currency })),
       bankLines: banks.map((l) => ({ lineId: l.lineId, valueDate: l.valueDate, amountMinor: l.amountMinor.toString(), currency: l.currency, source: l.source, provenance: l.provenance })),
