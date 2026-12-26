@@ -599,12 +599,31 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       await page.goto("/control/merchant/payments?result=exception");
     }
     // B225 (mockup 02 "Run matching"): beside Export CSV, to the Runs page where the run starts with its progress
+    // the approver may export but not run, so only Export CSV shows; Payment Operations sees both
+    await page.goto("/control/merchant/payments");
+    await expect(page.getByTestId("transactions-export-csv")).toBeVisible();
+    await expect(page.getByTestId("transactions-run-matching")).toHaveCount(0);
+    await signOut(page);
+    await signIn(page, "ops@straits-demo.example", info);
     await page.goto("/control/merchant/payments");
     await page.getByTestId("transactions-run-matching").click();
     await expect(page).toHaveURL(/\/control\/merchant\/runs#sch-/);
     await expect(page.getByRole("button", { name: /Run reconciliation for/ }).first()).toBeVisible();
-    await page.goto("/control/merchant/payments?result=exception");
     if (shots) { // the v4 PR screenshots of the title row with Export CSV and Run matching, dark (default) and light
+      const origin = new URL(page.url()).origin;
+      const w = info.project.name === "mobile" ? 390 : 1440;
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.goto("/control/merchant/payments");
+        await expect(page.getByTestId("transactions-run-matching")).toBeVisible();
+        await expectNoOverflow(page, `Transactions with Run matching (${theme})`);
+        await page.screenshot({ path: `${shots}/transactions-run-matching-${w}-${theme}.png` });
+      }
+    }
+    await signOut(page);
+    await signIn(page, "approver@straits-demo.example", info);
+    await page.goto("/control/merchant/payments?result=exception");
+    if (shots) { // the v4 PR screenshots of the title row with Export CSV, dark (default) and light
       const origin = new URL(page.url()).origin;
       const w = info.project.name === "mobile" ? 390 : 1440;
       for (const theme of ["dark", "light"] as const) {
