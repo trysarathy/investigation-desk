@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXCEPTION_TYPES, closeCockpit, exceptionType, exceptionTypeLabel, typeFilter, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
+import { EXCEPTION_TYPES, closeCockpit, exceptionRule, exceptionType, exceptionTypeLabel, typeFilter, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
 import { RULES } from "../src/lib/clearline/merchant/rules";
 import { completenessModel } from "../src/components/ui/completeness";
 
@@ -114,5 +114,17 @@ describe("v4 M2: every exception type has a plain name", () => {
     expect(EXCEPTION_TYPES).toContain("M3.window.after_expiry_no_requote");
     expect(exceptionTypeLabel("M3.window.after_expiry_no_requote")).toBe("Late payment");
     expect(exceptionTypeLabel("M2.reference.unattributed")).toBe("Transfer to an unknown address");
+  });
+});
+
+describe("exceptionRule: a closed exception keeps the type it was raised as (B236)", () => {
+  it("uses the stored rule only once the exception is closed", () => {
+    expect(exceptionRule("resolved", "M4.tolerance.underpaid", "M4.tolerance.within_band")).toBe("M4.tolerance.underpaid");
+    expect(exceptionRule("open", "M4.tolerance.underpaid", "M4.tolerance.within_band")).toBe("M4.tolerance.within_band");
+    expect(exceptionRule("in_review", "M4.tolerance.underpaid", null)).toBeNull();
+  });
+  it("falls back to the payment's current rule when nothing is stored (rows from before drizzle/0146)", () => {
+    expect(exceptionRule("resolved", null, "M4.tolerance.within_band")).toBe("M4.tolerance.within_band");
+    expect(exceptionRule("resolved", undefined, undefined)).toBeNull();
   });
 });

@@ -84,4 +84,25 @@ describe("exception queue", () => {
     expect(known!).toMatchObject({ sender: String(m.f), senderCustomer: "Lumen Retail (fictional)" });
     expect(q.find((e) => e.id.includes("UR-XQ"))!.senderCustomer).toBeNull();
   });
+  it("keeps the type a closed exception was raised as, after its payment matches under another rule (B236)", async () => {
+    const org = seed.orgs.sg;
+    const open = (await exceptionQueue(ops)).exceptions.filter((e) => !isClosed(e.queueStatus) && e.orderId && e.id === `EX-${e.orderId}` && e.type.startsWith("M"));
+    expect(open.length, "the seed has open payment exceptions").toBeGreaterThan(1);
+    const [kept, old] = open;
+    const [stored] = await run(sql`select e.exception_rule_id r, m.rule_id m from recon_exceptions e join match_records m on m.org_id = e.org_id and m.order_id = e.order_id where e.org_id = ${org} and e.id = ${kept.id}`);
+    expect(stored.r, "the run stores the rule it raised the exception under").toBe(stored.m);
+    expect(kept.type).toBe(stored.r);
+    // later the payments match under another rule and the exceptions close (test-only edit as the owner, triggers off);
+    // the second exception stands for a row from before 0146, which has no stored rule
+    const db = ownerDb();
+    await db.execute(sql`alter table match_records disable trigger user`);
+    await db.execute(sql`update match_records set decision = 'matched', rule_id = 'M4.tolerance.within_band' where org_id = ${org} and order_id in (${kept.orderId}, ${old.orderId})`);
+    await db.execute(sql`alter table match_records enable trigger user`);
+    await run(sql`update recon_exceptions set exception_rule_id = null where org_id = ${org} and id = ${old.id}`);
+    await run(sql`update recon_exceptions set status = 'resolved', closed_at = now() where org_id = ${org} and id in (${kept.id}, ${old.id})`);
+    const after = await find(kept.id);
+    expect(after.queueStatus).toBe("resolved");
+    expect(after.type, "never the rule its payment matched with").toBe(kept.type);
+    expect((await find(old.id)).type, "nothing stored: the payment's current rule, as before 0146").toBe("M4.tolerance.within_band");
+  });
 });
