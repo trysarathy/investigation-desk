@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseReceiptId, paymentName, receiptId } from "@/lib/clearline/merchant/receipt";
-import { bpsAsPercent, compareSelection, fullyAllocated, openAmount, policiesFromWire, senderNames, spreadPayment, suggestMatches, toleranceSummary, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
+import { bpsAsPercent, compareSelection, fullyAllocated, openAmount, policiesFromWire, senderNames, spreadPayment, suggestMatches, toleranceSummary, WB_SUGGESTION_ORDER_TEXT, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
 
 // v4 M3b Reconciliation workbench: suggest and compare only, exact amounts, a stated reason whenever it refuses.
 const policies = policiesFromWire({ E1: { bps: 0, absMinor: "500", combine: "larger" } });
@@ -30,6 +30,20 @@ describe("suggested matches", () => {
   it("suggests nothing without a recorded credited amount, a policy, a claim, or in another currency or entity", () => {
     for (const p of [pay({ creditedMinor: null }), pay({ entityId: "E9" }), pay({ paymentId: null }), pay({ currency: "USD" }), pay({ proposal: "draft" })]) expect(suggestMatches([p], [inv()], policies)).toEqual([]);
     expect(suggestMatches([pay()], [inv({ entityId: "E2" })], policies)).toEqual([]);
+  });
+  it("lists exact references first, then amounts within tolerance, then the rest to review (B210)", () => {
+    const pays = [
+      pay({ key: "k-under", paymentId: "PP-3", claimOrderId: "INV-3", creditedMinor: "98000" }), // reference, but short beyond tolerance
+      pay({ key: "k-amount", paymentId: "PP-2", claimOrderId: null, creditedMinor: "70000", from: "TOther" }), // no reference, amount fits INV-2
+      pay({ key: "k-ref", paymentId: "PP-1", claimOrderId: "INV-9" }), // paid to the address issued for INV-9
+    ];
+    const invs = [inv({ orderId: "INV-3" }), inv({ orderId: "INV-2", openMinor: "70000", amountMinor: "70000" }), inv({ orderId: "INV-9" })];
+    const out = suggestMatches(pays, invs, policies);
+    expect(out.map((x) => [x.key, x.rule])).toEqual([["k-ref", "reference"], ["k-amount", "tolerance"], ["k-under", "review"]]);
+    expect(WB_SUGGESTION_ORDER_TEXT).toBe("exact references first, then amounts within your tolerance, then the rest to review");
+  });
+  it("puts a close call with the ones to review, whatever its band", () => {
+    expect(suggestMatches([pay({ claimOrderId: null })], [inv(), inv({ orderId: "INV-2" })], policies)[0].rule).toBe("review");
   });
 });
 

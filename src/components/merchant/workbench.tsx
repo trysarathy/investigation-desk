@@ -6,7 +6,7 @@ import { shortenMiddle } from "@/components/ui/logic";
 import { fmtToken } from "@/lib/clearline/merchant/amounts";
 import { localDay } from "@/lib/clearline/merchant/reports-view";
 import { localDayText, localMinuteText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
-import { DUE_FILTERS, WB_TYPE_LABEL, compareSelection, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
+import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, WB_TYPE_LABEL, compareSelection, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
 import s from "@/components/control/control.module.css";
 import { ChainBadge, networkName } from "./chain-token";
 import { FiatAmount } from "./FiatAmount";
@@ -95,7 +95,9 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
     { id: "difference", header: "Difference", numeric: true, sortValue: (x) => Number(x.differenceMinor), cell: (x) => <FiatAmount minor={x.differenceMinor} currency={x.currency} tone={x.type !== "one_to_one"} /> },
     { id: "confidence", header: "Confidence", sortValue: (x) => ({ High: 0, Medium: 1, Low: 2 })[x.band], cell: (x) => <Band band={x.closeCall ? "Too close to call" : x.band} /> },
     { id: "reason", header: "Reason", filterValue: (x) => x.reason, cell: (x) => <span className={w.reason}>{x.reason}</span> },
-    { id: "act", header: <span className="sr-only">Compare</span>, headerText: "Compare", hideable: false, cell: (x) => <button type="button" className={w.link} onClick={() => compare(x)} aria-label={`Compare the payment with ${x.orderId}`}>Compare</button> },
+    // B210: "Compare" when a rule settles it within tolerance, "Review" for the rest (mockup 04's Accept/Review); both only
+    // fill the selection bar, and a second person still approves the proposal
+    { id: "act", header: <span className="sr-only">Compare</span>, headerText: "Compare", hideable: false, cell: (x) => { const verb = x.rule === "review" ? "Review" : "Compare"; return <button type="button" className={w.link} onClick={() => compare(x)} aria-label={`${verb} the payment with ${x.orderId}`} data-rule={x.rule}>{verb}</button>; } },
   ];
 
   return (
@@ -143,7 +145,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
       </section>
 
       <section className={w.card} id="suggested" tabIndex={-1} aria-labelledby="wb-sug" data-testid="suggested-matches">
-        <header className={w.head}><h2 id="wb-sug">Suggested matches</h2><span>ranked by reference, amount, date and network</span></header>
+        <header className={w.head}><h2 id="wb-sug">Suggested matches</h2><span data-testid="wb-suggestion-order">{WB_SUGGESTION_ORDER_TEXT}</span></header>
         <DataTable rows={suggestions} columns={sugCols} rowKey={(x) => x.key} label="Suggested matches" filterLabel="Filter suggestions" virtualizeAbove={Infinity} rowTestId={() => "wb-suggestion"}
           emptyText="No suggestion: no payment of known value fits an open invoice. You can still pick both above." />
       </section>

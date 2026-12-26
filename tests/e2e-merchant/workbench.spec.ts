@@ -31,6 +31,8 @@ test("Reconciliation workbench: pick a payment and an invoice, see the differenc
   await expect(page.getByTestId("workbench-tolerance")).toHaveAttribute("href", "/control/merchant/settings?tab=rules#policy");
   const sugCount = Number((await page.getByTestId("workbench-suggestions").innerText()).match(/\((\d+)\)/)![1]);
   await expect(page.getByTestId("wb-suggestion")).toHaveCount(sugCount);
+  // B210 (mockup 04 "deterministic rules first, then tolerance rules"): the header says the order the list is in
+  await expect(page.getByTestId("wb-suggestion-order")).toHaveText("exact references first, then amounts within your tolerance, then the rest to review");
   await expectNoAxeViolations(page, where("workbench"));
   await expectNoOverflow(page, where("workbench"));
 
@@ -38,7 +40,7 @@ test("Reconciliation workbench: pick a payment and an invoice, see the differenc
     const sug = page.getByTestId("wb-suggestion").first();
     await expect(sug).toContainText(/High|Medium|Too close to call/);
     await expect(sug).not.toContainText(/0\.\d\d$/); // a band, never an uncalibrated score
-    await expect(async () => { await sug.getByRole("button", { name: /^Compare the payment with/ }).click(); await expect(page.getByTestId("difference")).toBeVisible({ timeout: 1_000 }); }).toPass();
+    await expect(async () => { await sug.getByRole("button", { name: /^(Compare|Review) the payment with/ }).click(); await expect(page.getByTestId("difference")).toBeVisible({ timeout: 1_000 }); }).toPass();
     await expect(page.getByTestId("selection-bar")).toContainText("Nothing changes until a second person approves.");
     // B209 (mockup 04): what the approved match does with the difference, and never a write-off a match does not record
     await expect(page.getByTestId("selection-bar").getByRole("status")).toHaveText(/^(The amounts are equal\.|Short [A-Z]{3} [\d,]+\.\d\d, within your tolerance of [A-Z]{3} [\d,]+\.\d\d: the invoice counts as paid\.|Over [A-Z]{3} [\d,]+\.\d\d, within your tolerance of .* is owed to the customer\.|Outside your tolerance .*)/);
