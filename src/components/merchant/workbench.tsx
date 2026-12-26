@@ -6,7 +6,7 @@ import { shortenMiddle } from "@/components/ui/logic";
 import { fmtToken } from "@/lib/clearline/merchant/amounts";
 import { localDay } from "@/lib/clearline/merchant/reports-view";
 import { localDayText, localMinuteText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
-import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, WB_TYPE_LABEL, compareSelection, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
+import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, compareSelection, suggestionTypeLabel, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
 import s from "@/components/control/control.module.css";
 import { ChainBadge, networkName } from "./chain-token";
 import { FiatAmount } from "./FiatAmount";
@@ -91,7 +91,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
     { id: "payment", header: "Payment", hideable: false, rowHeader: true, sortValue: (x) => byPay.get(x.key)!.at, filterValue: (x) => `${byPay.get(x.key)!.counterparty ?? ""} ${byPay.get(x.key)!.from} ${amount(byPay.get(x.key)!)}`,
       cell: (x) => { const y = byPay.get(x.key)!; return <>{sender(y)} · <span className={s.mono}>{amount(y)}</span></>; } },
     { id: "invoice", header: "Invoice", sortValue: (x) => x.orderId, cell: (x) => <span className={s.mono}>{x.orderId}</span> },
-    { id: "type", header: "Type", sortValue: (x) => WB_TYPE_LABEL[x.type], cell: (x) => <span className={w.tag} data-tone={x.type === "one_to_one" ? "plain" : "review"}>{WB_TYPE_LABEL[x.type]}</span> },
+    { id: "type", header: "Type", sortValue: (x) => suggestionTypeLabel(x), cell: (x) => <span className={w.tag} data-tone={x.type === "one_to_one" ? "plain" : "review"}>{suggestionTypeLabel(x)}</span> },
     { id: "difference", header: "Difference", numeric: true, sortValue: (x) => Number(x.differenceMinor), cell: (x) => <FiatAmount minor={x.differenceMinor} currency={x.currency} tone={x.type !== "one_to_one"} /> },
     { id: "confidence", header: "Confidence", sortValue: (x) => ({ High: 0, Medium: 1, Low: 2 })[x.band], cell: (x) => <Band band={x.closeCall ? "Too close to call" : x.band} /> },
     { id: "reason", header: "Reason", filterValue: (x) => x.reason, cell: (x) => <span className={w.reason}>{x.reason}</span> },

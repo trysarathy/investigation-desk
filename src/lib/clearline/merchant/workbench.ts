@@ -37,6 +37,8 @@ export interface WbInvoice {
   customer: string | null; dueOn: string | null;
   /** B208: where the invoice was read from and when (ISO); absent when no file brought it in (e.g. sample data). */
   source?: { kind: InvoiceSourceKind; at: string } | null;
+  /** B211: how many approved payments already pay part of this invoice (0 or absent: none). */
+  paidParts?: number;
 }
 
 /**
@@ -146,6 +148,27 @@ export interface WbSuggestion {
    * amount (within tolerance) and the other evidence point to it; "review" for a difference outside tolerance or a close call.
    */
   rule: WbRule;
+  /**
+   * B211 (mockup 04 "Partial 1 of 2"): set only when the invoice already has approved payments on it, so this one is a
+   * further part. n = this payment's place; final = it pays the rest within tolerance. Never inferred for a first payment
+   * (a first short payment cannot be told from an underpayment, so it stays "Underpaid"), never from a memo.
+   */
+  part?: WbPart | null;
+}
+export interface WbPart { n: number; final: boolean }
+/** "Partial 2 of 2" when this part pays the rest; "Partial 2" while some is still open after it. */
+export const partLabel = (x: WbPart) => (x.final ? `Partial ${x.n} of ${x.n}` : `Partial ${x.n}`);
+/** The tag the Type column shows: the part when there is one, else the type. */
+export const suggestionTypeLabel = (x: Pick<WbSuggestion, "type" | "part">) => (x.part ? partLabel(x.part) : WB_TYPE_LABEL[x.type]);
+function partOf(i: Pick<WbInvoice, "paidParts">, type: WbType): WbPart | null {
+  const k = i.paidParts ?? 0;
+  if (k < 1 || type === "overpaid") return null;
+  return { n: k + 1, final: type === "one_to_one" };
+}
+const earlier = (k: number) => (k === 1 ? "1 earlier payment" : `${k} earlier payments`);
+function partWords(orderId: string, part: WbPart, diff: bigint, cur: FiatCurrency): string {
+  return part.final ? `Pays the rest of ${orderId} after ${earlier(part.n - 1)}.`
+    : `Part ${part.n} of ${orderId} after ${earlier(part.n - 1)}; ${fmtFiat(-diff, cur)} stays open.`;
 }
 export type WbRule = "reference" | "tolerance" | "review";
 /** B210: the order the list is read in; also the words of the Suggested matches header. */
@@ -181,15 +204,17 @@ export function suggestMatches(payments: readonly WbPayment[], invoices: readonl
       pool.map((i) => ({ orderId: i.orderId, customerId: "", openMinor: BigInt(i.openMinor!), issuedAt: i.issuedAt, reference: i.orderId, ...(i.network ? { expectedNetwork: i.network as NetworkId } : {}) })), new Map(), band, 2);
     const top = r.candidates[0];
     if (!top || top.band === "Low") continue;
-    const diff = amount - BigInt(pool.find((i) => i.orderId === top.orderId)!.openMinor!);
+    const chosen = pool.find((i) => i.orderId === top.orderId)!;
+    const diff = amount - BigInt(chosen.openMinor!);
     const against = top.fields.filter((f) => f.outcome === "disagree" || f.outcome === "near").map((f) => f.reason);
     const why = top.fields.filter((f) => f.outcome === "agree").map((f) => (f.field === "reference" ? `Paid to the address issued for ${top.orderId}.` : f.reason));
     const type = typeOf(diff, band);
+    const part = partOf(chosen, type);
     const byReference = top.fields.some((f) => f.field === "reference" && f.outcome === "agree");
     const rule: WbRule = r.closeCall || type !== "one_to_one" ? "review" : byReference ? "reference" : "tolerance";
     out.push({
       key: p.key, orderId: top.orderId, type, differenceMinor: diff.toString(), currency: p.currency, band: top.band, closeCall: r.closeCall,
-      reason: r.closeCall ? r.sentence : [...why, ...against].join(" "), rule,
+      reason: r.closeCall ? r.sentence : [...(part ? [partWords(top.orderId, part, diff, p.currency as FiatCurrency)] : []), ...why, ...against].join(" "), rule, part,
     });
   }
   const rank = { High: 0, Medium: 1, Low: 2 } as const;
@@ -247,10 +272,12 @@ export function compareSelection(p: WbPayment | undefined, picked: readonly WbIn
   const cur = p.currency as FiatCurrency;
   const paid = BigInt(p.creditedMinor), open = picked.reduce((a, i) => a + BigInt(i.openMinor!), 0n);
   const diff = paid - open, band = toleranceBand(paid, policy), type = typeOf(diff, band);
-  const note = diff === 0n ? `The amounts are equal.${journalWords(p, cur, functionalCurrency, paid, 0n)}`
+  const part = picked.length === 1 ? partOf(picked[0], type) : null;
+  const lead = part ? `${partLabel(part)}: ${partWords(picked[0].orderId, part, diff, cur)} ` : "";
+  const note = lead + (diff === 0n ? `The amounts are equal.${journalWords(p, cur, functionalCurrency, paid, 0n)}`
     : type === "one_to_one" ? withinWords(diff, band, cur) + journalWords(p, cur, functionalCurrency, paid, diff)
       : type === "underpaid" ? `Outside your tolerance of ${fmtFiat(band, cur)}: ${fmtFiat(-diff, cur)} stays open.`
-        : `Outside your tolerance of ${fmtFiat(band, cur)}: ${fmtFiat(diff, cur)} of the payment is not matched.`;
+        : `Outside your tolerance of ${fmtFiat(band, cur)}: ${fmtFiat(diff, cur)} of the payment is not matched.`);
   return {
     ok: true, currency: cur, paidMinor: paid.toString(), openMinor: open.toString(), differenceMinor: diff.toString(), type, note,
     href,
