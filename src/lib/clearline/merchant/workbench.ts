@@ -320,3 +320,11 @@ export function toleranceSummary(policies: WbPolicyWire, entities: readonly { id
   const texts = new Set(shown.map(say));
   return texts.size === 1 ? [...texts][0] : "set per entity";
 }
+
+/**
+ * B212 (mockup 04 selection bar "INV-20481 · 2,500.00 USD"): the one picked invoice whose open amount is known, so the bar
+ * shows that amount beside its number. Several invoices, or one priced in a token, keep the number list and the open total.
+ */
+export function soleOpenInvoice<T extends Pick<WbInvoice, "openMinor">>(picked: readonly T[]): (T & { openMinor: string }) | null {
+  return picked.length === 1 && picked[0].openMinor !== null ? (picked[0] as T & { openMinor: string }) : null;
+}

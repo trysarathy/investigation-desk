@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseReceiptId, paymentName, receiptId } from "@/lib/clearline/merchant/receipt";
-import { bpsAsPercent, compareSelection, fullyAllocated, openAmount, policiesFromWire, senderNames, spreadPayment, suggestMatches, suggestionTypeLabel, toleranceSummary, WB_SUGGESTION_ORDER_TEXT, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
+import { bpsAsPercent, compareSelection, fullyAllocated, openAmount, policiesFromWire, senderNames, soleOpenInvoice, spreadPayment, suggestMatches, suggestionTypeLabel, toleranceSummary, WB_SUGGESTION_ORDER_TEXT, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
 
 // v4 M3b Reconciliation workbench: suggest and compare only, exact amounts, a stated reason whenever it refuses.
 const policies = policiesFromWire({ E1: { bps: 0, absMinor: "500", combine: "larger" } });
@@ -197,5 +197,16 @@ describe("a payment that pays part of an invoice (B211, mockup 04 \"Partial 1 of
     expect(c.ok && c.note).toMatch(/^Partial 2 of 2: Pays the rest of INV-1 after 1 earlier payment\. The amounts are equal\./);
     const two = compareSelection(pay(), [partly, inv({ orderId: "INV-2", openMinor: "0", amountMinor: "0" })], policies);
     expect(two.ok && two.note).not.toMatch(/Partial/);
+  });
+});
+
+// B212 (mockup 04): the selection bar shows "INV-20481 · 2,500.00 USD" for one invoice of known open amount
+describe("soleOpenInvoice", () => {
+  it("is the one picked invoice with a known open amount, else null", () => {
+    expect(soleOpenInvoice([{ openMinor: "250000" }])).toEqual({ openMinor: "250000" });
+    expect(soleOpenInvoice([{ openMinor: "0" }])).toEqual({ openMinor: "0" });
+    expect(soleOpenInvoice([{ openMinor: null }])).toBeNull(); // priced in a token: no fiat amount to show
+    expect(soleOpenInvoice([{ openMinor: "1" }, { openMinor: "2" }])).toBeNull(); // several: the open total says it
+    expect(soleOpenInvoice([])).toBeNull();
   });
 });

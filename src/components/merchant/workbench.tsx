@@ -6,7 +6,7 @@ import { shortenMiddle } from "@/components/ui/logic";
 import { fmtToken } from "@/lib/clearline/merchant/amounts";
 import { localDay } from "@/lib/clearline/merchant/reports-view";
 import { localDayText, localMinuteText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
-import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, compareSelection, suggestionTypeLabel, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
+import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, compareSelection, suggestionTypeLabel, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, soleOpenInvoice, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
 import s from "@/components/control/control.module.css";
 import { ChainBadge, networkName } from "./chain-token";
 import { FiatAmount } from "./FiatAmount";
@@ -40,6 +40,8 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   const pol = useMemo(() => policiesFromWire(policies), [policies]);
   const p = pay ? byPay.get(pay) : undefined;
   const picked = inv.flatMap((id) => byInv.get(id) ?? []);
+  // one picked invoice with a known open amount shows it beside its number: "INV-20481 · 2,500.00 USD" (B212)
+  const one1 = soleOpenInvoice(picked);
   const cmp = compareSelection(p, picked, pol, entities.find((e) => e.id === p?.entityId)?.currency ?? null);
   const suggested = pay ? suggestions.find((x) => x.key === pay) : undefined;
   const offset = (id: string | null) => entities.find((e) => e.id === id)?.utcOffsetMinutes ?? 0;
@@ -132,8 +134,13 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
       <section className={w.bar} aria-label="Selection" ref={bar} tabIndex={-1} data-testid="selection-bar">
         <div className={w.cell}><span>Selected payment</span><strong>{p ? <>{p.counterparty ? `${p.counterparty} · ` : null}<span className={s.mono}>{amount(p)}</span></> : "None"}</strong>
           {p?.creditedMinor ? <small>{p.receipt ? "valued at" : "credited"} <FiatAmount minor={p.creditedMinor} currency={p.currency!} /></small> : null}</div>
-        <div className={w.cell}><span>{picked.length > 1 ? "Selected invoices" : "Selected invoice"}</span><strong className={s.mono}>{picked.length ? picked.map((x) => x.orderId).join(", ") : "None"}</strong>
-          {cmp.ok ? <small>open <FiatAmount minor={cmp.openMinor} currency={cmp.currency} /></small> : null}</div>
+        {/* B212: the pair reads payment ⇄ invoice, then a rule before the difference, as in mockup 04 */}
+        <span className={w.swap} aria-hidden="true">⇄</span>
+        <div className={w.cell}><span>{picked.length > 1 ? "Selected invoices" : "Selected invoice"}</span>
+          {one1 ? <strong data-testid="selected-invoice"><span className={s.mono}>{one1.orderId}</span> · <FiatAmount minor={one1.openMinor} currency={one1.currency} /></strong>
+            : <strong className={s.mono} data-testid="selected-invoice">{picked.length ? picked.map((x) => x.orderId).join(", ") : "None"}</strong>}
+          {cmp.ok && !one1 ? <small>open <FiatAmount minor={cmp.openMinor} currency={cmp.currency} /></small> : null}</div>
+        {cmp.ok ? <span className={w.rule} aria-hidden="true" /> : null}
         {cmp.ok ? <div className={w.cell}><span>Difference</span><strong data-testid="difference"><FiatAmount minor={cmp.differenceMinor} currency={cmp.currency} tone={cmp.type !== "one_to_one"} /></strong></div> : null}
         <p className={w.note} role="status">{cmp.ok ? `${cmp.note} Nothing changes until a second person approves.` : cmp.reason}</p>
         <div className={w.actions}>
