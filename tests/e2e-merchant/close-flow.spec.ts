@@ -146,6 +146,9 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page.getByTestId("lineage-normalized")).toContainText("decimals");
     // B228 (mockup 03): the fixture's TRON USDT is the issuer's own contract, so the step says so
     await expect(page.getByTestId("lineage-normalized-badge")).toHaveText("Verified issuer contract");
+    // B229: the fixture's hash is fictional ("fict_…", not a chain hash), so it is never linked to an explorer
+    await expect(page.getByTestId("lineage-chain")).toContainText("40 confirmations");
+    await expect(page.getByTestId("lineage-chain-explorer")).toHaveCount(0);
     await expect(page.getByTestId("lineage-sync")).toContainText("Xero");
     // W3: the same five stages on the payment page; the chain stage is proven (a final on-chain transfer is linked)
     const rail = page.getByTestId("payment-rail").getByRole("list", { name: "Clear line" });

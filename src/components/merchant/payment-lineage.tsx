@@ -7,6 +7,14 @@ import { tokenKey } from "@/lib/clearline/merchant/config";
 import { matchReasonLine } from "@/lib/clearline/merchant/match-reason";
 import { NEEDS_A_RATE, differenceNeedsRate } from "@/lib/clearline/merchant/fiat-value";
 import { TxLineage } from "./lineage";
+import { explorerName, explorerUrl } from "@/components/ui/logic";
+import { SAMPLE_CHAIN_HOST } from "@/lib/clearline/sample/chain-label";
+
+/** B229: the transaction's explorer page and the explorer's name, only for a network that has both. */
+function explorerLink(network: string, txHash: string): { href: string; label: string } | null {
+  const href = explorerUrl(network, "tx", txHash), label = explorerName(network);
+  return href && label ? { href, label } : null;
+}
 import { differenceLabel, fiat, networkLabel } from "./ui";
 
 /** v4 M3b: the lineage of one payment, from its stored records; shared by the payment page and the Transactions panel. */
@@ -27,6 +35,8 @@ export async function PaymentLineage({ ctx, orderId, d, c, utcOffsetMinutes }: {
       symbol: first.symbol, tokenContract: first.tokenContract, amountBaseUnits: first.amountBaseUnits, decimals: first.decimals, to: first.to,
       toLabel: wallets.find((w) => w.network === first.network && w.address.toLowerCase() === first.to.toLowerCase())?.label ?? null,
       issuerContract: issuers.has(tokenKey(first.network, first.tokenContract)),
+      // B229: a fact from the sample chain source is fictional, so no explorer could find it: never linked
+      explorer: row?.sourceHosts.includes(SAMPLE_CHAIN_HOST) ? null : explorerLink(first.network, first.txHash),
       finality: row ? { state: row.finalityState === "final" ? "final" : "pending", label: row.finality } : null } : null,
     differences: ex.differences.map((x) => `${differenceLabel(x.type)} ${differenceNeedsRate(x.type, ledger) ? NEEDS_A_RATE : fiat(x.amountMinor, x.currency)}`),
     reason: matchReasonLine({ decision: d.decision, differences: ex.differences.length, transfers: chain.transfers, records: provider.records, issuedAt: c.issuedAt, utcOffsetMinutes }),

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { buildLineage, type LineageInput } from "@/lib/clearline/merchant/lineage";
+import { TxLineage } from "@/components/merchant/lineage";
 
 const base: LineageInput = {
   orderId: "INV-1", pendingTransfers: 0, decision: "matched_with_difference", ruleId: "R-TOL-1", differences: ["Underpaid USD -12.40"], postingEnabled: false,
@@ -27,6 +30,22 @@ describe("buildLineage (v4 M3b transaction detail)", () => {
     expect(buildLineage({ ...base, transfer: { ...base.transfer!, issuerContract: false } })[1].badge).toBeUndefined();
     expect(buildLineage(base)[1].badge).toBeUndefined(); // not known: no claim
     expect(buildLineage({ ...base, transfer: null }).some((x) => x.badge)).toBe(false);
+  });
+  it("links the chain event's transaction to its explorer only when one is given (B229)", () => {
+    const c = buildLineage({ ...base, transfer: { ...base.transfer!, explorer: { href: "https://tronscan.org/#/transaction/9f3a", label: "Tronscan" } } })[0];
+    expect(c.explorer).toEqual({ href: "https://tronscan.org/#/transaction/9f3a", label: "Tronscan", hash: "9f3a7c…c21e" });
+    expect(c.detail[0].startsWith(c.explorer!.hash)).toBe(true);
+    expect(buildLineage({ ...base, transfer: { ...base.transfer!, explorer: null } })[0].explorer).toBeUndefined();
+    expect(buildLineage(base)[0].explorer).toBeUndefined();
+    expect(buildLineage({ ...base, transfer: null })[0].explorer).toBeUndefined();
+  });
+  it("renders the explorer link between the hash and the confirmations, opening in a new tab (B229)", () => {
+    const steps = buildLineage({ ...base, transfer: { ...base.transfer!, explorer: { href: "https://tronscan.org/#/transaction/9f3a", label: "Tronscan" } } });
+    const html = renderToStaticMarkup(h(TxLineage, { steps }));
+    expect(html).toMatch(/9f3a7c…c21e <a [^>]*href="https:\/\/tronscan\.org\/#\/transaction\/9f3a"[^>]*>Tronscan ↗<\/a> · 41 confirmations · Final/);
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(renderToStaticMarkup(h(TxLineage, { steps: buildLineage(base) }))).not.toContain("<a ");
   });
   it("marks a not-final transfer as waiting", () => {
     expect(buildLineage({ ...base, transfer: { ...base.transfer!, finality: { state: "pending", label: "Confirmed (12 of 19)" } } })[0].state).toBe("waiting");
