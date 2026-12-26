@@ -12,7 +12,7 @@ import { NEEDS_A_RATE, differenceNeedsRate } from "@/lib/clearline/merchant/fiat
 import { BAND_RULE } from "@/lib/clearline/merchant/explain";
 import { bandOf } from "@/lib/clearline/merchant/lineage";
 import { matchReasonLine } from "@/lib/clearline/merchant/match-reason";
-import { TX_TABS, matchSteps, txCloseHref, txPanelHref, type Query, type TxTab } from "@/lib/clearline/merchant/tx-panel";
+import { TX_TABS, matchSteps, panelNamesPayer, titleTail, txCloseHref, txPanelHref, type Query, type TxTab } from "@/lib/clearline/merchant/tx-panel";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
 import { ChainBadge, TokenBadge } from "./chain-token";
@@ -64,8 +64,8 @@ export async function TxPanel({ ctx, orderId, tab, query, entities }: {
           <a className={m.txPanelIcon} href={close} aria-label="Close the detail panel (Escape)" title="Close (Escape)">×</a>
         </span>
       </div>
-      <h2 className={m.txPanelTitle} id={`${ID}-t`}>{tx ? <><span className={s.mono}>{token(tx.amountBaseUnits, tx.decimals, tx.symbol)}</span> for {orderId}</> : <>{orderId}: no final transfer yet</>}</h2>
-      <p className={m.txPanelChips}><DecisionChip decision={d.decision} />{diffs.slice(0, 2).map((x) => <Chip key={x.id} tone="warn">{x.text}</Chip>)}{more > 0 ? <Chip>+{more} more transfer{more === 1 ? "" : "s"}</Chip> : null}</p>
+      <h2 className={m.txPanelTitle} id={`${ID}-t`}>{tx ? <><span className={s.mono}>{token(tx.amountBaseUnits, tx.decimals, tx.symbol)}</span> {titleTail(c.customer, orderId, d.decision)}</> : <>{orderId}: no final transfer yet</>}</h2>
+      <p className={m.txPanelChips}><DecisionChip decision={d.decision} />{diffs.slice(0, 2).map((x) => <Chip key={x.id} tone="warn">{x.text}</Chip>)}{panelNamesPayer(c.customer, d.decision) ? <Chip><span data-testid="tx-panel-invoice">{orderId}</span></Chip> : null}{more > 0 ? <Chip>+{more} more transfer{more === 1 ? "" : "s"}</Chip> : null}</p>
       <nav aria-label="Payment detail">
         <ul className={`${m.statusTabs} ${m.txPanelTabs}`}>
           {TX_TABS.map((t) => <li key={t.id}><a href={txPanelHref(query, orderId, t.id)} aria-current={t.id === tab ? "page" : undefined} data-testid={`tx-tab-${t.id}`}>{t.label}</a></li>)}

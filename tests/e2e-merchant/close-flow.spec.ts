@@ -221,6 +221,25 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(page).toHaveURL(/payments\?result=exception#tx-BK-24823$/);
+    // B223 (mockup 03 "2,487.60 USDT from Lumen Retail"): a matched payment whose invoice names its customer (here the
+    // accounting system's contact, B127) says who paid, with the invoice as a chip
+    const up = "00000000-0000-4000-8000-00000000e223";
+    await ownerQuery("alter table ledger_invoices disable trigger user");
+    try {
+      await ownerQuery(`insert into ledger_invoices (org_id, entity_id, invoice_number, order_ref, contact, currency, total_minor, status, issued_on, due_on, upload_id, source_row, uploaded_by)
+        select i.org_id, i.entity_id, i.order_id, null, 'Harbor Goods (fictional)', 'SGD', 100, 'open', '2026-11-01', '2026-11-30', $1, 1, (select id from users limit 1)
+        from invoices i where i.order_id = 'BK-24817'`, [up]);
+    } finally { await ownerQuery("alter table ledger_invoices enable trigger user"); }
+    try {
+      await page.goto("/control/merchant/payments?open=BK-24817");
+      await expect(panel.getByRole("heading", { level: 2 })).toContainText("from Harbor Goods (fictional)");
+      await expect(panel.getByTestId("tx-panel-invoice")).toHaveText("BK-24817");
+      await screen(page, info, "transaction panel: matched, names the payer");
+      if (shots) for (const theme of ["dark", "light"] as const) {
+        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+        await page.screenshot({ path: `${shots}/${info.project.name === "mobile" ? 390 : 1440}-tx-panel-payer-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: info.project.name === "mobile" });
+      }
+    } finally { await ownerQuery("delete from ledger_invoices where upload_id = $1", [up]); }
     // v4 M1: the chain's own log is shown where the continuous reader keeps one, and said to be missing where it does not
     await page.goto("/control/merchant/payments?open=BK-24823&tab=raw");
     await expect(panel.getByTestId("chain-log-none")).toContainText("No chain log is available here");
