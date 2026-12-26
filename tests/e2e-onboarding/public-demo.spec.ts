@@ -130,6 +130,30 @@ test("Explore the demo workspace: the first record of each list opens, read only
     const inv = page.getByTestId("open-invoices");
     for (const h of ["Invoice", "Customer", "Open amount", "Due"]) await expect(inv.getByRole("columnheader", { name: h, exact: true })).toBeVisible();
     await expect(inv.getByTestId("wb-invoice").filter({ hasText: "(sample)" }).first()).toBeVisible();
+    // B207 (mockup 04): Customer and Due filters narrow the open invoices in the browser only (a visitor writes nothing)
+    const due = page.getByTestId("wb-due"), rows = inv.getByTestId("wb-invoice");
+    await expect(due.locator("option")).toHaveText(["Any", "Past due", "Due in the next 7 days", "Due later", "No due date"]);
+    const before = await rows.count();
+    let some = false;
+    for (const label of ["Past due", "Due in the next 7 days", "Due later", "No due date"]) {
+      await due.selectOption({ label });
+      if (await rows.count()) some = true; else await expect(inv).toContainText("No invoice fits this filter.");
+    }
+    expect(some, "some open invoice falls in a Due group").toBe(true);
+    await due.selectOption({ label: "Any" });
+    await expect(rows).toHaveCount(before);
+    const customer = page.getByTestId("wb-customer");
+    const name = (await customer.locator("option").nth(1).innerText()).trim();
+    await customer.selectOption({ label: name });
+    for (const row of await rows.all()) await expect(row).toContainText(name);
+    await expectNoAxeViolations(page, "workbench filtered (1440)");
+    await customer.selectOption({ label: "Any" });
+    const who = page.getByTestId("wb-counterparty");
+    if (await who.locator("option", { hasText: "Unknown sender" }).count()) {
+      await who.selectOption({ label: "Unknown sender" });
+      for (const row of await pays.getByTestId("wb-payment").all()) await expect(row).toContainText("Unknown ·");
+      await who.selectOption({ label: "Any" });
+    }
     for (const id of ["unmatched-payments", "open-invoices"]) {
       const wide = await page.getByTestId(id).evaluate((sec) => [...sec.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && !e.classList.contains("sr-only")).length);
       expect(wide, `${id} scrolls sideways at 1440 px`).toBe(0);

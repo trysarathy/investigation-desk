@@ -6,7 +6,7 @@
 .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0 -12px 8px; padding: 10px 14px; border-bottom: 1px solid var(--cl-border); }
 .head h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .head span { font-size: 12px; color: var(--cl-muted); }
-.tools { margin: 0 0 6px; font-size: 13px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 6px; font-size: 13px; }
 /* a blue-grey box in both themes (the browser's own dark checkbox is a warm grey) */
 .root input.box { appearance: none; display: inline-grid; place-items: center; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; background: var(--cl-surface); border: 1.5px solid var(--cl-border-strong); border-radius: 4px; cursor: pointer; vertical-align: middle; }
 .root input.box:checked { background: var(--cl-accent); border-color: var(--cl-accent); }

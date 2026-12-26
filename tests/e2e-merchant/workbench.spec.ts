@@ -45,6 +45,10 @@ test("Reconciliation workbench: pick a payment and an invoice, see the differenc
     await expectNoAxeViolations(page, where("workbench, selected"));
     await expectNoOverflow(page, where("workbench, selected"));
   });
+  await test.step("no Due, Customer or Counterparty filter when it could not narrow the list (B207)", async () => {
+    // this seed's invoices name no customer or due date and no sender has paid before; the public demo exercises the filters
+    for (const id of ["wb-due", "wb-customer", "wb-counterparty"]) await expect(page.getByTestId(id)).toHaveCount(0);
+  });
   if (dir) for (const theme of ["dark", "light"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))); // colour transitions done, so axe reads the final colours
