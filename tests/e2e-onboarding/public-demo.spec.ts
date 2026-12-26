@@ -127,6 +127,7 @@ test("Explore the demo workspace: the first record of each list opens, read only
     const sender = page.getByTestId("exception-sender").first();
     await expect(sender).toHaveText(/^(\S{1,6}…\S{4}|\S{1,12}|Sender not on file) · \S/);
     expect(await sender.getAttribute("title")).toMatch(/Transaction \S+\.$/);
+    if (dir) { await sender.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${dir}/${size}-demo-exceptions-sender.jpg`, type: "jpeg", quality: 80 }); }
     await expectNoOverflow(page, "exceptions with customers (1440)");
     if (dir) await page.screenshot({ path: `${dir}/${size}-demo-exceptions-customer.jpg`, type: "jpeg", quality: 80 });
     await page.goto("/control/merchant/reconciliation");
