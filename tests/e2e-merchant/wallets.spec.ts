@@ -142,11 +142,33 @@ test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", 
     await expectNoAxeViolations(page, where("wallets, removed"));
   });
 
+  await test.step("Import CSV lists several wallets, each with its own label, and refuses a file with a wrong row (B217)", async () => {
+    await page.goto("/control/merchant/wallets");
+    await settled(page);
+    const before = Number(await page.getByTestId("wallets-count").textContent());
+    const open = async () => { if (!(await page.getByLabel("CSV file").isVisible())) await page.getByTestId("import-wallets").locator("summary").click(); await expect(page.getByLabel("CSV file")).toBeVisible({ timeout: 1_000 }); };
+    await expect(open).toPass();
+    const file = (text: string) => ({ name: "wallets.csv", mimeType: "text/csv", buffer: Buffer.from(text) });
+    const [e1, e2] = [`0x${"9a".repeat(20)}`, `0x${"8b".repeat(20)}`];
+    await page.getByLabel("CSV file").setInputFiles(file(`label,address\nCollections – ETH 2,${e1}\nBroken,0x123\n`));
+    await expectNoOverflow(page, where("wallets, import form"));
+    await expectNoAxeViolations(page, where("wallets, import form"));
+    await page.getByRole("button", { name: "Import wallets" }).click();
+    await expect(page.getByTestId("import-wallets-form").getByRole("alert")).toContainText("Nothing was added. Row 3: Ethereum addresses are 0x followed by 40");
+    if (dir) await page.screenshot({ path: `${dir}/${phone ? 390 : 1440}-wallets-import-refused-dark.jpg`, type: "jpeg", quality: 80 });
+    await page.getByLabel("CSV file").setInputFiles(file(`Chain,Address,Label\nEthereum,${e1},Collections – ETH 2\nEthereum,${e2},"Payouts, ETH"\n`));
+    await submitAndConfirm(page, () => page.getByRole("button", { name: "Import wallets" }).click(), /2 wallets from the file are listed/);
+    await expect(page.getByTestId("wallets-count")).toHaveText(String(before + 2));
+    await expect(page.getByTestId("wallet-row").filter({ hasText: "Payouts, ETH" })).toContainText("No transfers read yet");
+    if (dir) await page.screenshot({ path: `${dir}/${phone ? 390 : 1440}-wallets-imported-dark.jpg`, type: "jpeg", quality: 80, fullPage: true });
+  });
+
   await test.step("Payment Operations reads the list but cannot change it", async () => {
     await context.clearCookies();
     await signIn(page, "ops@straits-demo.example", info);
     await page.goto("/control/merchant/wallets");
     await expect(page.getByTestId("wallets-admin-note")).toContainText("An Admin");
     await expect(page.getByTestId("add-wallet")).toHaveCount(0);
+    await expect(page.getByTestId("import-wallets")).toHaveCount(0);
   });
 });
