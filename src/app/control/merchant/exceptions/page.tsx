@@ -70,10 +70,10 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
             {types.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
             {f.type && !types.some((t) => t.type === f.type) ? <option value={f.type}>{exceptionTypeLabel(f.type)}</option> : null}</select></div>
         <div className={m.txChip}><label htmlFor="f-owner">Owner</label>
-          <select id="f-owner" name="owner" defaultValue={f.owner ?? ""}><option value="">Any</option><option value="me">Me</option><option value="none">Unassigned</option>
+          <select id="f-owner" name="owner" defaultValue={f.owner ?? ""}><option value="">Any</option><option value="mine">Me and unassigned</option><option value="me">Me</option><option value="none">Unassigned</option>
             {v.owners.map((o) => <option key={o.userId} value={o.userId}>{o.name}</option>)}</select></div>
         <div className={m.txChip}><label htmlFor="f-sla">Age</label>
-          <select id="f-sla" name="sla" defaultValue={f.sla ?? ""}><option value="">Any</option><option value="over">Over target</option></select></div>
+          <select id="f-sla" name="sla" defaultValue={f.sla ?? ""}><option value="">Any</option><option value="over">Over target</option><option value="2d">Older than 2 days</option></select></div>
         <div className={m.txChip}><label htmlFor="f-entity">Entity</label>
           <select id="f-entity" name="entity" defaultValue={f.entity ?? ""}><option value="">All</option>{shell.entities.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}</select></div>
         {tab !== "open" ? <input type="hidden" name="status" value={tab} /> : null}

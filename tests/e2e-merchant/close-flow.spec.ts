@@ -120,6 +120,9 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await typeLink.click();
     await expect(page).toHaveURL(new RegExp(`/control/merchant/exceptions\\?entity=${ENTITY}&type=`));
     await expect(page.getByTestId("type-filter")).toBeVisible();
+    // B234 (mockup 05 "Owner: Me, Unassigned", "SLA: > 2 days"): the two choices are offered and kept in the address
+    await expect(page.locator("#f-owner option[value=mine]")).toHaveText("Me and unassigned");
+    await expect(page.locator("#f-sla option[value='2d']")).toHaveText("Older than 2 days");
     await screen(page, info, "exceptions inbox by type");
   });
 

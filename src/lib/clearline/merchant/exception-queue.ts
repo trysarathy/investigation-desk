@@ -60,10 +60,19 @@ export const typeTone = (type: string): "review" | "exception" =>
 export interface QueueFilter { entity: string | null; type: string | null; owner: string | null; sla: string | null }
 export interface FilterableException { entityId: string | null; type: string; ownerUserId: string | null; openedAt: string; queueStatus: QueueStatus; targetDays?: number }
 /** Every toolbar filter except the tab. An unknown value matches nothing, so a stale link never shows everything. */
+/**
+ * B234 (mockup 05 "Owner: Me, Unassigned" and "SLA: > 2 days"): "mine" keeps what is mine plus what nobody owns yet, the
+ * queue a person works from; "2d" keeps open rows opened more than two whole days ago, whatever their target.
+ */
+export const MY_QUEUE = "mine", OLDER_THAN_2D = "2d";
+const ownerMatches = (owner: string, ownerUserId: string | null, me: string): boolean =>
+  owner === MY_QUEUE ? ownerUserId === null || ownerUserId === me : owner === "none" ? ownerUserId === null : ownerUserId === (owner === "me" ? me : owner);
+const olderThan = (r: { openedAt: string; queueStatus: QueueStatus }, now: number, days: number): boolean =>
+  !isClosed(r.queueStatus) && now - Date.parse(r.openedAt) > days * 86_400_000;
 export function filterQueue<R extends FilterableException>(rows: readonly R[], f: QueueFilter, me: string, now: number): R[] {
   return rows.filter((r) => (!f.entity || r.entityId === f.entity) && (!f.type || r.type === f.type)
-    && (!f.owner || (f.owner === "none" ? r.ownerUserId === null : r.ownerUserId === (f.owner === "me" ? me : f.owner)))
-    && (!f.sla || (f.sla === "over" && overSla(r, now))));
+    && (!f.owner || ownerMatches(f.owner, r.ownerUserId, me))
+    && (!f.sla || (f.sla === "over" ? overSla(r, now) : f.sla === OLDER_THAN_2D ? olderThan(r, now, 2) : false)));
 }
 
 /** What is still to explain: signed entity minor units (short is negative, excess positive), or a token receipt. */
