@@ -607,7 +607,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await signIn(page, "ops@straits-demo.example", info);
     await page.goto("/control/merchant/payments");
     await page.getByTestId("transactions-run-matching").click();
-    await expect(page).toHaveURL(/\/control\/merchant\/runs#sch-/);
+    await expect(page).toHaveURL(/\/control\/merchant\/runs#(sch-|schedule-h)/); // the seed has several entities
     await expect(page.getByRole("button", { name: /Run reconciliation for/ }).first()).toBeVisible();
     if (shots) { // the v4 PR screenshots of the title row with Export CSV and Run matching, dark (default) and light
       const origin = new URL(page.url()).origin;
