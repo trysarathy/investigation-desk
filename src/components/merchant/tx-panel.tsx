@@ -3,6 +3,7 @@
  * Server component; everything comes from the stored records of that payment, through the same entity-scoped reads as
  * the payment page. Read only: actions (write-off, resolution, their second-person approval) stay on the full pages.
  */
+import { can } from "@/server/authz";
 import { AccessDenied, type TenantContext } from "@/server/tenant";
 import { chainLogs } from "@/server/chain-logs";
 import { merchantPaymentDetail } from "@/server/merchant";
@@ -12,7 +13,7 @@ import { NEEDS_A_RATE, differenceNeedsRate } from "@/lib/clearline/merchant/fiat
 import { BAND_RULE } from "@/lib/clearline/merchant/explain";
 import { bandOf } from "@/lib/clearline/merchant/lineage";
 import { matchReasonLine } from "@/lib/clearline/merchant/match-reason";
-import { TX_TABS, matchSteps, panelNamesPayer, titleTail, txCloseHref, txPanelHref, type Query, type TxTab } from "@/lib/clearline/merchant/tx-panel";
+import { TX_TABS, matchSteps, panelActions, panelNamesPayer, titleTail, txCloseHref, txPanelHref, type Query, type TxTab } from "@/lib/clearline/merchant/tx-panel";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
 import { ChainBadge, TokenBadge } from "./chain-token";
@@ -140,8 +141,8 @@ export async function TxPanel({ ctx, orderId, tab, query, entities }: {
         ) : null}
       </div>
       <p className={m.txPanelActions}>
-        {openEx ? <a className={`${s.button} ${m.txPanelPrimary}`} href={`/control/merchant/exceptions/${encodeURIComponent(openEx.id)}`}>Open exception</a> : null}
-        <a className={`${s.button} ${openEx ? s.buttonSecondary : m.txPanelPrimary}`} href={full}>Open full payment</a>
+        {panelActions({ orderId, openException: openEx ? { id: openEx.id, ownerUserId: openEx.ownerUserId ?? null } : null, mayInvestigate: can(ctx.role, "merchant_investigate") })
+          .map((a) => <a key={a.testId} className={`${s.button} ${a.primary ? m.txPanelPrimary : s.buttonSecondary}`} href={a.href} data-testid={a.testId}>{a.label}</a>)}
       </p>
     </aside>
   );

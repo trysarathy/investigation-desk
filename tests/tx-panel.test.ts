@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TX_TABS, matchSteps, txCloseHref, txPanelHref, txRowAnchor, txTabOf } from "@/lib/clearline/merchant/tx-panel";
+import { TX_TABS, matchSteps, panelActions, txCloseHref, txPanelHref, txRowAnchor, txTabOf } from "@/lib/clearline/merchant/tx-panel";
 
 describe("Transactions detail panel links (v4 M3b, mockup 03)", () => {
   it("has the mockup's tabs in order and opens on Lineage, also for an unknown tab", () => {
@@ -42,5 +42,28 @@ describe("B223 panel title names the payer only for a match", () => {
     expect(titleTail("Lumen Retail", "INV-1", "suggested_for_review")).toBe("for INV-1");
     expect(titleTail("Lumen Retail", "INV-1", "exception")).toBe("for INV-1");
     expect(panelNamesPayer("Lumen Retail", "exception")).toBe(false);
+  });
+});
+
+describe("panel buttons (B231, mockup 03 under the lineage)", () => {
+  const ex = { id: "exc/1", ownerUserId: null };
+  it("offers only the full payment when nothing is open", () => {
+    expect(panelActions({ orderId: "INV 1", openException: null, mayInvestigate: true }))
+      .toEqual([{ label: "Open full payment", href: "/control/merchant/payments/INV%201", primary: true, testId: "tx-panel-full" }]);
+  });
+  it("lets a person who works exceptions propose a resolution and assign it, on the exception page", () => {
+    const a = panelActions({ orderId: "INV-1", openException: ex, mayInvestigate: true });
+    expect(a.map((x) => [x.label, x.href, x.primary])).toEqual([
+      ["Propose a resolution…", "/control/merchant/exceptions/exc%2F1#act", true],
+      ["Assign", "/control/merchant/exceptions/exc%2F1#assign", false],
+      ["Open full payment", "/control/merchant/payments/INV-1", false],
+    ]);
+    expect(panelActions({ orderId: "INV-1", openException: { ...ex, ownerUserId: "u1" }, mayInvestigate: true })[1].label).toBe("Reassign");
+  });
+  it("gives a reader no work buttons, only the exception and the payment", () => {
+    expect(panelActions({ orderId: "INV-1", openException: ex, mayInvestigate: false }).map((x) => x.label)).toEqual(["Open exception", "Open full payment"]);
+  });
+  it("never offers a top-up request: Clearline does not contact customers", () => {
+    for (const m of [true, false]) expect(panelActions({ orderId: "INV-1", openException: ex, mayInvestigate: m }).some((x) => /top-up/i.test(x.label))).toBe(false);
   });
 });
