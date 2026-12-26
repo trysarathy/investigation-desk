@@ -19,6 +19,8 @@ import { can } from "@/server/authz";
 import { CHAIN_OPTIONS, TOKEN_OPTIONS, filterChips, moreFiltersActive } from "@/lib/clearline/merchant/tx-toolbar";
 import { periodLabel, sameAddress, walletOptions } from "@/lib/clearline/merchant/tx-wallet-period";
 import { NETWORK_READ_SPECS } from "@/lib/clearline/merchant/chain/networks";
+import { invoiceCustomers } from "@/server/payment-payers";
+import { fromNamesPayer, mayNamePayer } from "@/lib/clearline/merchant/tx-from";
 
 export const metadata: Metadata = { title: "Transactions" };
 
@@ -52,9 +54,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const { pages, pageNo } = pg;
   const total = pg.total, shownCount = pg.shown;
   // feat/chain-live: a payment whose chain check is queued or running shows "Checking chain…" (its verdict updates after)
-  const checks = await paymentChainChecks(ctx, pg.rows.map((r) => r.orderId));
+  const [checks, customers] = await Promise.all([paymentChainChecks(ctx, pg.rows.map((r) => r.orderId)),
+    // B224 (mockup 02 "From: Lumen Retail"): the invoices' customers, named only on matched rows
+    invoiceCustomers(ctx, pg.rows.filter((r) => mayNamePayer(r.decision)).map((r) => r.orderId))]);
   const checkOf = (orderId: string) => { const c = checks.get(orderId); return !c ? null : c.status === "queued" || c.status === "running" ? "checking" as const : c.status === "failed" ? "failed" as const : null; };
-  const visible = pg.rows.map((r, i) => ({ ...r, parts: partsSummaryOf(pg.records[i]), chainCheck: checkOf(r.orderId) }));
+  const visible = pg.rows.map((r, i) => ({ ...r, parts: partsSummaryOf(pg.records[i]), chainCheck: checkOf(r.orderId), payer: fromNamesPayer(customers.get(r.orderId), r.decision) }));
   // v4 M3b (mockup 02-transactions): status tabs; each keeps the other filters and replaces the status (result / pending)
   const tabs = paymentTabs(pg.tabCounts, { result: f.success ? f.data.result : undefined, pending: f.success ? f.data.pending : undefined });
   const tabHref = (params: { result?: string; pending?: string }) => {

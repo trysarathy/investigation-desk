@@ -17,7 +17,8 @@ import { BankChip, ChainChip, Chip, DecisionChip, FiatAmount, LedgerChip, Provid
 
 /** One page of payments (server paging and filters), with client sort, filter and column hiding on the rows shown. */
 /** feat/chain-live: `chainCheck` is the payment's latest chain-check job: "checking" while it is queued or running. */
-export type PaymentsTableRow = MerchantPaymentRow & { parts: PartsSummary | null; chainCheck?: "checking" | "failed" | null; panelHref?: string; isOpen?: boolean };
+/** B224: `payer` is the invoice's customer, set only when the list may name who paid (`fromNamesPayer`). */
+export type PaymentsTableRow = MerchantPaymentRow & { parts: PartsSummary | null; chainCheck?: "checking" | "failed" | null; panelHref?: string; isOpen?: boolean; payer?: string | null };
 const Checking = () => <Chip tone="info" testId="chain-checking">Checking chain…</Chip>;
 
 const DECISION_ORDER: Record<string, number> = { exception: 0, suggested_for_review: 1, matched_with_difference: 2, matched: 3 };
@@ -40,10 +41,12 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   // payment arrived in several transfers (all of them are on the payment's page)
   { id: "tx", header: "Tx hash", sortValue: (r) => r.transfers[0]?.txHash ?? null, filterValue: (r) => r.transfers.map((x) => `${x.network} ${x.txHash}`).join(" "),
     cell: (r) => (r.transfers.length ? <span data-testid="payment-tx"><HashLink value={r.transfers[0].txHash} network={r.transfers[0].network} />{r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null}</span> : <span className={s.muted}>No transfer</span>) },
-  // v4 (mockup 02-transactions): who sent it (the sender address) and where it arrived (the name
+  // v4 (mockup 02-transactions): who sent it (the sender address, or the customer: B224) and where it arrived (the name
   // the entity gave that receiving wallet, else its address); "+N" when the payment arrived in several transfers. Copy and explorer links are in the detail panel, so the status fits on screen
-  { id: "from", header: "From", sortValue: (r) => r.transfers[0]?.from ?? null, filterValue: (r) => r.transfers.map((x) => x.from ?? "").join(" "),
-    cell: (r) => (r.transfers[0]?.from ? <span data-testid="payment-from"><Address value={r.transfers[0].from} />{more(r)}</span> : <span className={s.muted}>—</span>) },
+  // B224: a matched payment whose invoice names its customer reads the customer, the address on hover and for screen readers
+  { id: "from", header: "From", sortValue: (r) => r.payer ?? r.transfers[0]?.from ?? null, filterValue: (r) => `${r.payer ?? ""} ${r.transfers.map((x) => x.from ?? "").join(" ")}`,
+    cell: (r) => { const from = r.transfers[0]?.from; if (!from) return <span className={s.muted}>—</span>;
+      return <span data-testid="payment-from">{r.payer ? <span title={from} data-testid="payment-from-payer">{r.payer}<span className="sr-only"> ({from})</span></span> : <Address value={from} />}{more(r)}</span>; } },
   { id: "to", header: "To", sortValue: (r) => (r.transfers[0] ? r.transfers[0].toLabel ?? r.transfers[0].to : null), filterValue: (r) => r.transfers.map((x) => `${x.toLabel ?? ""} ${x.to}`).join(" "),
     cell: (r) => { const x = r.transfers[0]; if (!x) return <span className={s.muted}>—</span>;
       return <span data-testid="payment-to">{x.toLabel ? <span title={x.to}>{x.toLabel}<span className="sr-only"> ({x.to})</span></span> : <Address value={x.to} />}{more(r)}</span>; } },

@@ -201,6 +201,32 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page.getByTestId("payment-to").first()).toBeVisible();
     await expect(page.getByTestId("payment-amount").first().locator('[data-testid="payment-usd"], [data-testid="payment-usd-none"]').first()).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/transactions-${info.project.name === "mobile" ? 390 : 1440}.png` });
+    // B224 (mockup 02 "From: Lumen Retail"): a matched payment whose invoice names its customer (here the accounting
+    // system's contact, B127) names who paid in "From", the address on hover; an exception keeps the sender address
+    const upFrom = "00000000-0000-4000-8000-00000000e224";
+    await ownerQuery("alter table ledger_invoices disable trigger user");
+    try {
+      await ownerQuery(`insert into ledger_invoices (org_id, entity_id, invoice_number, order_ref, contact, currency, total_minor, status, issued_on, due_on, upload_id, source_row, uploaded_by)
+        select i.org_id, i.entity_id, i.order_id, null, 'Harbor Goods (fictional)', 'SGD', 100, 'open', '2026-11-01', '2026-11-30', $1, 1, (select id from users limit 1)
+        from invoices i where i.order_id in ('BK-24817', 'BK-24823')`, [upFrom]);
+    } finally { await ownerQuery("alter table ledger_invoices enable trigger user"); }
+    try {
+      await page.goto("/control/merchant/payments?search=BK-2481");
+      const matchedRow = page.getByRole("row").filter({ has: page.getByTestId("payment-open").filter({ hasText: "BK-24817" }) });
+      // the sender address stays in the accessible name (screen readers) and on hover
+      await expect(matchedRow.getByTestId("payment-from-payer")).toHaveText(/^Harbor Goods \(fictional\) \(\S{6,}\)$/);
+      await expect(matchedRow.getByTestId("payment-from-payer")).toHaveAttribute("title", /^\S{6,}$/);
+      await page.goto("/control/merchant/payments?search=BK-24823");
+      const exceptionRow = page.getByRole("row").filter({ has: page.getByTestId("payment-open").filter({ hasText: "BK-24823" }) });
+      await expect(exceptionRow.getByTestId("payment-from")).toBeVisible();
+      await expect(exceptionRow.getByTestId("payment-from-payer")).toHaveCount(0);
+      await page.goto("/control/merchant/payments?search=BK-2481");
+      await screen(page, info, "transactions: From names the payer");
+      if (shots) for (const theme of ["dark", "light"] as const) {
+        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+        await page.screenshot({ path: `${shots}/${info.project.name === "mobile" ? 390 : 1440}-tx-from-payer-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: info.project.name === "mobile" });
+      }
+    } finally { await ownerQuery("delete from ledger_invoices where upload_id = $1", [upFrom]); }
     await page.goto("/control/merchant/payments?result=exception");
     // v4 M3b part 2 (mockup 03): the row opens the detail panel beside the list; tabs, then Escape back to the row
     await page.getByTestId("payment-open").filter({ hasText: "BK-24823" }).click();
