@@ -4,8 +4,9 @@ import { useMemo, useRef, useState } from "react";
 import { DataTable, type Column } from "@/components/ui";
 import { shortenMiddle } from "@/components/ui/logic";
 import { fmtToken } from "@/lib/clearline/merchant/amounts";
+import { localDay } from "@/lib/clearline/merchant/reports-view";
 import { localDayText, localMinuteText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
-import { WB_TYPE_LABEL, compareSelection, policiesFromWire, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
+import { DUE_FILTERS, WB_TYPE_LABEL, compareSelection, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
 import s from "@/components/control/control.module.css";
 import { ChainBadge, networkName } from "./chain-token";
 import { FiatAmount } from "./FiatAmount";
@@ -26,6 +27,11 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   const [pay, setPay] = useState<string | null>(null);
   const [inv, setInv] = useState<string[]>([]);
   const [chain, setChain] = useState("");
+  const [who, setWho] = useState("");
+  const [customer, setCustomer] = useState("");
+  const [due, setDue] = useState<DueFilter>("");
+  // read once per render in the browser; "past due" uses each invoice's entity day, as the aging report does
+  const [now] = useState(() => new Date().toISOString());
   const bar = useRef<HTMLElement>(null);
   const byPay = useMemo(() => new Map(payments.map((p) => [p.key, p])), [payments]);
   const byInv = useMemo(() => new Map(invoices.map((i) => [i.orderId, i])), [invoices]);
@@ -36,9 +42,11 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   const suggested = pay ? suggestions.find((x) => x.key === pay) : undefined;
   const offset = (id: string | null) => entities.find((e) => e.id === id)?.utcOffsetMinutes ?? 0;
   const chains = [...new Set(payments.map((x) => x.network))].sort();
-  const shownPay = chain ? payments.filter((x) => x.network === chain) : payments;
+  const whoOptions = counterpartyOptions(payments), customers = customerOptions(invoices), hasDue = invoices.some((x) => x.dueOn);
+  const shownPay = payments.filter((x) => (!chain || x.network === chain) && fitsCounterparty(who, x));
+  const fitInv = invoices.filter((x) => fitsCustomer(customer, x) && fitsDue(due, x.dueOn, localDay(now, offset(x.entityId))));
   // the invoice suggested for the picked payment comes first, so it is in view
-  const shownInv = suggested ? [...invoices].sort((a, b) => Number(b.orderId === suggested.orderId) - Number(a.orderId === suggested.orderId)) : invoices;
+  const shownInv = suggested ? [...fitInv].sort((a, b) => Number(b.orderId === suggested.orderId) - Number(a.orderId === suggested.orderId)) : fitInv;
   const toggle = (id: string) => setInv((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
   const amount = (x: WbPayment) => fmtToken(BigInt(x.baseUnits), x.decimals, x.symbol);
   const short = (x: WbPayment) => shortenMiddle(x.from, 6, 4);
@@ -93,16 +101,27 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
       <div className={w.sides}>
         <section className={w.card} aria-labelledby="wb-pay" data-testid="unmatched-payments">
           <header className={w.head}><h2 id="wb-pay">Unmatched payments</h2><span>newest first</span></header>
-          {chains.length > 1 ? (
-            <p className={w.tools}><label>Chain <select value={chain} onChange={(e) => setChain(e.target.value)}><option value="">Any</option>{chains.map((c) => <option key={c} value={c}>{networkName(c)}</option>)}</select></label></p>
+          {/* B207: Chain and Counterparty as in mockup 04; each shows only when it can narrow the list */}
+          {chains.length > 1 || whoOptions.length > 1 ? (
+            <p className={w.tools}>
+              {chains.length > 1 ? <label>Chain <select value={chain} onChange={(e) => setChain(e.target.value)} data-testid="wb-chain"><option value="">Any</option>{chains.map((c) => <option key={c} value={c}>{networkName(c)}</option>)}</select></label> : null}
+              {whoOptions.length > 1 ? <label>Counterparty <select value={who} onChange={(e) => setWho(e.target.value)} data-testid="wb-counterparty"><option value="">Any</option>{whoOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label> : null}
+            </p>
           ) : null}
           <DataTable rows={shownPay} columns={payCols} rowKey={(x) => x.key} label="Unmatched payments" filterLabel="Filter payments" {...WINDOW} rowTestId={() => "wb-payment"}
             emptyText={payments.length ? "No payment fits this filter." : "No payment is waiting for a match."} />
         </section>
         <section className={w.card} aria-labelledby="wb-inv" data-testid="open-invoices">
           <header className={w.head}><h2 id="wb-inv">Open invoices</h2><span>{suggested ? "suggested first" : "oldest first"}</span></header>
+          {/* B207: Customer and Due as in mockup 04; Due only when some invoice has a due date */}
+          {customers.length > 1 || hasDue ? (
+            <p className={w.tools}>
+              {customers.length > 1 ? <label>Customer <select value={customer} onChange={(e) => setCustomer(e.target.value)} data-testid="wb-customer"><option value="">Any</option>{customers.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label> : null}
+              {hasDue ? <label>Due <select value={due} onChange={(e) => setDue(e.target.value as DueFilter)} data-testid="wb-due"><option value="">Any</option>{DUE_FILTERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label> : null}
+            </p>
+          ) : null}
           <DataTable rows={shownInv} columns={invCols} rowKey={(x) => x.orderId} label="Open invoices" filterLabel="Filter invoices" {...WINDOW} rowTestId={() => "wb-invoice"}
-            emptyText="No open invoices." />
+            emptyText={invoices.length ? "No invoice fits this filter." : "No open invoices."} />
         </section>
       </div>
 

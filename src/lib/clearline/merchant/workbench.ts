@@ -56,6 +56,42 @@ export function senderNames(paid: readonly PaidBefore[]): (p: { entityId: string
   };
 }
 
+/**
+ * B207 (mockup 04 "Counterparty ▾", "Customer ▾", "Due ▾"): the filters above the two workbench lists. Options come only
+ * from the rows on screen, so no filter can offer a name that has no row; "Unknown sender" keeps the unnamed payments.
+ */
+export const UNKNOWN_SENDER = "\u0000unknown";
+export const NO_CUSTOMER = "\u0000none";
+const byName = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" });
+export function counterpartyOptions(payments: readonly Pick<WbPayment, "counterparty">[]): { value: string; label: string }[] {
+  const names = [...new Set(payments.flatMap((x) => (x.counterparty ? [x.counterparty] : [])))].sort(byName);
+  const out = names.map((n) => ({ value: n, label: n }));
+  if (payments.some((x) => !x.counterparty)) out.push({ value: UNKNOWN_SENDER, label: "Unknown sender" });
+  return out;
+}
+export const fitsCounterparty = (want: string, x: Pick<WbPayment, "counterparty">) => !want || (want === UNKNOWN_SENDER ? !x.counterparty : x.counterparty === want);
+export function customerOptions(invoices: readonly Pick<WbInvoice, "customer">[]): { value: string; label: string }[] {
+  const names = [...new Set(invoices.flatMap((x) => (x.customer ? [x.customer] : [])))].sort(byName);
+  const out = names.map((n) => ({ value: n, label: n }));
+  if (invoices.some((x) => !x.customer)) out.push({ value: NO_CUSTOMER, label: "No customer named" });
+  return out;
+}
+export const fitsCustomer = (want: string, x: Pick<WbInvoice, "customer">) => !want || (want === NO_CUSTOMER ? !x.customer : x.customer === want);
+export type DueFilter = "" | "overdue" | "week" | "later" | "none";
+export const DUE_FILTERS: { value: DueFilter; label: string }[] = [
+  { value: "overdue", label: "Past due" }, { value: "week", label: "Due in the next 7 days" }, { value: "later", label: "Due later" }, { value: "none", label: "No due date" },
+];
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** Past due = due before today; the next 7 days = due today up to 7 days on; later = after that. */
+export function fitsDue(want: DueFilter, dueOn: string | null, today: string): boolean {
+  if (!want) return true;
+  if (!dueOn) return want === "none";
+  if (want === "overdue") return dueOn < today;
+  if (want === "week") return dueOn >= today && dueOn <= addDays(today, 7);
+  if (want === "later") return dueOn > addDays(today, 7);
+  return false;
+}
+
 export type WbPolicies = Record<string, TolerancePolicy | undefined>;
 /** A policy as it crosses to the browser (the absolute band as text). */
 export type WbPolicyWire = Record<string, { bps: number; absMinor: string; combine: "larger" | "smaller" }>;
