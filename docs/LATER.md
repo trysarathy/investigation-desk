@@ -23,3 +23,4 @@ Ideas outside the wedge (stablecoin receipts → reconciled → evidence for the
 
 - Solana: ask `finalized` instead of `confirmed` for the head and signature lists once Solana removes `confirmed` (planned, https://solana.com/developers/docs/defi/finality); measure one busy wallet's cost live and tune `SOLANA_STREAM_LIMITS` (B174).
 - B214 (26 Dec 2026): store the type an exception was opened with (a column on `recon_exceptions`, written once by the run), so a closed exception keeps "Underpaid" or "Wrong token" as in mockup 05 instead of the rule its payment matched with later. Needs a migration and a backfill rule for old rows.
+- B215 (26 Dec 2026): on Exceptions, name a receipt's sender after the customer it already paid (the workbench's B206 rule from closed matches, same entity), as mockup 05 does for known senders. Today the queue shows the address only.
