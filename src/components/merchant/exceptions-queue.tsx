@@ -23,6 +23,8 @@ export interface QueueRow {
   queueStatus: QueueStatus;
   /** What the exception names when it has no invoice: a shortened hash and its network. */
   subject: string | null;
+  /** B213: the invoice's customer, as the Invoices screen names it; null when no source names one (never guessed). */
+  customer?: string | null;
   /** "3 d" for an open row, null once closed; late = past its age target of `slaDays`. */
   age: string | null; late: boolean; slaDays: number;
   /** Formatted on the server from exact minor or base units; `sort` keeps the exact number. */
@@ -45,8 +47,8 @@ const COLUMNS: Column<QueueRow>[] = [
   { id: "exception", header: "ID", hideable: false, rowHeader: true, sortValue: (r) => r.id, filterValue: (r) => `${r.id} ${r.reason}`,
     cell: (r) => <a href={exceptionHref(r.id)} data-exception-id={r.id} className={q.id} title={r.id}>{r.id}</a> },
   { id: "type", header: "Type", sortValue: (r) => r.typeLabel, cell: (r) => <span className={`${q.pill} ${r.tone === "review" ? q.review : q.exception}`} title={r.reason} data-testid="exception-type"><span className={q.dot} aria-hidden="true" />{r.typeLabel}</span> },
-  { id: "payment", header: "Payment / invoice", sortValue: (r) => r.orderId ?? r.subject ?? "",
-    cell: (r) => (r.orderId ? <a href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`} className={s.mono}>{r.orderId}</a> : r.subject ? <span className={s.mono}>{r.subject}</span> : <span className={s.muted}>No invoice</span>) },
+  { id: "payment", header: "Payment / invoice", sortValue: (r) => r.orderId ?? r.subject ?? "", filterValue: (r) => [r.customer, r.orderId ?? r.subject].filter(Boolean).join(" "),
+    cell: (r) => (r.orderId ? <>{r.customer ? <span data-testid="exception-customer">{r.customer} · </span> : null}<a href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`} className={s.mono}>{r.orderId}</a></> : r.subject ? <span className={s.mono}>{r.subject}</span> : <span className={s.muted}>No invoice</span>) },
   { id: "amount", header: "Amount", numeric: true, sortValue: (r) => (r.amount && r.amount !== "needs_rate" ? r.amount.sort : null), filterValue: (r) => (r.amount && r.amount !== "needs_rate" ? `${r.amount.text} ${r.amount.unit}` : ""),
     cell: (r) => <span className={q.amount} data-testid="exception-amount">{r.amount === "needs_rate" ? <span className={s.muted}>needs a rate</span> : r.amount ? <>{r.amount.text} <span className={q.unit}>{r.amount.unit}</span></> : <span className={s.muted}>—</span>}</span> },
   { id: "owner", header: "Owner", sortValue: (r) => r.ownerName ?? "", filterValue: (r) => r.ownerName ?? "Unassigned",
