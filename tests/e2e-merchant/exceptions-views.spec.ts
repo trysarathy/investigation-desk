@@ -26,7 +26,7 @@ test("Exceptions: built-in views, save one, open it, remove it", async ({ page }
   await expectNoOverflow(page, where("saved views"));
 
   await menu.getByRole("link", { name: "My queue" }).click();
-  await expect(page).toHaveURL(/exceptions\?owner=me$/);
+  await expect(page).toHaveURL(/exceptions\?owner=mine$/);
   await expect(button).toHaveText("View: My queue");
   await button.click();
   await menu.getByRole("link", { name: "Late, no owner" }).click(); // it survived the page load
