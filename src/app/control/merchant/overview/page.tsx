@@ -12,7 +12,7 @@ import { FreshnessStrip } from "@/components/merchant/freshness";
 import { BANK_EVIDENCE_SHORT, fmtFiat, type FiatCurrency } from "@/lib/clearline/merchant";
 import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
 import { Mono } from "@/components/ui";
-import { depositWords, overviewKpis, type ReceivedByChain } from "@/lib/clearline/merchant/overview";
+import { depositWords, matchedBar, matchedBarWords, overviewKpis, type ReceivedByChain } from "@/lib/clearline/merchant/overview";
 import { overviewView } from "@/server/overview";
 import { ChainBadge, isNetwork } from "@/components/merchant/chain-token";
 import { dayTicks, niceTicks, tickLabel } from "@/lib/clearline/merchant/chart-axis";
@@ -88,6 +88,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const cur = (ov?.cockpit.currency ?? "USD") as FiatCurrency;
   const fmt = (minor: string) => fmtFiat(BigInt(minor), cur);
   const kpis = ov && picked ? overviewKpis({ cockpit: ov.cockpit, received: ov.received, currency: cur, month: picked.month, entityId: picked.entity.id, postingEnabled: xeroPostingEnabled(), formatMinor: fmt }) : [];
+  // B232 (mockup 01): the thin bar under "Matched"; decoration, the counts are said in words on the Reconciliation report
+  const bar = ov ? matchedBar(ov.cockpit.completeness) : [];
   const asOf = dataAsOf(shell.entities);
   const ref = asOf ? Date.parse(asOf) : Date.now();
   const demo = demoBuild() && shell.dataMode === "demo";
@@ -108,6 +110,11 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                 <p className={o.kl}>{k.label}</p>
                 <p className={o.kv}>{k.href ? <a href={k.href}>{k.value}</a> : k.value}</p>
                 <p className={o.ks}>{k.sub}</p>
+                {k.key === "matched" && bar.length ? (
+                  <div className={o.mbar} title={matchedBarWords(bar)} aria-hidden="true" data-testid="kpi-matched-bar">
+                    {bar.map((x) => <span key={x.key} className={o[`mb_${x.key}`]} style={{ width: `${x.basisPoints / 100}%` }} data-segment={x.key} />)}
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>

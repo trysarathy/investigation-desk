@@ -107,3 +107,23 @@ describe("v4 overview: connectors", () => {
     expect(rows.some((r) => /synced/i.test(r.status))).toBe(false);
   });
 });
+
+describe("B232 (mockup 01): the thin bar under Matched", () => {
+  it("draws the month's invoices in order: system, person, missing data, open, adding up to exactly 100%", async () => {
+    const { matchedBar, matchedBarWords } = await import("@/lib/clearline/merchant/overview");
+    const b = matchedBar({ matchedBySystem: 1184, approvedByPerson: 50, missingData: 20, open: 27 });
+    expect(b.map((x) => x.key)).toEqual(["system", "person", "missing", "open"]);
+    expect(b[0].basisPoints).toBe(9242); // 1184 / 1281 = 92.42%, floored
+    expect(b.reduce((a, x) => a + x.basisPoints, 0)).toBe(10000);
+    expect(matchedBarWords(b)).toBe("1,184 matched by the system · 50 approved by a person · 20 missing data · 27 open");
+  });
+  it("leaves out empty segments; the last one shown takes the rounding remainder", async () => {
+    const { matchedBar } = await import("@/lib/clearline/merchant/overview");
+    const b = matchedBar({ matchedBySystem: 1, approvedByPerson: 0, missingData: 0, open: 2 });
+    expect(b.map((x) => [x.key, x.basisPoints])).toEqual([["system", 3333], ["open", 6667]]);
+  });
+  it("no invoices: no bar at all, never a 0% bar or a division by zero", async () => {
+    const { matchedBar } = await import("@/lib/clearline/merchant/overview");
+    expect(matchedBar({ matchedBySystem: 0, approvedByPerson: 0, missingData: 0, open: 0 })).toEqual([]);
+  });
+});

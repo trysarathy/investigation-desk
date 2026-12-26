@@ -12,6 +12,7 @@ import { NETWORK_TIMING } from "../chain-ingest/timing";
 import { formatUnits } from "@/lib/chain/abi";
 import { localDate } from "./amounts";
 import type { CloseCockpit } from "./close-cockpit";
+import type { CompletenessInput } from "@/components/ui/completeness";
 
 export interface ChainFact {
   network: string;
@@ -125,6 +126,35 @@ export function overviewKpis(i: {
     { key: "accounting", label: "Xero", value: i.postingEnabled ? "Posting on" : "Preview only", sub: i.postingEnabled ? "posts only after an Approver approves" : "nothing is written until posting is signed off", href: "/control/merchant/accounting" },
   ];
 }
+
+export type MatchedSegmentKey = "system" | "person" | "missing" | "open";
+export interface MatchedSegment { key: MatchedSegmentKey; label: string; count: number; /** share of the month's invoices, in hundredths of a percent */ basisPoints: number }
+
+/**
+ * B232 (mockup 01 "Matched 92.4%" with a thin bar under it: blue, then amber, then red): the month's invoices as four
+ * segments in order: matched by the system (blue), approved by a person (lighter blue), missing data (amber: waiting
+ * for chain data, nothing to resolve yet) and open (red: a difference to resolve). Widths are whole hundredths of a
+ * percent computed with integers; the last non-empty segment takes the rounding remainder so they add up to 100%.
+ * Empty segments are left out; no invoices gives no segments (the page then draws no bar).
+ */
+export function matchedBar(c: CompletenessInput): MatchedSegment[] {
+  const parts: Array<[MatchedSegmentKey, string, number]> = [
+    ["system", "matched by the system", c.matchedBySystem], ["person", "approved by a person", c.approvedByPerson],
+    ["missing", "missing data", c.missingData], ["open", "open", c.open],
+  ];
+  const n = parts.reduce((a, [, , k]) => a + k, 0);
+  const shown = parts.filter(([, , k]) => k > 0);
+  if (!n) return [];
+  let used = 0;
+  return shown.map(([key, label, count], i) => {
+    const bp = i === shown.length - 1 ? 10000 - used : Math.floor((count * 10000) / n);
+    used += bp;
+    return { key, label, count, basisPoints: bp };
+  });
+}
+
+/** The bar's tooltip and the words a screen reader would otherwise miss (the bar itself is decoration). */
+export const matchedBarWords = (segs: MatchedSegment[]) => segs.map((x) => `${x.count.toLocaleString("en-US")} ${x.label}`).join(" · ");
 
 /** How each network's reader decides finality (src/lib/clearline/merchant/chain/finality.ts), in plain words. */
 const FINALITY_WORDS: Record<string, string> = {
