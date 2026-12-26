@@ -115,8 +115,10 @@ test("a new company goes from sign-up to its first reconciliation, one step at a
   await test.step("2: paste a wallet", async () => {
     await page.getByTestId("start-next").click();
     await expect(page).toHaveURL(/\/wallets$/);
-    await page.getByTestId("add-wallet").locator("summary").click();
-    await page.getByLabel("Entity", { exact: true }).selectOption("SG-OPS");
+    const add = page.getByTestId("add-wallet");
+    await add.locator("summary").click();
+    // B217: the closed "Import CSV" form on the same page has its own Entity field
+    await add.getByLabel("Entity", { exact: true }).selectOption("SG-OPS");
     await page.getByLabel("Wallet addresses").fill(`0x${(p === "mobile" ? "a1b2c3d4e5" : "b2c3d4e5f6").repeat(4)}`);
     await page.getByLabel("Label", { exact: true }).fill("Customer receipts");
     await page.getByRole("button", { name: "Save wallets" }).click();
