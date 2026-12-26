@@ -190,8 +190,31 @@ export type WbComparison =
 const proposalHref = (paymentId: string, picked: readonly WbInvoice[]) =>
   `/control/merchant/allocations/${encodeURIComponent(paymentId)}?${new URLSearchParams(picked.map((i) => ["invoice", i.orderId])).toString()}`;
 
+/**
+ * B209 (mockup 04 "Provider fee … + write-off … Creates a balanced journal draft"): inside the tolerance the bar says
+ * what the approved match does with the difference, in the words the allocation rules use (an invoice paid within
+ * tolerance counts as paid, allocations.ts invoicePaidState). No write-off is recorded by a match, so the bar never
+ * says one is; the mockup's provider fee is not part of a workbench comparison (the value is what the provider credited).
+ */
+function withinWords(diff: bigint, band: bigint, cur: FiatCurrency): string {
+  const tol = `within your tolerance of ${fmtFiat(band, cur)}`;
+  return diff < 0n ? `Short ${fmtFiat(-diff, cur)}, ${tol}: the invoice counts as paid.`
+    : `Over ${fmtFiat(diff, cur)}, ${tol}: the invoice counts as paid and ${fmtFiat(diff, cur)} is owed to the customer.`;
+}
+/**
+ * Only a payment no provider record claims gets its own journal entry from the match (receipt-journal.ts), and only in
+ * the entity's own currency; its lines are said here as proposeReceiptJournal books them (wallet, receivable, and the
+ * extra to Customer overpayments). Provider payments are booked from the provider's record, so nothing is said.
+ */
+function journalWords(p: WbPayment, cur: FiatCurrency, functionalCurrency: string | null, paid: bigint, diff: bigint): string {
+  if (!p.receipt || !functionalCurrency || functionalCurrency !== cur) return "";
+  return diff > 0n
+    ? ` Creates a balanced journal draft: ${fmtFiat(paid, cur)} to the wallet, ${fmtFiat(paid - diff, cur)} off receivables, ${fmtFiat(diff, cur)} to Customer overpayments.`
+    : ` Creates a balanced journal draft: ${fmtFiat(paid, cur)} to the wallet and off receivables.`;
+}
+
 /** The selection bar: one payment against one or more invoices. Says why when the two cannot be compared or proposed. */
-export function compareSelection(p: WbPayment | undefined, picked: readonly WbInvoice[], policies: WbPolicies): WbComparison {
+export function compareSelection(p: WbPayment | undefined, picked: readonly WbInvoice[], policies: WbPolicies, functionalCurrency: string | null = null): WbComparison {
   if (!p && !picked.length) return { ok: false, reason: "Pick a payment and one or more invoices to compare them." };
   if (!p) return { ok: false, reason: "Now pick the payment that paid this." };
   if (!p.paymentId) return { ok: false, reason: !p.finalised ? "The chain does not show this transfer as final yet. It can be matched once it is." : "This transfer is not tied to one provider payment, so it cannot be matched here. Work it from its exception." };
@@ -211,8 +234,8 @@ export function compareSelection(p: WbPayment | undefined, picked: readonly WbIn
   const cur = p.currency as FiatCurrency;
   const paid = BigInt(p.creditedMinor), open = picked.reduce((a, i) => a + BigInt(i.openMinor!), 0n);
   const diff = paid - open, band = toleranceBand(paid, policy), type = typeOf(diff, band);
-  const note = diff === 0n ? "The amounts are equal."
-    : type === "one_to_one" ? `Within your tolerance of ${fmtFiat(band, cur)}.`
+  const note = diff === 0n ? `The amounts are equal.${journalWords(p, cur, functionalCurrency, paid, 0n)}`
+    : type === "one_to_one" ? withinWords(diff, band, cur) + journalWords(p, cur, functionalCurrency, paid, diff)
       : type === "underpaid" ? `Outside your tolerance of ${fmtFiat(band, cur)}: ${fmtFiat(-diff, cur)} stays open.`
         : `Outside your tolerance of ${fmtFiat(band, cur)}: ${fmtFiat(diff, cur)} of the payment is not matched.`;
   return {

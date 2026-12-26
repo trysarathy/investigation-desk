@@ -12,7 +12,7 @@ import { ChainBadge, networkName } from "./chain-token";
 import { FiatAmount } from "./FiatAmount";
 import w from "./workbench.module.css";
 
-interface Entity { id: string; name: string; utcOffsetMinutes: number }
+interface Entity { id: string; name: string; utcOffsetMinutes: number; currency?: string }
 /** Past this many rows a list scrolls inside its card (the shared table's windowing), so sort and filter cover every row. */
 const WINDOW = { virtualizeAbove: 12, maxHeight: 420 } as const;
 
@@ -40,7 +40,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   const pol = useMemo(() => policiesFromWire(policies), [policies]);
   const p = pay ? byPay.get(pay) : undefined;
   const picked = inv.flatMap((id) => byInv.get(id) ?? []);
-  const cmp = compareSelection(p, picked, pol);
+  const cmp = compareSelection(p, picked, pol, entities.find((e) => e.id === p?.entityId)?.currency ?? null);
   const suggested = pay ? suggestions.find((x) => x.key === pay) : undefined;
   const offset = (id: string | null) => entities.find((e) => e.id === id)?.utcOffsetMinutes ?? 0;
   const chains = [...new Set(payments.map((x) => x.network))].sort();
