@@ -42,5 +42,5 @@
 /* the request log keeps words whole; a narrow screen scrolls the table sideways inside its own region */
 .logs table th, .logs table td { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 /* B219: the first control after a card title goes to the right edge, as in mockup 07 */
-.headEnd { margin-left: auto; }
+.headEnd.headEnd { margin-left: auto; }
 .keys > .cardHead + .scroll table th:first-child, .keys > .cardHead + .scroll table td:first-child { padding-left: 14px; }

@@ -64,8 +64,8 @@ function Endpoints({ hooks, orgId, userId }: { hooks: Webhooks; orgId: string; u
     <section className={o.card} aria-labelledby="hooks-h" data-testid="webhook-endpoints">
       <div className={d.cardHead}>
         <h2 className={d.cardTitle} id="hooks-h">Webhook endpoints</h2>
-        {hooks.endpoints.length > 0 ? <a className={o.btn} href="/api/control/merchant/exports/webhook-endpoints" download data-testid="export-webhook-endpoints-csv">Export CSV</a> : null}
-        <details className={w.add} data-testid="add-webhook"><summary className={o.btn}>+ Add endpoint</summary><div className={w.addForm}><AddWebhookForm /></div></details>
+        {hooks.endpoints.length > 0 ? <a className={`${o.btn} ${d.headEnd}`} href="/api/control/merchant/exports/webhook-endpoints" download data-testid="export-webhook-endpoints-csv">Export CSV</a> : null}
+        <details className={`${w.add} ${hooks.endpoints.length > 0 ? "" : d.headEnd}`} data-testid="add-webhook"><summary className={o.btn}>+ Add endpoint</summary><div className={w.addForm}><AddWebhookForm /></div></details>
       </div>
       {hooks.endpoints.length === 0 ? <p className={o.empty}>No endpoint yet. Add one and Clearline tells your system when a payment is matched or needs a person.</p> : (
         // B192: a StaticTable like every other Control list (sort, filter, hide a column kept per person, pages of 50)
