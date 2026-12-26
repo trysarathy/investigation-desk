@@ -44,6 +44,39 @@ describe("reconciliation workbench", () => {
     expect(v.suggestions.find((s) => s.key === ur.key)).toMatchObject({ orderId: "BK-24817", type: "underpaid", reason: expect.stringContaining("Amount far from the open balance") });
   });
 
+  it("counts each open invoice's approved payments exactly as the database holds them (B211)", async () => {
+    const v = await reconciliationWorkbench(ops);
+    const n = new Map((await rows(sql`select order_id o, count(*)::int c from payment_allocations where org_id = ${seed.orgs.sg} and status = 'approved' group by order_id`)).map((r) => [r.o as string, r.c as number]));
+    expect(v.invoices.length).toBeGreaterThan(0);
+    for (const i of v.invoices) expect(i.paidParts, i.orderId).toBe(n.get(i.orderId) ?? 0);
+    for (const x of v.suggestions) if (x.part) expect(x.part.n, x.orderId).toBe((n.get(x.orderId) ?? 0) + 1);
+  });
+
+  it("names a further part when an approved payment already pays part of the invoice (B211)", async () => {
+    const before = await reconciliationWorkbench(ops);
+    const target = before.invoices.find((i) => i.entityId === "ENT-SG-01" && i.currency === "SGD" && i.openMinor !== null && BigInt(i.openMinor) >= 1000n && i.paidParts === 0)!;
+    expect(target).toBeDefined();
+    const half = BigInt(target.openMinor!) / 2n, db = ownerDb();
+    const ur = before.payments.find((p) => p.txHash.includes("UR-WB"))!, log = Number(ur.key.split("|")[2]);
+    expect(ur.paymentId).toBe(`onchain:tron:${ur.txHash}:${log}`);
+    // test-only fixture: an approved receipt allocation for half the invoice, written directly (the approval flow has its own tests)
+    await db.execute(sql`alter table payment_allocations disable trigger user`);
+    await db.execute(sql`insert into payment_allocations (org_id, entity_id, provider_payment_id, order_id, amount_minor, currency, rule_id, explanation, status, created_by, approved_by, approved_at, approval_request_id,
+        receipt_network, receipt_tx_hash, receipt_log_index, value_rate, value_rate_source, value_rate_at)
+      values (${seed.orgs.sg}, 'ENT-SG-01', ${ur.paymentId}, ${target.orderId}, ${half}, 'SGD', 'M4.split.manual', 'test fixture', 'approved',
+        ${seed.users["ops@straits-demo.example"]}, ${seed.users["approver@straits-demo.example"]}, now(), '00000000-0000-4000-8000-00000000b211', 'tron', ${ur.txHash}, ${log}, 1.35, 'test', now())`);
+    await db.execute(sql`alter table payment_allocations enable trigger user`);
+    try {
+      const after = await reconciliationWorkbench(ops);
+      expect(after.invoices.find((i) => i.orderId === target.orderId)).toMatchObject({ paidParts: 1, openMinor: (BigInt(target.openMinor!) - half).toString() });
+      for (const x of after.suggestions.filter((y) => y.orderId === target.orderId)) expect(x.part?.n).toBe(2);
+    } finally {
+      await db.execute(sql`alter table payment_allocations disable trigger user`);
+      await db.execute(sql`delete from payment_allocations where org_id = ${seed.orgs.sg} and provider_payment_id = ${ur.paymentId}`);
+      await db.execute(sql`alter table payment_allocations enable trigger user`);
+    }
+  });
+
   it("lists exactly the open invoices whose match is not closed", async () => {
     const v = await reconciliationWorkbench(ops);
     const want = (await rows(sql`select i.order_id from invoices i left join match_records m on m.org_id = i.org_id and m.order_id = i.order_id where i.org_id = ${seed.orgs.sg} and i.status = 'open' and coalesce(m.decision,'') not in ('matched','matched_with_difference')`)).map((r) => r.order_id).sort();

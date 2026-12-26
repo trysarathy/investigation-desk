@@ -137,9 +137,10 @@ export async function reconciliationWorkbench(ctx: TenantContext) {
     };
     const invoices: WbInvoice[] = invRows.flatMap(({ i }) => {
       const policy = policies[i.entityId];
-      const open = i.amountMinor !== null && isFiat(i.currency) && policy ? openAmount(i.amountMinor, i.currency, approvedBy((a) => a.orderId === i.orderId), policy) : i.amountMinor;
+      const paid = approvedBy((a) => a.orderId === i.orderId);
+      const open = i.amountMinor !== null && isFiat(i.currency) && policy ? openAmount(i.amountMinor, i.currency, paid, policy) : i.amountMinor;
       if (i.amountMinor !== null && open === null) return [];
-      return [{ orderId: i.orderId, entityId: i.entityId, currency: i.currency, issuedAt: i.issuedAt.toISOString(), network: networkOf.get(i.orderId) ?? null, openMinor: open?.toString() ?? null, amountMinor: i.amountMinor?.toString() ?? null, ...withOwnDue(facts(i.entityId, i.orderId), i.dueOn, i.customer), source: sourceOf(i.uploadId) }];
+      return [{ orderId: i.orderId, entityId: i.entityId, currency: i.currency, issuedAt: i.issuedAt.toISOString(), network: networkOf.get(i.orderId) ?? null, openMinor: open?.toString() ?? null, amountMinor: i.amountMinor?.toString() ?? null, ...withOwnDue(facts(i.entityId, i.orderId), i.dueOn, i.customer), source: sourceOf(i.uploadId), paidParts: paid.length }];
     });
     return { payments, invoices, suggestions: suggestMatches(payments, invoices, policies), policies: wire, entities: ents.filter((e) => inEntityScope(ctx, e.id)).map((e) => ({ id: e.id, name: e.name, currency: e.functionalCurrency, utcOffsetMinutes: e.utcOffsetMinutes })), canPropose: can(ctx.role, "merchant_investigate") };
   }, { read: true });

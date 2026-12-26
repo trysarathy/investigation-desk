@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseReceiptId, paymentName, receiptId } from "@/lib/clearline/merchant/receipt";
-import { bpsAsPercent, compareSelection, fullyAllocated, openAmount, policiesFromWire, senderNames, spreadPayment, suggestMatches, toleranceSummary, WB_SUGGESTION_ORDER_TEXT, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
+import { bpsAsPercent, compareSelection, fullyAllocated, openAmount, policiesFromWire, senderNames, spreadPayment, suggestMatches, suggestionTypeLabel, toleranceSummary, WB_SUGGESTION_ORDER_TEXT, type WbInvoice, type WbPayment } from "@/lib/clearline/merchant/workbench";
 
 // v4 M3b Reconciliation workbench: suggest and compare only, exact amounts, a stated reason whenever it refuses.
 const policies = policiesFromWire({ E1: { bps: 0, absMinor: "500", combine: "larger" } });
@@ -165,5 +165,37 @@ describe("counterparty names (B206)", () => {
     expect(name({ entityId: "E1", network: "tron", from: "ttwo" })).toBeNull();
     expect(name({ entityId: null, network: "base", from: "0xabc1" })).toBeNull();
     expect(name({ entityId: "E1", network: "base", from: "0xdef2" })).toBeNull();
+  });
+});
+
+describe("a payment that pays part of an invoice (B211, mockup 04 \"Partial 1 of 2\")", () => {
+  const partly = inv({ amountMinor: "200000", openMinor: "100000", paidParts: 1 });
+  it("says Partial 2 of 2 when it pays the rest of an invoice that already has one approved payment", () => {
+    const [x] = suggestMatches([pay()], [partly], policies);
+    expect(x).toMatchObject({ type: "one_to_one", rule: "reference", part: { n: 2, final: true } });
+    expect(suggestionTypeLabel(x)).toBe("Partial 2 of 2");
+    expect(x.reason).toMatch(/^Pays the rest of INV-1 after 1 earlier payment\./);
+  });
+  it("says Partial 3 while some stays open, and sends it to review", () => {
+    const [x] = suggestMatches([pay({ creditedMinor: "40000" })], [inv({ amountMinor: "300000", openMinor: "100000", paidParts: 2 })], policies);
+    expect(x).toMatchObject({ type: "underpaid", rule: "review", part: { n: 3, final: false } });
+    expect(suggestionTypeLabel(x)).toBe("Partial 3");
+    expect(x.reason).toMatch(/^Part 3 of INV-1 after 2 earlier payments; SGD 600\.00 stays open\./);
+  });
+  it("never calls a first short payment a part: it stays Underpaid", () => {
+    const [x] = suggestMatches([pay({ creditedMinor: "50000" })], [inv({ paidParts: 0 })], policies);
+    expect(x.part).toBeNull();
+    expect(suggestionTypeLabel(x)).toBe("Underpaid");
+    expect(suggestionTypeLabel({ type: "one_to_one" })).toBe("1 : 1");
+  });
+  it("an overpayment on a partly paid invoice is not a part", () => {
+    const [x] = suggestMatches([pay({ creditedMinor: "110000" })], [partly], policies);
+    expect(x).toMatchObject({ type: "overpaid", part: null });
+  });
+  it("the selection bar names the part for one picked invoice", () => {
+    const c = compareSelection(pay(), [partly], policies);
+    expect(c.ok && c.note).toMatch(/^Partial 2 of 2: Pays the rest of INV-1 after 1 earlier payment\. The amounts are equal\./);
+    const two = compareSelection(pay(), [partly, inv({ orderId: "INV-2", openMinor: "0", amountMinor: "0" })], policies);
+    expect(two.ok && two.note).not.toMatch(/Partial/);
   });
 });
