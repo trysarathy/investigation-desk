@@ -106,7 +106,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         {(canExport && shownCount > 0) || runHref ? (
           <div className={m.titleActions}>
             {canExport && shownCount > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={exportHref} download data-testid="transactions-export-csv">Export CSV</a> : null}
-            {runHref ? <a className={`${s.button} ${m.exportLink}`} href={runHref} data-testid="transactions-run-matching">Run matching</a> : null}
+            {runHref ? <a className={`${s.button} ${m.exportLink} ${m.runLink}`} href={runHref} data-testid="transactions-run-matching">Run matching</a> : null}
           </div>
         ) : null}
       </div>
