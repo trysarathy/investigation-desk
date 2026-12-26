@@ -255,7 +255,8 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(page).toHaveURL(/result=exception&open=BK-24823/);
     await expect(panel.getByTestId("tx-lineage").getByRole("listitem")).toHaveCount(5);
     // axe cannot judge text painted in exactly its background colour, so the filled button is checked here
-    const [ink, fill] = await panel.getByRole("link", { name: "Open exception" }).evaluate((el) => { const c = getComputedStyle(el); return [c.color, c.backgroundColor]; });
+    // B231: the filled button is "Propose a resolution…" for a role that works exceptions, "Open exception" for a reader
+    const [ink, fill] = await panel.getByTestId(/^tx-panel-(propose|exception)$/).evaluate((el) => { const c = getComputedStyle(el); return [c.color, c.backgroundColor]; });
     expect(ink).not.toBe(fill);
     await screen(page, info, "transaction panel: lineage");
     for (const [tab, text] of [["Details", /Tx hash/], ["Match", /Decided at step/], ["Activity", /Reconciled by Clearline/], ["Raw", /"amountBaseUnits": "\d+"/]] as const) {
