@@ -11,6 +11,9 @@ const STRONG_TOKENS = new Set(["USDC"]);
 /** The mockup's marks: "$" for USDC, "T" for USDT; any other token its first letter. */
 const TOKEN_LETTER: Record<string, string> = { USDC: "$", USDT: "T" };
 
+/** True for a chain Clearline reads (a row for a file, such as the provider export, gets no mark). */
+export const isNetwork = (key: string): boolean => NETWORKS.some((n) => n.network === key);
+
 export function networkName(network: string): string {
   return NETWORKS.find((n) => n.network === network)?.name ?? network;
 }
@@ -19,8 +22,9 @@ function Mark({ letter, strong }: { letter: string; strong: boolean }) {
   return <span className={`${m.mark} ${strong ? m.markStrong : ""}`} aria-hidden="true">{letter}</span>;
 }
 
-export function ChainBadge({ network }: { network: string }) {
-  const name = networkName(network);
+/** `label`: the page's own name for the chain (e.g. the Overview Connectors "Source"), when it already has one. */
+export function ChainBadge({ network, label }: { network: string; label?: string }) {
+  const name = label ?? networkName(network);
   return <span className={m.markRow} data-testid="chain-badge"><Mark letter={name.charAt(0).toUpperCase()} strong={STRONG_NETWORKS.has(network)} />{name}</span>;
 }
 
