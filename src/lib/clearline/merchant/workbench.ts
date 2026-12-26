@@ -140,7 +140,17 @@ export type WbType = "one_to_one" | "underpaid" | "overpaid";
 export const WB_TYPE_LABEL: Record<WbType, string> = { one_to_one: "1 : 1", underpaid: "Underpaid", overpaid: "Overpaid" };
 export interface WbSuggestion {
   key: string; orderId: string; type: WbType; differenceMinor: string; currency: string; band: MatchBandLevel; closeCall: boolean; reason: string;
+  /**
+   * B210: which rule put it here, as mockup 04's "deterministic rules first, then tolerance rules": "reference" when the
+   * payment went to the address issued for this invoice and the amount is within tolerance; "tolerance" when only the
+   * amount (within tolerance) and the other evidence point to it; "review" for a difference outside tolerance or a close call.
+   */
+  rule: WbRule;
 }
+export type WbRule = "reference" | "tolerance" | "review";
+/** B210: the order the list is read in; also the words of the Suggested matches header. */
+export const WB_RULE_ORDER: Record<WbRule, number> = { reference: 0, tolerance: 1, review: 2 };
+export const WB_SUGGESTION_ORDER_TEXT = "exact references first, then amounts within your tolerance, then the rest to review";
 
 const abs = (n: bigint) => (n < 0n ? -n : n);
 const typeOf = (diff: bigint, band: bigint): WbType => (abs(diff) <= band ? "one_to_one" : diff < 0n ? "underpaid" : "overpaid");
@@ -174,13 +184,16 @@ export function suggestMatches(payments: readonly WbPayment[], invoices: readonl
     const diff = amount - BigInt(pool.find((i) => i.orderId === top.orderId)!.openMinor!);
     const against = top.fields.filter((f) => f.outcome === "disagree" || f.outcome === "near").map((f) => f.reason);
     const why = top.fields.filter((f) => f.outcome === "agree").map((f) => (f.field === "reference" ? `Paid to the address issued for ${top.orderId}.` : f.reason));
+    const type = typeOf(diff, band);
+    const byReference = top.fields.some((f) => f.field === "reference" && f.outcome === "agree");
+    const rule: WbRule = r.closeCall || type !== "one_to_one" ? "review" : byReference ? "reference" : "tolerance";
     out.push({
-      key: p.key, orderId: top.orderId, type: typeOf(diff, band), differenceMinor: diff.toString(), currency: p.currency, band: top.band, closeCall: r.closeCall,
-      reason: r.closeCall ? r.sentence : [...why, ...against].join(" "),
+      key: p.key, orderId: top.orderId, type, differenceMinor: diff.toString(), currency: p.currency, band: top.band, closeCall: r.closeCall,
+      reason: r.closeCall ? r.sentence : [...why, ...against].join(" "), rule,
     });
   }
   const rank = { High: 0, Medium: 1, Low: 2 } as const;
-  return out.sort((a, b) => rank[a.band] - rank[b.band] || (a.orderId < b.orderId ? -1 : a.orderId > b.orderId ? 1 : 0));
+  return out.sort((a, b) => WB_RULE_ORDER[a.rule] - WB_RULE_ORDER[b.rule] || rank[a.band] - rank[b.band] || (a.orderId < b.orderId ? -1 : a.orderId > b.orderId ? 1 : 0));
 }
 
 export type WbComparison =
