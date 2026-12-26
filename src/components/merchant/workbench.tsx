@@ -21,8 +21,10 @@ const WINDOW = { virtualizeAbove: 12, maxHeight: 420 } as const;
  * compares amounts in the browser (exact bigints); "Propose match" opens the allocation page with the pick filled in,
  * where a person saves and submits it and a different person approves.
  */
-export function Workbench({ payments, invoices, suggestions, policies, entities, canPropose }: {
+export function Workbench({ payments, invoices, suggestions, policies, entities, canPropose, sourceNote = null }: {
   payments: WbPayment[]; invoices: WbInvoice[]; suggestions: WbSuggestion[]; policies: WbPolicyWire; entities: Entity[]; canPropose: boolean;
+  /** B208: where the open invoices were read from, worked out on the server at render time. */
+  sourceNote?: string | null;
 }) {
   const [pay, setPay] = useState<string | null>(null);
   const [inv, setInv] = useState<string[]>([]);
@@ -112,7 +114,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
             emptyText={payments.length ? "No payment fits this filter." : "No payment is waiting for a match."} />
         </section>
         <section className={w.card} aria-labelledby="wb-inv" data-testid="open-invoices">
-          <header className={w.head}><h2 id="wb-inv">Open invoices</h2><span>{suggested ? "suggested first" : "oldest first"}</span></header>
+          <header className={w.head}><h2 id="wb-inv">Open invoices</h2><span data-testid="wb-invoice-source">{sourceNote ? `${sourceNote} · ` : ""}{suggested ? "suggested first" : "oldest first"}</span></header>
           {/* B207: Customer and Due as in mockup 04; Due only when some invoice has a due date */}
           {customers.length > 1 || hasDue ? (
             <p className={w.tools}>

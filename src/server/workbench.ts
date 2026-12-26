@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { toFiatMinor } from "@/lib/clearline/merchant/amounts";
 import { FIAT_DECIMALS, tokenKey } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
-import { fullyAllocated, openAmount, policiesFromWire, senderNames, suggestMatches, type WbInvoice, type WbPayment, type WbPolicyWire } from "@/lib/clearline/merchant/workbench";
+import { fullyAllocated, invoiceSourceKind, openAmount, policiesFromWire, senderNames, suggestMatches, type WbInvoice, type WbPayment, type WbPolicyWire } from "@/lib/clearline/merchant/workbench";
 import { ledgerFacts, withOwnDue } from "@/lib/clearline/merchant/invoices-view";
 import { can } from "./authz";
 import { receivedBySymbol, recordedValueOf } from "@/lib/clearline/merchant/received-amount";
@@ -127,11 +127,19 @@ export async function reconciliationWorkbench(ctx: TenantContext) {
       }];
     }).sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key));
 
+    // B208: where each open invoice was read from (the upload that brought it in) and when
+    const upIds = [...new Set(invRows.flatMap((r) => (r.i.uploadId ? [r.i.uploadId] : [])))];
+    const ups = new Map((upIds.length ? await tx.select({ id: t.uploads.id, fileType: t.uploads.fileType, originalName: t.uploads.originalName, at: t.uploads.createdAt })
+      .from(t.uploads).where(and(eq(t.uploads.orgId, o), inArray(t.uploads.id, upIds))) : []).map((u) => [u.id, u]));
+    const sourceOf = (id: string | null) => {
+      const u = id ? ups.get(id) : undefined, kind = u ? invoiceSourceKind(u) : null;
+      return u && kind ? { kind, at: u.at.toISOString() } : null;
+    };
     const invoices: WbInvoice[] = invRows.flatMap(({ i }) => {
       const policy = policies[i.entityId];
       const open = i.amountMinor !== null && isFiat(i.currency) && policy ? openAmount(i.amountMinor, i.currency, approvedBy((a) => a.orderId === i.orderId), policy) : i.amountMinor;
       if (i.amountMinor !== null && open === null) return [];
-      return [{ orderId: i.orderId, entityId: i.entityId, currency: i.currency, issuedAt: i.issuedAt.toISOString(), network: networkOf.get(i.orderId) ?? null, openMinor: open?.toString() ?? null, amountMinor: i.amountMinor?.toString() ?? null, ...withOwnDue(facts(i.entityId, i.orderId), i.dueOn, i.customer) }];
+      return [{ orderId: i.orderId, entityId: i.entityId, currency: i.currency, issuedAt: i.issuedAt.toISOString(), network: networkOf.get(i.orderId) ?? null, openMinor: open?.toString() ?? null, amountMinor: i.amountMinor?.toString() ?? null, ...withOwnDue(facts(i.entityId, i.orderId), i.dueOn, i.customer), source: sourceOf(i.uploadId) }];
     });
     return { payments, invoices, suggestions: suggestMatches(payments, invoices, policies), policies: wire, entities: ents.filter((e) => inEntityScope(ctx, e.id)).map((e) => ({ id: e.id, name: e.name, currency: e.functionalCurrency, utcOffsetMinutes: e.utcOffsetMinutes })), canPropose: can(ctx.role, "merchant_investigate") };
   }, { read: true });

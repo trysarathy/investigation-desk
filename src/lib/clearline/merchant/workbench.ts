@@ -35,6 +35,45 @@ export interface WbInvoice {
   openMinor: string | null; amountMinor: string | null;
   /** B205: the customer and due date (YYYY-MM-DD) as the Invoices screen shows them (accounting system first, then the orders file); null when unknown. */
   customer: string | null; dueOn: string | null;
+  /** B208: where the invoice was read from and when (ISO); absent when no file brought it in (e.g. sample data). */
+  source?: { kind: InvoiceSourceKind; at: string } | null;
+}
+
+/**
+ * B208 (mockup 04 "from Xero · synced 1 min ago"): where an open invoice came from, from the upload that brought it in.
+ * A read-only pull (ledger.ts) is stored as a ledger-invoices upload under a name only the pull writes; any other
+ * accounting file is "an accounting export", an orders file "an invoice file". Never guessed from the entity's settings.
+ */
+export type InvoiceSourceKind = "xero" | "quickbooks" | "ledger_file" | "invoice_file";
+const PULL_NAME = /^(Xero demo company|QuickBooks sandbox) invoices \d{4}-\d{2}-\d{2}\.csv$/;
+export function invoiceSourceKind(u: { fileType: string; originalName: string }): InvoiceSourceKind | null {
+  if (u.fileType === "ledger_invoices") {
+    const m = PULL_NAME.exec(u.originalName);
+    return m ? (m[1].startsWith("Xero") ? "xero" : "quickbooks") : "ledger_file";
+  }
+  return u.fileType === "orders_invoices" ? "invoice_file" : null;
+}
+const SOURCE_WORDS: Record<InvoiceSourceKind, [string, string]> = {
+  xero: ["from Xero", "synced"], quickbooks: ["from QuickBooks", "synced"],
+  ledger_file: ["from an accounting export", "uploaded"], invoice_file: ["from an invoice file", "uploaded"],
+};
+export function ago(at: string, now: Date): string {
+  const mins = Math.max(0, Math.floor((now.getTime() - Date.parse(at)) / 60_000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const h = Math.floor(mins / 60);
+  if (h < 48) return `${h} h ago`;
+  return `${Math.floor(h / 24)} days ago`;
+}
+/** One line for the Open invoices header: the one source and its newest read, or how many sources; null when none is known. */
+export function invoiceSourceNote(invoices: readonly Pick<WbInvoice, "source">[], now: Date): string | null {
+  const known = invoices.flatMap((i) => (i.source ? [i.source] : []));
+  if (!known.length) return null;
+  const newest = known.reduce((a, b) => (b.at > a.at ? b : a)).at;
+  const kinds = [...new Set(known.map((s) => s.kind))];
+  if (kinds.length > 1) return `from ${kinds.length} sources · newest ${ago(newest, now)}`;
+  const [from, verb] = SOURCE_WORDS[kinds[0]];
+  return `${from} · ${verb} ${ago(newest, now)}`;
 }
 /** A transfer a closed match uses, with the customer of the invoice it settled (null when the invoice names none). */
 export interface PaidBefore { entityId: string; network: string; from: string; customer: string | null }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { merchantMember } from "@/server/merchant-page";
 import { reconciliationWorkbench } from "@/server/workbench";
 import { Workbench } from "@/components/merchant/workbench";
-import { toleranceSummary } from "@/lib/clearline/merchant/workbench";
+import { invoiceSourceNote, toleranceSummary } from "@/lib/clearline/merchant/workbench";
 import { one } from "@/components/merchant/ui";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
@@ -40,7 +40,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
           </ul>
         </nav>
       ) : null}
-      <Workbench payments={payments} invoices={invoices} suggestions={suggestions} policies={v.policies} entities={v.entities} canPropose={v.canPropose} />
+      <Workbench payments={payments} invoices={invoices} suggestions={suggestions} policies={v.policies} entities={v.entities} canPropose={v.canPropose} sourceNote={invoiceSourceNote(invoices, new Date())} />
     </>
   );
 }
