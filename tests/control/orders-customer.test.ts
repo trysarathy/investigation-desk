@@ -15,6 +15,9 @@ import { createUpload, decideUpload, setUploadMapping, validateUpload } from "..
 import { normaliseUpload } from "../../src/server/normalise";
 import { invoicesList } from "../../src/server/invoices";
 import { reconciliationWorkbench } from "../../src/server/workbench";
+import { exceptionQueue } from "../../src/server/exception-queue";
+import { exceptionsListCsv } from "../../src/server/exports";
+import { apiException } from "../../src/lib/clearline/api-v1/records";
 import type { Mapping } from "../../src/lib/clearline/mapping";
 
 let s: LiveSeed, fin: TenantContext, n = 0;
@@ -82,5 +85,16 @@ describe("the orders file's customer (B131)", () => {
     expect(byId.get(named[0].orderId)?.customer).toBe("Harbour Co (fictional)");
     expect(byId.get(named[1].orderId)?.customer).toBe(NAMES[1]);
     await ownerDb().execute(sql`delete from ledger_invoices where upload_id = ${up}`);
+  });
+
+  it("names the invoice's customer on the Exceptions queue (B213, mockup 05), but not in its CSV or /v1", async () => {
+    for (const [id, order] of [["EX-B213-1", named[0].orderId], ["EX-B213-2", without[0].orderId]])
+      await ownerDb().execute(sql`insert into recon_exceptions (org_id, id, order_id, owner_role, reason, next_step, status, opened_at, entity_id)
+        values (${s.orgs.a}, ${id}, ${order}, 'finance', 'Short of the invoice (fictional)', 'Ask the customer', 'open', now(), ${sc.SG.entityId})`);
+    const by = new Map((await exceptionQueue(fin)).exceptions.map((e) => [e.id, e]));
+    expect(by.get("EX-B213-1")?.customer).toBe(NAMES[0]);
+    expect(by.get("EX-B213-2")?.customer).toBeNull(); // no source names one: nothing is guessed
+    expect(JSON.stringify(apiException(by.get("EX-B213-1")!))).not.toContain("Marrowfen");
+    expect((await exceptionsListCsv(fin, "all", { entity: null, type: null, owner: null, sla: null })).body).not.toContain("Marrowfen");
   });
 });

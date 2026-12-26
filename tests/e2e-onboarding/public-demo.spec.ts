@@ -120,6 +120,11 @@ test("Explore the demo workspace: the first record of each list opens, read only
   // B204 (mockup 04): with the 60-day world's long token names the workbench's payments list still fits its card at
   // 1440 px, so the Amount column is never cut off behind a sideways scroll
   if (size === 1440) {
+    // B213 (mockup 05 "Lumen Retail · INV-20481"): an exception on an invoice names the invoice's customer before it
+    await page.goto("/control/merchant/exceptions?status=all");
+    await expect(page.getByTestId("exception-customer").filter({ hasText: "(sample)" }).first()).toBeVisible();
+    await expectNoOverflow(page, "exceptions with customers (1440)");
+    if (dir) await page.screenshot({ path: `${dir}/${size}-demo-exceptions-customer.jpg`, type: "jpeg", quality: 80 });
     await page.goto("/control/merchant/reconciliation");
     await expect(page.getByTestId("wb-payment").first()).toBeVisible();
     // B206 (mockup 04): the payments name their counterparty, or say "Unknown" beside the address

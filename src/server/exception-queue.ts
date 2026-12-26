@@ -5,6 +5,7 @@ import { tokenKey } from "@/lib/clearline/merchant/config";
 import { ageTargetsOf, ledgerAmount, queueStatus, receiptOf, slaDays, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
 import { unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 import { fixAmountMinor, suggestFix } from "@/lib/clearline/merchant/suggest-fix";
+import { ledgerFacts, withOwnDue } from "@/lib/clearline/merchant/invoices-view";
 import { openRows } from "./crypto/fields";
 import * as t from "./db/schema";
 import { duplicateOrders } from "./duplicate-payments";
@@ -38,7 +39,13 @@ export async function exceptionQueue(ctx: TenantContext) {
     const targets = new Map((await tx.select({ entityId: t.merchantPolicy.entityId, ageTargetUnderpaymentDays: t.merchantPolicy.ageTargetUnderpaymentDays,
       ageTargetUnidentifiedDays: t.merchantPolicy.ageTargetUnidentifiedDays, ageTargetOtherDays: t.merchantPolicy.ageTargetOtherDays })
       .from(t.merchantPolicy).where(eq(t.merchantPolicy.orgId, o))).filter((p) => inEntityScope(ctx, p.entityId)).map((p) => [p.entityId, ageTargetsOf(p)]));
-    return { rows, writtenOff, xfers, symbol, dup, targets };
+    // B213 (mockup 05 "Lumen Retail · INV-20481"): the invoice's customer, read exactly as the Invoices screen reads it
+    // (B127 the accounting system's contact first, B131 the orders file's sealed customer opened at read), entity scope kept.
+    // Screen only: the CSV and /v1 map their own fields and do not carry it (B127).
+    const invs = orders.length ? (await openRows(tx, o, "invoices", await tx.select().from(t.invoices).where(and(eq(t.invoices.orgId, o), inArray(t.invoices.orderId, orders))))).filter((i) => inEntityScope(ctx, i.entityId)) : [];
+    const facts = ledgerFacts(invs.length ? await openRows(tx, o, "ledger_invoices", (await tx.select().from(t.ledgerInvoices).where(eq(t.ledgerInvoices.orgId, o))).filter((l) => inEntityScope(ctx, l.entityId))) : []);
+    const customer = new Map(invs.map((i) => [i.orderId, withOwnDue(facts(i.entityId, i.orderId), i.dueOn, i.customer).customer]));
+    return { rows, writtenOff, xfers, symbol, dup, targets, customer };
   });
   const open = new Map(view.exceptions.map((x) => [x.id, x]));
   const exceptions = extra.rows.map(({ e, ruleId, ledger, invoiceEntity, ownerName }) => {
@@ -49,7 +56,7 @@ export async function exceptionQueue(ctx: TenantContext) {
     const fix = suggestFix({ type, amountMinor: fixAmountMinor(type, l, unknownFiat(l).open), currency: l?.invoice.currency ?? "" }).options.find((f) => f.recommended);
     const entityId = invoiceEntity ?? e.entityId;
     return {
-      id: e.id, orderId: e.orderId, entityId, type, amount, receipt: at,
+      id: e.id, orderId: e.orderId, entityId, type, amount, receipt: at, customer: (e.orderId && extra.customer.get(e.orderId)) || null,
       targetDays: slaDays(type, (entityId ? extra.targets.get(entityId) : undefined) ?? undefined),
       ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: e.ownerUserId ? v?.ownerName ?? ownerName ?? "A former member" : null,
       openedAt: e.openedAt.toISOString(), closedAt: e.closedAt?.toISOString() ?? null, reason: e.reason, nextStep: e.nextStep,
