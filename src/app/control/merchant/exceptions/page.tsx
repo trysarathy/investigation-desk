@@ -5,6 +5,7 @@ import { can } from "@/server/authz";
 import { pageNow } from "@/server/demo-build";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
+import o from "@/components/merchant/overview.module.css";
 import x from "@/components/merchant/exceptions-queue.module.css";
 import { Empty, age, fiat, networkLabel, one, token } from "@/components/merchant/ui";
 import { ExceptionsQueue, ReviewQueue, type QueueRow } from "@/components/merchant/exceptions-queue";
@@ -49,6 +50,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
   const mayAssign = can(ctx.role, "merchant_investigate");
   return (
     <>
+      <p className={o.crumb} data-testid="crumb">Workspace / Exceptions</p>
       <div className={m.titleRow}>
         <h1 className={s.title}>Exceptions <span className={m.titleCount} data-testid="exceptions-count">{open.length} open{value.totals.map((t) => ` · ${fiat(t.minor, t.currency)}`).join("")}</span></h1>
         <LiveRefresh />

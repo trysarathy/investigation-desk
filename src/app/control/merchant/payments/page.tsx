@@ -7,6 +7,7 @@ import { merchantMember } from "@/server/merchant-page";
 import { pageContext } from "@/server/control-page";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
+import o from "@/components/merchant/overview.module.css";
 import { Empty, differenceLabel, one } from "@/components/merchant/ui";
 import { PaymentsTable } from "@/components/merchant/payments-table";
 import { TxPanel } from "@/components/merchant/tx-panel";
@@ -91,6 +92,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
 
   const list = (
     <>
+      <p className={o.crumb} data-testid="crumb">Workspace / Transactions</p>
       <div className={m.titleRow}>
         {/* v4 M3b (mockup 02-transactions): "Transactions" with the number of payments that pass the filters (every tab) */}
         <h1 className={s.title}>Transactions <span className={m.titleCount} data-testid="transactions-count">{total.toLocaleString("en-US")}</span></h1>

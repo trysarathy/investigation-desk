@@ -72,3 +72,14 @@ test("the v4 overview: five KPI cells, received by chain, exceptions by type, li
   expect((await api(page, "GET", href!)).status()).toBe(403);
   await signOut(page);
 });
+
+test("B222: each mockup page names where it sits, as the mockups do", async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await signIn(page, "admin@straits-demo.example", info);
+  for (const [path, crumb] of [["/control/merchant/overview", "Workspace"], ["/control/merchant/payments", "Workspace / Transactions"], ["/control/merchant/reconciliation", "Workspace / Reconciliation"],
+    ["/control/merchant/exceptions", "Workspace / Exceptions"], ["/control/merchant/wallets", "Setup / Wallets"], ["/control/merchant/developers", "Setup / Developers"]] as const) {
+    await page.goto(path);
+    await settled(page);
+    await expect(page.locator("main").getByText(crumb, { exact: true }).first(), path).toBeVisible();
+  }
+});
