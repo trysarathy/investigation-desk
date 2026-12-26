@@ -6,6 +6,7 @@ import { defaultPolicyFor } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { normaliseLast4 } from "@/lib/clearline/bank-accounts";
 import { parseWallets } from "@/lib/clearline/onboarding/wallets";
+import { parseWalletCsv, WALLET_CSV_MAX_CHARS } from "@/lib/clearline/onboarding/wallet-csv";
 import * as t from "../db/schema";
 import { SETUP_STEPS, type SetupStep } from "../db/onboarding-schema";
 import { withProvisioning } from "../db/provisioning";
@@ -180,6 +181,28 @@ export async function addWallets(ctx: TenantContext, input: z.input<typeof Walle
   return { entityId: v.entityId, added, problems: parsed.problems, duplicates: parsed.duplicates };
 }
 
+/**
+ * v4 M3b (mockup 06-wallets-dark "Import CSV", B217): one CSV of wallets, each row with its own label, read by
+ * `parseWalletCsv` (the same detector as the paste form). Refused as a whole when any row has a problem, so nothing
+ * is half imported; otherwise every wallet is added in one transaction through the provisioning role (idempotent).
+ */
+export const WalletCsvInput = z.object({ entityId: EntityId, csv: z.string().min(1).max(WALLET_CSV_MAX_CHARS) }).strict();
+export async function importWalletCsv(ctx: TenantContext, input: z.input<typeof WalletCsvInput>, env: Env = process.env) {
+  requireSetupAdmin(ctx);
+  const v = WalletCsvInput.parse(input);
+  const parsed = parseWalletCsv(v.csv, { solana: solanaWalletsOn(env) });
+  if (parsed.problems.length) throw new RequestRefused(422, "WALLET_CSV", `Nothing was added. ${parsed.problems.join(" ")}`);
+  const added = await prov(ctx, async (tx) => {
+    const out: { walletId: string; network: string; address: string; label: string }[] = [];
+    for (const r of parsed.rows) {
+      const [x] = await tx.call("prov_add_entity_wallet", [v.entityId, r.wallet.network, r.wallet.address, r.label]);
+      out.push({ walletId: String(x.prov_add_entity_wallet), network: r.wallet.network, address: r.wallet.address, label: r.label });
+    }
+    return out;
+  });
+  return { entityId: v.entityId, added, duplicates: parsed.duplicates };
+}
+
 export const RemoveWalletInput = z.object({ walletId: z.string().uuid() }).strict();
 export async function removeWallet(ctx: TenantContext, input: z.input<typeof RemoveWalletInput>) {
   requireSetupAdmin(ctx);
@@ -252,7 +275,7 @@ export async function markStep(ctx: TenantContext, input: z.input<typeof StepInp
 
 /** The wizard's actions by URL segment (/api/control/merchant/setup/<action>). */
 export const SETUP_ACTIONS = {
-  entity: addEntity, ledger: setLedger, "bank-account": addBankAccount, wallets: addWallets, "remove-wallet": removeWallet, provider: linkProvider, "mapping-template": addMappingTemplate,
+  entity: addEntity, ledger: setLedger, "bank-account": addBankAccount, wallets: addWallets, "import-wallets": importWalletCsv, "remove-wallet": removeWallet, provider: linkProvider, "mapping-template": addMappingTemplate,
   invite: inviteMember, "revoke-invitation": revokeInvitation, step: markStep,
 } as const satisfies Record<string, (ctx: TenantContext, input: never) => Promise<unknown>>;
 export type SetupAction = keyof typeof SETUP_ACTIONS;

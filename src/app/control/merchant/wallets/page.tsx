@@ -16,6 +16,7 @@ import w from "@/components/merchant/wallets.module.css";
 import { FlashMessage } from "@/components/control/forms";
 import { ActionButton, JsonForm } from "@/components/onboarding/forms";
 import { ChainBadge, networkName } from "@/components/merchant/chain-token";
+import { WalletCsvImport } from "@/components/merchant/WalletCsvImport";
 import { DepthTable } from "@/components/merchant/DepthTable";
 import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
 import { Empty, one } from "@/components/merchant/ui";
@@ -91,6 +92,12 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
         <h1 className={s.title}>Wallets <span className={m.titleCount} data-testid="wallets-count">{n(v.rows.listed.length)}</span></h1>
         <Link className={w.try} href={`${PATH}/try`} data-testid="try-wallet-link">Try a real wallet</Link>
         {can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href={`/api/control/merchant/exports/wallets${tab === "listed" ? "" : `?tab=${tab}`}`} download data-testid="export-wallets-csv">Export CSV</a> : null}
+        {admin === "open" && shell.entities.length ? (
+          <details className={w.add} data-testid="import-wallets">
+            <summary className={`${s.button} ${s.buttonSecondary}`}>Import CSV</summary>
+            <div className={w.addForm}><WalletCsvImport flashKey={FLASH} entities={shell.entities.map((e) => ({ id: e.id, name: e.name }))} /></div>
+          </details>
+        ) : null}
         {admin === "open" && shell.entities.length ? (
           <details className={w.add} data-testid="add-wallet">
             <summary className={s.button}>+ Add wallet</summary>

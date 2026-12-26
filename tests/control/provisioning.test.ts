@@ -356,6 +356,30 @@ describe("the setup wizard (merchant Admin, provisioning role)", () => {
     await refused(wizard.addWallets(fin, { entityId: "ENT-A", label: "x", addresses: good }), /Only an Admin/);
   });
 
+  it("v4 M3b (B217): Import CSV lists each wallet with its own label, and adds nothing when any row is wrong", async () => {
+    const e1 = `0x${"56".repeat(20)}`, e2 = `0x${"78".repeat(20)}`;
+    const before = await rows(sql`select count(*)::int as n from entity_wallets where org_id = ${orgs.b}`);
+    // one bad row refuses the whole file, saying the row
+    await refused(wizard.importWalletCsv(otherAdmin, { entityId: "ENT-B", csv: `label,address\nGood (fictional),${e1}\nBad,0x123` }),
+      /Nothing was added\. Row 3: Ethereum addresses are 0x followed by 40/);
+    expect(await rows(sql`select count(*)::int as n from entity_wallets where org_id = ${orgs.b}`)).toEqual(before);
+    const r = await wizard.importWalletCsv(otherAdmin, { entityId: "ENT-B",
+      csv: `Chain,Address,Label\nEthereum,${e1},Collections – ETH (fictional)\nEthereum,${e2},"Payouts, ETH (fictional)"\nEthereum,${e1},Collections – ETH (fictional)\n` });
+    expect(r.duplicates).toBe(1);
+    expect(r.added.map((a) => [a.address, a.label])).toEqual([[e1, "Collections – ETH (fictional)"], [e2, "Payouts, ETH (fictional)"]]);
+    expect(await rows(sql`select address, label from entity_wallets where org_id = ${orgs.b} and address in (${e1}, ${e2}) and status = 'active' order by address`))
+      .toEqual([{ address: e1, label: "Collections – ETH (fictional)" }, { address: e2, label: "Payouts, ETH (fictional)" }]);
+    // each wallet audited as any added wallet
+    expect((await rows(sql`select count(*)::int as n from audit_events where org_id = ${orgs.b} and action = 'entity_wallet_added' and entity_id in (select id::text from entity_wallets where address in (${e1}, ${e2}))`))[0].n).toBe(2);
+    // the same file again changes nothing (idempotent)
+    const again = await wizard.importWalletCsv(otherAdmin, { entityId: "ENT-B", csv: `label,address\nCollections – ETH (fictional),${e1}` });
+    expect(again.added[0].walletId).toBe(r.added[0].walletId);
+    for (const a of r.added) await wizard.removeWallet(otherAdmin, { walletId: a.walletId });
+    // a non-Admin cannot
+    const fin = await resolveTenant({ userId: ids["finance@xb1-a.example"], name: "Finance A", email: "finance@xb1-a.example" }, "xb1-merchant-a");
+    await refused(wizard.importWalletCsv(fin, { entityId: "ENT-A", csv: `label,address\nX,${e1}` }), /Only an Admin/);
+  });
+
   it("an invitation is rolled back when the email sender refuses it (no invitation nobody was told about)", async () => {
     setEmailSenderForTests({ send: async () => { throw new Error("fictional sender outage"); } });
     await refused(wizard.inviteMember(otherAdmin, { email: "nobody@xb1-b.example", role: "viewer" }), /fictional sender outage/);
