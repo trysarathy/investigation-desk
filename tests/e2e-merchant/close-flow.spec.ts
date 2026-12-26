@@ -598,7 +598,13 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       await expect(page.getByTestId("tx-filter-chips")).toContainText(`Wallet: ${walletOpts[1]}`);
       await page.goto("/control/merchant/payments?result=exception");
     }
-    if (shots) { // the v4 PR screenshots of the title row with Export CSV, dark (default) and light
+    // B225 (mockup 02 "Run matching"): beside Export CSV, to the Runs page where the run starts with its progress
+    await page.goto("/control/merchant/payments");
+    await page.getByTestId("transactions-run-matching").click();
+    await expect(page).toHaveURL(/\/control\/merchant\/runs#sch-/);
+    await expect(page.getByRole("button", { name: /Run reconciliation for/ }).first()).toBeVisible();
+    await page.goto("/control/merchant/payments?result=exception");
+    if (shots) { // the v4 PR screenshots of the title row with Export CSV and Run matching, dark (default) and light
       const origin = new URL(page.url()).origin;
       const w = info.project.name === "mobile" ? 390 : 1440;
       for (const theme of ["dark", "light"] as const) {

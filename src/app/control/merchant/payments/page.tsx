@@ -21,6 +21,7 @@ import { periodLabel, sameAddress, walletOptions } from "@/lib/clearline/merchan
 import { NETWORK_READ_SPECS } from "@/lib/clearline/merchant/chain/networks";
 import { invoiceCustomers } from "@/server/payment-payers";
 import { fromNamesPayer, mayNamePayer } from "@/lib/clearline/merchant/tx-from";
+import { runMatchingHref } from "@/lib/clearline/merchant/run-matching-link";
 
 export const metadata: Metadata = { title: "Transactions" };
 
@@ -77,6 +78,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     return `/api/control/merchant/exports/transactions${qs ? `?${qs}` : ""}`;
   })();
   const canExport = can(ctx.role, "merchant_export");
+  // B225 (mockup 02 "Run matching"): to the Runs page, only for those who may run
+  const runHref = runMatchingHref(can(ctx.role, "merchant_reconcile"), shell.entities.map((e) => e.id));
   const flat: Record<string, string | undefined> = Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, one(v)]));
   const moreCount = moreFiltersActive(flat);
   // v4 M3b Wallet pill: the organisation's active receiving wallets by name (entity_wallets), each address once
@@ -100,7 +103,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       <div className={m.titleRow}>
         {/* v4 M3b (mockup 02-transactions): "Transactions" with the number of payments that pass the filters (every tab) */}
         <h1 className={s.title}>Transactions <span className={m.titleCount} data-testid="transactions-count">{total.toLocaleString("en-US")}</span></h1>
-        {canExport && shownCount > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={exportHref} download data-testid="transactions-export-csv">Export CSV</a> : null}
+        {(canExport && shownCount > 0) || runHref ? (
+          <div className={m.titleActions}>
+            {canExport && shownCount > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={exportHref} download data-testid="transactions-export-csv">Export CSV</a> : null}
+            {runHref ? <a className={`${s.button} ${m.exportLink}`} href={runHref} data-testid="transactions-run-matching">Run matching</a> : null}
+          </div>
+        ) : null}
       </div>
       <p className={s.lede}>Every payment with its five records kept apart: what the chain shows, what the provider claims, what the bank shows, what the ledger owes, and Clearline&rsquo;s explanation.</p>
       <nav aria-label="Payments by status" data-testid="payment-tabs">
