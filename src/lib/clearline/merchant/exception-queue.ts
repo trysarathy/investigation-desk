@@ -94,10 +94,12 @@ export function openValue(rows: readonly { amount: QueueAmount }[]): { totals: {
  * controller recognises ("0x5c1d…a903 · Base"); a receipt whose transfer is not on file says "Sender not on file" (as in
  * the mockup), never the transaction hash in its place. The full hash stays in `title`.
  */
-export function receiptSubject(receipt: { network: string; txHash: string }, sender: string | null, network: string): { text: string; title: string; known: boolean } {
+export function receiptSubject(receipt: { network: string; txHash: string }, sender: string | null, network: string, customer?: string | null): { text: string; title: string; address: boolean } {
   const short = (v: string) => (v.length > 12 ? `${v.slice(0, 6)}…${v.slice(-4)}` : v);
-  const s = sender?.trim() || null;
-  return { text: `${s ? short(s) : "Sender not on file"} · ${network}`, title: `${s ? `Sender ${s}` : "Sender not on file"}. Transaction ${receipt.txHash}.`, known: !!s };
+  const s = sender?.trim() || null, c = (s && customer?.trim()) || null;
+  // B216: a sender that already paid one customer is named after it, as the workbench's Counterparty (B206)
+  if (c) return { text: `${c} · ${network}`, title: `Sender ${s}, which paid ${c} before. Transaction ${receipt.txHash}.`, address: false };
+  return { text: `${s ? short(s) : "Sender not on file"} · ${network}`, title: `${s ? `Sender ${s}` : "Sender not on file"}. Transaction ${receipt.txHash}.`, address: !!s };
 }
 
 export function receiptOf(id: string): { network: string; txHash: string; logIndex: number } | null {

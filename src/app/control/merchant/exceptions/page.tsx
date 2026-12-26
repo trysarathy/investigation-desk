@@ -82,7 +82,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
         <ExceptionsQueue columnsKey={`clearline:exceptions:columns:${ctx.orgId}:${ctx.userId}`} label={tab === "all" ? "All exceptions" : `${tabs.find((t) => t.current)!.label} exceptions`} rows={shown.map((e) => ({
           id: e.id, orderId: e.orderId, customer: e.customer, ownerRole: e.ownerRole, ownerName: e.ownerName, ownerUserId: e.ownerUserId, openedAt: e.openedAt, reason: e.reason, nextStep: e.nextStep,
           evidenceCount: e.evidenceCount, noteCount: e.noteCount, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type), tone: typeTone(e.type), queueStatus: e.queueStatus,
-          subject: e.receipt ? receiptSubject(e.receipt, e.sender, networkLabel(e.receipt.network)) : null,
+          subject: e.receipt ? receiptSubject(e.receipt, e.sender, networkLabel(e.receipt.network), e.senderCustomer) : null,
           age: isClosed(e.queueStatus) ? null : age(e.openedAt, now), late: overSla(e, now), slaDays: e.targetDays, amount: shownAmount(e.amount), rail: e.rail,
           suggestion: isClosed(e.queueStatus) ? { label: `Closed${e.closedAt ? ` ${e.closedAt.slice(0, 10)}` : ""}`, sentence: e.queueStatus === "written_off" ? "A second person approved the write-off." : "Nothing left to do." } : e.suggestion,
         }))} owners={mayAssign && (tab === "open" || tab === "investigating") ? v.owners : undefined} />
