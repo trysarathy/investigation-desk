@@ -949,7 +949,13 @@ export async function closeCockpitView(ctx: TenantContext, entityId: string, mon
       ...recs.filter((r) => r.rec.decision === "suggested_for_review" && !exOrders.has(r.row.orderId)).map((r) => ({ exceptionId: null, orderId: r.row.orderId, status: "review" as const, awaitingApproval: false,
         typeLabel: "Suggested match", owner: (r.rec.explanation as { attention?: { owner?: string } }).attention?.owner ?? "Unassigned", openedAt: r.row.computedAt.toISOString(), ...money(r.row.orderId) })),
     ];
-    return { label: await orgLabel(tx, ctx.orgId), entityId, month, currency: ent.functionalCurrency, lastRunAt, oldestOpenedAt, awaitingReview, attention, ...model };
+    // B233 (mockup 01 "Unreconciled invoices 27 · 61,905.00 USD · oldest 9 days"): the invoice amount and issue date of
+    // each open or missing-data invoice; an invoice whose value needs a rate, or is in another currency, has no amount
+    const unreconciledIds = new Set([...model.orderIds.open, ...model.orderIds.missing]);
+    const unreconciledInvoices = recs.filter((r) => unreconciledIds.has(r.row.orderId)).map((r) => ({
+      orderId: r.row.orderId, issuedAt: r.inv.issuedAt.toISOString(),
+      invoiceMinor: unknownFiat(r.rec.ledger).invoice || r.rec.ledger?.invoice?.amountMinor == null || (r.rec.ledger.invoice.currency && r.rec.ledger.invoice.currency !== ent.functionalCurrency) ? null : String(r.rec.ledger.invoice.amountMinor) }));
+    return { label: await orgLabel(tx, ctx.orgId), entityId, month, currency: ent.functionalCurrency, lastRunAt, oldestOpenedAt, awaitingReview, attention, unreconciledInvoices, ...model };
   });
 }
 
