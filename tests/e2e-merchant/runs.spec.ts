@@ -31,6 +31,9 @@ test("runs: reconcile now records a run, the same data says 'No change', a daily
   // B144: Payment Operations may not export; the button is not shown and the file is refused
   await expect(page.getByTestId("export-runs-csv")).toHaveCount(0);
   expect((await api(page, "GET", "/api/control/merchant/exports/runs")).status()).toBe(403);
+  // B253: the same for the Job queue file
+  await expect(page.getByTestId("export-jobs-csv")).toHaveCount(0);
+  expect((await api(page, "GET", "/api/control/merchant/exports/jobs")).status()).toBe(403);
   await page.getByRole("button", { name: "Run reconciliation for ENT-SG-01" }).click();
   await expect(page.getByRole("status").filter({ hasText: /Nothing changed for/ }).first()).toBeVisible({ timeout: 30_000 });
   await page.reload();

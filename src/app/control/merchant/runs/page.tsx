@@ -72,7 +72,11 @@ export default async function RunsPage() {
       </section>
 
       <section className={s.section} aria-labelledby="queue-h">
-        <h2 className={s.h2} id="queue-h">Job queue</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="queue-h">Job queue</h2>
+          {/* B253: the newest jobs (up to 100; the table follows 20), entity scope applied; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && queue.jobs.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/jobs" download data-testid="export-jobs-csv">Export CSV</a> : null}
+        </div>
         <p className={s.small}>Runs in the background are done by the worker, one stage at a time; this list follows them live. A job that fails is retried with a growing wait, and after its last attempt it stays here as failed with its error code until an operator re-queues it.</p>
         <JobQueue initial={queue.jobs} steps={RUN_STAGES} />
       </section>
