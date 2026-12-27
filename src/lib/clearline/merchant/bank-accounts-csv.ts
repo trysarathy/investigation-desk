@@ -14,15 +14,14 @@ export interface BankAccountCsvInput {
 export const BANK_ACCOUNTS_CSV_HEADER = ["entity_id", "account_name", "currency", "number_last4", "bank", "bic", "status", "added_at_utc", "closed_at_utc"] as const;
 
 /**
- * Setup > Bank accounts "Export CSV" (B260; brief design rules: every table exports). The table's rows in its order
- * (entity, then name), with the screen's words for the status. The number is written as its last four characters only,
+ * Setup > Bank accounts "Export CSV" (B260; brief design rules: every table exports). The rows in the order given, which
+ * is the table's (entity, then name, as the database sorts them for the page), with the screen's words for the status. The number is written as its last four characters only,
  * as stored: Clearline never holds the full account number. Times are UTC ISO. Cells are made safe for a spreadsheet by
  * the caller (draftCell).
  */
 export function bankAccountsCsvRows(rows: readonly BankAccountCsvInput[]): string[][] {
   const out: string[][] = [[...BANK_ACCOUNTS_CSV_HEADER]];
-  const sorted = [...rows].sort((a, b) => a.entityId < b.entityId ? -1 : a.entityId > b.entityId ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-  for (const a of sorted) {
+  for (const a of rows) {
     out.push([a.entityId, a.name, a.currency, a.last4, a.bankName, a.bic ?? "", a.status === "closed" ? "Closed" : "Active", a.createdAt.toISOString(), a.closedAt?.toISOString() ?? ""]);
   }
   return out;
