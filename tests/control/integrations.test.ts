@@ -20,14 +20,14 @@ beforeAll(async () => {
 afterAll(async () => { await closeDatabase(); await closeOwner(); });
 
 describe("integrationsView", () => {
-  it("lists the chains with stored transfers, both files and both ledgers, and writes nothing", async () => {
+  it("lists the chains with stored transfers, both files, both ledgers and the NetSuite row (B248), and writes nothing", async () => {
     const audits = async () => (await ownerDb().execute(sql`select count(*) from audit_events`)).rows;
     const before = await audits();
     const v = await integrationsView(finance);
     const nets = (await ownerDb().execute(sql`select distinct network from chain_transfers where org_id = ${finance.orgId} and source <> 'provider_export'`)).rows.map((r) => r.network);
     expect(nets.length).toBeGreaterThan(0);
     expect(v.sources.map((s) => s.key).sort()).toEqual([...nets, "provider", "bank"].sort());
-    expect(v.ledgers.map((l) => l.provider)).toEqual(["xero", "qbo"]);
+    expect(v.ledgers.map((l) => l.provider)).toEqual(["xero", "qbo", "netsuite"]);
     expect(await audits()).toEqual(before);
   });
   it("a member with no matching entity sees no chain source, wallet or log row", async () => {
