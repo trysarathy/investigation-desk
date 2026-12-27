@@ -63,6 +63,13 @@ CREATE POLICY auditor_read ON offchain_transfers AS RESTRICTIVE FOR SELECT TO cl
 --> statement-breakpoint
 CREATE POLICY auditor_no_insert ON offchain_transfers AS RESTRICTIVE FOR INSERT TO clearline_app WITH CHECK (NOT (SELECT app_is_auditor()));
 --> statement-breakpoint
+CREATE POLICY auditor_no_update ON offchain_transfers AS RESTRICTIVE FOR UPDATE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
+CREATE POLICY auditor_no_delete ON offchain_transfers AS RESTRICTIVE FOR DELETE TO clearline_app USING (NOT (SELECT app_is_auditor()));
+--> statement-breakpoint
 GRANT SELECT, INSERT ON offchain_transfers TO clearline_app;
 --> statement-breakpoint
 CREATE TRIGGER offchain_transfers_no_change BEFORE UPDATE ON offchain_transfers FOR EACH ROW EXECUTE FUNCTION refuse_change();
+--> statement-breakpoint
+-- A self-serve organisation that is closed or erased cannot write (0102's guard, on every organisation table).
+CREATE TRIGGER offchain_transfers_self_serve_writable BEFORE INSERT OR UPDATE OR DELETE ON offchain_transfers FOR EACH STATEMENT EXECUTE FUNCTION self_serve_writable();
