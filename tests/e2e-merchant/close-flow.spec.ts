@@ -156,6 +156,9 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // B160: Payment Operations cannot export, so no Export CSV on the audit history, and the server refuses the link too
     await expect(page.getByTestId("export-payment-audit-csv")).toHaveCount(0);
     expect((await api(page, "GET", "/api/control/merchant/exports/payment-audit?order=BK-24823")).status()).toBe(403);
+    // B259: nor on its differences
+    await expect(page.getByTestId("export-payment-differences-csv")).toHaveCount(0);
+    expect((await api(page, "GET", "/api/control/merchant/exports/payment-differences?order=BK-24823")).status()).toBe(403);
     await expect(page.getByTestId("part-chain")).toBeVisible();
     // v4 M3b: the lineage Chain event → Normalized transfer → Match → Journal entry → Xero sync, nothing written to Xero
     const lineage = page.getByTestId("tx-lineage");
@@ -522,6 +525,30 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
         await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
         await page.reload();
         await shot(page, info, `payment-audit-${theme}`, { scrollTo: "#audit" });
+      }
+      await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+    }
+  });
+
+  await test.step("v4 M3b (B259): a payment's Differences give Export CSV with the table's rows", async () => {
+    await page.goto("/control/merchant/payments/BK-24823");
+    const table = page.getByRole("region", { name: "Differences table" });
+    await table.getByRole("row").nth(1).waitFor();
+    const shown = await page.getByTestId("difference-row").count();
+    const file = await download(page, () => page.getByTestId("export-payment-differences-csv").click());
+    expect(file.name).toMatch(/^clearline-payment-differences-.*-BK-24823\.csv$/);
+    const lines = file.bytes.toString("utf8").trimEnd().split("\r\n");
+    expect(lines[0]).toBe("payment,difference,type,amount_minor,currency,fiat_value_status,rule,reason");
+    expect(lines.length - 1).toBe(shown);
+    for (const l of lines.slice(1)) expect(l.startsWith("BK-24823,")).toBe(true);
+    await expectNoAxeViolations(page, "payment differences");
+    await expectNoOverflow(page, "payment differences");
+    if (process.env.MERCHANT_SCREENSHOT_DIR) {
+      const origin = new URL(page.url()).origin;
+      for (const theme of ["dark", "light"] as const) {
+        await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
+        await page.reload();
+        await shot(page, info, `payment-differences-${theme}`, { scrollTo: "#diffs" });
       }
       await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
     }

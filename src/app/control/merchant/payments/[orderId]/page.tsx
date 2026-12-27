@@ -236,6 +236,8 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
 
       <section className={s.section} aria-labelledby="diffs">
         <h2 className={s.h2} id="diffs">Differences</h2>
+        {/* B259: the same rows; Finance, an Approver or an Admin */}
+        {can(ctx.role, "merchant_export") && current.length > 0 ? <p><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/payment-differences?order=${encodeURIComponent(orderId)}`} download data-testid="export-payment-differences-csv">Export CSV</a></p> : null}
         {current.length === 0 ? <p>No differences: the records agree.</p> : (
           <div className={s.tableWrap} role="region" aria-label="Differences table" tabIndex={0}>
             <table className={s.table}>
