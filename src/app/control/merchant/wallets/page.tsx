@@ -24,6 +24,7 @@ import { NoEntity } from "@/components/merchant/no-entity";
 import { HashLink, Mono } from "@/components/ui";
 import { OffchainCsvImport } from "@/components/merchant/OffchainCsvImport";
 import { offchainLinesInScope } from "@/server/offchain-transfers";
+import { custodianSummary } from "@/lib/clearline/exports/month-end-pack";
 import { ON_CHAIN_HELP, ON_CHAIN_WORDS, OFFCHAIN_TAB_LABEL, type OffchainLine } from "@/lib/clearline/merchant/offchain-view";
 
 export const metadata: Metadata = { title: "Wallets" };
@@ -87,7 +88,8 @@ function offchainRow(r: OffchainLine): StaticRow {
     id: <Mono>{r.externalId}</Mono>,
     entity: r.entityId,
   };
-  return { key: r.key, testId: "offchain-row", cells, filter: `${r.source} ${r.account} ${r.externalId} ${r.txHash ?? ""} ${r.counterparty ?? ""} ${r.symbol}`,
+  // B243: the on-chain words are searchable too ("not seen", "amount differs")
+  return { key: r.key, testId: "offchain-row", cells, filter: `${r.source} ${r.account} ${r.externalId} ${r.txHash ?? ""} ${r.counterparty ?? ""} ${r.symbol} ${ON_CHAIN_WORDS[r.onChain]}`,
     sort: { time: r.occurredAt, kind: r.kind, source: `${r.source} ${r.account}`, direction: r.direction, network: r.network ?? "", onchain: ON_CHAIN_WORDS[r.onChain], id: r.externalId, entity: r.entityId } };
 }
 
@@ -174,6 +176,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
           ? <Empty>No custodian or exchange movements yet. {upload ? "Upload an account's transaction history as a CSV with \u201cUpload file\u201d." : "Finance or Payment Operations uploads an account's transaction history as a CSV."} Clearline never connects to the custodian or exchange and never asks for a key.</Empty>
           : (
             <div role="region" aria-label={`${OFFCHAIN_TAB_LABEL} table`}>
+              <p className={s.small} data-testid="offchain-summary">{custodianSummary(offchain)}. Compared with transfers Clearline read on chain (same network, hash and exact amount); a provider file&rsquo;s claim never counts.</p>
               {offchain.length >= OFFCHAIN_LIMIT ? <p className={s.small} data-testid="offchain-limit">Showing the newest {n(OFFCHAIN_LIMIT)} movements.</p> : null}
               <StaticTable columns={offchainColumns} rows={offchain.map(offchainRow)} label={OFFCHAIN_TAB_LABEL} filterLabel="Search movements" pageSize={50}
                 columnsKey={`clearline:wallets:custodian:columns:${ctx.orgId}:${ctx.userId}`} />

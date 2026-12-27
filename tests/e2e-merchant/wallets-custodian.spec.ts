@@ -53,6 +53,13 @@ test("Wallets > Custodian: upload a custodian file, a wrong line stores nothing,
   // B241: what the chain shows; no fact has hash 0xabc, and the TRON line names no hash
   await expect(rows.filter({ hasText: "USDC" }).getByTestId("offchain-onchain")).toHaveText("Not seen on chain");
   await expect(rows.filter({ hasText: "USDT" }).getByTestId("offchain-onchain")).toHaveText("No hash in the file");
+  // B243: one line counts the states, and the on-chain words are searchable
+  await expect(page.getByTestId("offchain-summary")).toContainText("Not seen on chain: 1 · No hash in the file: 1.");
+  await page.getByLabel("Search movements").fill("not seen");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("9007199254.740993");
+  await page.getByLabel("Search movements").fill("");
+  await expect(rows).toHaveCount(2);
   const csv = await download(page, () => page.getByTestId("export-offchain-csv").click());
   expect(csv.name).toMatch(/^clearline-wallets-custodian-.*\.csv$/);
   expect(csv.bytes.toString("utf8")).toContain("Custody vault 3 (fictional),Vault 3,cv-1,Received,9007199254.740993,USDC,ethereum,0xabc,Not seen on chain,0xfeed,ENT-SG-01");
