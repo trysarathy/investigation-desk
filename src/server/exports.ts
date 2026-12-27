@@ -23,6 +23,8 @@ import type { FiatCurrency } from "@/lib/clearline/merchant/types";
 import { exceptionQueue } from "./exception-queue";
 import { invoicesList } from "./invoices";
 import { walletsView } from "./wallets";
+import { offchainTransfersInScope } from "./offchain-transfers";
+import { offchainCsvRows, offchainLines } from "@/lib/clearline/merchant/offchain-view";
 import { integrationsView } from "./integrations";
 import { syncLogCsvRows } from "@/lib/clearline/merchant/integrations-view";
 import { walletCsvRows, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
@@ -454,6 +456,17 @@ export async function walletsListCsv(ctx: TenantContext, tab: WalletTab) {
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Wallets CSV (${tab}): ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
     { format: "csv", scope: `wallets:${tab}`, counts: { rows: rows.length }, sha256: digest }));
   return { body, sha256: digest, fileName: `clearline-wallets-${tab}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/** B240: Wallets > Custodian "Export CSV", the movements on screen (newest 500, entity scope), audited with the count and SHA-256 only. */
+export async function offchainListCsv(ctx: TenantContext) {
+  requireExport(ctx);
+  const lines = offchainLines(await offchainTransfersInScope(ctx, 500));
+  const body = csv(offchainCsvRows(lines));
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Wallets CSV (custodian): ${lines.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: "wallets:custodian", counts: { rows: lines.length }, sha256: digest }));
+  return { body, sha256: digest, fileName: `clearline-wallets-custodian-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
 /**

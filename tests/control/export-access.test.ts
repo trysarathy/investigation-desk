@@ -16,7 +16,7 @@ import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../.
 import { runReconciliation } from "../../src/server/merchant";
 import { setProviderGrant } from "../../src/server/provider";
 import { evidencePack, journalExport } from "../../src/server/merchant-ui";
-import { exportMonths, journalDraftFile, exceptionsListCsv, invoicesListCsv, walletsListCsv, journalLinesCsv, monthEndPack, reportCsv, transactionsListCsv } from "../../src/server/exports";
+import { exportMonths, journalDraftFile, exceptionsListCsv, invoicesListCsv, walletsListCsv, offchainListCsv, journalLinesCsv, monthEndPack, reportCsv, transactionsListCsv } from "../../src/server/exports";
 import { exceptionQueue } from "../../src/server/exception-queue";
 import { isClosed } from "../../src/lib/clearline/merchant/exception-queue";
 import { POST as authPOST } from "../../src/app/api/auth/[...all]/route";
@@ -30,6 +30,7 @@ import { GET as journalLinesGET } from "../../src/app/api/control/merchant/expor
 import { GET as reportsGET } from "../../src/app/api/control/merchant/exports/reports/route";
 import { GET as invoicesGET } from "../../src/app/api/control/merchant/exports/invoices/route";
 import { GET as walletsGET } from "../../src/app/api/control/merchant/exports/wallets/route";
+import { GET as custodianGET } from "../../src/app/api/control/merchant/exports/wallets-custodian/route";
 import { GET as exceptionsGET } from "../../src/app/api/control/merchant/exports/exceptions/route";
 
 const ORIGIN = process.env.CLEARLINE_ORIGIN!;
@@ -66,6 +67,7 @@ const ENDPOINTS: { name: string; path: string; handler: (req: Request) => Promis
   { name: "exceptions list CSV (v4)", path: "/api/control/merchant/exports/exceptions?status=open", handler: exceptionsGET },
   { name: "invoices list CSV (v4)", path: "/api/control/merchant/exports/invoices?status=open", handler: invoicesGET },
   { name: "wallets CSV (v4)", path: "/api/control/merchant/exports/wallets?tab=deposit", handler: walletsGET },
+  { name: "custodian movements CSV (B240)", path: "/api/control/merchant/exports/wallets-custodian", handler: custodianGET },
   { name: "journal lines CSV (v4)", path: "/api/control/merchant/exports/journal-lines", handler: journalLinesGET },
   { name: "aging report CSV (v4)", path: "/api/control/merchant/exports/reports?report=aging", handler: reportsGET },
 ];
@@ -84,7 +86,7 @@ async function denied(p: Promise<unknown>, status: number) {
 const services = (c: TenantContext): Promise<unknown>[] => [
   evidencePack(c, { kind: "payment", orderId: "BK-24817" }, "json"), evidencePack(c, { kind: "month", entityId: "ENT-SG-01", month: "2026-11" }, "pdf"),
   journalExport(c, "ENT-SG-01", "2026-11", "csv"), journalDraftFile(c, "ENT-SG-01", "2026-11", "xero"), monthEndPack(c, "ENT-SG-01", "2026-11"), exportMonths(c, "ENT-SG-01"),
-  transactionsListCsv(c, {}), exceptionsListCsv(c, "all", { entity: null, type: null, owner: null, sla: null }), invoicesListCsv(c, "all", { entity: null, currency: null }), walletsListCsv(c, "listed"), journalLinesCsv(c, "all", { entity: null, month: null }), reportCsv(c, { report: "aging", entity: null }),
+  transactionsListCsv(c, {}), exceptionsListCsv(c, "all", { entity: null, type: null, owner: null, sla: null }), invoicesListCsv(c, "all", { entity: null, currency: null }), walletsListCsv(c, "listed"), offchainListCsv(c), journalLinesCsv(c, "all", { entity: null, month: null }), reportCsv(c, { report: "aging", entity: null }),
 ];
 
 beforeAll(async () => {

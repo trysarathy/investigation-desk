@@ -22,6 +22,9 @@ import { StaticTable, type StaticColumn, type StaticRow } from "@/components/mer
 import { Empty, one } from "@/components/merchant/ui";
 import { NoEntity } from "@/components/merchant/no-entity";
 import { HashLink, Mono } from "@/components/ui";
+import { OffchainCsvImport } from "@/components/merchant/OffchainCsvImport";
+import { offchainTransfersInScope } from "@/server/offchain-transfers";
+import { OFFCHAIN_TAB_LABEL, offchainLines, type OffchainLine } from "@/lib/clearline/merchant/offchain-view";
 
 export const metadata: Metadata = { title: "Wallets" };
 const PATH = "/control/merchant/wallets", API = "/api/control/merchant/setup", FLASH = "wallets";
@@ -54,6 +57,38 @@ const columns = (tab: WalletTab, manage: boolean): StaticColumn[] => [
   ...(manage ? [{ id: "remove", header: "Change", hideable: false }] : []),
 ];
 
+/** B240: the Custodian tab, movements uploaded from a custodian's or exchange's transaction history (B239). */
+const OFFCHAIN_LIMIT = 500;
+const offchainColumns: StaticColumn[] = [
+  { id: "time", header: "Time", sortable: true, hideable: false, rowHeader: true },
+  { id: "kind", header: "Kind", sortable: true },
+  { id: "source", header: "Account", sortable: true },
+  { id: "direction", header: "Direction", sortable: true },
+  { id: "amount", header: "Amount", numeric: true, hideable: false },
+  { id: "network", header: "Network", sortable: true },
+  { id: "hash", header: "Tx hash" },
+  { id: "counterparty", header: "Counterparty", defaultHidden: true },
+  { id: "id", header: "Their id", sortable: true, defaultHidden: true },
+  { id: "entity", header: "Entity", sortable: true, defaultHidden: true },
+];
+const dash = <span className={s.muted}>–</span>;
+function offchainRow(r: OffchainLine): StaticRow {
+  const cells: Record<string, ReactNode> = {
+    time: <Mono>{r.occurredAt.slice(0, 16).replace("T", " ")} UTC</Mono>,
+    kind: r.kind,
+    source: <>{r.source}<span className={w.sub}>{r.account}</span></>,
+    direction: r.direction,
+    amount: <span className={w.amount}><Mono>{r.amount}</Mono> {r.symbol}</span>,
+    network: r.network ? networkName(r.network) : dash,
+    hash: r.txHash ? <Mono>{r.txHash}</Mono> : dash,
+    counterparty: r.counterparty ? <Mono>{r.counterparty}</Mono> : dash,
+    id: <Mono>{r.externalId}</Mono>,
+    entity: r.entityId,
+  };
+  return { key: r.key, testId: "offchain-row", cells, filter: `${r.source} ${r.account} ${r.externalId} ${r.txHash ?? ""} ${r.counterparty ?? ""} ${r.symbol}`,
+    sort: { time: r.occurredAt, kind: r.kind, source: `${r.source} ${r.account}`, direction: r.direction, network: r.network ?? "", id: r.externalId, entity: r.entityId } };
+}
+
 function staticRow(r: WalletRow, manage: boolean): StaticRow {
   const cells: Record<string, ReactNode> = {
     label: r.label ?? <span className={s.muted}>Not listed</span>,
@@ -80,8 +115,13 @@ function staticRow(r: WalletRow, manage: boolean): StaticRow {
 export default async function WalletsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, shell } = await merchantMember();
   const [v, admin] = await Promise.all([walletsView(ctx, pageNow(shell.dataMode)), walletAdmin(ctx)]);
-  const tab = walletTab(one((await searchParams).tab));
-  const rows = v.rows[tab], manage = admin === "open" && tab === "listed";
+  const asked = one((await searchParams).tab);
+  const tab = walletTab(asked);
+  // An Auditor reads no uploaded custodian movements yet (B239), so the tab is not offered to one.
+  const offchainOn = ctx.role !== "auditor", custodian = offchainOn && asked === "custodian";
+  const offchain = offchainOn ? offchainLines(await offchainTransfersInScope(ctx, OFFCHAIN_LIMIT)) : [];
+  const upload = custodian && can(ctx.role, "merchant_upload") && shell.entities.length > 0;
+  const rows = v.rows[tab], manage = !custodian && admin === "open" && tab === "listed";
   const depositLink = depositLinkWhenNoneListed(v.rows.listed.length, v.rows.deposit.length);
   return (
     <>
@@ -91,14 +131,21 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       <div className={w.head}>
         <h1 className={s.title}>Wallets <span className={m.titleCount} data-testid="wallets-count">{n(v.rows.listed.length)}</span></h1>
         <Link className={w.try} href={`${PATH}/try`} data-testid="try-wallet-link">Try a real wallet</Link>
-        {can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href={`/api/control/merchant/exports/wallets${tab === "listed" ? "" : `?tab=${tab}`}`} download data-testid="export-wallets-csv">Export CSV</a> : null}
-        {admin === "open" && shell.entities.length ? (
+        {!custodian && can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href={`/api/control/merchant/exports/wallets${tab === "listed" ? "" : `?tab=${tab}`}`} download data-testid="export-wallets-csv">Export CSV</a> : null}
+        {custodian && can(ctx.role, "merchant_export") && offchain.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href="/api/control/merchant/exports/wallets-custodian" download data-testid="export-offchain-csv">Export CSV</a> : null}
+        {upload ? (
+          <details className={w.add} data-testid="import-offchain">
+            <summary className={s.button}>Upload file</summary>
+            <div className={w.addForm}><OffchainCsvImport flashKey={FLASH} entities={shell.entities.map((e) => ({ id: e.id, name: e.name }))} /></div>
+          </details>
+        ) : null}
+        {!custodian && admin === "open" && shell.entities.length ? (
           <details className={w.add} data-testid="import-wallets">
             <summary className={`${s.button} ${s.buttonSecondary}`}>Import CSV</summary>
             <div className={w.addForm}><WalletCsvImport flashKey={FLASH} entities={shell.entities.map((e) => ({ id: e.id, name: e.name }))} /></div>
           </details>
         ) : null}
-        {admin === "open" && shell.entities.length ? (
+        {!custodian && admin === "open" && shell.entities.length ? (
           <details className={w.add} data-testid="add-wallet">
             <summary className={s.button}>+ Add wallet</summary>
             <div className={w.addForm}>
@@ -112,14 +159,25 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
           </details>
         ) : null}
       </div>
-      {admin !== "open" ? <p className={s.small} data-testid="wallets-admin-note">{ADMIN_NOTE[admin]}</p> : null}
-      {admin === "open" && !shell.entities.length ? <NoEntity role={ctx.role} /> : null}
+      {!custodian && admin !== "open" ? <p className={s.small} data-testid="wallets-admin-note">{ADMIN_NOTE[admin]}</p> : null}
+      {(custodian ? can(ctx.role, "merchant_upload") : admin === "open") && !shell.entities.length ? <NoEntity role={ctx.role} /> : null}
       <nav aria-label="Wallets by kind" data-testid="wallet-tabs">
         <ul className={m.statusTabs}>
-          {WALLET_TABS.map((t) => <li key={t}><a href={t === "listed" ? PATH : `${PATH}?tab=${t}`} aria-current={t === tab ? "page" : undefined} data-testid={`wallet-tab-${t}`}>{WALLET_TAB_LABEL[t]} <span className={m.statusTabCount}>{n(v.rows[t].length)}</span></a></li>)}
+          {WALLET_TABS.map((t) => <li key={t}><a href={t === "listed" ? PATH : `${PATH}?tab=${t}`} aria-current={t === tab && !custodian ? "page" : undefined} data-testid={`wallet-tab-${t}`}>{WALLET_TAB_LABEL[t]} <span className={m.statusTabCount}>{n(v.rows[t].length)}</span></a></li>)}
+          {offchainOn ? <li><a href={`${PATH}?tab=custodian`} aria-current={custodian ? "page" : undefined} data-testid="wallet-tab-custodian">{OFFCHAIN_TAB_LABEL} <span className={m.statusTabCount}>{offchain.length >= OFFCHAIN_LIMIT ? `${n(OFFCHAIN_LIMIT)}+` : n(offchain.length)}</span></a></li> : null}
         </ul>
       </nav>
-      {rows.length === 0 ? <Empty>{EMPTY[tab]}{tab === "listed" && depositLink ? <> <a href={depositLink.href} data-testid="wallets-empty-deposit-link">{depositLink.text}</a></> : null}</Empty> : (
+      {custodian ? (
+        offchain.length === 0
+          ? <Empty>No custodian or exchange movements yet. {upload ? "Upload an account's transaction history as a CSV with \u201cUpload file\u201d." : "Finance or Payment Operations uploads an account's transaction history as a CSV."} Clearline never connects to the custodian or exchange and never asks for a key.</Empty>
+          : (
+            <div role="region" aria-label={`${OFFCHAIN_TAB_LABEL} table`}>
+              {offchain.length >= OFFCHAIN_LIMIT ? <p className={s.small} data-testid="offchain-limit">Showing the newest {n(OFFCHAIN_LIMIT)} movements.</p> : null}
+              <StaticTable columns={offchainColumns} rows={offchain.map(offchainRow)} label={OFFCHAIN_TAB_LABEL} filterLabel="Search movements" pageSize={50}
+                columnsKey={`clearline:wallets:custodian:columns:${ctx.orgId}:${ctx.userId}`} />
+            </div>
+          )
+      ) : rows.length === 0 ? <Empty>{EMPTY[tab]}{tab === "listed" && depositLink ? <> <a href={depositLink.href} data-testid="wallets-empty-deposit-link">{depositLink.text}</a></> : null}</Empty> : (
         <div role="region" aria-label={`${WALLET_TAB_LABEL[tab]} table`}>
           <StaticTable columns={columns(tab, manage)} rows={rows.map((r) => staticRow(r, manage))} label={WALLET_TAB_LABEL[tab]} filterLabel="Search wallets" pageSize={50}
             columnsKey={`clearline:wallets:${tab}:columns:${ctx.orgId}:${ctx.userId}`} />
