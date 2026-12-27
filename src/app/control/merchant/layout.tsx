@@ -6,7 +6,7 @@ import { unreadCount } from "@/server/notifications";
 import { SignOutButton } from "@/components/control/forms";
 import { AvatarMenu, LogoA, MenuToggle, Sidebar } from "@/components/merchant/Sidebar";
 import { merchantActionsFor, merchantNavFor, sidebarSections } from "@/server/merchant-nav";
-import { dataAsOf, openExceptionCount } from "@/server/merchant-ui";
+import { dataAsOf, openExceptionCount, sidebarCounts } from "@/server/merchant-ui";
 import { bellOf } from "@/lib/clearline/merchant/bell";
 import { IconBell } from "@/components/ui/icons";
 import u from "@/components/ui/ui.module.css";
@@ -59,7 +59,9 @@ export default async function MerchantLayout({ children }: { children: ReactNode
   const all = sidebarSections(nav, shell.kind);
   // a demo visitor has no account to secure and nothing to set up
   const sections = demo ? all.map((g) => ({ ...g, items: g.items.filter((i) => i.href !== "/control/security" && i.href !== "/control/merchant/getting-started") })) : all;
-  const openEx = shell.kind === "merchant" ? await openExceptionCount(ctx) : null;
+  const [openEx, sized] = shell.kind === "merchant" ? await Promise.all([openExceptionCount(ctx), sidebarCounts(ctx)]) : [null, null];
+  // B237 (mockup 02 sidebar): the size of each list beside its name, the same number as the list's own title
+  const counts = sized ? { "/control/merchant/payments": sized.transactions, "/control/merchant/invoices": sized.invoices, "/control/merchant/wallets": sized.wallets } : undefined;
   const asOf = dataAsOf(shell.entities);
   // v4 M3a (B110): the reader's own state when it has tried a wallet here; otherwise the newest stored transfer
   const sync = shell.kind === "merchant" ? await topBarSyncOf(ctx) : null;
@@ -96,7 +98,7 @@ export default async function MerchantLayout({ children }: { children: ReactNode
           </AvatarMenu>
         </div>
       </header>
-      <Sidebar sections={sections} label={label} badges={openEx ? { "/control/merchant/exceptions": openEx } : undefined} />
+      <Sidebar sections={sections} label={label} badges={openEx ? { "/control/merchant/exceptions": openEx } : undefined} counts={counts} />
       <div className={sh.column}>
       <aside className={m.demo} aria-label="Data notice">{demo ? <PublicDemoNotice signUp={selfSignupEnabled()} /> : <><DataChip label={shell.label} />{sample ? <SampleNotice status={sample} /> : null}</>}<DemoBar dataMode={shell.dataMode} who={{ userId: ctx.userId, name: ctx.name, email: ctx.email }} /></aside>
       {grace ? (

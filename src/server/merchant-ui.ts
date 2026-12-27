@@ -987,6 +987,27 @@ export async function openExceptionCount(ctx: TenantContext): Promise<number | n
 }
 
 /**
+ * v4 M3a (B237, mockup 02-transactions-dark sidebar "Transactions 1,281 · Invoices 964 · Wallets 6"): how many rows
+ * each of those three lists holds with no filter, counted from the same rows the page counts in its title
+ * (Transactions: the stored match records; Invoices: the imported invoices; Wallets: the listed wallets not removed),
+ * with the member's entity scope on every row. Group counts only, so the shell stays cheap. Null for a role that may not read.
+ */
+export async function sidebarCounts(ctx: TenantContext): Promise<{ transactions: number; invoices: number; wallets: number } | null> {
+  if (!can(ctx.role, "read")) return null;
+  return tenantRead(ctx, async (tx) => {
+    const n = sql<number>`count(*)::int`;
+    const sum = (rows: { entityId: string; n: number }[]) => rows.filter((r) => inEntityScope(ctx, r.entityId)).reduce((a, r) => a + r.n, 0);
+    const transactions = await tx.select({ entityId: t.invoices.entityId, n }).from(t.matchRecords)
+      .innerJoin(t.invoices, and(eq(t.invoices.orgId, t.matchRecords.orgId), eq(t.invoices.orderId, t.matchRecords.orderId)))
+      .where(eq(t.matchRecords.orgId, ctx.orgId)).groupBy(t.invoices.entityId);
+    const invoices = await tx.select({ entityId: t.invoices.entityId, n }).from(t.invoices).where(eq(t.invoices.orgId, ctx.orgId)).groupBy(t.invoices.entityId);
+    const wallets = await tx.select({ entityId: t.entityWallets.entityId, n }).from(t.entityWallets)
+      .where(and(eq(t.entityWallets.orgId, ctx.orgId), sql`${t.entityWallets.status} <> 'removed'`)).groupBy(t.entityWallets.entityId);
+    return { transactions: sum(transactions), invoices: sum(invoices), wallets: sum(wallets) };
+  });
+}
+
+/**
  * v4 M3b (transaction detail, Lineage): the newest journal proposal that cites this order (not superseded) and its
  * latest Xero posting, if any. Read only; entity scope as for the payment itself.
  */

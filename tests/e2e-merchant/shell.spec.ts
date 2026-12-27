@@ -36,6 +36,8 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
       for (const label of ["Overview", "Transactions", "Reconciliation", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report", "Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping", "Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"])
         await expect(menu.getByRole("link", { name: label, exact: true })).toBeVisible();
       await expect(page.getByTestId("nav-badge-exceptions")).toHaveText(/^\d+$/);
+      // B237 (mockup 02 sidebar): each list's size beside its name, hidden from the link's name
+      for (const item of ["transactions", "invoices", "wallets"]) await expect(page.getByTestId(`nav-count-${item}`)).toHaveText(/^\d{1,3}(,\d{3})*$/);
       await expect(page.getByText("Read-only. Clearline never holds keys or moves funds.")).toBeVisible();
       const bar = await page.getByRole("banner").boundingBox();
       expect(Math.round(bar!.height)).toBe(52); // desktop; a phone may wrap to two rows

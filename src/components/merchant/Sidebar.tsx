@@ -95,7 +95,11 @@ export function ClearLineMark({ className }: { className?: string }) {
  * button under 900 px. Plain links (full page loads, as before: see Nav.tsx for the measurement). Filters nothing:
  * the sections come from sidebarSections(merchantNavFor(...)) on the server.
  */
-export function Sidebar({ sections, label, badges }: { sections: NavSection[]; label: string; badges?: Record<string, number> }) {
+export function Sidebar({ sections, label, badges, counts }: {
+  sections: NavSection[]; label: string; badges?: Record<string, number>;
+  /** B237 (mockup 02 sidebar "Transactions 1,281"): how many rows a list holds, in quiet text beside its name; hidden when collapsed. */
+  counts?: Record<string, number>;
+}) {
   const path = usePathname() ?? "";
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -129,15 +133,17 @@ export function Sidebar({ sections, label, badges }: { sections: NavSection[]; l
               {s.title ? <p className={sh.sectionTitle} id={`nav-${s.title.toLowerCase()}`}>{s.title}</p> : null}
               <ul className={sh.list} aria-labelledby={s.title ? `nav-${s.title.toLowerCase()}` : undefined}>
                 {s.items.map((i) => {
-                  const badge = badges?.[i.href];
+                  const badge = badges?.[i.href], count = badge ? undefined : counts?.[i.href];
                   return (
                     <li key={i.href}>
                       <a href={i.href} className={sh.item} aria-current={current(i.href) ? "page" : undefined} title={collapsed ? i.label : undefined}>
                         <NavIcon href={i.href} />
                         <span className={sh.itemLabel}>{i.label}</span>
                         {badge ? <span className={sh.badge} aria-hidden="true" data-testid={`nav-badge-${i.label.toLowerCase()}`}>{badge}</span> : null}
+                        {count !== undefined ? <span className={sh.navCount} aria-hidden="true" data-testid={`nav-count-${i.label.toLowerCase()}`}>{count.toLocaleString("en-US")}</span> : null}
                       </a>
                       {badge ? <span className={sh.srOnly}>{badge} open</span> : null}
+                      {count !== undefined ? <span className={sh.srOnly}>{count.toLocaleString("en-US")} in all</span> : null}
                     </li>
                   );
                 })}
