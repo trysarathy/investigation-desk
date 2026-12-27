@@ -151,7 +151,13 @@ Couldn't check: <item — reason>
 Metrics: main green n/7 this week · escaped defects this month n · open security issues C/H/M/L
 ```
 **Rules**: GREEN only if every step ran and passed on `main` this session. PARTIAL if anything was
-not run. Counts copied from logs. No secrets, no customer data, no full stack traces (link the log
+not run. **Say which branch is live.** If the live app deploys from another branch (today
+`v1/integrated`, per the Product roadmap "shipped" rows), the first line must name it, e.g.
+`GREEN — main b83f38e (not the live branch). v1/integrated: 30 merged in 24 h, 0 QA'd, 0 code-reviewed`.
+Count those merges with `gh api 'repos/trysarathy/investigation-desk/pulls?state=closed&base=v1/integrated&per_page=100'`
+filtered on `merged_at`, and paste the command in the email. Never call the live branch "outside this
+job" without that line. (Fix after 27 Dec 2026: seven nightly emails 21-27 Dec opened "GREEN — main"
+on a branch unchanged since 7 Nov while 212 untested merges went into v1/integrated.) Counts copied from logs. No secrets, no customer data, no full stack traces (link the log
 location instead). Same email whether the news is good or bad.
 **Log line**: `product health email sent: <GREEN|RED|PARTIAL>, branches <n>, bugs <n>`.
 

@@ -61,6 +61,12 @@ a real SGT timestamp and a link; simulated or replayed runs keep events in time 
    older than 12 months or > 18 words or source not re-openable today (→ research-intern, `next_action`
    "refresh first line"); language-flagged leads (JP/KR → her); second person at a company already in the
    batch (keep the role closest to incoming payments; other gets `next_action_date` ≥ first send + 7).
+   **Email address seen (bounce guard):** the exact address must appear in the visible text of a page on
+   the company's own site that you opened this run. Page metadata, a Cloudflare-hidden address, a search
+   snippet or a stored copy does not count: BLOCK with "email not seen in page text". A lead you blocked
+   for this passes later only on stronger evidence than before, never weaker; name the page in the Log.
+   (Fix after 27 Dec 2026: ARG-006 was blocked 23 Dec because info@immi.legal was not visible, then
+   passed 25 Dec with the address seen only in the contact page's metadata.)
 5. For each remaining lead: **re-open `first_line_source`** (WebFetch). Still true? Same words? If not,
    drop it and say why. Write the question + close (`cold-email-craft.md`), render the body with
    `gtm.lean.first_email`, subject "Quick question about stablecoin payments".
