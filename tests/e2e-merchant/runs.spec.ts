@@ -34,6 +34,9 @@ test("runs: reconcile now records a run, the same data says 'No change', a daily
   // B253: the same for the Job queue file
   await expect(page.getByTestId("export-jobs-csv")).toHaveCount(0);
   expect((await api(page, "GET", "/api/control/merchant/exports/jobs")).status()).toBe(403);
+  // B258: the same for the rule-change notices file
+  await expect(page.getByTestId("export-rule-notices-csv")).toHaveCount(0);
+  expect((await api(page, "GET", "/api/control/merchant/exports/rule-notices")).status()).toBe(403);
   await page.getByRole("button", { name: "Run reconciliation for ENT-SG-01" }).click();
   await expect(page.getByRole("status").filter({ hasText: /Nothing changed for/ }).first()).toBeVisible({ timeout: 30_000 });
   await page.reload();
