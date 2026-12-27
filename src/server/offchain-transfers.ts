@@ -1,7 +1,8 @@
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseOffchainCsv, type OffchainKind } from "@/lib/clearline/offchain/sources";
+import { chainHashKey, offchainLines, type ChainFactSeen, type OffchainLine } from "@/lib/clearline/merchant/offchain-view";
 import { can } from "./authz";
 import { IdempotencyKey, idempotent, serverAudit } from "./control";
 import type { Tx } from "./db/client";
@@ -93,4 +94,34 @@ export async function offchainTransfersInScope(ctx: TenantContext, limit = 500):
   const where = ctx.entityScope ? and(eq(O.orgId, ctx.orgId), inArray(O.entityId, [...ctx.entityScope])) : eq(O.orgId, ctx.orgId);
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => (await tx.select().from(O).where(where)
     .orderBy(desc(O.occurredAt), O.externalId).limit(Math.min(Math.max(limit, 1), 1000))).map(toRow), { read: true });
+}
+
+/**
+ * B241: the chain facts Clearline itself read (never a provider file's claim, `provider_export`) for the hashes these
+ * movements name, so the Custodian tab can say whether the chain shows the same movement. One query, read only, inside
+ * the member's row-level security; hashes compared as `chainHashKey` does (hex without case or 0x, Solana exactly).
+ */
+export async function chainFactsForOffchain(ctx: TenantContext, rows: readonly OffchainRow[]): Promise<ChainFactSeen[]> {
+  const byNet = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (!r.network || !r.txHash) continue;
+    const k = chainHashKey(r.network, r.txHash).slice(r.network.length + 1);
+    byNet.set(r.network, (byNet.get(r.network) ?? new Set()).add(k));
+  }
+  if (!byNet.size) return [];
+  const C = t.chainTransfers;
+  const conds = [...byNet].map(([net, keys]) => {
+    const hash = net === "solana" ? sql`${C.txHash}` : sql`lower(regexp_replace(${C.txHash}, '^0x', ''))`;
+    return sql`(${C.network} = ${net} and ${hash} in (${sql.join([...keys].map((k) => sql`${k}`), sql`, `)}))`;
+  });
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => (await tx.select({
+    network: C.network, txHash: C.txHash, amountBaseUnits: C.amountBaseUnits, decimals: C.decimals, finalised: C.finalised,
+  }).from(C).where(and(eq(C.orgId, ctx.orgId), ne(C.source, "provider_export"), sql`(${sql.join(conds, sql` or `)})`)))
+    .map((f) => ({ ...f, amountBaseUnits: String(f.amountBaseUnits) })), { read: true });
+}
+
+/** B241: the Custodian tab's lines (and its CSV), each with what the chain shows for it. */
+export async function offchainLinesInScope(ctx: TenantContext, limit = 500): Promise<OffchainLine[]> {
+  const rows = await offchainTransfersInScope(ctx, limit);
+  return offchainLines(rows, await chainFactsForOffchain(ctx, rows));
 }

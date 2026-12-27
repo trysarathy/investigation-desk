@@ -50,9 +50,12 @@ test("Wallets > Custodian: upload a custodian file, a wrong line stores nothing,
   await expect(rows.filter({ hasText: "USDC" })).toContainText("Received");
   await expect(rows.filter({ hasText: "USDT" })).toContainText("12.500000");
   await expect(rows.filter({ hasText: "USDT" })).toContainText("Sent");
+  // B241: what the chain shows; no fact has hash 0xabc, and the TRON line names no hash
+  await expect(rows.filter({ hasText: "USDC" }).getByTestId("offchain-onchain")).toHaveText("Not seen on chain");
+  await expect(rows.filter({ hasText: "USDT" }).getByTestId("offchain-onchain")).toHaveText("No hash in the file");
   const csv = await download(page, () => page.getByTestId("export-offchain-csv").click());
   expect(csv.name).toMatch(/^clearline-wallets-custodian-.*\.csv$/);
-  expect(csv.bytes.toString("utf8")).toContain("Custody vault 3 (fictional),Vault 3,cv-1,Received,9007199254.740993,USDC,ethereum,0xabc,0xfeed,ENT-SG-01");
+  expect(csv.bytes.toString("utf8")).toContain("Custody vault 3 (fictional),Vault 3,cv-1,Received,9007199254.740993,USDC,ethereum,0xabc,Not seen on chain,0xfeed,ENT-SG-01");
   for (const theme of ["dark", "light"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));

@@ -23,8 +23,8 @@ import { Empty, one } from "@/components/merchant/ui";
 import { NoEntity } from "@/components/merchant/no-entity";
 import { HashLink, Mono } from "@/components/ui";
 import { OffchainCsvImport } from "@/components/merchant/OffchainCsvImport";
-import { offchainTransfersInScope } from "@/server/offchain-transfers";
-import { OFFCHAIN_TAB_LABEL, offchainLines, type OffchainLine } from "@/lib/clearline/merchant/offchain-view";
+import { offchainLinesInScope } from "@/server/offchain-transfers";
+import { ON_CHAIN_HELP, ON_CHAIN_WORDS, OFFCHAIN_TAB_LABEL, type OffchainLine } from "@/lib/clearline/merchant/offchain-view";
 
 export const metadata: Metadata = { title: "Wallets" };
 const PATH = "/control/merchant/wallets", API = "/api/control/merchant/setup", FLASH = "wallets";
@@ -67,6 +67,7 @@ const offchainColumns: StaticColumn[] = [
   { id: "amount", header: "Amount", numeric: true, hideable: false },
   { id: "network", header: "Network", sortable: true },
   { id: "hash", header: "Tx hash" },
+  { id: "onchain", header: "On chain", sortable: true },
   { id: "counterparty", header: "Counterparty", defaultHidden: true },
   { id: "id", header: "Their id", sortable: true, defaultHidden: true },
   { id: "entity", header: "Entity", sortable: true, defaultHidden: true },
@@ -81,12 +82,13 @@ function offchainRow(r: OffchainLine): StaticRow {
     amount: <span className={w.amount}><Mono>{r.amount}</Mono> {r.symbol}</span>,
     network: r.network ? networkName(r.network) : dash,
     hash: r.txHash ? <Mono>{r.txHash}</Mono> : dash,
+    onchain: <span className={r.onChain === "final" ? o.stOk : r.onChain === "not_final" || r.onChain === "amount_differs" ? o.stW : o.stN} title={ON_CHAIN_HELP[r.onChain]} data-testid="offchain-onchain">{ON_CHAIN_WORDS[r.onChain]}</span>,
     counterparty: r.counterparty ? <Mono>{r.counterparty}</Mono> : dash,
     id: <Mono>{r.externalId}</Mono>,
     entity: r.entityId,
   };
   return { key: r.key, testId: "offchain-row", cells, filter: `${r.source} ${r.account} ${r.externalId} ${r.txHash ?? ""} ${r.counterparty ?? ""} ${r.symbol}`,
-    sort: { time: r.occurredAt, kind: r.kind, source: `${r.source} ${r.account}`, direction: r.direction, network: r.network ?? "", id: r.externalId, entity: r.entityId } };
+    sort: { time: r.occurredAt, kind: r.kind, source: `${r.source} ${r.account}`, direction: r.direction, network: r.network ?? "", onchain: ON_CHAIN_WORDS[r.onChain], id: r.externalId, entity: r.entityId } };
 }
 
 function staticRow(r: WalletRow, manage: boolean): StaticRow {
@@ -119,7 +121,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
   const tab = walletTab(asked);
   // An Auditor reads no uploaded custodian movements yet (B239), so the tab is not offered to one.
   const offchainOn = ctx.role !== "auditor", custodian = offchainOn && asked === "custodian";
-  const offchain = offchainOn ? offchainLines(await offchainTransfersInScope(ctx, OFFCHAIN_LIMIT)) : [];
+  const offchain = offchainOn ? await offchainLinesInScope(ctx, OFFCHAIN_LIMIT) : [];
   const upload = custodian && can(ctx.role, "merchant_upload") && shell.entities.length > 0;
   const rows = v.rows[tab], manage = !custodian && admin === "open" && tab === "listed";
   const depositLink = depositLinkWhenNoneListed(v.rows.listed.length, v.rows.deposit.length);
