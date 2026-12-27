@@ -199,6 +199,32 @@ describe("rule versions", () => {
     expect((await runReconciliation(ops, "ENT-SG-01", key(), { ruleSetVersion: "test-rules#3" })).body).toMatchObject({ status: "changed", notices: 0, kept: 2 });
     expect((await listRuns(fin)).notices.map((x) => [x.orderId, x.storedDecision, x.newDecision])).toEqual([["BK-24817", "matched_with_difference", "suggested_for_review"]]);
   });
+
+  it("Export CSV of the rule-change notices (B258): the screen's rows, audited, read only; Operations refused; scope and other merchant; needs a session", async () => {
+    const { ruleNoticesCsv } = await import("../../src/server/rule-notices-csv");
+    const { RULE_NOTICES_CSV_HEADER } = await import("../../src/lib/clearline/merchant/rule-notices-csv");
+    const { GET } = await import("../../src/app/api/control/merchant/exports/rule-notices/route");
+    const fin = await ctx("finance@straits-demo.example", "sg");
+    const v = await listRuns(fin);
+    expect(v.notices.length).toBeGreaterThan(0);
+    const r = await ruleNoticesCsv(fin);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe(RULE_NOTICES_CSV_HEADER.join(","));
+    expect(r.rows).toBe(v.notices.length);
+    expect(lines.slice(1).map((l) => l.split(",").at(-1))).toEqual(v.notices.map((x) => x.runId));
+    expect(lines.some((l) => l.includes(",ENT-SG-01,BK-24817,matched_with_difference,") && l.includes(",suggested_for_review,M4.tolerance.writeoff_threshold,"))).toBe(true);
+    const [rec] = await rows(sql`select actor_user_id, details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`);
+    expect(rec.actor_user_id).toBe(fin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "rule_change_notices", counts: { rows: r.rows }, sha256: r.sha256 });
+    // read only: the notices are unchanged
+    expect((await listRuns(fin)).notices).toEqual(v.notices);
+    // entity scope as the screen; another merchant holds none of them
+    expect((await ruleNoticesCsv({ ...fin, entityScope: ["ENT-SG-02"] })).body).toBe(`${lines[0]}\r\n`);
+    expect((await ruleNoticesCsv(await ctx("finance@dunehaven-demo.example", "ae"))).body).not.toContain("BK-24817");
+    await expect(ruleNoticesCsv(await ctx("ops@straits-demo.example", "sg"))).rejects.toMatchObject({ status: 403 });
+    const res = await GET(new Request("http://127.0.0.1/api/control/merchant/exports/rule-notices"));
+    expect([401, 403]).toContain(res.status);
+  });
 });
 
 describe("isolation between merchants", () => {

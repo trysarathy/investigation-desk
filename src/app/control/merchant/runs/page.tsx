@@ -122,21 +122,33 @@ export default async function RunsPage() {
       </section>
 
       <section className={s.section} aria-labelledby="notices-h">
-        <h2 className={s.h2} id="notices-h">Rule change would differ</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="notices-h">Rule change would differ</h2>
+          {/* B258: the same notices, entity scope applied; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && v.notices.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/rule-notices" download data-testid="export-rule-notices-csv">Export CSV</a> : null}
+        </div>
         <p className={s.small}>A payment a person closed keeps its decision. When newer rules or policy would decide it differently, it is listed here for a person to look at; nothing was changed.</p>
         {v.notices.length === 0 ? <Empty>No closed payment would be decided differently.</Empty> : (
-          <div className={s.tableWrap} role="region" aria-label="Rule-change notices" tabIndex={0}>
-            <table className={s.table}>
-              <thead><tr><th scope="col">Payment</th><th scope="col">Decision kept</th><th scope="col">Would now be</th><th scope="col">Rules and policy</th><th scope="col">Noticed</th></tr></thead>
-              <tbody>{v.notices.map((x) => (
-                <tr key={x.id}>
-                  <td><a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a></td>
-                  <td>{DECISION[x.storedDecision] ?? x.storedDecision} <span className={s.mono}>{x.storedRuleId}</span></td>
-                  <td>{DECISION[x.newDecision] ?? x.newDecision} <span className={s.mono}>{x.newRuleId}</span></td>
-                  <td><span className={s.mono}>{x.ruleSetVersion}</span> · policy r{x.policyRevision}</td><td>{when(x.at)}</td>
-                </tr>
-              ))}</tbody>
-            </table>
+          <div className={g.region} role="region" aria-label="Rule-change notices" tabIndex={0}>
+            <StaticTable label="Rule-change notices" filterLabel="Filter notices" filterable testId="rule-notices-table" columnsKey={`clearline:rule-notices:columns:${ctx.orgId}:${ctx.userId}`}
+              columns={[
+                { id: "payment", header: "Payment", sortable: true, hideable: false, rowHeader: true },
+                { id: "kept", header: "Decision kept", sortable: true },
+                { id: "now", header: "Would now be", sortable: true },
+                { id: "rules", header: "Rules and policy", sortable: true },
+                { id: "at", header: "Noticed", sortable: true },
+              ]}
+              rows={v.notices.map((x) => ({
+                key: x.id, testId: "rule-notice-row",
+                sort: { payment: x.orderId, kept: `${DECISION[x.storedDecision] ?? x.storedDecision} ${x.storedRuleId}`, now: `${DECISION[x.newDecision] ?? x.newDecision} ${x.newRuleId}`, rules: `${x.ruleSetVersion} r${x.policyRevision}`, at: x.at },
+                cells: {
+                  payment: <a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a>,
+                  kept: <>{DECISION[x.storedDecision] ?? x.storedDecision} <span className={s.mono}>{x.storedRuleId}</span></>,
+                  now: <>{DECISION[x.newDecision] ?? x.newDecision} <span className={s.mono}>{x.newRuleId}</span></>,
+                  rules: <><span className={s.mono}>{x.ruleSetVersion}</span> · policy r{x.policyRevision}</>,
+                  at: when(x.at),
+                },
+              }))} />
           </div>
         )}
       </section>
