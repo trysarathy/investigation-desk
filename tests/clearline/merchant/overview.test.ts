@@ -118,6 +118,22 @@ describe("v4 overview: connectors", () => {
     expect(connectorRows({ ...i, walletNetworks: [], facts: [cf({})] })[0].deposits).toBeNull(); // nothing known: still a dash
     expect([depositWords(1), depositWords(1234)]).toEqual(["1 deposit address", "1,234 deposit addresses"]);
   });
+  it("B245: a custodian or exchange file gets its row once one is stored, with the newest upload and the month's movements", () => {
+    const i = { facts: [], walletNetworks: [], depth: {}, month: "2026-11", utcOffsetMinutes: 480, provider: null, bank: null };
+    expect(connectorRows(i).map((r) => r.key)).toEqual(["provider", "bank"]); // none stored: no row
+    const offchain = [
+      { kind: "custodian", occurredAt: "2026-11-10T02:00:00.000Z", importedAt: "2026-11-20T01:00:00.000Z" },
+      { kind: "custodian", occurredAt: "2026-10-31T17:00:00.000Z", importedAt: "2026-11-25T03:00:00.000Z" }, // 1 Nov 01:00 at UTC+8
+      { kind: "custodian", occurredAt: "2026-10-31T15:00:00.000Z", importedAt: "2026-11-02T03:00:00.000Z" }, // 31 Oct at UTC+8
+    ];
+    const rows = connectorRows({ ...i, offchain });
+    expect(rows.map((r) => r.key)).toEqual(["custodian", "provider", "bank"]);
+    expect(rows[0]).toMatchObject({ source: "Custodian file", type: "File · custodian movements", lastBlock: "2026-11-25", events: 2, status: "Newest upload 2026-11-25", tone: "ok", wallets: null, deposits: null, lag: "–", depth: "–" });
+    const both = connectorRows({ ...i, offchain: [...offchain, { kind: "exchange", occurredAt: "2026-11-03T00:00:00.000Z", importedAt: "2026-11-04T00:00:00.000Z" }] });
+    expect(both.map((r) => r.key)).toEqual(["custodian", "exchange", "provider", "bank"]);
+    expect(both[1]).toMatchObject({ source: "Exchange file", events: 1 });
+    expect(connectorRows({ ...i, offchain, fictional: true })[0]).toMatchObject({ status: "Sample data", tone: "neutral" });
+  });
   it("never says synced", () => {
     const rows = connectorRows({ facts: [cf({})], walletNetworks: [], depth: {}, month: "2026-11", utcOffsetMinutes: 0, provider: null, bank: null });
     expect(rows.some((r) => /synced/i.test(r.status))).toBe(false);
