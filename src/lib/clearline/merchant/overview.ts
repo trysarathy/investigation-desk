@@ -222,6 +222,8 @@ export function connectorRows(i: {
   sync?: Readonly<Record<string, SyncView>>;
   /** A sample company: its transfers are fictional, so no row may say a chain was read. */
   fictional?: boolean;
+  /** B245: the entity's stored custodian and exchange movements (B239), only their kind and times. */
+  offchain?: readonly OffchainFact[];
 }): ConnectorRow[] {
   const nets = new Set([...i.facts.filter((f) => f.source !== "provider_export").map((f) => f.network), ...i.walletNetworks]);
   const rank = (n: string) => { const k = (CHAIN_ORDER as readonly string[]).indexOf(n); return k < 0 ? CHAIN_ORDER.length : k; };
@@ -256,5 +258,19 @@ export function connectorRows(i: {
     key, source, type, wallets: null, deposits: null, lastBlock: f ? f.at.slice(0, 10) : "–", lag: "–", depth: "–", events: null,
     status: f ? `Newest ${f.at.slice(0, 10)}` : "No file yet", tone: f ? "ok" : "neutral",
   });
-  return [...rows, file("provider", "Provider export", "File · payments and settlements", i.provider), file("bank", "Bank statement", "File · statement lines", i.bank)];
+  // B245: a custodian or exchange file gets its row only once one is stored (most companies have none); its date is the
+  // newest upload, its events the movements of the month in the entity's own local month, as for a chain
+  const off = (["custodian", "exchange"] as const).flatMap((kind): ConnectorRow[] => {
+    const fs = (i.offchain ?? []).filter((f) => f.kind === kind);
+    if (!fs.length) return [];
+    const at = fs.map((f) => f.importedAt).sort().at(-1)!;
+    return [{ ...file(kind, OFFCHAIN_SOURCE[kind], `File · ${kind} movements`, { at }),
+      events: fs.filter((f) => localDate(f.occurredAt, i.utcOffsetMinutes).startsWith(`${i.month}-`)).length,
+      status: i.fictional ? "Sample data" : `Newest upload ${at.slice(0, 10)}`, tone: i.fictional ? "neutral" : "ok" }];
+  });
+  return [...rows, ...off, file("provider", "Provider export", "File · payments and settlements", i.provider), file("bank", "Bank statement", "File · statement lines", i.bank)];
 }
+
+/** B245: one stored custodian or exchange movement, as the Connectors table counts it. */
+export interface OffchainFact { kind: string; occurredAt: string; importedAt: string }
+const OFFCHAIN_SOURCE = { custodian: "Custodian file", exchange: "Exchange file" } as const;

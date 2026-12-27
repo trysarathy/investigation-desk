@@ -13,6 +13,7 @@ import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant
 import { createUser, grantMembership } from "../../src/server/admin";
 import { importOffchainCsv, offchainLinesInScope, offchainTransfersInScope, offchainTransfersOf } from "../../src/server/offchain-transfers";
 import { monthEndPackFile, monthEndPackModel } from "../../src/server/month-end-pack";
+import { overviewView } from "../../src/server/overview";
 
 const SLUG = MERCHANT_SEED_ORGS.sg.slug;
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
@@ -176,5 +177,19 @@ describe("custodian and exchange files", () => {
     expect(rowsOut.find((l) => l.split(",")[1] === "oc-1")!.split(",")[6]).toBe("not_final");
     const [audit] = await run(sql`select details from audit_events where org_id = ${seed.orgs.sg} and action = 'merchant_month_end_pack_exported' order by at desc limit 1`);
     expect((audit.details as { counts: { custodianMovements: number } }).counts.custodianMovements).toBe(m.custodian!.length);
+  });
+
+  it("B245: the Overview's Connectors table has a row per stored kind, with the month's movements; another entity's stay out", async () => {
+    const ov = await overviewView(finance, "ENT-SG-01", "2026-11");
+    const cust = ov.connectors.find((r) => r.key === "custodian")!;
+    const month = (await run(sql`select count(*)::int as n from offchain_transfers where org_id = ${seed.orgs.sg} and entity_id = 'ENT-SG-01' and kind = 'custodian'
+      and to_char(occurred_at at time zone 'UTC' + make_interval(mins => (select utc_offset_minutes from merchant_entities where org_id = ${seed.orgs.sg} and id = 'ENT-SG-01')), 'YYYY-MM') = '2026-11'`))[0].n;
+    expect(cust).toMatchObject({ source: "Custodian file", events: month, tone: "ok" });
+    expect(cust.status).toMatch(/^Newest upload \d{4}-\d{2}-\d{2}$/);
+    expect(ov.connectors.map((r) => r.key).slice(-2)).toEqual(["provider", "bank"]);
+    // the exchange file was uploaded for ENT-SG-02 only (and the edge file for ENT-SG-01), so each entity counts its own
+    const other = await overviewView(scoped, "ENT-SG-02", "2026-11");
+    expect(other.connectors.find((r) => r.key === "custodian")).toBeUndefined();
+    expect(other.connectors.find((r) => r.key === "exchange")).toMatchObject({ source: "Exchange file" });
   });
 });
