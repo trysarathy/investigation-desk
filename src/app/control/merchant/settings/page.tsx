@@ -131,7 +131,11 @@ function Entities({ ctx, shell }: Member) {
   ];
   return (
     <section className={x.section} aria-labelledby="entities-h">
-      <div className={x.sectionHead}><h2 id="entities-h">Entities</h2><p>Each entity keeps its own books, currency and matching rules.</p></div>
+      <div className={x.sectionHead}>
+        <h2 id="entities-h">Entities</h2>
+        <p>Each entity keeps its own books, currency and matching rules.</p>
+        {can(ctx.role, "merchant_export") && shell.entities.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href="/api/control/merchant/exports/entities" download data-testid="export-entities-csv">Export CSV</a> : null}
+      </div>
       {shell.entities.length === 0 ? <Empty>No entities yet.</Empty> : (
         <StaticTable columns={columns} label="Entities" filterLabel="Search entities" columnsKey={`clearline:entities:columns:${ctx.orgId}:${ctx.userId}`} rows={shell.entities.map((e) => ({
           key: e.id, testId: "entity-row", filter: e.timezone,
