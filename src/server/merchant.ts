@@ -330,8 +330,10 @@ async function reconcileInTx(tx: Tx, ctx: TenantContext, entityId: string, run: 
     ];
   });
   const exIds = new Set(exceptions.map((e) => e.id));
-  await bulkInsert(tx, t.reconExceptions, exceptions.map((e) => ({ orgId: ctx.orgId, id: e.id, orderId: e.orderId ?? null, entityId, ownerRole: e.owner, reason: e.reason, nextStep: e.nextStep, status: "open", openedAt: exceptionsAt })), {
+  await bulkInsert(tx, t.reconExceptions, exceptions.map((e) => ({ orgId: ctx.orgId, id: e.id, orderId: e.orderId ?? null, entityId, ownerRole: e.owner, reason: e.reason, nextStep: e.nextStep, status: "open", openedAt: exceptionsAt, exceptionRuleId: e.ruleId })), {
+    // B236: the rule it is raised under now is kept; closing it (below) leaves the column alone
     onConflict: { target: ["org_id", "id"], set: sql`entity_id = coalesce(recon_exceptions.entity_id, excluded.entity_id), owner_role = excluded.owner_role, reason = excluded.reason, next_step = excluded.next_step,
+      exception_rule_id = coalesce(excluded.exception_rule_id, recon_exceptions.exception_rule_id),
       status = case when recon_exceptions.status = 'resolved' then 'open' else recon_exceptions.status end, closed_at = null` },
   });
   const stale = openIds.length ? (await tx.select({ id: t.reconExceptions.id }).from(t.reconExceptions)

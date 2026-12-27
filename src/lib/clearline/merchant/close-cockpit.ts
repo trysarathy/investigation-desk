@@ -126,6 +126,15 @@ export const EXCEPTION_TYPES: readonly string[] = [...Object.keys(TYPE_LABELS), 
 export const exceptionTypeLabel = (type: string) =>
   type === REORG_TYPE ? "Chain reorganisation" : type === DUPLICATE_PAYMENT_TYPE ? "Duplicate payment" : type === "unknown" ? "Not classified" : TYPE_LABELS[type as RuleId] ?? OUTCOME_LABELS[type as RuleId] ?? type;
 
+/**
+ * B236 (mockup 05, LATER B214): the rule that names an exception's type. A closed exception keeps the rule the run raised
+ * it under (stored since drizzle/0146), so one matched later still reads "Underpaid", not the rule its payment matched
+ * with; an open one, or a closed one from before 0146 (nothing stored), reads its payment's current rule as before.
+ */
+export function exceptionRule(status: string, storedRuleId: string | null | undefined, currentRuleId: string | null | undefined): string | null {
+  return status === "resolved" && storedRuleId ? storedRuleId : currentRuleId ?? null;
+}
+
 /** An exception's type: the rule of the decision it belongs to, else what its id says (unidentified receipt, reorg). */
 export function exceptionType(e: CockpitException): string {
   if (e.id.startsWith("CHAIN-REORG-")) return REORG_TYPE;

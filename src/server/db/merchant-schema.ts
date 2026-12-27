@@ -450,9 +450,12 @@ export const reconExceptions = pgTable("recon_exceptions", {
   status: text("status").notNull().default("open"), openedAt: ts("opened_at").notNull(), closedAt: ts("closed_at"),
   /** v1 (drizzle/0053): the entity whose run opened it (null only on rows from before 0053 without a payment). */
   entityId: text("entity_id"),
+  /** v4 M2 (drizzle/0146, B236): the rule the run raised it under, kept when it closes; null on rows from before 0146. */
+  exceptionRuleId: text("exception_rule_id"),
 }, (t) => [
   primaryKey({ columns: [t.orgId, t.id] }),
   foreignKey({ columns: [t.orgId, t.entityId], foreignColumns: [merchantEntities.orgId, merchantEntities.id], name: "recon_exceptions_entity_fk" }),
+  check("recon_exceptions_rule_chk", sql`${t.exceptionRuleId} is null or length(${t.exceptionRuleId}) between 3 and 120`),
   check("recon_exceptions_status_chk", sql`${t.status} in ('open','in_review','resolved')`),
   check("recon_exceptions_text_chk", sql`length(${t.reason}) >= 3 and length(${t.nextStep}) >= 3 and length(${t.ownerRole}) >= 3`),
 ]);
