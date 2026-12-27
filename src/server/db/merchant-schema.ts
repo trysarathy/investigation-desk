@@ -583,3 +583,28 @@ export const merchantInvitations = pgTable("merchant_invitations", {
   check("merchant_invitations_email_chk", sql`${t.email} ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$' and length(${t.email}) <= 254`),
   uniqueIndex("merchant_invitations_pending_uq").on(t.orgId, t.merchantOrgId, t.email).where(sql`${t.status} = 'pending'`),
 ]);
+
+/** v4 M1 (B239, 0147): a custodian's or exchange's movement, read from its transaction-history CSV (B238). Insert only. */
+export const offchainTransfers = pgTable("offchain_transfers", {
+  orgId: org(),
+  entityId: text("entity_id").notNull(),
+  kind: text("kind").notNull(),
+  source: text("source").notNull(),
+  externalId: text("external_id").notNull(),
+  account: text("account").notNull(),
+  direction: text("direction").notNull(),
+  symbol: text("symbol").notNull(),
+  decimals: integer("decimals").notNull(),
+  amountBaseUnits: baseUnits("amount_base_units").notNull(),
+  network: text("network"),
+  txHash: text("tx_hash"),
+  counterparty: text("counterparty"),
+  occurredAt: ts("occurred_at").notNull(),
+  raw: jsonb("raw").notNull(),
+  importedBy: text("imported_by").notNull().references(() => users.id),
+  importedAt: ts("imported_at").notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "offchain_transfers_pk", columns: [t.orgId, t.kind, t.source, t.externalId] }),
+  foreignKey({ columns: [t.orgId, t.entityId], foreignColumns: [merchantEntities.orgId, merchantEntities.id], name: "offchain_transfers_entity_fk" }),
+  index("offchain_transfers_entity_time_idx").on(t.orgId, t.entityId, t.occurredAt),
+]);
