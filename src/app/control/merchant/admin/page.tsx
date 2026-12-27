@@ -28,6 +28,9 @@ export const metadata: Metadata = { title: "Admin" };
  * The organisation Admin's page: who has access (role, status, second factor, last sign-in), invite a member by link
  * with a role, revoke a pending invitation, deactivate a member, sign a member out everywhere, and the audit log (ids
  * only). Managing members needs an Admin with access to every entity (w1-31); a scoped Admin sees the audit log only.
+ * B256: both tables export ("every table supports … CSV export") through the files that already exist, with the same
+ * checks as this page: "Who has access" downloads the access review CSV (an Admin with access to every entity, as the
+ * members view), "Audit log" the whole audit log CSV with its hash chain (any Admin, as `auditLogPage`).
  */
 export default async function AdminPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx } = await merchantMember();
@@ -70,6 +73,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <div className={x.sectionHead}>
               <h2 id="members-h">Who has access <span className={x.count}>({view.members.filter((m) => m.status === "active").length} active)</span></h2>
               <p>Second factor: the authenticator app, required for Admins and Approvers.</p>
+              {members.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href="/api/control/merchant/access-review/export?format=csv" download data-testid="export-members-csv">Export CSV</a> : null}
             </div>
             <MembersTable rows={members} />
           </section>
@@ -117,6 +121,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className={x.sectionHead}>
           <h2 id="audit-h">Audit log</h2>
           <p>Newest first, 50 per page. Ids and actions only; what a person wrote stays on its own screen.</p>
+          {audit.events.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href="/api/control/merchant/exports/audit-log" download data-testid="export-admin-audit-csv">Export CSV</a> : null}
         </div>
         {audit.events.length === 0 ? <Empty>No audit events.</Empty> : (
           <AuditTable rows={audit.events.map((e) => ({ seq: e.seq, at: when(e.at), action: e.action, subject: e.entityType ? `${e.entityType}:${e.entityId ?? ""}` : "—", actor: e.actorUserId ?? e.source }))} />

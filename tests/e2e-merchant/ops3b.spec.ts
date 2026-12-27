@@ -30,6 +30,17 @@ test("admin: members and audit log; notifications page; an Admin exports (rc8 de
   await expect(page.getByTestId("member-row").filter({ hasText: "(you)" })).toContainText("Admin");
   await expect(page.getByTestId("audit-row").first()).toBeVisible();
   await axeBoth(page, info, "admin");
+  // B256: "Who has access" and "Audit log" export through the access review and audit log files, the five seeded members at least
+  await expect(page.getByTestId("export-members-csv")).toHaveAttribute("href", "/api/control/merchant/access-review/export?format=csv");
+  await expect(page.getByTestId("export-admin-audit-csv")).toHaveAttribute("href", "/api/control/merchant/exports/audit-log");
+  const mem = await api(page, "GET", "/api/control/merchant/access-review/export?format=csv");
+  expect(mem.status()).toBe(200);
+  const memLines = (await mem.text()).split("\r\n");
+  const memCount = Number(memLines.find((l) => l.startsWith("members,"))?.slice(8));
+  expect(memCount).toBeGreaterThanOrEqual(5);
+  const aud = await api(page, "GET", "/api/control/merchant/exports/audit-log");
+  expect(aud.status()).toBe(200);
+  expect((await aud.text()).split("\r\n")[0]).toBe("seq,at_utc,actor,actor_user_id,source,action,subject_type,subject_id,chain_index,prev_hash,hash,hash_alg");
   // B252: Pending invitations "Export CSV" (shown only when there is one); without a provisioning connection the file is not-found
   const inv = await api(page, "GET", "/api/control/merchant/exports/invitations");
   expect([200, 404]).toContain(inv.status());
