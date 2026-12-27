@@ -43,6 +43,9 @@ export default async function IntegrationsPage() {
   const { ctx } = await merchantMember();
   const v = await integrationsView(ctx);
   const setup = !!(process.env.DATABASE_PROVISIONING_URL || process.env.CLEARLINE_DB_FROM_NEON === "1");
+  const mayExport = can(ctx.role, "merchant_export");
+  // B251: the two tables' "Export CSV", a link at the right of the card's header like "Open Ledger connection" (Finance, an Approver or an Admin)
+  const exportLink = (table: "sources" | "ledgers", first: boolean) => mayExport ? <a className={first ? o.r : o.r2} href={`/api/control/merchant/exports/integrations?table=${table}`} download data-testid={`export-integrations-${table}-csv`}>Export CSV</a> : null;
   const cards = connectCards((p) => can(ctx.role, p), { unscoped: ctx.entityScope === null, setup, offchain: ctx.role !== "auditor" });
   return (
     <>
@@ -50,7 +53,7 @@ export default async function IntegrationsPage() {
       <p className={s.small}>Where Clearline&rsquo;s data comes from, and where your journals go. Clearline only reads: it never holds keys, signs a transaction or moves money.</p>
 
       <section className={`${o.card} ${o.wide}`} aria-labelledby="src-h">
-        <h2 className={o.hd} id="src-h">Data sources</h2>
+        <h2 className={o.hd} id="src-h">Data sources {v.sources.length > 0 ? exportLink("sources", true) : null}</h2>
         <div className={o.scroll} tabIndex={0} role="region" aria-label="Data sources, scrolls sideways">
           <table className={o.table} data-testid="integration-sources">
             <thead><tr><th scope="col">Source</th><th scope="col">Type</th><th scope="col" className={o.num}>Wallets</th><th scope="col" className={o.num}>Last block or file</th><th scope="col" className={o.num}>Lag</th><th scope="col">Final after</th><th scope="col">Status</th></tr></thead>
@@ -60,7 +63,7 @@ export default async function IntegrationsPage() {
       </section>
 
       <section className={`${o.card} ${o.wide}`} aria-labelledby="led-h">
-        <h2 className={o.hd} id="led-h">Accounting systems <Link className={o.r} href="/control/merchant/ledger">Open Ledger connection</Link></h2>
+        <h2 className={o.hd} id="led-h">Accounting systems <Link className={o.r} href="/control/merchant/ledger">Open Ledger connection</Link>{exportLink("ledgers", false)}</h2>
         <div className={o.scroll} tabIndex={0} role="region" aria-label="Accounting systems, scrolls sideways">
           <table className={o.table} data-testid="integration-ledgers">
             <thead><tr><th scope="col">System</th><th scope="col">Status</th><th scope="col">Organisation</th><th scope="col">Last access renewal</th><th scope="col">What it does</th></tr></thead>
@@ -72,7 +75,7 @@ export default async function IntegrationsPage() {
       <div className={m.titleRow}>
         <h2 className={s.h2}>Sync log</h2>
         {/* B142: the same rows as the table below, entity scope applied; Finance, an Approver or an Admin */}
-        {can(ctx.role, "merchant_export") && v.log.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/sync-log" download data-testid="export-sync-log-csv">Export CSV</a> : null}
+        {mayExport && v.log.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/sync-log" download data-testid="export-sync-log-csv">Export CSV</a> : null}
       </div>
       {v.log.length === 0 ? <Empty>Nothing has come in or gone out yet. Files you upload and journals sent to Xero are listed here.</Empty>
         : <StaticTable columns={LOG} rows={v.log.map(logRow)} label="Sync log" filterLabel="Search the sync log" columnsKey={`clearline:sync-log:columns:${ctx.orgId}:${ctx.userId}`} initialSort={{ id: "time", dir: "desc" }} pageSize={50} />}
