@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { expectNoAxeViolations, expectNoOverflow } from "../e2e-merchant/helpers";
 import { ONBOARDING_E2E } from "./env";
 import { lastInvitation } from "../support/email-outbox";
@@ -160,6 +161,13 @@ test("platform console → invitation → setup wizard → finish; a non-admin i
     await page.getByLabel("Last four characters of the account number").fill("6789");
     await page.getByRole("button", { name: "Add bank account" }).click();
     await expect(page.getByTestId("bank-account-row")).toContainText(["•••• 6789"]);
+    // v4 M3b B260: the Admin downloads the bank accounts table; the file holds the last four characters only
+    const [bankCsv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-bank-accounts-csv").click()]);
+    expect(bankCsv.suggestedFilename()).toMatch(/^clearline-bank-accounts-.+\.csv$/);
+    const bankFile = await readFile((await bankCsv.path())!, "utf8");
+    expect(bankFile.split("\r\n")[0]).toMatch(/^entity_id,account_name,currency,number_last4,/);
+    expect(bankFile).toContain(",Operating SGD,SGD,6789,Fictional Bank,");
+    expect(bankFile).not.toContain("123456789");
 
     // v3 Step 12 (B41 in the browser): the entity's receiving wallets, pasted. A token contract is refused in plain words;
     // an Ethereum and a Tron address (fictional bytes, as in tests/clearline/onboarding/wallets.test.ts) are each detected
