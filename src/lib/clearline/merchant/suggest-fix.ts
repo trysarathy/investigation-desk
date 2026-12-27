@@ -16,6 +16,7 @@
 import type { SafetyKind } from "@/components/ui/safety";
 import { exceptionTypeLabel, MISSING_DATA_RULES, REORG_TYPE } from "./close-cockpit";
 import type { JournalLine } from "./journal";
+import type { CustomerAsk } from "./customer-email";
 
 export type FixApproval = "none" | "approver" | "two_person";
 export interface FixOption {
@@ -31,6 +32,8 @@ export interface FixOption {
   available: boolean;
   blockedReason?: string;
   recommended: boolean;
+  /** "Ask the customer" only: which draft email the page offers (B254, `customer-email.ts`). */
+  ask?: CustomerAsk;
 }
 export interface SuggestedFix { type: string; label: string; safety: SafetyKind | null; options: FixOption[] }
 export interface SuggestFixInput {
@@ -58,7 +61,7 @@ function opt(o: Partial<FixOption> & Pick<FixOption, "id" | "label" | "sentence"
 }
 const leaveOpen = (recommended = false) => opt({ id: "leave_open", label: "Leave open", sentence: "Keep the exception open. The month cannot read ready while it is open.", recommended });
 const investigate = (recommended = true) => opt({ id: "investigate", label: "Investigate", sentence: "Assign an owner and attach evidence. Nothing changes in the ledger.", recommended });
-const askCustomer = (what: string, recommended = false) => opt({ id: "ask_customer", label: "Ask the customer", sentence: `Draft an email asking the customer ${what}. Clearline never sends it; you do.`, recommended });
+const askCustomer = (what: string, ask: CustomerAsk, recommended = false) => opt({ id: "ask_customer", ask, label: "Ask the customer", sentence: `Draft an email asking the customer ${what}. Clearline never sends it; you do.`, recommended });
 
 /** A journal option, or the same option marked unavailable when the amount is unknown. */
 function withLines(amount: bigint | null, o: Parameters<typeof opt>[0], lines: (a: bigint) => FixOption["lines"]): FixOption {
@@ -98,19 +101,19 @@ function build(i: SuggestFixInput): SuggestedFix {
       return { ...base, safety: null, options: [
         withLines(a, { id: "record_shortfall", label: "Record as a payment shortfall", sentence: "The short amount is inside your write-off policy: book it to Payment shortfall expense and close the invoice.", approval: "approver", recommended: true },
           (x) => [{ side: "debit", account: "payment_shortfall_expense", amountMinor: x, onApproval: "an Approver approves the shortfall" }, { side: "credit", account: "accounts_receivable", amountMinor: x }]),
-        askCustomer("to pay the short amount"),
+        askCustomer("to pay the short amount", "short_amount"),
         leaveOpen(),
       ] };
     case "M4.tolerance.underpayment_beyond_band":
     case "M4.tolerance.unexplained":
       return { ...base, safety: null, options: [
-        askCustomer("to pay the short amount", true),
+        askCustomer("to pay the short amount", "short_amount", true),
         withLines(a, { id: "write_off", label: "Write off", sentence: "The short amount is outside your write-off policy: writing it off needs two people (the preparer never approves).", approval: "two_person" },
           (x) => [{ side: "debit", account: "payment_shortfall_expense", amountMinor: x, onApproval: "two people approve the write-off" }, { side: "credit", account: "accounts_receivable", amountMinor: x }]),
         leaveOpen(),
       ] };
     case "M4.partial.balance_link_open":
-      return { ...base, safety: null, options: [askCustomer("when the balance will be paid", true), leaveOpen()] };
+      return { ...base, safety: null, options: [askCustomer("when the balance will be paid", "balance_date", true), leaveOpen()] };
     case "M4.tolerance.overpayment":
     case "M4.tolerance.overpayment_beyond_band":
       return { ...base, safety: null, options: [
@@ -131,11 +134,11 @@ function build(i: SuggestFixInput): SuggestedFix {
       return { ...base, safety: null, options: [
         opt({ id: "assign_invoice", label: "Assign to an invoice", sentence: "Pick the invoice from the ranked candidates; the match runs again and proposes the payment entry.", approval: "approver", recommended: true }),
         opt({ id: "suspense", label: "Park in suspense", sentence: "Which account the suspense entry credits is an accounting choice that needs your accountant's sign-off first.", approval: "approver", pendingSignOff: true, available: false, blockedReason: "Suspense posting rule is awaiting accountant sign-off (POSTING_RULES §2)." }),
-        askCustomer("which invoice this payment was for"),
+        askCustomer("which invoice this payment was for", "which_invoice"),
         leaveOpen(),
       ] };
     case "M3.currency.token_mismatch":
-      return { ...base, safety: null, options: [askCustomer("why a different token was sent", true), investigate(false), leaveOpen()] };
+      return { ...base, safety: null, options: [askCustomer("why a different token was sent", "token_sent", true), investigate(false), leaveOpen()] };
     default:
       return { ...base, safety: null, options: [investigate(), leaveOpen()] };
   }
