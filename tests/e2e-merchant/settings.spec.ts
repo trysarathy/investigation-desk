@@ -37,6 +37,18 @@ test("Settings: every tab, a saved rule in the audit log, and what Finance sees"
     expect(file.split("\r\n")[0]).toBe("seq,at_utc,actor,actor_user_id,source,action,subject_type,subject_id,chain_index,prev_hash,hash,hash_alg");
   });
 
+  await test.step("Entities: Export CSV holds the table's rows (B250)", async () => {
+    await page.goto(`${PATH}?tab=entities`);
+    await settled(page);
+    const shown = await page.getByTestId("entity-row").count();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-entities-csv").click()]);
+    expect(download.suggestedFilename()).toMatch(/^clearline-entities-.+\.csv$/);
+    const lines = (await (await import("node:fs/promises")).readFile((await download.path())!, "utf8")).trimEnd().split("\r\n");
+    expect(lines[0]).toBe("entity_id,entity,books_in,accounting_system,day_starts_at,utc_offset_minutes,timezone,months_with_payments,first_month,last_month");
+    expect(lines.length - 1).toBe(shown);
+    expect(lines.some((l) => l.startsWith("ENT-SG-01,") && l.includes("00:00 GMT+8"))).toBe(true);
+  });
+
   for (const [tab, text] of [["org", "Straits Demo"], ["members", "Approve or reject"], ["entities", "GMT+8"], ["rules", "ENT-SG-01"], ["depths", "finalized checkpoint"], ["data", "days"], ["audit", "Audit log verified"]] as const) {
     await test.step(tab, async () => {
       await page.goto(tab === "org" ? PATH : `${PATH}?tab=${tab}`);
@@ -61,6 +73,8 @@ test("Settings: every tab, a saved rule in the audit log, and what Finance sees"
     await expect(page.getByTestId("settings-tabs")).not.toContainText("Audit log");
     await expect(page.getByTestId("audit-check")).toHaveCount(0);
     expect((await page.request.get("/api/control/merchant/exports/audit-log")).status()).toBe(403);
+    await page.goto(`${PATH}?tab=entities`);
+    await expect(page.getByTestId("export-entities-csv")).toBeVisible(); // Finance exports (B250)
     await page.goto(`${PATH}?tab=rules`);
     await expect(page.getByText("Read-only for Finance").first()).toBeVisible();
     await expect(page.getByRole("button", { name: /Save policy/ })).toHaveCount(0);
