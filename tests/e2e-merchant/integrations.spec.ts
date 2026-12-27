@@ -15,6 +15,7 @@ test("Integrations: sources, accounting systems and setup links", async ({ page 
   await expect(page.getByTestId("source-tron")).toBeVisible();
   await expect(page.getByTestId("ledger-row-xero")).toContainText("Off on this server");
   await expect(page.getByTestId("ledger-row-qbo")).toBeVisible();
+  await expect(page.getByTestId("ledger-row-netsuite")).toContainText("Not built yet");
   // a sample organisation has no uploads or postings; the live upload journey (uploads.spec.ts) checks the rows
   await expect(page.getByText("Nothing has come in or gone out yet.")).toBeVisible();
   expect(Math.max(...(await page.locator("main table thead").evaluateAll((hs) => hs.map((h) => h.getBoundingClientRect().height))))).toBeLessThan(60);
