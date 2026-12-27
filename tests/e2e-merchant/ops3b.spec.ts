@@ -30,6 +30,15 @@ test("admin: members and audit log; notifications page; an Admin exports (rc8 de
   await expect(page.getByTestId("member-row").filter({ hasText: "(you)" })).toContainText("Admin");
   await expect(page.getByTestId("audit-row").first()).toBeVisible();
   await axeBoth(page, info, "admin");
+  // B252: Pending invitations "Export CSV" (shown only when there is one); without a provisioning connection the file is not-found
+  const inv = await api(page, "GET", "/api/control/merchant/exports/invitations");
+  expect([200, 404]).toContain(inv.status());
+  if (inv.status() === 200) {
+    const lines = (await inv.text()).trimEnd().split("\r\n");
+    expect(lines[0]).toBe("email,role,status,expires_at");
+    await expect(page.getByTestId("invitation-row")).toHaveCount(lines.length - 1);
+    if (lines.length > 1) await expect(page.getByTestId("export-invitations-csv")).toBeVisible();
+  }
 
   await page.goto("/control/merchant/notifications");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Notifications");
