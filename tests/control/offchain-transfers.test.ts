@@ -10,7 +10,7 @@ import { closeDatabase } from "../../src/server/db/client";
 import { resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { createUser, grantMembership } from "../../src/server/admin";
-import { importOffchainCsv, offchainTransfersOf } from "../../src/server/offchain-transfers";
+import { importOffchainCsv, offchainTransfersInScope, offchainTransfersOf } from "../../src/server/offchain-transfers";
 
 const SLUG = MERCHANT_SEED_ORGS.sg.slug;
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
@@ -90,5 +90,17 @@ describe("custodian and exchange files", () => {
     const ae = await resolveTenant({ userId: seed.users["finance@dunehaven-demo.example"], name: "f", email: "finance@dunehaven-demo.example" }, MERCHANT_SEED_ORGS.ae.slug);
     const seen = await withTenant({ userId: ae.userId, orgId: ae.orgId }, (tx) => tx.execute(sql`select count(*)::int as c from offchain_transfers`), { read: true });
     expect((seen.rows[0] as { c: number }).c).toBe(0);
+  });
+
+  it("are listed for the Custodian tab across the member's scope only, newest first; an Auditor is not offered them (B240)", async () => {
+    const all = await offchainTransfersInScope(finance);
+    expect(new Set(all.map((r) => r.entityId))).toEqual(new Set(["ENT-SG-01", "ENT-SG-02"]));
+    expect(all.map((r) => r.occurredAt)).toEqual([...all.map((r) => r.occurredAt)].sort().reverse());
+    const mine = await offchainTransfersInScope(scoped);
+    expect(mine.length).toBe(3);
+    expect(mine.every((r) => r.entityId === "ENT-SG-02" && r.source === "Exchange B (fictional)")).toBe(true);
+    expect((await offchainTransfersInScope(finance, 2)).length).toBe(2);
+    const auditor = { ...finance, role: "auditor" as const };
+    expect(await status(offchainTransfersInScope(auditor))).toBe(403);
   });
 });

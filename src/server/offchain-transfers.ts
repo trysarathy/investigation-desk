@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { parseOffchainCsv, type OffchainKind } from "@/lib/clearline/offchain/sources";
 import { can } from "./authz";
@@ -66,7 +66,7 @@ export async function importOffchainCsv(ctx: TenantContext, input: z.input<typeo
   }));
 }
 
-export interface OffchainRow { kind: string; source: string; externalId: string; account: string; direction: string; symbol: string; decimals: number; amountBaseUnits: string; network: string | null; txHash: string | null; counterparty: string | null; occurredAt: string }
+export interface OffchainRow { entityId: string; kind: string; source: string; externalId: string; account: string; direction: string; symbol: string; decimals: number; amountBaseUnits: string; network: string | null; txHash: string | null; counterparty: string | null; occurredAt: string }
 
 /** The stored movements of one entity, newest first (at most `limit`). Any member who may read, within their scope. */
 export async function offchainTransfersOf(ctx: TenantContext, entityId: string, limit = 200): Promise<OffchainRow[]> {
@@ -75,6 +75,22 @@ export async function offchainTransfersOf(ctx: TenantContext, entityId: string, 
   const O = t.offchainTransfers;
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => (await tx.select().from(O)
     .where(and(eq(O.orgId, ctx.orgId), eq(O.entityId, entityId))).orderBy(desc(O.occurredAt), O.externalId).limit(Math.min(Math.max(limit, 1), 1000)))
-    .map((r) => ({ kind: r.kind, source: r.source, externalId: r.externalId, account: r.account, direction: r.direction, symbol: r.symbol, decimals: r.decimals,
-      amountBaseUnits: String(r.amountBaseUnits), network: r.network, txHash: r.txHash, counterparty: r.counterparty, occurredAt: r.occurredAt.toISOString() })), { read: true });
+    .map(toRow), { read: true });
+}
+
+const toRow = (r: typeof t.offchainTransfers.$inferSelect): OffchainRow => ({ entityId: r.entityId, kind: r.kind, source: r.source, externalId: r.externalId, account: r.account, direction: r.direction, symbol: r.symbol, decimals: r.decimals,
+      amountBaseUnits: String(r.amountBaseUnits), network: r.network, txHash: r.txHash, counterparty: r.counterparty, occurredAt: r.occurredAt.toISOString() });
+
+/**
+ * B240: the Custodian tab on Wallets. Every stored movement the member may read, across the entities in their scope,
+ * newest first (at most `limit`). The database scopes the rows too (row-level security, drizzle/0147); an Auditor reads
+ * none yet (B239), so the tab is not offered to one.
+ */
+export async function offchainTransfersInScope(ctx: TenantContext, limit = 500): Promise<OffchainRow[]> {
+  if (!can(ctx.role, "read") || ctx.role === "auditor") throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
+  const O = t.offchainTransfers;
+  if (ctx.entityScope && !ctx.entityScope.length) return [];
+  const where = ctx.entityScope ? and(eq(O.orgId, ctx.orgId), inArray(O.entityId, [...ctx.entityScope])) : eq(O.orgId, ctx.orgId);
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => (await tx.select().from(O).where(where)
+    .orderBy(desc(O.occurredAt), O.externalId).limit(Math.min(Math.max(limit, 1), 1000))).map(toRow), { read: true });
 }
