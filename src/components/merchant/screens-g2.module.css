@@ -95,3 +95,7 @@
 .stepTitle { font-weight: 600; flex: 1 1 18ch; }
 .stepWho { font-size: 13px; }
 .stepHelp { flex-basis: 100%; font-size: 13px; margin: 0; }
+/* B253: the Job queue table keeps whole words (the shell's overflow-wrap: anywhere squeezed it to one letter per line);
+   on a narrow screen it scrolls inside its region instead */
+.jobTable { min-width: 1080px; }
+.jobTable th, .jobTable td { overflow-wrap: normal; word-break: normal; }

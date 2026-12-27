@@ -61,8 +61,8 @@ export function JobQueue({ initial, steps = [] }: { initial: JobView[]; steps?: 
   return (
     <>
       {error ? <p role="alert" className={s.small}>{error}</p> : null}
-      <div className={s.tableWrap} role="region" aria-label="Job queue" tabIndex={0}>
-        <table className={s.table} data-testid="job-queue">
+      <div className={s.tableWrap} role="region" aria-label="Job queue table" tabIndex={0}>
+        <table className={`${s.table} ${g.jobTable}`} data-testid="job-queue">
           <thead><tr>
             <th scope="col">Queued</th><th scope="col">Job</th><th scope="col">Entity</th><th scope="col">Why</th><th scope="col">Status</th><th scope="col">Stage</th><th scope="col">Progress</th>
             <th scope="col" className={s.num}>Attempt</th><th scope="col">Worker heartbeat</th><th scope="col">Steps</th>
