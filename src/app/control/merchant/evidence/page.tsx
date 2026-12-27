@@ -52,7 +52,9 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
             )}
           </section> : null}
           {auditors ? <section className={s.section} aria-labelledby="auditor-access" data-testid="auditor-access">
-            <h2 className={s.h2} id="auditor-access">Auditor access</h2>
+            <div className={m.titleRow}><h2 className={s.h2} id="auditor-access">Auditor access</h2>
+              {/* B255: a plain link, the file download is audited on the server */}
+              {auditors.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/auditor-access" download data-testid="export-auditor-access-csv">Export CSV</a> : null}</div>
             <p className={s.small}>An Auditor signs in with their own account, sees only the payments of the months granted to them and downloads their evidence packs, read only, until the access ends (at most 90 days). Every listing and download is in the audit history.</p>
             {auditors.length === 0 ? <p className={s.small} data-testid="auditor-access-none">No auditor has been given access yet.</p> : (
               <ul className={g.stack} style={{ listStyle: "none", padding: 0, margin: 0 }}>

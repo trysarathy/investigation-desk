@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
-import { expectNoAxeViolations, expectNoOverflow, signIn } from "./helpers";
+import { api, expectNoAxeViolations, expectNoOverflow, shot, signIn } from "./helpers";
 import { MERCHANT_E2E } from "./env";
 
 /* Step 9 (WOW 5, B40): an Admin ends an Auditor's access from the Evidence page. A fresh fictional Auditor per project
@@ -20,6 +20,23 @@ test("an Admin ends an Auditor's access from the Evidence page", async ({ page }
   await expect(row).toContainText("2026-11");
   await expectNoAxeViolations(page, "evidence with an active auditor");
   await expectNoOverflow(page, "evidence with an active auditor");
+  // B255: "Export CSV" beside the heading; the file lists this grant, active, with its month
+  const link = page.getByTestId("export-auditor-access-csv");
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", "/api/control/merchant/exports/auditor-access");
+  await shot(page, info, "evidence-auditor-access", { locator: "[data-testid=auditor-access]" });
+  const res = await api(page, "GET", "/api/control/merchant/exports/auditor-access");
+  expect(res.status()).toBe(200);
+  const line = (await res.text()).split("\r\n").find((l) => l.includes(email))!;
+  expect(line.split(",").slice(2, 5)).toEqual(["2026-11", "2026-11", "Active"]);
+  const origin = new URL(page.url()).origin;
+  await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
+  await page.reload();
+  await expectNoAxeViolations(page, "evidence with an active auditor, light");
+  await expectNoOverflow(page, "evidence with an active auditor, light");
+  await shot(page, info, "evidence-auditor-access-light", { locator: "[data-testid=auditor-access]" });
+  await page.context().clearCookies({ name: "clearline_theme" });
+  await page.reload();
 
   page.once("dialog", (d) => void d.accept());
   await row.getByRole("button", { name: "End access now" }).click();

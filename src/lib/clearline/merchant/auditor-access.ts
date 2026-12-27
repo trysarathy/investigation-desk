@@ -68,3 +68,21 @@ export function auditorAccessRows(grants: readonly AuditorGrantRecord[], now: Da
 export function grantCoversMonth(g: Pick<AuditorGrantRecord, "periodStart" | "periodEnd">, month: string): boolean {
   return /^\d{4}-\d{2}$/.test(month) && g.periodStart.slice(0, 7) <= month && month <= g.periodEnd.slice(0, 7);
 }
+
+/** B255: the columns of Evidence > Auditor access "Export CSV". */
+export const AUDITOR_ACCESS_CSV_HEADER = ["auditor", "email", "months_from", "months_to", "state", "status", "expires_at", "revoked_at", "granted_at", "grant_id"] as const;
+
+const STATE_WORD: Record<AuditorAccessState, string> = { active: "Active", expired: "Ended", revoked: "Revoked" };
+
+/**
+ * B255: one row per grant, in the order and with the words the Evidence page shows (active first, then ended, then
+ * revoked; newest first within each), plus the exact times as ISO in UTC. "Ends in 3 days" is a reading of `now`, as on
+ * the screen. Pure: it never changes a grant.
+ */
+export function auditorAccessCsvRows(grants: readonly AuditorGrantRecord[], now: Date): string[][] {
+  const byId = new Map(grants.map((g) => [g.grantId, g]));
+  return [[...AUDITOR_ACCESS_CSV_HEADER], ...auditorAccessRows(grants, now).map((r) => {
+    const g = byId.get(r.grantId)!;
+    return [g.name && g.name !== g.email ? g.name : "", g.email, g.periodStart.slice(0, 7), g.periodEnd.slice(0, 7), STATE_WORD[r.state], r.status, g.expiresAt, g.revokedAt ?? "", g.createdAt, g.grantId];
+  })];
+}
