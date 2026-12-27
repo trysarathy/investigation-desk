@@ -87,7 +87,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       { name: "role", label: "Role", type: "select", required: true, options: MEMBER_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] })), defaultValue: "finance" },
                     ]} />
                 </div>
-                <h3 className={x.h3}>Pending invitations <span className={x.count}>({view.invitations!.length})</span></h3>
+                <div className={x.sectionHead}>
+                  <h3 className={x.h3}>Pending invitations <span className={x.count}>({view.invitations!.length})</span></h3>
+                  {view.invitations!.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href="/api/control/merchant/exports/invitations" download data-testid="export-invitations-csv">Export CSV</a> : null}
+                </div>
                 {view.invitations!.length === 0 ? <Empty>No pending invitation.</Empty> : (
                   <InvitationsTable api={API} flashPrefix="admin" success="Saved: the invitation was revoked; its link no longer works."
                     rows={view.invitations!.map((i) => ({ id: i.id, email: i.email, role: roleLabel(i.role), expired: i.expired, expires: when(i.expiresAt) }))} />
