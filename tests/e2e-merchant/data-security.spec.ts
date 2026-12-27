@@ -21,7 +21,7 @@ test("How Clearline handles your data: from Settings, read-only, honest about SO
   await expect(page.getByTestId("data-handled")).toContainText("Wallet addresses and their labels");
   await expect(page.getByTestId("data-encryption")).toContainText("Posting to Xero");
   await expect(page.getByTestId("data-soc2")).toContainText("has not been audited and has no SOC 2 report");
-  await expect(page.getByRole("link", { name: "Security", exact: true })).toHaveAttribute("href", "/control/security");
+  await expect(page.getByTestId("data-own-security").getByRole("link", { name: "Security" })).toHaveAttribute("href", "/control/security");
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
