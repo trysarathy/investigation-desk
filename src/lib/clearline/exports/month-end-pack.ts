@@ -9,6 +9,7 @@ import { plainAmount } from "./journal-drafts";
 import { certificateLines, certificateVerdict } from "./certificate";
 import { csvCell, csvValue } from "../../csv/cell";
 import { BANK_EVIDENCE_RANK, BANK_EVIDENCE_SHORT, type BankEvidenceLevel } from "../merchant/types";
+import { ON_CHAIN_WORDS, type OnChainState } from "../merchant/offchain-view";
 
 type Minor = string;
 export interface PackBridge { batchId: string; providerDay: string; currency: string; grossMinor: Minor; feesMinor: Minor; refundsMinor: Minor; netMinor: Minor; bankLineId: string; bankLine: string; tied: boolean; settlementVerified: boolean; bankEvidence: string; bankEvidenceLabel: string; settled: boolean; payments: number }
@@ -33,7 +34,19 @@ export interface MonthEndPackModel {
   sources?: PackSource[];
   /** v3 Step 9: chain checks Clearline ran for the entity in the month (UTC), by purpose (transfers, issuer_freeze) and outcome. */
   chainChecks?: PackChainCheck[];
+  /** v4 M6 (B242): the entity's custodian and exchange movements of the month (B239), each with what the chain shows (B241). */
+  custodian?: PackOffchain[];
 }
+
+/** One stored custodian or exchange movement; `amount` is exact decimal text from base units (never a float). */
+export interface PackOffchain { occurredAt: string; kind: "Custodian" | "Exchange"; source: string; account: string; externalId: string; direction: "Received" | "Sent"; amount: string; symbol: string; network: string | null; txHash: string | null; onChain: OnChainState }
+
+const ON_CHAIN_ORDER = Object.keys(ON_CHAIN_WORDS) as OnChainState[];
+/** "On chain, final: 3 · Not seen on chain: 1", every state with at least one movement, in a fixed order. */
+export function custodianSummary(xs: readonly PackOffchain[]): string {
+  return ON_CHAIN_ORDER.map((k) => [k, xs.filter((x) => x.onChain === k).length] as const).filter(([, n]) => n > 0).map(([k, n]) => `${ON_CHAIN_WORDS[k]}: ${n}`).join(" · ");
+}
+const offchainDetail = (c: PackOffchain) => `${c.kind} ${c.source} (${c.account}); ${c.direction}; ${c.network && c.txHash ? `${c.network} ${c.txHash}` : "no network or hash in the file"}; ${ON_CHAIN_WORDS[c.onChain]}`;
 
 export interface PackChainCheck { purpose: string; status: string; count: number }
 
@@ -147,6 +160,9 @@ export async function monthEndXlsx(m: MonthEndPackModel, checks: PackCheck[]): P
   ], [7]);
   sheet("Evidence index", ["Order", "Decision", "Bank evidence level", "Bank evidence", "Settled", "Chain transfers", "Provider records", "Evidence pack"],
     m.evidence.map((e) => [e.orderId, e.decision, e.bankEvidence, e.bankEvidenceLabel, e.settled ? "yes" : "no", e.chainTransfers, e.providerRecords, e.packPath]));
+  // B242: amounts stay exact text here (token amounts can carry 18 decimals, more than a spreadsheet number holds)
+  if (m.custodian) sheet("Custodian movements", ["Time (UTC)", "Kind", "Account name", "Account", "Their id", "Direction", "Amount", "Token", "Network", "Transaction hash", "On chain"],
+    m.custodian.map((c) => [c.occurredAt, c.kind, c.source, c.account, c.externalId, c.direction, c.amount, c.symbol, c.network ?? "", c.txHash ?? "", ON_CHAIN_WORDS[c.onChain]]));
   return new Uint8Array(await wb.xlsx.writeBuffer());
 }
 
@@ -160,7 +176,7 @@ export const MONTH_END_CSV_COLUMNS = ["section", "ref", "order_id", "date", "cur
 /**
  * v4 M6 (brief §6 "evidence pack export (PDF + CSV) per period"): the same model as the PDF and the XLSX, as ONE CSV.
  * Every row names its section (summary, check, bridge, receivable, exception, writeoff, fx, journal_line, evidence,
- * source, chain_check). Amounts are exact decimals from the minor units (never through a float) and are written as
+ * source, chain_check, custodian_movement). Amounts are exact decimals from the minor units (never through a float) and are written as
  * numbers; every other cell goes through the one CSV cell writer, so nothing can run as a spreadsheet formula. Lines
  * end with CRLF (RFC 4180). A file only: nothing is posted, approved or sent anywhere.
  */
@@ -197,6 +213,7 @@ export function monthEndCsv(m: MonthEndPackModel, checks: PackCheck[]): string {
     detail: `${e.bankEvidenceLabel}; ${e.settled ? "settled" : "not settled"}; ${e.chainTransfers} chain transfer(s); ${e.providerRecords} provider record(s)` });
   for (const s of m.sources ?? []) row("source", { ref: s.fileType, date: s.lastLoadedAt, detail: `${s.files} file(s) loaded` });
   for (const c of m.chainChecks ?? []) row("chain_check", { ref: c.purpose, status: c.status, detail: `${c.count} check(s)` });
+  for (const c of m.custodian ?? []) row("custodian_movement", { ref: c.externalId, date: c.occurredAt, currency: c.symbol, amount: c.direction === "Sent" ? `-${c.amount}` : c.amount, status: c.onChain, detail: offchainDetail(c) });
   return [MONTH_END_CSV_COLUMNS.join(","), ...out.map((r) => r.join(","))].join("\r\n") + "\r\n";
 }
 
@@ -263,5 +280,12 @@ export async function monthEndPdf(m: MonthEndPackModel, checks: PackCheck[]): Pr
   head(`Evidence index (${m.evidence.length})`);
   line(EVIDENCE_LEVELS.map(([k, l]) => `${l}: ${m.evidence.filter((e) => e.bankEvidence === k).length}`).join(" · "), { b: true });
   for (const e of m.evidence) line(`${e.orderId}: ${e.decision}; ${e.bankEvidenceLabel}; ${e.settled ? "settled" : "not settled"}; ${e.chainTransfers} chain transfer(s), ${e.providerRecords} provider record(s); pack ${e.packPath}`);
+  if (m.custodian) {
+    head(`Custodian and exchange movements (${m.custodian.length})`);
+    if (!m.custodian.length) line("None uploaded for this month.");
+    else line(custodianSummary(m.custodian), { b: true });
+    line("Compared with transfers Clearline itself read on chain (same network, hash and exact amount); a provider file's claim never counts. Nothing here is matched or posted.");
+    for (const c of m.custodian) line(`${c.occurredAt} ${c.externalId}: ${c.direction === "Sent" ? "-" : ""}${c.amount} ${c.symbol}; ${offchainDetail(c)}`);
+  }
   return doc.save({ useObjectStreams: false });
 }

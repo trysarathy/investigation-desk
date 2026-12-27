@@ -1,6 +1,6 @@
 /** v4 M6 (B112): the month-end pack as one CSV, from a hand-built fictional model. Test mode · illustrative data. */
 import { describe, expect, it } from "vitest";
-import { MONTH_END_CSV_COLUMNS, monthEndCsv, type MonthEndPackModel, type PackCheck } from "../src/lib/clearline/exports/month-end-pack";
+import { MONTH_END_CSV_COLUMNS, custodianSummary, monthEndCsv, type MonthEndPackModel, type PackCheck, type PackOffchain } from "../src/lib/clearline/exports/month-end-pack";
 
 const ok: PackCheck = { id: "journals.balanced", description: "Journals balance", left: "SGD 10.00", right: "SGD 10.00", agrees: true };
 const base = (over: Partial<MonthEndPackModel> = {}): MonthEndPackModel => ({
@@ -54,5 +54,19 @@ describe("monthEndCsv", () => {
     for (const s of ["evidence", "writeoff", "source", "chain_check"]) expect(secs.filter((x) => x === s), s).toHaveLength(1);
     expect(parse(csv).find((x) => x.startsWith("writeoff,"))!.split(",")[5]).toBe("0.12");
     expect(csv).toContain(",differs,");
+  });
+  it("custodian movements (B242): one row each, exact amounts, out negative, the on-chain state as status; none when the model has none", async () => {
+    expect(parse(monthEndCsv(base(), [ok])).some((x) => x.startsWith("custodian_movement,"))).toBe(false);
+    const mv = (over: Partial<PackOffchain>): PackOffchain => ({ occurredAt: "2026-11-03T09:15:00.000Z", kind: "Custodian", source: "Vault (fictional)", account: "Vault 3", externalId: "cv-1",
+      direction: "Received", amount: "9007199254.740993", symbol: "USDC", network: "ethereum", txHash: "0xabc", onChain: "final", ...over });
+    const xs = [mv({}), mv({ externalId: "cv-2", direction: "Sent", amount: "12.500000", onChain: "amount_differs" }), mv({ externalId: "=cv-3", network: null, txHash: null, onChain: "no_hash" })];
+    const rows = parse(monthEndCsv(base({ custodian: xs }), [ok])).filter((x) => x.startsWith("custodian_movement,"));
+    expect(rows.map((r) => r.split(",")[5])).toEqual(["9007199254.740993", "-12.500000", "9007199254.740993"]);
+    expect(rows.map((r) => r.split(",")[6])).toEqual(["final", "amount_differs", "no_hash"]);
+    expect(rows[0]).toContain("On chain, final");
+    expect(rows[2]).toContain(`'=cv-3`);
+    expect(rows[2]).toContain("no network or hash in the file");
+    expect(custodianSummary(xs)).toBe("On chain, final: 1 · On chain, amount differs: 1 · No hash in the file: 1");
+    expect(custodianSummary([])).toBe("");
   });
 });

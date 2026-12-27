@@ -15,6 +15,7 @@ import { serverAudit } from "./control";
 import { MissingEntity, loadReconcileInput, normRate } from "./merchant-store";
 import { AGE_BUCKETS, entityMatchRecords, memberNames, orgLabel, packData, partsOf, receivableFromProvider } from "./merchant-ui";
 import { journalSignOffLabel } from "./posting-rules";
+import { offchainLinesOfMonth } from "./offchain-transfers";
 import { AccessDenied, requireEntity, type TenantContext, withTenant } from "./tenant";
 
 /**
@@ -106,6 +107,10 @@ export async function monthEndPackModel(tx: Tx, ctx: TenantContext, entityId: st
   const ccRows = (await tx.execute(sql`select purpose, status, count(*)::int as n from chain_reads
     where org_id = ${ctx.orgId}::uuid and entity_id = ${entityId} and to_char(at at time zone 'UTC', 'YYYY-MM') = ${month} group by purpose, status order by purpose, status`)).rows;
   const chainChecks = ccRows.map((r) => ({ purpose: String(r.purpose), status: String(r.status), count: Number(r.n) }));
+  // v4 M6 (B242): custodian and exchange movements of the month, each with what the chain shows (B241); read only. An
+  // Auditor reads none (drizzle/0147), so for one the section is left out rather than shown as empty.
+  const custodian = ctx.role === "auditor" ? undefined : (await offchainLinesOfMonth(tx, ctx.orgId, entityId, month, ent.utcOffsetMinutes)).map((l) => ({
+    occurredAt: l.occurredAt, kind: l.kind, source: l.source, account: l.account, externalId: l.externalId, direction: l.direction, amount: l.amount, symbol: l.symbol, network: l.network, txHash: l.txHash, onChain: l.onChain }));
 
   return {
     label: await orgLabel(tx, ctx.orgId), marking: DRAFT_MARKING, organisation: ctx.orgName, month, generatedAt: new Date().toISOString(), agesAsOf: new Date(ref).toISOString(),
@@ -125,7 +130,7 @@ export async function monthEndPackModel(tx: Tx, ctx: TenantContext, entityId: st
         closingMinor: i.status === "needs_rate" ? null : i.closing.amountMinor.toString(), carryingMinor: i.balance.carryingMinor === null ? null : i.balance.carryingMinor.toString(),
         differenceMinor: i.status === "proposed" ? i.differenceMinor.toString() : i.status === "no_difference" ? "0" : null, note: i.status === "needs_rate" ? i.reason : i.status === "proposed" ? i.proposalId : "no difference" })),
     },
-    journals, evidence, sources, chainChecks,
+    journals, evidence, sources, chainChecks, custodian,
   };
 }
 
@@ -139,7 +144,7 @@ export async function monthEndPackFile(ctx: TenantContext, entityId: string, mon
     const checks = monthEndChecks(model);
     const body = f === "pdf" ? await monthEndPdf(model, checks) : f === "csv" ? new TextEncoder().encode(monthEndCsv(model, checks)) : await monthEndXlsx(model, checks);
     const digest = sha256(body);
-    const counts = { bridges: model.bridges.length, receivable: model.receivable.length, openExceptions: model.exceptions.length, writeoffs: model.writeoffs.length, journals: model.journals.length, payments: model.evidence.length, checksAgree: checks.filter((c) => c.agrees).length, checks: checks.length };
+    const counts = { bridges: model.bridges.length, receivable: model.receivable.length, openExceptions: model.exceptions.length, writeoffs: model.writeoffs.length, journals: model.journals.length, payments: model.evidence.length, checksAgree: checks.filter((c) => c.agrees).length, checks: checks.length, custodianMovements: model.custodian?.length ?? 0 };
     await serverAudit(tx, ctx, "merchant_month_end_pack_exported", "merchant_entity", entityId, `Month-end pack (${f}) for ${entityId} ${m}: ${counts.journals} journal(s), ${counts.openExceptions} open exception(s), ${counts.checksAgree}/${counts.checks} checks agree (sha256 ${digest.slice(0, 12)}…)`,
       { month: m, format: f, sha256: digest, counts });
     return { body, sha256: digest, model, checks, fileName: `clearline-month-end-${ctx.orgSlug}-${entityId}-${m}.${f}`, contentType: f === "pdf" ? "application/pdf" : f === "csv" ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
