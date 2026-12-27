@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { merchantMember } from "@/server/merchant-page";
+import { can } from "@/server/authz";
 import { reconciliationWorkbench } from "@/server/workbench";
 import { Workbench } from "@/components/merchant/workbench";
 import { invoiceSourceNote, toleranceSummary } from "@/lib/clearline/merchant/workbench";
@@ -30,6 +31,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
         <h1 className={s.title}>Reconciliation workbench <span className={w.count} data-testid="workbench-count">{n(payments.length, "unmatched payment")} · {n(invoices.length, "open invoice")}</span></h1>
         <div className={w.headActions}>
           {tolerance ? <a className={`${s.button} ${s.buttonSecondary}`} href="/control/merchant/settings?tab=rules#policy" data-testid="workbench-tolerance" title="The matching policy in Settings">Tolerance: {tolerance}</a> : null}
+          {can(ctx.role, "merchant_export") && payments.length + invoices.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href={`/api/control/merchant/exports/reconciliation${entity ? `?entity=${encodeURIComponent(entity)}` : ""}`} download data-testid="export-reconciliation-csv">Export CSV</a> : null}
           <a className={`${s.button} ${s.buttonSecondary}`} href="#suggested" data-testid="workbench-suggestions">Suggested matches ({suggestions.length.toLocaleString("en-US")})</a>
         </div>
       </div>

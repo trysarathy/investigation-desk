@@ -33,6 +33,8 @@ test("Reconciliation workbench: pick a payment and an invoice, see the differenc
   await expect(page.getByTestId("wb-suggestion")).toHaveCount(sugCount);
   // B210 (mockup 04 "deterministic rules first, then tolerance rules"): the header says the order the list is in
   await expect(page.getByTestId("wb-suggestion-order")).toHaveText("exact references first, then amounts within your tolerance, then the rest to review");
+  // B249: "Export CSV" only for a role that may export (Payment Operations may not)
+  await expect(page.getByTestId("export-reconciliation-csv")).toHaveCount(0);
   await expectNoAxeViolations(page, where("workbench"));
   await expectNoOverflow(page, where("workbench"));
 
@@ -84,4 +86,20 @@ test("Reconciliation workbench: pick a payment and an invoice, see the differenc
     await expect(page.getByTestId("wb-payment").first()).toBeVisible();
     await expect(page.getByTestId("propose-match")).toHaveCount(0);
   });
+});
+
+test("Reconciliation workbench: Finance exports the lists as one CSV (B249)", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await resetMerchantDatabase();
+  await signIn(page, "finance@straits-demo.example", info);
+  await page.goto("/control/merchant/reconciliation");
+  await settled(page);
+  const link = page.getByTestId("export-reconciliation-csv");
+  await expect(link).toHaveText("Export CSV");
+  const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
+  expect(download.suggestedFilename()).toMatch(/^clearline-reconciliation-.+\.csv$/);
+  const body = await (await import("node:fs/promises")).readFile((await download.path())!, "utf8");
+  expect(body.split("\r\n")[0]).toBe("list,entity,network,tx_hash,invoice,date,from_or_customer,token_amount,token,final,value,currency,open_amount,due_on,exception_id,proposal,suggested_invoice,suggestion_type,suggestion_rule,confidence,difference,reason");
+  await expectNoAxeViolations(page, `workbench export (${info.project.name})`);
+  await expectNoOverflow(page, `workbench export (${info.project.name})`);
 });
