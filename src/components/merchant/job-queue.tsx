@@ -5,6 +5,7 @@ import { Result, Submit, useMutation } from "@/components/control/forms";
 import s from "@/components/control/control.module.css";
 import g from "./screens-g2.module.css";
 import { stepProgress } from "./run-progress";
+import { JOB_KIND, JOB_STAGE, JOB_STATUS, JOB_TRIGGER, jobSteps } from "@/lib/clearline/merchant/jobs-csv";
 
 /**
  * v1 phase 3: the job queue on the Runs page. "Run in the background" queues a reconciliation for the worker (the
@@ -14,13 +15,7 @@ import { stepProgress } from "./run-progress";
  */
 
 const API = "/api/control/merchant";
-const KIND: Record<string, string> = { reconcile: "Reconciliation", revaluation: "Revaluation proposals", pickup: "File pickup", retention: "Retention" };
-const TRIGGER: Record<string, string> = { manual: "Asked by a member", schedule: "Daily schedule", rule_change: "Rule change" };
-const STAGE: Record<string, string> = {
-  chain_verify: "Verifying chain transfers", load: "Reading the stored rows", engine: "Matching", write: "Writing the results", done: "Done",
-  revaluation: "Proposing revaluations", pickup: "Picking up files", retention: "Removing expired uploads",
-};
-const STATUS: Record<string, string> = { queued: "Queued", running: "Running", done: "Done", dead: "Failed (dead-letter)", cancelled: "Cancelled" };
+const KIND = JOB_KIND, TRIGGER = JOB_TRIGGER, STAGE = JOB_STAGE, STATUS = JOB_STATUS;
 
 interface JobView {
   id: string; kind: string; trigger: string; entityId: string | null; status: string; stage: string | null; attempts: number; maxAttempts: number; recoveries: number;
@@ -66,8 +61,8 @@ export function JobQueue({ initial, steps = [] }: { initial: JobView[]; steps?: 
   return (
     <>
       {error ? <p role="alert" className={s.small}>{error}</p> : null}
-      <div className={s.tableWrap} role="region" aria-label="Job queue" tabIndex={0}>
-        <table className={s.table} data-testid="job-queue">
+      <div className={s.tableWrap} role="region" aria-label="Job queue table" tabIndex={0}>
+        <table className={`${s.table} ${g.jobTable}`} data-testid="job-queue">
           <thead><tr>
             <th scope="col">Queued</th><th scope="col">Job</th><th scope="col">Entity</th><th scope="col">Why</th><th scope="col">Status</th><th scope="col">Stage</th><th scope="col">Progress</th>
             <th scope="col" className={s.num}>Attempt</th><th scope="col">Worker heartbeat</th><th scope="col">Steps</th>
@@ -92,7 +87,7 @@ export function JobQueue({ initial, steps = [] }: { initial: JobView[]; steps?: 
                 })()}</td>
                 <td className={s.num}>{j.attempts}/{j.maxAttempts}{j.recoveries ? ` (taken back ${j.recoveries}×)` : ""}</td>
                 <td>{j.status === "running" && beat !== null ? `${beat} s ago` : "—"}</td>
-                <td className={s.small}>{j.events.filter((e) => e.event !== "heartbeat").map((e) => (e.event === "stage" ? STAGE[e.stage ?? ""] ?? e.stage : e.event)).join(" → ")}</td>
+                <td className={s.small}>{jobSteps(j.events)}</td>
               </tr>
             );
           })}</tbody>
