@@ -7,12 +7,22 @@ export type LedgerName = "xero" | "qbo";
 export const LEDGER_NAME: Record<LedgerName, string> = { xero: "Xero", qbo: "QuickBooks Online" };
 
 export interface LedgerFacts { id: string; provider: LedgerName; status: string; env: string; tenantName: string | null; connectedAt: string | null; lastRefreshedAt: string | null; reconnectReason: string | null }
-export interface LedgerRow { provider: LedgerName; name: string; status: string; tone: Tone; organisation: string | null; at: string | null; note: string }
+export interface LedgerRow { provider: LedgerName | "netsuite"; name: string; status: string; tone: Tone; organisation: string | null; at: string | null; note: string }
 
 const LEDGER_STATUS: Record<string, [string, Tone]> = { active: ["Connected", "ok"], choose_tenant: ["Choose the organisation", "warn"], needs_reconnect: ["Reconnect needed", "bad"] };
 
-/** One row per ledger Clearline can connect to, connected or not. `available`: this server has ledger connections switched on. */
+/**
+ * B248 (brief architecture 7: "QuickBooks and NetSuite stubbed behind the same interface"): NetSuite has an interface
+ * only (`src/lib/accounting/providers/netsuite.ts`, every call refuses), so its row says so and never offers a connection.
+ */
+export const NETSUITE_ROW: LedgerRow = { provider: "netsuite", name: "NetSuite", status: "Not built yet", tone: "neutral", organisation: null, at: null, note: "Designed, not built. Nothing is read from NetSuite or written to it." };
+
+/** One row per ledger Clearline can connect to, connected or not, then NetSuite (B248). `available`: this server has ledger connections switched on. */
 export function ledgerRows(conns: readonly LedgerFacts[], available: boolean, postingOn: boolean): LedgerRow[] {
+  return [...ledgerConnectRows(conns, available, postingOn), NETSUITE_ROW];
+}
+
+function ledgerConnectRows(conns: readonly LedgerFacts[], available: boolean, postingOn: boolean): LedgerRow[] {
   return (["xero", "qbo"] as const).map((provider) => {
     const c = [...conns].reverse().find((x) => x.provider === provider && x.status !== "disconnected");
     const writes = provider === "qbo" ? "Reads invoices. Journals go by file." : postingOn ? "Reads invoices. Posts only what a person approves." : "Reads invoices. Posting is off.";

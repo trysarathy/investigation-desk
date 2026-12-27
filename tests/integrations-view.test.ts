@@ -5,12 +5,20 @@ const conn = (over: Partial<LedgerFacts> = {}): LedgerFacts => ({ id: "c1", prov
 
 describe("accounting systems (v4 Integrations)", () => {
   it("lists every ledger, and says it is off or not connected rather than leaving it out", () => {
-    expect(ledgerRows([], false, false).map((r) => [r.name, r.status])).toEqual([["Xero", "Off on this server"], ["QuickBooks Online", "Off on this server"]]);
+    expect(ledgerRows([], false, false).map((r) => [r.name, r.status])).toEqual([["Xero", "Off on this server"], ["QuickBooks Online", "Off on this server"], ["NetSuite", "Not built yet"]]);
     expect(ledgerRows([conn({ status: "disconnected" })], true, false)[0]).toMatchObject({ status: "Not connected", tone: "neutral", organisation: null });
   });
   it("takes the newest live connection and shows why it needs a reconnect", () => {
     const [x] = ledgerRows([conn({ id: "old", tenantName: "Old" }), conn({ status: "needs_reconnect", reconnectReason: "Access was revoked in Xero." })], true, false);
     expect(x).toMatchObject({ status: "Reconnect needed", tone: "bad", organisation: "Demo Co (sandbox)", note: "Access was revoked in Xero." });
+  });
+  it("lists NetSuite as not built, whatever is connected or switched on (B248)", () => {
+    for (const [conns, on] of [[[], false], [[conn()], true]] as const) {
+      const n = ledgerRows(conns, on, on).at(-1)!;
+      expect(n).toMatchObject({ provider: "netsuite", status: "Not built yet", tone: "neutral", organisation: null, at: null });
+      expect(n.note).toMatch(/not built/i);
+      expect(n.note).not.toMatch(/\b(reads|posts|connected)\b/i);
+    }
   });
   it("never says Xero posts while posting is off", () => {
     expect(ledgerRows([conn()], true, false)[0].note).toBe("Reads invoices. Posting is off.");
