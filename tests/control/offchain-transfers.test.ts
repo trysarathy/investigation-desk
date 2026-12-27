@@ -5,12 +5,13 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
+import { Pool } from "pg";
 import { PASSWORD, closeOwner, ownerDb, resetAndSeed } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
 import { resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { createUser, grantMembership } from "../../src/server/admin";
-import { importOffchainCsv, offchainTransfersInScope, offchainTransfersOf } from "../../src/server/offchain-transfers";
+import { importOffchainCsv, offchainLinesInScope, offchainTransfersInScope, offchainTransfersOf } from "../../src/server/offchain-transfers";
 
 const SLUG = MERCHANT_SEED_ORGS.sg.slug;
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
@@ -102,5 +103,47 @@ describe("custodian and exchange files", () => {
     expect((await offchainTransfersInScope(finance, 2)).length).toBe(2);
     const auditor = { ...finance, role: "auditor" as const };
     expect(await status(offchainTransfersInScope(auditor))).toBe(403);
+  });
+
+  it("say what the chain shows: only facts Clearline read, same hash and exact amount, never a provider's claim (B241)", async () => {
+    const H = { final: "0x" + "a1".repeat(32), short: "0x" + "b2".repeat(32), claim: "0x" + "c3".repeat(32), unseen: "0x" + "d4".repeat(32) };
+    const fact = (hash: string, amount: string, finalised: boolean, source = "recorded_fixture") => sql`insert into chain_transfers
+      (org_id, network, tx_hash, log_index, token_contract, from_address, to_address, amount_base_units, decimals, block, block_time, confirmations, finalised, source, entity_id)
+      values (${seed.orgs.sg}, 'ethereum', ${hash}, 0, '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', '0x1111111111111111111111111111111111111111', '0x2222222222222222222222222222222222222222',
+      ${amount}, 6, 1, now(), 64, ${finalised}, ${source}, 'ENT-SG-01')`;
+    await run(fact(H.final, "250000000", true));
+    await run(fact(H.short, "249000000", true));
+    const file = ["id,vault,direction,asset,amount,network,tx hash,time",
+      `oc-1,Vault 9,in,USDC,250,ethereum,${H.final.toUpperCase().replace("0X", "0x")},2026-11-10T09:00:00Z`,
+      `oc-2,Vault 9,in,USDC,250,ethereum,${H.short},2026-11-10T09:01:00Z`,
+      `oc-3,Vault 9,in,USDC,250,ethereum,${H.unseen},2026-11-10T09:02:00Z`,
+      `oc-4,Vault 9,in,USDC,250,base,${H.final},2026-11-10T09:03:00Z`,
+      "oc-5,Vault 9,in,USDC,250,,,2026-11-10T09:04:00Z"].join("\n");
+    await importOffchainCsv(finance, { entityId: "ENT-SG-01", kind: "custodian", source: "Custody vault 9 (fictional)", csv: file }, key());
+    const before = await run(sql`select count(*)::int as c from chain_transfers where org_id = ${seed.orgs.sg}`);
+    const lines = (await offchainLinesInScope(finance)).filter((l) => l.source === "Custody vault 9 (fictional)");
+    expect(Object.fromEntries(lines.map((l) => [l.externalId, l.onChain]))).toEqual({ "oc-1": "final", "oc-2": "amount_differs", "oc-3": "not_seen", "oc-4": "not_seen", "oc-5": "no_hash" });
+    // a fact not final yet says so; nothing was matched, written or changed by reading
+    await run(sql`update chain_transfers set finalised = false where org_id = ${seed.orgs.sg} and tx_hash = ${H.final}`);
+    expect((await offchainLinesInScope(finance)).find((l) => l.externalId === "oc-1")!.onChain).toBe("not_final");
+    expect(await run(sql`select count(*)::int as c from chain_transfers where org_id = ${seed.orgs.sg}`)).toEqual(before);
+    // a provider file's claim about a transaction is not the chain: the same hash only as provider_export stays "Not seen"
+    // (inserted as the test server's superuser with triggers off: a real claim needs a whole provider upload, drizzle/0021)
+    const sup = new Pool({ connectionString: process.env.CLEARLINE_TEST_SUPER_URL });
+    try {
+      const c = await sup.connect();
+      try {
+        await c.query("begin; set local session_replication_role = replica");
+        await c.query(`insert into chain_transfers (org_id, network, tx_hash, log_index, token_contract, from_address, to_address, amount_base_units, decimals, block, block_time, confirmations, finalised, source, entity_id)
+          values ($1, 'ethereum', $2, 0, '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', '0x1111111111111111111111111111111111111111', '0x2222222222222222222222222222222222222222', 250000000, 6, 0, now(), 0, false, 'provider_export', 'ENT-SG-01')`, [seed.orgs.sg, H.claim]);
+        await c.query("commit");
+      } finally { c.release(); }
+    } finally { await sup.end(); }
+    await importOffchainCsv(finance, { entityId: "ENT-SG-01", kind: "custodian", source: "Custody vault 9 (fictional)",
+      csv: `id,vault,direction,asset,amount,network,tx hash,time\noc-6,Vault 9,in,USDC,250,ethereum,${H.claim},2026-11-10T09:05:00Z` }, key());
+    expect((await offchainLinesInScope(finance)).find((l) => l.externalId === "oc-6")!.onChain).toBe("not_seen");
+    // another organisation's member sees none of these facts or movements
+    const ae = await resolveTenant({ userId: seed.users["finance@dunehaven-demo.example"], name: "f", email: "finance@dunehaven-demo.example" }, MERCHANT_SEED_ORGS.ae.slug);
+    expect(await offchainLinesInScope(ae)).toEqual([]);
   });
 });
