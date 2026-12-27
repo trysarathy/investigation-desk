@@ -53,6 +53,9 @@ test("Wallets > Custodian: upload a custodian file, a wrong line stores nothing,
   // B241: what the chain shows; no fact has hash 0xabc, and the TRON line names no hash
   await expect(rows.filter({ hasText: "USDC" }).getByTestId("offchain-onchain")).toHaveText("Not seen on chain");
   await expect(rows.filter({ hasText: "USDT" }).getByTestId("offchain-onchain")).toHaveText("No hash in the file");
+  // B244: the hash can be copied, and only a transaction the chain shows links to Transactions (none here)
+  await expect(rows.filter({ hasText: "USDC" }).getByTestId("offchain-hash")).toHaveAttribute("data-value", "0xabc");
+  await expect(page.getByTestId("offchain-tx-link")).toHaveCount(0);
   // B243: one line counts the states, and the on-chain words are searchable
   await expect(page.getByTestId("offchain-summary")).toContainText("Not seen on chain: 1 · No hash in the file: 1.");
   await page.getByLabel("Search movements").fill("not seen");

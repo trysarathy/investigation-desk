@@ -66,3 +66,15 @@ export function onChainState(line: Pick<OffchainLine, "network" | "txHash">, sto
   if (!equal.length) return "amount_differs";
   return equal.some((f) => f.finalised) ? "final" : "not_final";
 }
+
+/**
+ * v4 M1 (B244): when the chain shows a movement's transaction (final, not final yet, or with another amount), the
+ * Custodian tab links to Transactions searched by that hash, so the controller sees the payment Clearline read and how
+ * it was matched. The search is the hash without a 0x (EVM and TRON), which finds it however either side wrote it; a
+ * Solana signature is kept exactly. No link when the chain does not show it: there would be nothing to find.
+ */
+export function offchainTransactionsHref(line: Pick<OffchainLine, "network" | "txHash" | "onChain">): string | null {
+  if (!line.network || !line.txHash || line.onChain === "not_seen" || line.onChain === "no_hash") return null;
+  const search = chainHashKey(line.network, line.txHash).slice(line.network.length + 1);
+  return search ? `/control/merchant/payments?search=${encodeURIComponent(search)}` : null;
+}

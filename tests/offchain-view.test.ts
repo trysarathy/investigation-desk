@@ -1,6 +1,6 @@
 /** v4 M1 (B240): the Wallets "Custodian" tab shows stored custodian and exchange movements exactly. Illustrative data. */
 import { describe, expect, it } from "vitest";
-import { OFFCHAIN_CSV_HEADER, chainHashKey, offchainCsvRows, offchainLines, onChainState, type ChainFactSeen } from "../src/lib/clearline/merchant/offchain-view";
+import { OFFCHAIN_CSV_HEADER, chainHashKey, offchainCsvRows, offchainLines, offchainTransactionsHref, onChainState, type ChainFactSeen, type OnChainState } from "../src/lib/clearline/merchant/offchain-view";
 
 const base = { entityId: "ENT-SG-01", kind: "custodian", source: "Custody vault 3 (fictional)", externalId: "cv-1", account: "Vault 3", direction: "in", symbol: "USDC", decimals: 6,
   amountBaseUnits: "9007199254740993", network: "ethereum", txHash: "0xabc", counterparty: null, occurredAt: "2026-11-03T09:15:00.000Z" };
@@ -59,5 +59,22 @@ describe("what the chain shows for a custodian movement (B241)", () => {
     const [l] = offchainLines([base], [fact({ finalised: false })]);
     expect(l.onChain).toBe("not_final");
     expect(offchainCsvRows([l])[1][10]).toBe("On chain, not final yet");
+  });
+});
+
+describe("offchainTransactionsHref (B244)", () => {
+  const line = (onChain: OnChainState, network: string | null = "ethereum", txHash: string | null = "0xAbC123") => ({ onChain, network, txHash });
+  it("links to Transactions searched by the hash when the chain shows the transaction", () => {
+    expect(offchainTransactionsHref(line("final"))).toBe("/control/merchant/payments?search=abc123");
+    expect(offchainTransactionsHref(line("not_final", "tron", "ABC123"))).toBe("/control/merchant/payments?search=abc123");
+    expect(offchainTransactionsHref(line("amount_differs"))).toBe("/control/merchant/payments?search=abc123");
+  });
+  it("keeps a Solana signature exactly and encodes it", () => {
+    expect(offchainTransactionsHref(line("final", "solana", "5xYz+/"))).toBe("/control/merchant/payments?search=5xYz%2B%2F");
+  });
+  it("gives no link when the chain does not show it", () => {
+    expect(offchainTransactionsHref(line("not_seen"))).toBeNull();
+    expect(offchainTransactionsHref(line("no_hash", null, null))).toBeNull();
+    expect(offchainTransactionsHref(line("final", "ethereum", "0x"))).toBeNull();
   });
 });
