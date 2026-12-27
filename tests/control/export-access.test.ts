@@ -32,6 +32,7 @@ import { GET as invoicesGET } from "../../src/app/api/control/merchant/exports/i
 import { GET as walletsGET } from "../../src/app/api/control/merchant/exports/wallets/route";
 import { GET as custodianGET } from "../../src/app/api/control/merchant/exports/wallets-custodian/route";
 import { GET as exceptionsGET } from "../../src/app/api/control/merchant/exports/exceptions/route";
+import { GET as reconciliationGET } from "../../src/app/api/control/merchant/exports/reconciliation/route";
 
 const ORIGIN = process.env.CLEARLINE_ORIGIN!;
 const SLUG = { sg: MERCHANT_SEED_ORGS.sg.slug, provider: MERCHANT_SEED_ORGS.provider.slug };
@@ -68,6 +69,7 @@ const ENDPOINTS: { name: string; path: string; handler: (req: Request) => Promis
   { name: "invoices list CSV (v4)", path: "/api/control/merchant/exports/invoices?status=open", handler: invoicesGET },
   { name: "wallets CSV (v4)", path: "/api/control/merchant/exports/wallets?tab=deposit", handler: walletsGET },
   { name: "custodian movements CSV (B240)", path: "/api/control/merchant/exports/wallets-custodian", handler: custodianGET },
+  { name: "reconciliation workbench CSV (B249)", path: "/api/control/merchant/exports/reconciliation", handler: reconciliationGET },
   { name: "journal lines CSV (v4)", path: "/api/control/merchant/exports/journal-lines", handler: journalLinesGET },
   { name: "aging report CSV (v4)", path: "/api/control/merchant/exports/reports?report=aging", handler: reportsGET },
 ];

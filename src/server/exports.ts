@@ -25,6 +25,8 @@ import { invoicesList } from "./invoices";
 import { walletsView } from "./wallets";
 import { offchainLinesInScope } from "./offchain-transfers";
 import { offchainCsvRows } from "@/lib/clearline/merchant/offchain-view";
+import { workbenchCsvRows } from "@/lib/clearline/merchant/workbench-csv";
+import { reconciliationWorkbench } from "./workbench";
 import { integrationsView } from "./integrations";
 import { syncLogCsvRows } from "@/lib/clearline/merchant/integrations-view";
 import { walletCsvRows, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
@@ -467,6 +469,27 @@ export async function offchainListCsv(ctx: TenantContext) {
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Wallets CSV (custodian): ${lines.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
     { format: "csv", scope: "wallets:custodian", counts: { rows: lines.length }, sha256: digest }));
   return { body, sha256: digest, fileName: `clearline-wallets-custodian-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/**
+ * B249: Reconciliation workbench "Export CSV", the same unmatched payments, open invoices and suggestions as the page
+ * (entity chip applied; an entity outside the person's scope or unknown is ignored, as the page does). Finance, an
+ * Approver or an Admin (merchant_export). Audited with the counts and SHA-256 only.
+ */
+export async function workbenchCsv(ctx: TenantContext, entity: string | null) {
+  requireExport(ctx);
+  const v = await reconciliationWorkbench(ctx);
+  const only = entity && v.entities.some((e) => e.id === entity) ? entity : null;
+  const inEntity = (id: string | null) => !only || id === only;
+  const payments = v.payments.filter((p) => inEntity(p.entityId)), invoices = v.invoices.filter((i) => inEntity(i.entityId));
+  const suggestions = v.suggestions.filter((x) => payments.some((p) => p.key === x.key));
+  const names = new Map(v.entities.map((e) => [e.id, e.name]));
+  const body = csv(workbenchCsvRows(payments, invoices, suggestions, (id) => (id ? names.get(id) ?? id : "")));
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId,
+    `Reconciliation CSV: ${payments.length} payment(s), ${invoices.length} invoice(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: only ? `reconciliation:${only}` : "reconciliation", counts: { payments: payments.length, invoices: invoices.length, suggestions: suggestions.length }, sha256: digest }));
+  return { body, sha256: digest, fileName: `clearline-reconciliation-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
 /**
