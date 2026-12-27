@@ -12,6 +12,7 @@ import { resolveTenant, withTenant, type TenantContext } from "../../src/server/
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { createUser, grantMembership } from "../../src/server/admin";
 import { importOffchainCsv, offchainLinesInScope, offchainTransfersInScope, offchainTransfersOf } from "../../src/server/offchain-transfers";
+import { monthEndPackFile, monthEndPackModel } from "../../src/server/month-end-pack";
 
 const SLUG = MERCHANT_SEED_ORGS.sg.slug;
 let seed: Awaited<ReturnType<typeof seedMerchantCases>>;
@@ -145,5 +146,35 @@ describe("custodian and exchange files", () => {
     // another organisation's member sees none of these facts or movements
     const ae = await resolveTenant({ userId: seed.users["finance@dunehaven-demo.example"], name: "f", email: "finance@dunehaven-demo.example" }, MERCHANT_SEED_ORGS.ae.slug);
     expect(await offchainLinesInScope(ae)).toEqual([]);
+  });
+
+  it("are in the month-end pack: the entity's local month only, each with what the chain shows; none for an Auditor (B242)", async () => {
+    // Asia/Singapore (+08:00): 31 Oct 16:30 UTC is 1 Nov local (in), 30 Nov 16:30 UTC is 1 Dec local (out)
+    await importOffchainCsv(finance, { entityId: "ENT-SG-01", kind: "exchange", source: "Exchange edge (fictional)",
+      csv: "id,vault,direction,asset,amount,time\nedge-in,Desk 1,in,USDC,1,2026-10-31T16:30:00Z\nedge-out,Desk 1,out,USDC,2,2026-11-30T16:30:00Z\nedge-last,Desk 1,out,USDC,3,2026-11-30T15:59:59Z" }, key());
+    const pack = (c: TenantContext) => withTenant({ userId: c.userId, orgId: c.orgId }, (tx) => monthEndPackModel(tx, c, "ENT-SG-01", "2026-11"), { read: true });
+    const m = await pack(finance);
+    const ids = m.custodian!.map((c) => c.externalId);
+    expect(ids).toContain("edge-in");
+    expect(ids).toContain("edge-last");
+    expect(ids).not.toContain("edge-out");
+    for (const x of ["cv-1", "cv-2", "cv-3", "oc-1", "oc-6"]) expect(ids, x).toContain(x);
+    expect(m.custodian!.every((c, i, a) => i === 0 || a[i - 1].occurredAt <= c.occurredAt)).toBe(true);
+    expect(Object.fromEntries(m.custodian!.filter((c) => c.source === "Custody vault 9 (fictional)").map((c) => [c.externalId, c.onChain])))
+      .toEqual({ "oc-1": "not_final", "oc-2": "amount_differs", "oc-3": "not_seen", "oc-4": "not_seen", "oc-5": "no_hash", "oc-6": "not_seen" });
+    expect(m.custodian!.find((c) => c.externalId === "cv-1")).toMatchObject({ amount: "9007199254.740993", direction: "Received", symbol: "USDC" });
+    // the other entity's movements stay in its own pack
+    expect(m.custodian!.some((c) => c.source === "Exchange B (fictional)")).toBe(false);
+    // an Auditor reads none (drizzle/0147), so the section is left out, not shown as empty
+    expect((await pack({ ...finance, role: "auditor" as const })).custodian).toBeUndefined();
+    // the CSV: one row each, exact amounts, a movement out is negative; the export is audited with the count
+    const csv = new TextDecoder().decode((await monthEndPackFile(finance, "ENT-SG-01", "2026-11", "csv")).body).split("\r\n");
+    const rowsOut = csv.filter((l) => l.startsWith("custodian_movement,"));
+    expect(rowsOut).toHaveLength(m.custodian!.length);
+    expect(rowsOut.find((l) => l.split(",")[1] === "cv-1")!.split(",")[5]).toBe("9007199254.740993");
+    expect(rowsOut.find((l) => l.split(",")[1] === "cv-2")!.split(",")[5]).toBe("-12.500000");
+    expect(rowsOut.find((l) => l.split(",")[1] === "oc-1")!.split(",")[6]).toBe("not_final");
+    const [audit] = await run(sql`select details from audit_events where org_id = ${seed.orgs.sg} and action = 'merchant_month_end_pack_exported' order by at desc limit 1`);
+    expect((audit.details as { counts: { custodianMovements: number } }).counts.custodianMovements).toBe(m.custodian!.length);
   });
 });

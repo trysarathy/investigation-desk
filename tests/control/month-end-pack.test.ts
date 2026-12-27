@@ -114,7 +114,7 @@ describe("the files", () => {
     const r = await monthEndPackFile(await ctx(FIN), "ENT-SG-02", "2026-11", "xlsx");
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(Buffer.from(r.body) as unknown as ArrayBuffer);
-    expect(wb.worksheets.map((w) => w.name)).toEqual(["Summary", "Bridges", "Receivable from provider", "Exceptions by age", "Write-offs", "FX revaluation", "Journals", "Evidence index"]);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Summary", "Bridges", "Receivable from provider", "Exceptions by age", "Write-offs", "FX revaluation", "Journals", "Evidence index", "Custodian movements"]);
     const bridges = wb.getWorksheet("Bridges")!;
     const total = bridges.getRows(1, bridges.rowCount)!.find((row) => row.getCell(1).value === "TOTAL" && row.getCell(3).value === "SGD")!;
     const net = r.model.bridges.filter((b) => b.currency === "SGD").reduce((s, b) => s + BigInt(b.netMinor), 0n);

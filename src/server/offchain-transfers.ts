@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseOffchainCsv, type OffchainKind } from "@/lib/clearline/offchain/sources";
 import { chainHashKey, offchainLines, type ChainFactSeen, type OffchainLine } from "@/lib/clearline/merchant/offchain-view";
@@ -102,6 +102,11 @@ export async function offchainTransfersInScope(ctx: TenantContext, limit = 500):
  * the member's row-level security; hashes compared as `chainHashKey` does (hex without case or 0x, Solana exactly).
  */
 export async function chainFactsForOffchain(ctx: TenantContext, rows: readonly OffchainRow[]): Promise<ChainFactSeen[]> {
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => chainFactsIn(tx, ctx.orgId, rows), { read: true });
+}
+
+/** The same read inside a transaction the caller already holds (the month-end pack, B242). */
+export async function chainFactsIn(tx: Tx, orgId: string, rows: readonly Pick<OffchainRow, "network" | "txHash">[]): Promise<ChainFactSeen[]> {
   const byNet = new Map<string, Set<string>>();
   for (const r of rows) {
     if (!r.network || !r.txHash) continue;
@@ -114,10 +119,24 @@ export async function chainFactsForOffchain(ctx: TenantContext, rows: readonly O
     const hash = net === "solana" ? sql`${C.txHash}` : sql`lower(regexp_replace(${C.txHash}, '^0x', ''))`;
     return sql`(${C.network} = ${net} and ${hash} in (${sql.join([...keys].map((k) => sql`${k}`), sql`, `)}))`;
   });
-  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => (await tx.select({
+  return (await tx.select({
     network: C.network, txHash: C.txHash, amountBaseUnits: C.amountBaseUnits, decimals: C.decimals, finalised: C.finalised,
-  }).from(C).where(and(eq(C.orgId, ctx.orgId), ne(C.source, "provider_export"), sql`(${sql.join(conds, sql` or `)})`)))
-    .map((f) => ({ ...f, amountBaseUnits: String(f.amountBaseUnits) })), { read: true });
+  }).from(C).where(and(eq(C.orgId, orgId), ne(C.source, "provider_export"), sql`(${sql.join(conds, sql` or `)})`)))
+    .map((f) => ({ ...f, amountBaseUnits: String(f.amountBaseUnits) }));
+}
+
+/**
+ * B242: the entity's movements of one month for the month-end pack, oldest first, each with what the chain shows. The
+ * month is the entity's own local month (its UTC offset), as for the pack's other sections. Inside the caller's
+ * transaction, so row-level security decides who reads them (an Auditor reads none, drizzle/0147).
+ */
+export async function offchainLinesOfMonth(tx: Tx, orgId: string, entityId: string, month: string, utcOffsetMinutes: number): Promise<OffchainLine[]> {
+  const y = Number(month.slice(0, 4)), mo = Number(month.slice(5, 7));
+  const from = new Date(Date.UTC(y, mo - 1, 1) - utcOffsetMinutes * 60_000), to = new Date(Date.UTC(y, mo, 1) - utcOffsetMinutes * 60_000);
+  const O = t.offchainTransfers;
+  const rows = (await tx.select().from(O).where(and(eq(O.orgId, orgId), eq(O.entityId, entityId), gte(O.occurredAt, from), lt(O.occurredAt, to)))
+    .orderBy(asc(O.occurredAt), O.externalId)).map(toRow);
+  return offchainLines(rows, await chainFactsIn(tx, orgId, rows));
 }
 
 /** B241: the Custodian tab's lines (and its CSV), each with what the chain shows for it. */
