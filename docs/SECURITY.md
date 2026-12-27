@@ -1,6 +1,6 @@
 # Security: what is built and what is not
 
-The Admin page shows the same status live for the running server (`src/lib/clearline/security-status.ts`; each line is read from the server's own configuration, never assumed). Details: `docs/security/` (ASVS L2, encryption, auditor role, uploads, threat models).
+The Admin page shows the same status live for the running server (`src/lib/clearline/security-status.ts`; each line is read from the server's own configuration, never assumed). Every member also reads them, with the read-only design, the data Clearline holds and this SOC 2 position, on the workspace page "How Clearline handles your data" (`/control/merchant/data-security`, linked from Settings, B247). Details: `docs/security/` (ASVS L2, encryption, auditor role, uploads, threat models).
 
 ## Built
 - Roles: Admin, Finance, Payment Ops, Approver, read-only Auditor; enforced by the server and by row-level security in PostgreSQL. Admins and Approvers must use a second factor.

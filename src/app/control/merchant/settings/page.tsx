@@ -53,7 +53,7 @@ async function Organisation({ ctx, shell }: Member) {
             <dt>Data</dt><dd>{shell.label}</dd>
             <dt>Entities you can see</dt><dd><a href={href("entities")}>{shell.entities.length}</a></dd>
             <dt>Your role</dt><dd>{ROLE_LABELS[ctx.role]}</dd>
-            <dt>What Clearline can do</dt><dd>Read only. It never holds keys, signs transactions or moves funds. <a href="/control/security">Security</a></dd>
+            <dt>What Clearline can do</dt><dd>Read only. It never holds keys, signs transactions or moves funds. <a href="/control/merchant/data-security">How Clearline handles your data</a> · <a href="/control/security">Your sign-in security</a></dd>
           </dl>
         </div>
       </section>
