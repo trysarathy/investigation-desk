@@ -164,15 +164,33 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
         {(!lock || lock.status === "rejected") && can(ctx.role, "period_close_request") ? <RequestPeriodLock entityId={entity.id} period={month} /> : null}
         {lock?.status === "requested" && !lock.mine && can(ctx.role, "period_close_approve") ? <DecidePeriodLock entityId={entity.id} period={month} /> : null}
         {periods.corrections.length ? (
-          <div className={g.wrap} role="region" aria-label="Corrections of locked months" tabIndex={0}>
-            <table className={g.dense}>
-              <thead><tr><th scope="col">Payment</th><th scope="col">Corrects</th><th scope="col">Filed in</th><th scope="col">Decision kept</th><th scope="col">Would now be</th></tr></thead>
-              <tbody>{periods.corrections.map((c) => (
-                <tr key={c.id}><td><a href={`/control/merchant/payments/${encodeURIComponent(c.orderId)}`}>{c.orderId}</a></td><td>{c.correctsPeriod}</td><td>{c.correctionPeriod}</td>
-                  <td>{c.storedDecision ?? "none"} <span className={s.mono}>{c.storedRuleId ?? ""}</span></td><td>{c.newDecision} <span className={s.mono}>{c.newRuleId}</span></td></tr>
-              ))}</tbody>
-            </table>
-          </div>
+          <>
+            <div className={m.titleRow}>
+              <h3 className={s.h3} id="corrections">Corrections of locked months ({periods.corrections.length})</h3>
+              {/* B257: the same rows for this entity; Finance, an Approver or an Admin */}
+              {can(ctx.role, "merchant_export") ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/corrections?entity=${encodeURIComponent(entity.id)}`} download data-testid="export-corrections-csv">Export CSV</a> : null}
+            </div>
+            <div role="region" aria-label="Corrections of locked months" tabIndex={0} className={g.region}>
+              <StaticTable label="Corrections of locked months" filterLabel="Filter corrections" filterable testId="corrections-table" columnsKey={`clearline:corrections:columns:${ctx.orgId}:${ctx.userId}`}
+                columns={[
+                  { id: "payment", header: "Payment", sortable: true, hideable: false, rowHeader: true },
+                  { id: "corrects", header: "Corrects", sortable: true },
+                  { id: "filed", header: "Filed in", sortable: true },
+                  { id: "kept", header: "Decision kept", sortable: true },
+                  { id: "now", header: "Would now be", sortable: true },
+                ]}
+                rows={periods.corrections.map((c) => ({
+                  key: c.id,
+                  sort: { payment: c.orderId, corrects: c.correctsPeriod, filed: c.correctionPeriod, kept: `${c.storedDecision ?? "none"} ${c.storedRuleId ?? ""}`, now: `${c.newDecision} ${c.newRuleId}` },
+                  cells: {
+                    payment: <a href={`/control/merchant/payments/${encodeURIComponent(c.orderId)}`} className={g.mono}>{c.orderId}</a>,
+                    corrects: c.correctsPeriod, filed: c.correctionPeriod,
+                    kept: <>{c.storedDecision ?? "none"} <span className={s.mono}>{c.storedRuleId ?? ""}</span></>,
+                    now: <>{c.newDecision} <span className={s.mono}>{c.newRuleId}</span></>,
+                  },
+                }))} />
+            </div>
+          </>
         ) : null}
       </section>
 

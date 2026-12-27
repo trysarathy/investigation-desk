@@ -108,6 +108,31 @@ describe("a locked month never changes; corrections go to the next open month", 
     await dbRefuses(ownerDb().execute(sql`update period_corrections set new_decision = 'matched'`), /append-only/);
   });
 
+  it("Export CSV of the corrections (B257): the screen's rows, audited; Operations refused; other merchant and out-of-scope Not found; needs a session", async () => {
+    const { correctionsCsv } = await import("../../src/server/corrections-csv");
+    const { CORRECTIONS_CSV_HEADER } = await import("../../src/lib/clearline/merchant/corrections-csv");
+    const { GET } = await import("../../src/app/api/control/merchant/exports/corrections/route");
+    const fin = await ctx("finance@straits-demo.example");
+    const v = await listPeriods(fin, "ENT-SG-01");
+    const r = await correctionsCsv(fin, "ENT-SG-01");
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe(CORRECTIONS_CSV_HEADER.join(","));
+    expect(r.rows).toBe(v.corrections.length);
+    expect(lines.slice(1).map((l) => l.split(",")[1])).toEqual(v.corrections.map((x) => x.orderId));
+    expect(lines.some((l) => l.startsWith(`ENT-SG-01,${ORDER},${month},${nextPeriod(month)},matched_with_difference,`) && l.includes(",suggested_for_review,M4.tolerance.writeoff_threshold,"))).toBe(true);
+    const [rec] = await rows(sql`select actor_user_id, details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`);
+    expect(rec.actor_user_id).toBe(fin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "period_corrections", entityId: "ENT-SG-01", counts: { rows: r.rows }, sha256: r.sha256 });
+    // read only: the corrections are unchanged
+    expect((await listPeriods(fin, "ENT-SG-01")).corrections).toEqual(v.corrections);
+    await expect(correctionsCsv(await ctx("ops@straits-demo.example"), "ENT-SG-01")).rejects.toMatchObject({ status: 403 });
+    await expect(correctionsCsv({ ...fin, entityScope: ["ENT-SG-02"] }, "ENT-SG-01")).rejects.toBeInstanceOf(AccessDenied);
+    const ae = await resolveTenant({ userId: seed.users["finance@dunehaven-demo.example"], name: "x", email: "finance@dunehaven-demo.example" }, MERCHANT_SEED_ORGS.ae.slug);
+    await expect(correctionsCsv(ae, "ENT-SG-01")).rejects.toMatchObject({ status: 404 });
+    const res = await GET(new Request("http://127.0.0.1/api/control/merchant/exports/corrections?entity=ENT-SG-01"));
+    expect([401, 403]).toContain(res.status);
+  });
+
   it("another organisation sees no lock and no correction", async () => {
     const ae = await resolveTenant({ userId: seed.users["ops@dunehaven-demo.example"], name: "x", email: "ops@dunehaven-demo.example" }, MERCHANT_SEED_ORGS.ae.slug);
     for (const tb of ["period_locks", "period_corrections"]) {
