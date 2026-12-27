@@ -24,7 +24,7 @@ test("an Admin ends an Auditor's access from the Evidence page", async ({ page }
   const link = page.getByTestId("export-auditor-access-csv");
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute("href", "/api/control/merchant/exports/auditor-access");
-  await shot(page, info, "evidence-auditor-access", { scrollTo: "[data-testid=auditor-access]" });
+  await shot(page, info, "evidence-auditor-access", { locator: "[data-testid=auditor-access]" });
   const res = await api(page, "GET", "/api/control/merchant/exports/auditor-access");
   expect(res.status()).toBe(200);
   const line = (await res.text()).split("\r\n").find((l) => l.includes(email))!;
@@ -34,7 +34,7 @@ test("an Admin ends an Auditor's access from the Evidence page", async ({ page }
   await page.reload();
   await expectNoAxeViolations(page, "evidence with an active auditor, light");
   await expectNoOverflow(page, "evidence with an active auditor, light");
-  await shot(page, info, "evidence-auditor-access-light", { scrollTo: "[data-testid=auditor-access]" });
+  await shot(page, info, "evidence-auditor-access-light", { locator: "[data-testid=auditor-access]" });
   await page.context().clearCookies({ name: "clearline_theme" });
   await page.reload();
 
