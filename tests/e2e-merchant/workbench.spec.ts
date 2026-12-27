@@ -102,4 +102,9 @@ test("Reconciliation workbench: Finance exports the lists as one CSV (B249)", as
   expect(body.split("\r\n")[0]).toBe("list,entity,network,tx_hash,invoice,date,from_or_customer,token_amount,token,final,value,currency,open_amount,due_on,exception_id,proposal,suggested_invoice,suggestion_type,suggestion_rule,confidence,difference,reason");
   await expectNoAxeViolations(page, `workbench export (${info.project.name})`);
   await expectNoOverflow(page, `workbench export (${info.project.name})`);
+  if (dir) for (const theme of ["dark", "light"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await expectNoAxeViolations(page, `workbench export, ${theme} (${info.project.name})`);
+    await page.screenshot({ path: `${dir}/${info.project.name === "mobile" ? 390 : 1440}-workbench-export-${theme}.jpg`, type: "jpeg", quality: 80 });
+  }
 });
