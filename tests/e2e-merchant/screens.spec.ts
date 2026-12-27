@@ -19,7 +19,7 @@ const OUT = path.resolve(process.env.CLEARLINE_SCREENS_DIR ?? "docs/design/scree
 const WIDTHS = [1280, 390] as const;
 const FINANCE_PAGES = [...new Set([
   "/control/merchant/overview", ...MERCHANT_PAGES, "/control/merchant/uploads", "/control/merchant/getting-started",
-  "/control/merchant/ledger", "/control/merchant/posting-rules", "/control/merchant/notifications", "/control/security",
+  "/control/merchant/ledger", "/control/merchant/posting-rules", "/control/merchant/notifications", "/control/merchant/data-security", "/control/security",
 ])];
 // v1/ledger-grade part 6: the trade finance screens, when the suite runs with CLEARLINE_TRADE_FINANCE=1 (the examiner's
 // decision flow is the planted case seen by an Approver)
