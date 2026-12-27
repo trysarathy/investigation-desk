@@ -136,6 +136,20 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await expect(exWf.getByRole("rowheader", { name: "Invoice amount" })).toBeVisible();
     await expect(exWf.locator("tr[data-kind=residual]")).toContainText(/Difference \(outside/);
     await expect(exWf.locator("tr[data-kind=residual] td").last()).toHaveText(/^-/);
+    // B254: "Ask the customer" opens a draft email from the stored facts, to copy; Clearline never sends it
+    const draft = page.getByTestId("customer-email");
+    await draft.getByText("See the draft email").click();
+    await expect(page.getByTestId("customer-email-subject")).toContainText("Invoice BK-24823");
+    await expect(page.getByTestId("customer-email-body")).toContainText("Transaction hash: ");
+    await expect(page.getByTestId("customer-email-body")).toContainText("Hello [name],");
+    await expect(draft.getByRole("button", { name: "Copy the email" })).toBeVisible();
+    await shot(page, info, "exception-customer-email-dark", { locator: "[data-testid=suggested-fix]" });
+    await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+    await page.evaluate(() => new Promise(requestAnimationFrame).then(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))));
+    await expectNoAxeViolations(page, `exception draft email, light (${info.project.name})`);
+    await shot(page, info, "exception-customer-email-light", { locator: "[data-testid=suggested-fix]" });
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    await page.evaluate(() => new Promise(requestAnimationFrame).then(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))));
     await screen(page, info, "exception");
     await page.goto("/control/merchant/payments/BK-24823");
     await expect(page.getByTestId("deciding-step")).toBeVisible();

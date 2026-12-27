@@ -2,11 +2,14 @@
 import { FixPreview } from "@/components/ui";
 import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant/journal";
 import type { SuggestedFix } from "@/lib/clearline/merchant/suggest-fix";
+import type { CustomerEmail } from "@/lib/clearline/merchant/customer-email";
+import { CopyButton } from "@/components/ui/Mono";
 import s from "@/components/control/control.module.css";
+import m from "@/components/merchant/merchant.module.css";
 
 const APPROVAL: Record<string, string> = { none: "No approval needed", approver: "Needs an Approver", two_person: "Needs two people (four-eyes)" };
 
-export function SuggestedFixPanel({ fix, currency, decimals, entryDate, postingEnabled, footer }: { fix: SuggestedFix; currency: string; decimals: number; entryDate: string | null; postingEnabled: boolean; /** Replaces the closing sentence where no approval form follows (the replay demo). */ footer?: string }) {
+export function SuggestedFixPanel({ fix, currency, decimals, entryDate, postingEnabled, footer, email }: { fix: SuggestedFix; currency: string; decimals: number; entryDate: string | null; postingEnabled: boolean; /** Replaces the closing sentence where no approval form follows (the replay demo). */ footer?: string; /** B254: the draft behind "Ask the customer"; copied by the person, never sent by Clearline. */ email?: CustomerEmail | null }) {
   return (
     <section className={s.section} aria-labelledby="fix" data-testid="suggested-fix">
       <h2 className={s.h2} id="fix">Suggested fix · {fix.label}</h2>
@@ -19,6 +22,14 @@ export function SuggestedFixPanel({ fix, currency, decimals, entryDate, postingE
             {o.available && o.lines.length ? (
               <FixPreview title={o.label} currency={currency} decimals={decimals} entryDate={entryDate} postingEnabled={postingEnabled} pendingSignOff={o.pendingSignOff}
                 lines={o.lines.map((l) => ({ side: l.side, account: MERCHANT_ACCOUNTS[l.account], amountMinor: l.amountMinor, onApproval: l.onApproval }))} />
+            ) : null}
+            {o.id === "ask_customer" && o.available && email ? (
+              <details className={m.customerEmail} data-testid="customer-email">
+                <summary>See the draft email</summary>
+                <p>Subject: <span data-testid="customer-email-subject">{email.subject}</span> <CopyButton value={email.subject} label="Copy the subject" /></p>
+                <pre className={m.pre} data-testid="customer-email-body" tabIndex={0} role="region" aria-label="Draft email to the customer">{email.body}</pre>
+                <p>Copy the email <CopyButton value={email.body} label="Copy the email" /> · Fill in the blanks in brackets and send it from your own email. Clearline never sends it and keeps no copy.</p>
+              </details>
             ) : null}
           </li>
         ))}

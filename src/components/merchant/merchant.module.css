@@ -404,3 +404,5 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .nowrap { white-space: nowrap; }
 /* …and a free-text column keeps a readable width beside them (the table scrolls sideways when the screen is narrower). */
 .reasonCol { min-width: 240px; }
+.customerEmail { margin-top: 6px; }
+.customerEmail > summary { cursor: pointer; min-height: 24px; }

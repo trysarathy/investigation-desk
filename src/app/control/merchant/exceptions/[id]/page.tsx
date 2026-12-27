@@ -26,11 +26,18 @@ import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
 import { fixAmountMinor, resolutionNote, suggestFix } from "@/lib/clearline/merchant/suggest-fix";
 import { xeroPostingEnabled } from "@/server/ledger-connect";
 import { SuggestedFixPanel } from "@/components/merchant/suggested-fix";
+import { customerEmail } from "@/lib/clearline/merchant/customer-email";
 import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant/journal";
 import { chainSourceNote } from "@/lib/clearline/merchant/chain-source-note";
 import { NEEDS_A_RATE, differenceNeedsRate, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 
 export const metadata: Metadata = { title: "Exception" };
+
+/** A stored minor-unit string as bigint; null when it is missing or not a whole number. */
+function bigOrNull(v: string | null | undefined): bigint | null {
+  if (v === null || v === undefined) return null;
+  try { return BigInt(v); } catch { return null; }
+}
 
 const STATUS: Record<string, string> = { open: "Open", in_review: "In review (resolution awaiting approval)", resolved: "Resolved" };
 
@@ -61,6 +68,16 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
   const decimals = (FIAT_DECIMALS as Record<string, number>)[cur] ?? 2;
   const suggested = fix?.options.find((o) => o.recommended && o.available && o.id !== "leave_open");
   const defaultNote = suggested ? resolutionNote(suggested, cur, decimals, (a) => MERCHANT_ACCOUNTS[a]) : undefined;
+  // B254: the draft behind "Ask the customer", from stored facts only; the person copies and sends it themselves
+  const askOpt = fix?.options.find((o) => o.id === "ask_customer" && o.available && o.ask);
+  const firstTransfer = chain?.transfers[0] ?? null;
+  const email = askOpt?.ask ? customerEmail({
+    ask: askOpt.ask, reference: e.orderId ?? null, currency: cur, decimals,
+    invoiceMinor: d.match && !unk.invoice ? bigOrNull(d.match.ledger.invoice.amountMinor) : null,
+    creditedMinor: d.match && !unk.invoice ? bigOrNull(d.match.ledger.creditedMinor) : null,
+    shortMinor: d.match && !unk.open ? bigOrNull(d.match.ledger.openBalanceMinor) : null,
+    payment: firstTransfer ? { network: networkLabel(firstTransfer.network), txHash: firstTransfer.txHash, amountBaseUnits: firstTransfer.amountBaseUnits, decimals: firstTransfer.decimals, symbol: firstTransfer.symbol, when: when(firstTransfer.timestamp) } : null,
+  }) : null;
   // SA: only the engine's own safety rule raises the alert; evidence is the stored transfer's own fields
   const safety = safetyAlertFromMatch(d.match?.ruleId, chain?.transfers[0] ?? null, d.match?.ledger.invoice.price?.token.network);
   const stillOpen = e.status === "resolved" ? null : <StatusBadge kind={e.status === "in_review" ? "needs_review" : "exception"} label={STATUS[e.status] ?? e.status} wrap />;
@@ -165,7 +182,7 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
         </section>
       ) : null}
 
-      {fix ? <SuggestedFixPanel fix={fix} currency={cur || "—"} decimals={decimals} entryDate={null} postingEnabled={xeroPostingEnabled()} /> : null}
+      {fix ? <SuggestedFixPanel fix={fix} currency={cur || "—"} decimals={decimals} entryDate={null} postingEnabled={xeroPostingEnabled()} email={email} /> : null}
 
       <section className={s.section} aria-labelledby="notes">
         <h2 className={s.h2} id="notes">Notes and evidence</h2>
