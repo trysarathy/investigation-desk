@@ -34,3 +34,17 @@ describe("sync log", () => {
     expect(syncLog({ uploads: [], postings: [{ ...post, status: "new_state", error: null, attempts: 1 }], drafts: [], connections: [] })[0]).toMatchObject({ result: "new_state", tone: "neutral" });
   });
 });
+
+describe("sync log: custodian and exchange files (B246)", () => {
+  it("lists each stored file as In, Stored, with its movement count and a link to the Custodian tab, newest first", () => {
+    const log = syncLog({ uploads: [], postings: [], drafts: [], connections: [], offchain: [
+      { kind: "custodian", source: "Vault 1 (fictional)", importedAt: "2026-12-01T00:00:00.000Z", movements: 1, entityId: "E1" },
+      { kind: "exchange", source: "Desk A (fictional)", importedAt: "2026-12-02T00:00:00.000Z", movements: 1200, entityId: "E1" },
+    ] });
+    expect(log.map((r) => [r.direction, r.system, r.what, r.result, r.tone, r.detail, r.href])).toEqual([
+      ["In", "Exchange file", "Desk A (fictional)", "Stored", "ok", "1,200 movements", "/control/merchant/wallets?tab=custodian"],
+      ["In", "Custodian file", "Vault 1 (fictional)", "Stored", "ok", "1 movement", "/control/merchant/wallets?tab=custodian"],
+    ]);
+  });
+});
+

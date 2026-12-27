@@ -81,6 +81,25 @@ test("Wallets > Custodian: upload a custodian file, a wrong line stores nothing,
   await page.getByLabel("CSV file").setInputFiles(file(FILE));
   await submitAndConfirm(page, () => page.getByRole("button", { name: "Upload file" }).click(), /0 movements stored; 2 were already stored/);
 
+  // B246: Integrations lists the stored file as a data source and once in its sync log (the repeat stored nothing new)
+  await page.goto("/control/merchant/connect");
+  await settled(page);
+  await expect(page.getByTestId("source-custodian")).toContainText("Custodian file");
+  await expect(page.getByTestId("source-exchange")).toHaveCount(0);
+  const logRow = page.getByTestId("sync-row").filter({ hasText: "Custodian file" });
+  await expect(logRow).toHaveCount(1);
+  await expect(logRow).toContainText("Custody vault 3 (fictional)");
+  await expect(logRow).toContainText("2 movements");
+  await expect(logRow.getByRole("link", { name: "Custody vault 3 (fictional)" })).toHaveAttribute("href", "/control/merchant/wallets?tab=custodian");
+  await expect(page.getByTestId("connect-offchain").getByRole("link", { name: "Open Wallets, Custodian" })).toHaveAttribute("href", "/control/merchant/wallets?tab=custodian");
+  for (const theme of ["dark", "light"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, where(`integrations, custodian file, ${theme}`));
+    await expectNoOverflow(page, where(`integrations, custodian file, ${theme}`));
+    if (dir) await page.screenshot({ path: `${dir}/${phone ? 390 : 1440}-integrations-custodian-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: true });
+  }
+
   await context.clearCookies();
   await signIn(page, "admin@straits-demo.example", info);
   await page.goto("/control/merchant/wallets?tab=custodian");

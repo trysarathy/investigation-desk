@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { PASSWORD, closeOwner, ownerDb, resetAndSeed } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
 import { integrationsView } from "../../src/server/integrations";
+import { importOffchainCsv } from "../../src/server/offchain-transfers";
 import { syncLogCsv } from "../../src/server/exports";
 import { GET as exportSyncLog } from "../../src/app/api/control/merchant/exports/sync-log/route";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
@@ -70,5 +71,24 @@ describe("integrationsView", () => {
   });
   it("refuses a role that may not read", async () => {
     await expect(integrationsView({ ...finance, role: "auditor" })).rejects.toMatchObject({ status: 403 });
+  });
+  it("B246: a stored custodian or exchange file is a data source and one log row per file, inside the entity scope", async () => {
+    const none = await integrationsView(finance);
+    expect(none.sources.some((x) => x.key === "custodian" || x.key === "exchange")).toBe(false);
+    const file = (id: string) => `id,vault,direction,asset,amount,time\n${id}-a,Vault 1,in,USDC,10,2026-11-03T09:15:00Z\n${id}-b,Vault 1,out,USDC,2.5,2026-11-04T09:15:00Z`;
+    await importOffchainCsv(finance, { entityId: "ENT-SG-01", kind: "custodian", source: "Custody vault 1 (fictional)", csv: file("c1") }, `integ-off-1-${Date.now()}`);
+    await importOffchainCsv(finance, { entityId: "ENT-SG-01", kind: "custodian", source: "Custody vault 1 (fictional)", csv: "id,vault,direction,asset,amount,time\nc2-a,Vault 1,in,USDC,1,2026-11-05T09:15:00Z" }, `integ-off-2-${Date.now()}`);
+    const v = await integrationsView(finance);
+    const src = v.sources.find((x) => x.key === "custodian");
+    expect(src).toMatchObject({ source: "Custodian file", tone: "ok", status: expect.stringMatching(/^Newest upload \d{4}-\d{2}-\d{2}$/) });
+    expect(v.sources.some((x) => x.key === "exchange")).toBe(false);
+    const rows = v.log.filter((r) => r.id.startsWith("offchain:"));
+    expect(rows.map((r) => [r.direction, r.system, r.what, r.result, r.detail, r.href]).sort()).toEqual([
+      ["In", "Custodian file", "Custody vault 1 (fictional)", "Stored", "1 movement", "/control/merchant/wallets?tab=custodian"],
+      ["In", "Custodian file", "Custody vault 1 (fictional)", "Stored", "2 movements", "/control/merchant/wallets?tab=custodian"],
+    ]);
+    const out = await integrationsView({ ...finance, entityScope: ["ENT-NONE"] });
+    expect(out.sources.some((x) => x.key === "custodian")).toBe(false);
+    expect(out.log).toEqual([]);
   });
 });
