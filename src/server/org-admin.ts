@@ -9,7 +9,7 @@ import { AccessDenied, type TenantContext, withTenant } from "./tenant";
 import { createHash } from "node:crypto";
 import { draftCell } from "@/lib/clearline/exports/journal-drafts";
 import { auditCsvRows, type AuditCsvEvent } from "./settings-view";
-import { auditorAccessRows, type AuditorAccessRow } from "@/lib/clearline/merchant/auditor-access";
+import { auditorAccessRows, type AuditorAccessRow, type AuditorGrantRecord } from "@/lib/clearline/merchant/auditor-access";
 
 /**
  * rc7 phase 3b: the organisation Admin's page. An Admin (manage_members; no financial authority) sees the members and
@@ -60,12 +60,18 @@ export async function revokeUserSessions(ctx: TenantContext, userId: string, ide
  * and revoking stay on the provisioning path.
  */
 export async function auditorAccess(ctx: TenantContext, now = new Date()): Promise<AuditorAccessRow[] | null> {
+  const grants = await auditorGrantRecords(ctx);
+  return grants ? auditorAccessRows(grants, now) : null;
+}
+
+/** The grant records behind `auditorAccess` (same rule: an unscoped Admin only, else null). Also read by the B255 CSV export. */
+export async function auditorGrantRecords(ctx: TenantContext): Promise<AuditorGrantRecord[] | null> {
   if (!can(ctx.role, "manage_members") || ctx.entityScope !== null) return null;
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
     const rows = await tx.select({ g: t.auditorGrants, name: t.users.name, email: t.users.email }).from(t.auditorGrants)
       .innerJoin(t.users, eq(t.users.id, t.auditorGrants.userId)).where(eq(t.auditorGrants.orgId, ctx.orgId));
-    return auditorAccessRows(rows.map(({ g, name, email }) => ({ grantId: g.id, name, email, periodStart: g.periodStart, periodEnd: g.periodEnd,
-      expiresAt: g.expiresAt.toISOString(), revokedAt: g.revokedAt?.toISOString() ?? null, createdAt: g.createdAt.toISOString() })), now);
+    return rows.map(({ g, name, email }) => ({ grantId: g.id, name, email, periodStart: g.periodStart, periodEnd: g.periodEnd,
+      expiresAt: g.expiresAt.toISOString(), revokedAt: g.revokedAt?.toISOString() ?? null, createdAt: g.createdAt.toISOString() }));
   }, { read: true });
 }
 

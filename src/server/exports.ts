@@ -47,6 +47,8 @@ import { postingsCsvRows } from "@/lib/clearline/merchant/ledger-postings-view";
 import { listMerchantPayments, type PaymentFilters } from "./merchant";
 import { baseUnitsToDecimal, transactionsCsv } from "@/lib/clearline/merchant/transactions-csv";
 import { exceptionTypeLabel } from "@/lib/clearline/merchant/close-cockpit";
+import { auditorGrantRecords } from "./org-admin";
+import { auditorAccessCsvRows } from "@/lib/clearline/merchant/auditor-access";
 import { QUEUE_STATUS_WORD, filterQueue, inTab, isClosed, overSla, type QueueAmount, type QueueFilter, type QueueTabId } from "@/lib/clearline/merchant/exception-queue";
 
 /** The result digest as listed in manifest.json: the hash, which files it covers and which it leaves out and why. */
@@ -410,6 +412,21 @@ export async function approvalsCsv(ctx: TenantContext) {
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Approvals CSV: ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
     { format: "csv", scope: "approvals", counts: { rows: rows.length }, sha256: digest }));
   return { body, sha256: digest, rows: rows.length, fileName: `clearline-approvals-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/**
+ * B255: Evidence > Auditor access "Export CSV": every auditor grant of the organisation, as the page lists it. Only an
+ * Admin with access to every entity, the one role the database lets read other people's grants (drizzle/0078); anyone
+ * else 403. Audited with the count and SHA-256 only. Read-only: exporting grants, extends or ends nothing.
+ */
+export async function auditorAccessCsv(ctx: TenantContext, now = new Date()) {
+  const grants = await auditorGrantRecords(ctx);
+  if (!grants) throw new AccessDenied(403, "Only an Admin with access to every entity sees auditor access.");
+  const body = csv(auditorAccessCsvRows(grants, now));
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Auditor access CSV: ${grants.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: "auditor_access", counts: { rows: grants.length }, sha256: digest }));
+  return { body, sha256: digest, rows: grants.length, fileName: `clearline-auditor-access-${ctx.orgSlug}-${now.toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
 /** v4 M3b: the Invoices list for the page's own tab and filters. Exact decimals; an open amount the records do not state is empty. Same role rule, entity scope and audit entry as the other exports. */

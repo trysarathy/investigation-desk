@@ -13,7 +13,9 @@ import { AccessDenied, resolveTenant, withTenant, type TenantContext } from "../
 import { MERCHANT_SEED_ORGS, MERCHANT_SEED_USERS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { listMerchantPayments, monthEnd, runReconciliation } from "../../src/server/merchant";
 import { evidencePack, journalExport } from "../../src/server/merchant-ui";
-import { monthEndPack } from "../../src/server/exports";
+import { auditorAccessCsv, monthEndPack } from "../../src/server/exports";
+import { GET as auditorAccessCsvGET } from "../../src/app/api/control/merchant/exports/auditor-access/route";
+import { AUDITOR_ACCESS_CSV_HEADER } from "../../src/lib/clearline/merchant/auditor-access";
 import { postingRulesStatus } from "../../src/server/posting-rules";
 import { auditorEvidencePack, auditorPaymentsCsv, auditorView } from "../../src/server/auditor";
 import { auditorAccess, auditorMembers, auditorPeriod, grantAuditorMonths, revokeAuditorGrant } from "../../src/server/org-admin";
@@ -211,6 +213,41 @@ describe("Step 9: Auditor access on the Evidence page (read only)", () => {
     expect(byEmail(EXPIRED).state).not.toBe("active");
     expect(rowsSeen.findIndex((r) => r.state !== "active")).toBeGreaterThanOrEqual(rowsSeen.filter((r) => r.state === "active").length);
     for (const email of ["finance@straits-demo.example", "approver@straits-demo.example", "ops@straits-demo.example"]) expect(await auditorAccess(await ctx(email))).toBeNull();
+  });
+});
+
+describe("B255: Evidence > Auditor access Export CSV", () => {
+  it("an unscoped Admin downloads every grant of the organisation, as the page lists it; the export is audited and changes nothing", async () => {
+    const admin = await ctx("admin@straits-demo.example");
+    const now = new Date();
+    const before = await rows(sql`select id, expires_at, revoked_at from auditor_grants where org_id = ${seed.orgs.sg} order by id`);
+    const r = await auditorAccessCsv(admin, now);
+    const [head, ...lines] = r.body.trimEnd().split("\r\n");
+    expect(head).toBe(AUDITOR_ACCESS_CSV_HEADER.join(","));
+    expect(lines.length).toBe(before.length);
+    const page = (await auditorAccess(admin, now))!;
+    expect(lines.map((l) => l.split(",").at(-1))).toEqual(page.map((p) => p.grantId)); // same order as the screen
+    const nov = lines.find((l) => l.includes(NOV))!.split(",");
+    expect(nov.slice(2, 5)).toEqual(["2026-11", "2026-11", "Active"]);
+    expect(lines.find((l) => l.includes(EXPIRED))!.split(",")[4]).toBe("Ended");
+    expect(r.body).not.toContain("straits-demo.example,"); // only auditors, no member of another role
+    expect(r.fileName).toMatch(new RegExp(`^clearline-auditor-access-${SLUG}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
+    const [rec] = await rows(sql`select actor_user_id, details from audit_events where org_id = ${seed.orgs.sg} and action = 'merchant_results_exported' order by seq desc limit 1`);
+    expect(rec.actor_user_id).toBe(admin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "auditor_access", counts: { rows: before.length }, sha256: r.sha256 });
+    expect((await auditorAccessCsv(admin, now)).sha256).toBe(r.sha256);
+    expect(await rows(sql`select id, expires_at, revoked_at from auditor_grants where org_id = ${seed.orgs.sg} order by id`)).toEqual(before);
+  });
+  it("Finance, an Approver, Ops, an Auditor and an Admin limited to some entities are refused; the route needs a session", async () => {
+    for (const email of ["finance@straits-demo.example", "approver@straits-demo.example", "ops@straits-demo.example", NOV]) await refused(auditorAccessCsv(await ctx(email)), 403);
+    await refused(auditorAccessCsv({ ...(await ctx("admin@straits-demo.example")), entityScope: ["ENT-SG-01"] }), 403);
+    expect([401, 403]).toContain((await auditorAccessCsvGET(new Request(`${ORIGIN}/api/control/merchant/exports/auditor-access`))).status);
+    await enrolTestTotp(users["admin@straits-demo.example"]); // an Admin needs a second factor to use any route
+    const cookie = `${await signInWithMfa("admin@straits-demo.example", PASSWORD, "198.51.100.97")}; clearline_org=${SLUG}`;
+    const res = await auditorAccessCsvGET(new Request(`${ORIGIN}/api/control/merchant/exports/auditor-access`, { headers: { cookie } }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="clearline-auditor-access-/);
+    expect((await res.text()).startsWith(AUDITOR_ACCESS_CSV_HEADER.join(","))).toBe(true);
   });
 });
 
