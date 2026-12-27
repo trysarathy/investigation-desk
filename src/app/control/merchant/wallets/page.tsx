@@ -25,7 +25,7 @@ import { HashLink, Mono } from "@/components/ui";
 import { OffchainCsvImport } from "@/components/merchant/OffchainCsvImport";
 import { offchainLinesInScope } from "@/server/offchain-transfers";
 import { custodianSummary } from "@/lib/clearline/exports/month-end-pack";
-import { ON_CHAIN_HELP, ON_CHAIN_WORDS, OFFCHAIN_TAB_LABEL, type OffchainLine } from "@/lib/clearline/merchant/offchain-view";
+import { ON_CHAIN_HELP, ON_CHAIN_WORDS, OFFCHAIN_TAB_LABEL, offchainTransactionsHref, type OffchainLine } from "@/lib/clearline/merchant/offchain-view";
 
 export const metadata: Metadata = { title: "Wallets" };
 const PATH = "/control/merchant/wallets", API = "/api/control/merchant/setup", FLASH = "wallets";
@@ -74,6 +74,11 @@ const offchainColumns: StaticColumn[] = [
   { id: "entity", header: "Entity", sortable: true, defaultHidden: true },
 ];
 const dash = <span className={s.muted}>–</span>;
+const onchainBadge = (r: OffchainLine) => <span className={r.onChain === "final" ? o.stOk : r.onChain === "not_final" || r.onChain === "amount_differs" ? o.stW : o.stN} title={ON_CHAIN_HELP[r.onChain]} data-testid="offchain-onchain">{ON_CHAIN_WORDS[r.onChain]}</span>;
+function offchainTxLink(r: OffchainLine): ReactNode {
+  const href = offchainTransactionsHref(r);
+  return href ? <Link className={w.sub} href={href} data-testid="offchain-tx-link">See in Transactions<span className={o.sr}> {r.txHash}</span></Link> : null;
+}
 function offchainRow(r: OffchainLine): StaticRow {
   const cells: Record<string, ReactNode> = {
     time: <Mono>{r.occurredAt.slice(0, 16).replace("T", " ")} UTC</Mono>,
@@ -82,8 +87,9 @@ function offchainRow(r: OffchainLine): StaticRow {
     direction: r.direction,
     amount: <span className={w.amount}><Mono>{r.amount}</Mono> {r.symbol}</span>,
     network: r.network ? networkName(r.network) : dash,
-    hash: r.txHash ? <Mono>{r.txHash}</Mono> : dash,
-    onchain: <span className={r.onChain === "final" ? o.stOk : r.onChain === "not_final" || r.onChain === "amount_differs" ? o.stW : o.stN} title={ON_CHAIN_HELP[r.onChain]} data-testid="offchain-onchain">{ON_CHAIN_WORDS[r.onChain]}</span>,
+    // B244: the hash as everywhere else (short, copy, explorer); the on-chain words link to the payment Clearline read
+    hash: r.txHash ? <HashLink value={r.txHash} network={r.network} data-testid="offchain-hash" /> : dash,
+    onchain: <>{onchainBadge(r)}{offchainTxLink(r)}</>,
     counterparty: r.counterparty ? <Mono>{r.counterparty}</Mono> : dash,
     id: <Mono>{r.externalId}</Mono>,
     entity: r.entityId,
