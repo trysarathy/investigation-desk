@@ -911,6 +911,13 @@
       "when": 1797411200000,
       "tag": "0146_exception_opened_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1797411300000,
+      "tag": "0147_offchain_transfers",
+      "breakpoints": true
     }
   ]
 }
