@@ -43,7 +43,7 @@ export default async function IntegrationsPage() {
   const { ctx } = await merchantMember();
   const v = await integrationsView(ctx);
   const setup = !!(process.env.DATABASE_PROVISIONING_URL || process.env.CLEARLINE_DB_FROM_NEON === "1");
-  const cards = connectCards((p) => can(ctx.role, p), { unscoped: ctx.entityScope === null, setup });
+  const cards = connectCards((p) => can(ctx.role, p), { unscoped: ctx.entityScope === null, setup, offchain: ctx.role !== "auditor" });
   return (
     <>
       <div className={m.titleRow}><h1 className={s.title}>Integrations</h1></div>

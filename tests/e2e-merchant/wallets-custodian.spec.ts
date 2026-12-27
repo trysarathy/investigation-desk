@@ -91,6 +91,7 @@ test("Wallets > Custodian: upload a custodian file, a wrong line stores nothing,
   await expect(logRow).toContainText("Custody vault 3 (fictional)");
   await expect(logRow).toContainText("2 movements");
   await expect(logRow.getByRole("link", { name: "Custody vault 3 (fictional)" })).toHaveAttribute("href", "/control/merchant/wallets?tab=custodian");
+  await expect(page.getByTestId("connect-offchain").getByRole("link", { name: "Open Wallets, Custodian" })).toHaveAttribute("href", "/control/merchant/wallets?tab=custodian");
   for (const theme of ["dark", "light"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
