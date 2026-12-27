@@ -9,7 +9,7 @@ const ids = (role: string, unscoped = true, setup = true) => connectCards((p) =>
 
 describe("Connect hub", () => {
   it("an unscoped Admin on a deployment with Setup sees every source", () => {
-    expect(ids("admin")).toEqual(["wallets", "files", "xero", "posting-rules", "policy"]);
+    expect(ids("admin")).toEqual(["wallets", "files", "offchain", "xero", "posting-rules", "policy"]);
   });
   // B38 sent people to Uploads because there was no wallet list; the v4 Wallets screen is that list (B79)
   it("the wallets card opens the Wallets screen and says where addresses come from", () => {
@@ -20,9 +20,15 @@ describe("Connect hub", () => {
   });
   it("every role sees every card, Setup or not, scoped or not", () => {
     for (const role of Object.keys(PERMS)) {
-      expect(ids(role)).toEqual(["wallets", "files", "xero", "posting-rules", "policy"]);
+      expect(ids(role)).toEqual(["wallets", "files", "offchain", "xero", "posting-rules", "policy"]);
       expect(ids(role, false, false)).toEqual(ids(role));
     }
+  });
+  it("B246: custodian and exchange files open Wallets > Custodian, and an Auditor (who cannot see that tab) gets no card", () => {
+    const c = connectCards(() => true, { unscoped: true, setup: true }).find((x) => x.id === "offchain")!;
+    expect(c.href).toBe("/control/merchant/wallets?tab=custodian");
+    expect(c.what).toMatch(/no key/);
+    expect(connectCards(() => true, { unscoped: true, setup: true, offchain: false }).map((x) => x.id)).not.toContain("offchain");
   });
   it("every card links to an existing page and says who acts, read only on chain", () => {
     const cards = connectCards(() => true, { unscoped: true, setup: true });

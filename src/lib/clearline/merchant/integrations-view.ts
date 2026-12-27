@@ -25,20 +25,26 @@ export function ledgerRows(conns: readonly LedgerFacts[], available: boolean, po
 export interface SyncRow { id: string; at: string; direction: "In" | "Out"; system: string; what: string; result: string; tone: Tone; detail: string; entityId: string | null; href: string }
 export interface UploadFacts { id: string; at: string; type: string; name: string; status: string; statusLabel: string; /** Rows that go in, with or without a warning. */ accepted: number; rejected: number; entityId: string | null }
 export interface PostingFacts { id: string; proposalId: string; connectionId: string; status: string; error: string | null; attempts: number; updatedAt: string; entityId: string | null }
+/** B246: one stored custodian or exchange file (B239): every movement one import stored shares its import time. */
+export interface OffchainFileFacts { kind: "custodian" | "exchange"; source: string; importedAt: string; movements: number; entityId: string }
 export interface DraftFacts { id: string; proposalId: string; connectionId: string; status: string; attempts: number; createdAt: string; entityId: string | null }
 
 const POSTING: Record<string, [string, Tone]> = { posted: ["Posted", "ok"], sending: ["Sending", "warn"], refused: ["Not posted", "bad"], failed: ["Failed", "bad"], partly_posted: ["Partly posted", "bad"] };
 const DRAFT: Record<string, [string, Tone]> = { drafted: ["Draft written", "ok"], failed: ["Failed", "bad"] };
 const LEDGER = "/control/merchant/ledger";
+const OFFCHAIN_SYSTEM = { custodian: "Custodian file", exchange: "Exchange file" } as const;
 
 /** Files in, journals out, newest first. A result word this list does not know is shown as stored, never as a success. */
-export function syncLog(i: { uploads: readonly UploadFacts[]; postings: readonly PostingFacts[]; drafts: readonly DraftFacts[]; connections: readonly Pick<LedgerFacts, "id" | "provider">[] }): SyncRow[] {
+export function syncLog(i: { uploads: readonly UploadFacts[]; postings: readonly PostingFacts[]; drafts: readonly DraftFacts[]; connections: readonly Pick<LedgerFacts, "id" | "provider">[]; offchain?: readonly OffchainFileFacts[] }): SyncRow[] {
   const system = (id: string) => { const c = i.connections.find((x) => x.id === id); return c ? LEDGER_NAME[c.provider] : "Accounting system"; };
   const tries = (n: number) => (n > 1 ? `${n} tries` : "");
   return [
     ...i.uploads.map((u): SyncRow => ({ id: `upload:${u.id}`, at: u.at, direction: "In", system: u.type, what: u.name, result: u.statusLabel, entityId: u.entityId, href: `/control/merchant/uploads/${encodeURIComponent(u.id)}`,
       tone: u.status === "confirmed" || u.status === "normalised" ? (u.rejected ? "warn" : "ok") : u.status === "rejected" ? "bad" : "neutral",
       detail: u.status === "stored" || u.status === "mapped" ? "" : [`${u.accepted.toLocaleString("en-US")} rows accepted`, ...(u.rejected ? [`${u.rejected.toLocaleString("en-US")} rejected`] : [])].join(", ") })),
+    // B246: a custodian or exchange file is stored whole or refused whole (B239), so a stored one is only ever "Stored"
+    ...(i.offchain ?? []).map((f): SyncRow => ({ id: `offchain:${f.kind}:${f.entityId}:${f.source}:${f.importedAt}`, at: f.importedAt, direction: "In", system: OFFCHAIN_SYSTEM[f.kind], what: f.source, result: "Stored", tone: "ok",
+      detail: `${f.movements.toLocaleString("en-US")} ${f.movements === 1 ? "movement" : "movements"}`, entityId: f.entityId, href: "/control/merchant/wallets?tab=custodian" })),
     ...i.postings.map((p): SyncRow => { const [result, tone] = POSTING[p.status] ?? [p.status, "neutral" as Tone]; return { id: `posting:${p.id}`, at: p.updatedAt, direction: "Out", system: system(p.connectionId), what: p.proposalId, result, tone, detail: [p.error ?? "", tries(p.attempts)].filter(Boolean).join(" · "), entityId: p.entityId, href: LEDGER }; }),
     ...i.drafts.map((d): SyncRow => { const [result, tone] = DRAFT[d.status] ?? [d.status, "neutral" as Tone]; return { id: `draft:${d.id}`, at: d.createdAt, direction: "Out", system: system(d.connectionId), what: d.proposalId, result, tone, detail: tries(d.attempts), entityId: d.entityId, href: LEDGER }; }),
   ].sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
