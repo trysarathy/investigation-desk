@@ -135,6 +135,15 @@ export function exceptionRule(status: string, storedRuleId: string | null | unde
   return status === "resolved" && storedRuleId ? storedRuleId : currentRuleId ?? null;
 }
 
+/**
+ * B270: the rule an exception on the queue is shown under. One on an invoice follows exceptionRule; one on a transfer no
+ * invoice claims (a look-alike address, a counterfeit token) has no payment decision to read, so its own stored rule is
+ * its type, open or closed (before, it read "Not classified").
+ */
+export function queueRule(e: { status: string; orderId: string | null; exceptionRuleId: string | null }, currentRuleId: string | null | undefined): string | null {
+  return e.orderId ? exceptionRule(e.status, e.exceptionRuleId, currentRuleId) : e.exceptionRuleId ?? currentRuleId ?? null;
+}
+
 /** An exception's type: the rule of the decision it belongs to, else what its id says (unidentified receipt, reorg). */
 export function exceptionType(e: CockpitException): string {
   if (e.id.startsWith("CHAIN-REORG-")) return REORG_TYPE;

@@ -183,7 +183,9 @@ export function computeTruth(world: SyntheticWorld, policy: SyntheticPolicy = wo
       ? { kind: "transfer_exception", step: 1, ruleId: "M1.identity.network_disabled", owner: "Treasury" }
       : m.extra === "lookalike_unattributed"
         ? { kind: "transfer_exception", step: 1, ruleId: "M1.identity.lookalike_token", owner: "Treasury" }
-        : { kind: "transfer_exception", step: 2, ruleId: "M2.reference.unattributed", owner: "Payment Operations" };
+        : m.extra === "poisoned_deposit"
+          ? { kind: "transfer_exception", step: 1, ruleId: "M1.identity.address_poisoning", owner: "Treasury" }
+          : { kind: "transfer_exception", step: 2, ruleId: "M2.reference.unattributed", owner: "Payment Operations" };
     return { key: m.key, entityId: m.entityId, expectation: exp, ...(m.coincidesWithOrderId ? { coincidesWithOrderId: m.coincidesWithOrderId } : {}) };
   });
 

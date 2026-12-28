@@ -14,8 +14,9 @@ import type {
   ProviderPaymentRecord, ProviderStatusClaim, Quote, SettlementBatch, SettlementBatchLine, TimeZoneRef, TokenConfig, TokenRef, TransferRef,
 } from "../merchant/types";
 import {
-  FICTIONAL_EMAIL_DOMAIN, SYNTHETIC_LABEL, USDC_BASE_CONTRACT, USDC_ETH_CONTRACT, USDC_SOLANA_CONTRACT, USDT_ETH_CONTRACT, USDT_TRON_CONTRACT, fictionalAddress, fictionalTxHash,
+  FICTIONAL_EMAIL_DOMAIN, SYNTHETIC_LABEL, USDC_BASE_CONTRACT, USDC_ETH_CONTRACT, USDC_SOLANA_CONTRACT, USDT_ETH_CONTRACT, USDT_TRON_CONTRACT, fictionalAddress, fictionalLookAlike, fictionalTxHash,
 } from "./fictional";
+import { isEvm, VISIBLE_ENDS } from "../merchant/poisoning";
 import { TARGET_POLICY, type SyntheticPolicy } from "./policy";
 import { createRng } from "./prng";
 import { DAY_MS, MIN_MS, addDays, dateAt, iso, isBusinessDay, ms, nextBusinessDay, parseMonth } from "./time";
@@ -40,8 +41,14 @@ export type Scenario = (typeof SCENARIOS)[number];
 export const OPT_IN_SCENARIOS: ReadonlySet<Scenario> = new Set(["duplicate_payment"]);
 
 /** Transfers that belong to no order, plus refunds (settlement-level events). */
-export const EXTRAS = ["unattributed", "unattributed_amount_coincidence", "disabled_network", "lookalike_unattributed", "refund"] as const;
+export const EXTRAS = ["unattributed", "unattributed_amount_coincidence", "disabled_network", "lookalike_unattributed", "refund", "poisoned_deposit"] as const;
 export type Extra = (typeof EXTRAS)[number];
+/**
+ * v4 M4 (B270): extras a world carries only when its `extras` names them, drawn from their own random stream after every
+ * other draw, so every older world (and its evals) keeps its exact data. "poisoned_deposit": a dust transfer to a
+ * paid invoice's deposit address from a look-alike of the customer's wallet (same first and last characters).
+ */
+export const OPT_IN_EXTRAS: ReadonlySet<Extra> = new Set(["poisoned_deposit"]);
 
 /** Default share of orders per situation; "exact" takes the remainder. [ASSUMPTION] chosen for coverage, not from data. */
 export const DEFAULT_MIX: Readonly<Record<Exclude<Scenario, "exact">, number>> = {
@@ -54,7 +61,7 @@ export const DEFAULT_MIX: Readonly<Record<Exclude<Scenario, "exact">, number>> =
 };
 /** Extras as a share of paymentCount (at least one each). */
 export const DEFAULT_EXTRAS: Readonly<Record<Extra, number>> = {
-  unattributed: 0.004, unattributed_amount_coincidence: 0.002, disabled_network: 0.002, lookalike_unattributed: 0.001, refund: 0.005,
+  unattributed: 0.004, unattributed_amount_coincidence: 0.002, disabled_network: 0.002, lookalike_unattributed: 0.001, refund: 0.005, poisoned_deposit: 0,
 };
 
 // ---------------------------------------------------------------- world types
@@ -805,7 +812,7 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
 
   // ---- transfers that belong to no order
   const extras = { ...DEFAULT_EXTRAS, ...(params.extras ?? {}) };
-  const nExtra = (x: Extra) => Math.max(1, Math.round(extras[x] * params.paymentCount));
+  const nExtra = (x: Extra) => (OPT_IN_EXTRAS.has(x) && !params.extras?.[x] ? 0 : Math.max(1, Math.round(extras[x] * params.paymentCount)));
   const extraTime = (): number => {
     for (;;) { const t = timeOn(r.extra.int(1, lastDay)); if (!params.blockedDays || !entitySpecs.some((e) => blocked(e, t, 0))) return t; }
   };
@@ -868,6 +875,23 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
     refunds.push({ refundId, orderId: src.o.orderId, entityId: src.o.entityId, batchId: target, amountMinor: amount });
     refundTotals.set(target, already + amount);
     batchLines.push({ batchId: target, kind: "refund", refundId, orderId: src.o.orderId, amountMinor: amount });
+  }
+  // v4 M4 (B270): address poisoning as Clearline can see it. Minutes after a customer pays, an attacker sends a
+  // dust transfer (at most 0.01 of the token) to the invoice's deposit address from an address that matches the
+  // customer's real wallet only at its first and last characters, so the look-alike sits in the history next to the real
+  // payment, waiting to be copied. It belongs to no invoice; the engine flags it (M1.identity.address_poisoning). A
+  // zero-value one is not used: a stored chain transfer is always positive. Own stream, last.
+  const nPoison = nExtra("poisoned_deposit");
+  if (nPoison > 0) {
+    const rp = rng.fork("poisoning");
+    const paid = exactOrders.filter((x) => x.token.network === "tron" || isEvm(x.token.network));
+    for (let i = 0; i < nPoison && paid.length; i++) {
+      const target = paid.splice(rp.int(0, paid.length - 1), 1)[0];
+      const real = transfers.find((t) => transferKey(t) === target.o.design.transferKeys[0])!;
+      const from = fictionalLookAlike(real.network, real.from, rp, VISIBLE_ENDS);
+      addresses.add(from);
+      makeTransfer({ token: target.token, to: real.to, from, amount: BigInt(rp.int(1, 10_000)), tMs: Math.min(ms(real.timestamp) + rp.int(2, 40) * MIN_MS, asOfMs - 60 * MIN_MS), meta: { entityId: target.o.entityId, orderId: null, extra: "poisoned_deposit", coincidesWithOrderId: target.o.orderId } });
+    }
   }
   const batches: SettlementBatch[] = sortedBatchIds.map((id) => {
     const g = byBatch.get(id)!;

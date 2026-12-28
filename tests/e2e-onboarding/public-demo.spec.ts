@@ -174,3 +174,26 @@ test("Explore the demo workspace: the first record of each list opens, read only
   }
   expect((await owner(`select 1 from audit_events where actor_user_id = 'svc-demo-visitor'`)).length).toBe(0); // it wrote nothing
 });
+
+// B270: a payment sent to a look-alike of an invoice's deposit address (address poisoning) shows the calm safety alert
+// with the chain's own fields on its exception page, as a visitor sees it; nothing written
+test("Explore the demo workspace: a look-alike of the payer in the history shows the safety alert", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const size = info.project.name === "mobile" ? 390 : 1440;
+  await page.goto("/control/sign-in");
+  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
+  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await page.goto(`/control/merchant/exceptions?status=all&type=${encodeURIComponent("M1.identity.address_poisoning")}`);
+  const link = page.locator("main a[href^='/control/merchant/exceptions/EX-']").first();
+  await expect(link).toBeVisible();
+  await page.goto((await link.getAttribute("href"))!);
+  const alert = page.getByTestId("exception-safety");
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText("Clearline never resolves this automatically.");
+  for (const label of ["Network", "Token contract", "Transaction", "From", "To"]) await expect(alert.getByText(label, { exact: true })).toBeVisible();
+  await expect(page.getByTestId("public-demo-notice")).toBeVisible();
+  await expectNoAxeViolations(page, "demo address-poisoning exception");
+  await expectNoOverflow(page, "demo address-poisoning exception");
+  if (dir) await page.screenshot({ path: `${dir}/${size}-demo-address-poisoning.jpg`, type: "jpeg", quality: 80, fullPage: false });
+  expect((await owner(`select 1 from audit_events where actor_user_id = 'svc-demo-visitor'`)).length).toBe(0);
+});

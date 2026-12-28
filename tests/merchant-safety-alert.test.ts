@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SafetyAlert } from "@/components/ui/SafetyAlert";
-import { safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
+import { safetyAlertFromMatch, transferOfExceptionId } from "@/lib/clearline/merchant/safety-alert";
 import { safetyAlertModel } from "@/components/ui/safety";
 
 const tx = { network: "tron", symbol: "USDT", tokenContract: "TFakeContract", txHash: "fict_tx_1", from: "TSender1", to: "TDeposit1" };
@@ -41,5 +41,23 @@ describe("SafetyAlert on the /control payment and exception pages (what the page
   });
   it("an ordinary exception renders nothing (the page shows no alert)", () => {
     expect(safetyAlertFromMatch("M4.tolerance.underpayment_beyond_band", tx)).toBeNull();
+  });
+});
+
+describe("a transfer no invoice claims (B270)", () => {
+  it("its exception id names the transfer; a receipt's or an invoice's does not", () => {
+    const tron = "a".repeat(64), evm = `0x${"b".repeat(64)}`;
+    expect(transferOfExceptionId(`EX-${tron}-0`)).toEqual({ txHash: tron, logIndex: 0 });
+    expect(transferOfExceptionId(`EX-${evm}-17`)).toEqual({ txHash: evm, logIndex: 17 });
+    expect(transferOfExceptionId(`EX-UR-tron-${tron}-0`)).toBeNull();
+    expect(transferOfExceptionId("EX-INV-2001")).toBeNull();
+    expect(transferOfExceptionId("EX-PAY-2612-000042")).toBeNull();
+  });
+  it("a payment to a look-alike deposit address renders the address-poisoning alert with both addresses", () => {
+    const a = safetyAlertFromMatch("M1.identity.address_poisoning", { ...tx, to: "TDepoXXXXXXXXsit1" })!;
+    expect(a.kind).toBe("address_poisoning");
+    const html = renderToStaticMarkup(h(SafetyAlert, a));
+    expect(html).toContain("TDepoXXXXXXXXsit1");
+    expect(html).toContain("Clearline never resolves this automatically.");
   });
 });

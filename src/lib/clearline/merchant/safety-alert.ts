@@ -28,3 +28,14 @@ export function safetyAlertFromMatch(ruleId: string | null | undefined, transfer
   if (kind === "frozen_address" && transfer) return { ...base, address: ruleId === "M1.identity.issuer_frozen_sender" ? transfer.from : transfer.to };
   return base;
 }
+
+/**
+ * v4 M4 (B270): the transfer a transfer-level exception was raised on, from its id ("EX-<tx hash>-<log index>", match.ts
+ * step 1/2). An unidentified receipt ("EX-UR-…") and an invoice's exception ("EX-<order id>") are not these. A hash has
+ * no "-" on any network Clearline reads (hex, 0x hex or base58) and is at least 20 characters long.
+ */
+export function transferOfExceptionId(id: string): { txHash: string; logIndex: number } | null {
+  if (id.startsWith("EX-UR-")) return null;
+  const m = /^EX-([0-9A-Za-z]{20,120})-(\d{1,9})$/.exec(id);
+  return m ? { txHash: m[1], logIndex: Number(m[2]) } : null;
+}
