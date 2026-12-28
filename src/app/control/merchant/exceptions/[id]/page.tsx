@@ -79,7 +79,9 @@ export default async function ExceptionPage({ params }: { params: Promise<{ id: 
     payment: firstTransfer ? { network: networkLabel(firstTransfer.network), txHash: firstTransfer.txHash, amountBaseUnits: firstTransfer.amountBaseUnits, decimals: firstTransfer.decimals, symbol: firstTransfer.symbol, when: when(firstTransfer.timestamp) } : null,
   }) : null;
   // SA: only the engine's own safety rule raises the alert; evidence is the stored transfer's own fields
-  const safety = safetyAlertFromMatch(d.match?.ruleId, chain?.transfers[0] ?? null, d.match?.ledger.invoice.price?.token.network);
+  // B270: a transfer no invoice claims (address poisoning, a look-alike token) shows it too, from its own rule and transfer
+  const safety = d.match ? safetyAlertFromMatch(d.match.ruleId, chain?.transfers[0] ?? null, d.match.ledger.invoice.price?.token.network)
+    : !e.orderId ? safetyAlertFromMatch(e.ruleId, d.transfer) : null;
   const stillOpen = e.status === "resolved" ? null : <StatusBadge kind={e.status === "in_review" ? "needs_review" : "exception"} label={STATUS[e.status] ?? e.status} wrap />;
 
   return (

@@ -44,7 +44,7 @@ export function workspaceParams(firstDay: string): WorldParams {
     entities: WORKSPACE_ENTITIES, providerName: "Sample Pay (fictional)", customerCount: CUSTOMER_NAMES.length, customerNames: CUSTOMER_NAMES,
     bankAccounts: WORKSPACE_ENTITIES.map((e) => ({ accountId: e.bankAccountId, currency: e.currency, bankName: "Fictional Harbour Bank (sample)", holderName: e.name, openingBalanceMinor: 12_400_000n })),
     chains: ["ethereum", "base", "tron", "solana"], chainWeights: { base: 35, tron: 30, ethereum: 10, solana: 15 }, mix: MIX,
-    extras: { unattributed: 0.07, unattributed_amount_coincidence: 0.01, disabled_network: 0.01, lookalike_unattributed: 0.01, refund: 0.02 },
+    extras: { unattributed: 0.07, unattributed_amount_coincidence: 0.01, disabled_network: 0.01, lookalike_unattributed: 0.01, refund: 0.02, poisoned_deposit: 0.01 },
     orderIdFor: (code, n) => `INV-${(code === "SG" ? 2_000 : 6_000) + n}`,
   };
 }

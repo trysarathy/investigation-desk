@@ -113,6 +113,28 @@ export function fictionalAddress(network: NetworkId, rng: Rng): string {
   return network === "tron" ? fictionalTronAddress(rng) : fictionalEthAddress(rng);
 }
 
+const fictionalEvm = (a: string): boolean => { const b = a.slice(2); return b !== b.toLowerCase() && b !== b.toUpperCase() && !eip55Valid(a); };
+const fictionalTron = (a: string): boolean => { const raw = base58Decode(a); return !!raw && raw.length === 25 && raw[0] === 0x41 && !tronChecksumValid(a); };
+
+/**
+ * v4 M4 (B270): a fictional address that matches `address` only at its visible ends (the first and last `ends` characters
+ * after any 0x), as an address-poisoning attacker plants one. The middle comes from a fresh fictional address, and the
+ * result is kept fictional the same way: a TRON one still decodes to 0x41 + 20 bytes with a wrong checksum, an EVM one is
+ * mixed case and not valid EIP-55. Only TRON and EVM networks (a Solana look-alike would need its own fictional rule).
+ */
+export function fictionalLookAlike(network: NetworkId, address: string, rng: Rng, ends = 4): string {
+  if (network === "solana") throw new RangeError("fictionalLookAlike: TRON and EVM networks only");
+  const evm = network !== "tron";
+  const pre = evm ? 2 + ends : ends;
+  for (let i = 0; i < 1_000; i++) {
+    const fresh = fictionalAddress(network, rng);
+    const a = address.slice(0, pre) + fresh.slice(pre, -ends) + address.slice(-ends);
+    if (a.length !== address.length || a.toLowerCase() === address.toLowerCase()) continue;
+    if (evm ? fictionalEvm(a) : fictionalTron(a)) return a;
+  }
+  throw new Error("fictionalLookAlike: no fictional look-alike found");
+}
+
 /** A fictional transaction hash: TRON 64 hex digits, EVM chains 0x + 64 hex digits. */
 export function fictionalTxHash(network: NetworkId, rng: Rng): string {
   if (network === "solana") return base58Encode(rng.bytes(63)); // a real signature is 64 bytes, so this is never one

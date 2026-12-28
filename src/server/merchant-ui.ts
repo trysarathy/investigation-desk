@@ -10,6 +10,7 @@ import { z } from "zod";
 import { BANK_EVIDENCE_LABEL, BANK_EVIDENCE_SHORT, MERCHANT_ACCOUNTS, fmtFiat, localDate, reconcile, type BankEvidenceLevel, type FiatCurrency } from "@/lib/clearline/merchant";
 import { safeTheme, type SafeTheme } from "@/lib/clearline/merchant/theme";
 import { tokenKey } from "@/lib/clearline/merchant/config";
+import { transferOfExceptionId } from "@/lib/clearline/merchant/safety-alert";
 import { splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { NEEDS_A_RATE, NEEDS_RATE_STATUS, differenceNeedsRate, ledgerWire, minorOrNull } from "@/lib/clearline/merchant/fiat-value";
 import type { Tx } from "./db/client";
@@ -404,8 +405,16 @@ export async function exceptionDetail(ctx: TenantContext, exceptionId: string) {
       .where(and(eq(t.organizationMemberships.orgId, ctx.orgId), isNull(t.organizationMemberships.revokedAt))).orderBy(asc(t.users.name));
     const names = new Map(members.map((x) => [x.userId, x.name]));
     const who = (id: string | null) => (id ? names.get(id) ?? "A former member" : null);
+    // v4 M4 (B270): a transfer no invoice claims carries its own transfer, so a safety alert can show the chain's fields
+    const at = !e.orderId ? transferOfExceptionId(e.id) : null;
+    const [xf] = at ? await openRows(tx, ctx.orgId, "chain_transfers", await tx.select().from(t.chainTransfers)
+      .where(and(eq(t.chainTransfers.orgId, ctx.orgId), eq(t.chainTransfers.txHash, at.txHash), eq(t.chainTransfers.logIndex, at.logIndex)))
+      .orderBy(sql`(${t.chainTransfers.source} = 'chain_client') desc`).limit(1)) : [];
+    const sym = xf ? (await tx.select({ symbol: t.tokenConfig.symbol, contract: t.tokenConfig.contract }).from(t.tokenConfig).where(eq(t.tokenConfig.network, xf.network)))
+      .find((k) => tokenKey(xf.network, k.contract) === tokenKey(xf.network, xf.tokenContract))?.symbol : undefined;
     return {
-      label: await orgLabel(tx, ctx.orgId), exception: { id: e.id, orderId: e.orderId, ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: who(e.ownerUserId), reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(), closedAt: e.closedAt?.toISOString() ?? null },
+      transfer: xf ? { network: xf.network, symbol: sym ?? "not a configured token", tokenContract: xf.tokenContract, txHash: xf.txHash, from: xf.fromAddress, to: xf.toAddress } : null,
+      label: await orgLabel(tx, ctx.orgId), exception: { id: e.id, orderId: e.orderId, ruleId: e.exceptionRuleId, ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: who(e.ownerUserId), reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(), closedAt: e.closedAt?.toISOString() ?? null },
       match: m ? { decision: m.decision, decidingStep: m.decidingStep, ruleId: m.ruleId, differences: (m.explanation as StoredExplanation).differences, ledger: m.ledger as StoredLedger } : null,
       notes: notes.map((n) => ({ id: n.id, kind: n.kind, body: n.body, reference: n.reference, author: who(n.authorUserId), createdAt: n.createdAt.toISOString() })),
       requests: reqs.map((r) => ({

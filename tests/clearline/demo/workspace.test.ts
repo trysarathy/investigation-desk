@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { WORKSPACE_DAYS, workspaceData } from "@/lib/clearline/demo/workspace";
 import { reconcile } from "@/lib/clearline/merchant";
-import { ALLOWED_REAL_CONTRACTS, USDC_BASE_CONTRACT, USDC_SOLANA_CONTRACT, computeTruth, eip55Valid, monthWorld, scoreRun, solanaAddressValid, tronChecksumValid } from "@/lib/clearline/synthetic";
+import { ALLOWED_REAL_CONTRACTS, USDC_BASE_CONTRACT, USDC_SOLANA_CONTRACT, computeTruth, eip55Valid, monthWorld, scoreRun, solanaAddressValid, transferKey, tronChecksumValid } from "@/lib/clearline/synthetic";
 import { isDuplicatePayment } from "@/lib/clearline/merchant/duplicate-payment";
+import { looksAlike } from "@/lib/clearline/merchant/poisoning";
+import { safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
 import { plainJson } from "./plain";
 
 /** v4 M4: the sales demo workspace's data. Sample data, fictional company. */
@@ -64,6 +66,25 @@ describe("the matching engine on it", () => {
       expect(transfers).toHaveLength(2);
       // one copy alone pays the invoice to the cent, so it holds even with no tolerance at all
       expect(isDuplicatePayment({ ruleId: r.explanation.ruleId, ledger: r.ledger as never, transfers, records: recs }, 0n), r.orderId).toBe(true);
+    }
+  });
+  it("shows a customer who paid an open invoice to a look-alike of its deposit address as address poisoning (B270)", () => {
+    const poisoned = d.world.transferMeta.filter((m) => m.extra === "poisoned_deposit");
+    expect(poisoned.length).toBeGreaterThanOrEqual(1);
+    const findings = runs.flatMap((r) => r.transferFindings);
+    for (const m of poisoned) {
+      const t = d.world.transfers.find((x) => transferKey(x) === m.key)!;
+      const q = d.world.quotes.find((x) => x.orderId === m.coincidesWithOrderId)!;
+      // the same first and last four characters, a different address, the invoice's own token and amount
+      expect(t.to).not.toBe(q.depositAddress);
+      expect(looksAlike(t.network, t.to, q.depositAddress)).toBe(true);
+      expect(t.amountBaseUnits).toBe(q.quotedBaseUnits);
+      const f = findings.find((x) => x.transfer.txHash === t.txHash)!;
+      expect(f).toMatchObject({ ruleId: "M1.identity.address_poisoning", kind: "exception" });
+      expect(safetyAlertFromMatch(f.ruleId, { network: t.network, symbol: "USDT", tokenContract: t.tokenContract, txHash: t.txHash, from: t.from, to: t.to })?.kind).toBe("address_poisoning");
+      // nothing reached the provider, so the invoice is not closed by it
+      expect(records.some((r) => r.orderId === m.coincidesWithOrderId && r.explanation.decision.startsWith("matched"))).toBe(false);
+      expect(d.world.providerRecords.some((p) => p.transferRef?.txHash === t.txHash)).toBe(false);
     }
   });
   it("does not call a two-minute-old Base payment final", () => {
