@@ -69,6 +69,7 @@ export default function ComponentsPage() {
         <SafetyAlert kind="address_poisoning" network="tron" lookalike={EX_LOOKALIKE} known={EX_KNOWN} evidence={[]} />
         <SafetyAlert kind="wrong_network" network="ethereum" expectedNetwork="tron" evidence={[{ label: "Transaction", value: EX_TX }]} />
         <SafetyAlert kind="frozen_address" network="tron" token="USDT" address={EX_LOOKALIKE} evidence={[]} />
+        <SafetyAlert kind="freeze_unchecked" network="tron" token="USDT" evidence={[{ label: "Transaction", value: EX_TX }]} />
       </div>
       <h2>Completeness meter</h2>
       <p>Answers &ldquo;can I close this month?&rdquo; Illustrative counts; every count is a link on the Close screen.</p>

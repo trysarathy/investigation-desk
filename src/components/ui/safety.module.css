@@ -5,6 +5,9 @@
 .pill[data-tone="exception"] .warn { color: var(--az-exception, var(--cl-st-exception-fg)); }
 .pill[data-tone="review"] .warn { border-left: 3px solid var(--az-review, var(--cl-st-review-fg)); padding-left: 6px; }
 .alert { border: 1px solid var(--az-border, var(--cl-border)); border-left: 4px solid var(--az-exception, var(--cl-st-exception-fg)); border-radius: var(--az-radius-panel, 8px); background: var(--az-surface, var(--cl-surface)); padding: 12px 16px; color: var(--az-text, var(--cl-text)); max-width: 640px; }
+/* B274: a freeze check that could not be read is a review (amber), not an exception (red) */
+.alert[data-kind="freeze_unchecked"] { border-left-color: var(--az-review, var(--cl-st-review-fg)); }
+.alert[data-kind="freeze_unchecked"] .icon { border-color: var(--az-review, var(--cl-st-review-fg)); color: var(--az-review, var(--cl-st-review-fg)); }
 .title { margin: 0 0 4px; font-size: 16px; line-height: 24px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .icon { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 999px; border: 2px solid var(--az-exception, var(--cl-st-exception-fg)); color: var(--az-exception, var(--cl-st-exception-fg)); font-size: 12px; }
 .sentence, .next { margin: 4px 0; font-size: 14px; line-height: 22px; }
