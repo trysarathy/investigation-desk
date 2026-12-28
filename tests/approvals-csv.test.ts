@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APPROVALS_CSV_HEADER, WAITING_APPROVALS_CSV_HEADER, approvalRequestLabel, approvalsCsvRows, statementLabel, waitingApprovalsCsvRows, type ApprovalCsvInput } from "../src/lib/clearline/merchant/approvals-view";
+import { APPROVALS_CSV_HEADER, WAITING_APPROVALS_CSV_HEADER, approvalRequestLabel, approvalsCsvRows, statementLabel, waitingApprovalsCsvRows, writeoffsToSubmitCsvRows, WRITEOFFS_TO_SUBMIT_CSV_HEADER, type ApprovalCsvInput } from "../src/lib/clearline/merchant/approvals-view";
 import { draftCell } from "../src/lib/clearline/exports/journal-drafts";
 
 /** B146: Approvals "Export CSV". Fictional requests and people only. */
@@ -56,5 +56,16 @@ describe("approvals awaiting a decision CSV (B263)", () => {
   it("a preparer's name that starts like a formula is made safe by the cell writer", () => {
     const r = waitingApprovalsCsvRows([req({ requestedByName: "@SUM(A1)", status: "pending" })])[1];
     expect(draftCell(r[5]).startsWith("@")).toBe(false);
+  });
+});
+
+describe("write-offs not yet submitted CSV (B264)", () => {
+  it("one row per write-off in the order given, the amount as the exact decimal the caller gives", () => {
+    const rows = writeoffsToSubmitCsvRows([
+      { id: "WO-2@x", orderId: "INV-2", amountMinor: "9007199254740993", currency: "SGD" },
+      { id: "WO-1@x", orderId: "INV-1", amountMinor: "5", currency: "JPY" },
+    ], (minor, currency) => `${minor}/${currency}`);
+    expect(rows[0]).toEqual([...WRITEOFFS_TO_SUBMIT_CSV_HEADER]);
+    expect(rows.slice(1)).toEqual([["WO-2@x", "INV-2", "9007199254740993/SGD", "SGD", "Proposed by the engine, not submitted"], ["WO-1@x", "INV-1", "5/JPY", "JPY", "Proposed by the engine, not submitted"]]);
   });
 });

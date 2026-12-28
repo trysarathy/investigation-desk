@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { approvalsCsv } from "../../src/server/exports";
 import { GET as exportApprovals } from "../../src/app/api/control/merchant/exports/approvals/route";
-import { APPROVALS_CSV_HEADER, WAITING_APPROVALS_CSV_HEADER } from "../../src/lib/clearline/merchant/approvals-view";
+import { APPROVALS_CSV_HEADER, WAITING_APPROVALS_CSV_HEADER, WRITEOFFS_TO_SUBMIT_CSV_HEADER } from "../../src/lib/clearline/merchant/approvals-view";
 import { closeOwner, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
 import { AccessDenied, resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
@@ -153,7 +153,17 @@ describe("write-offs through the shared decision endpoint", () => {
   it("Finance submits, the approvals list shows the hash, a different approver approves", async () => {
     const fin = await ctx("finance@dunehaven-demo.example", "ae");
     const before = await listMerchantApprovals(fin);
-    expect(before.writeoffsToSubmit).toEqual([{ id: expect.stringMatching(/^WO-BK-25102@/), orderId: "BK-25102", amount: "AED 14.16" }]);
+    expect(before.writeoffsToSubmit).toEqual([{ id: expect.stringMatching(/^WO-BK-25102@/), orderId: "BK-25102", amount: "AED 14.16", amountMinor: "1416", currency: "AED" }]);
+    // B264: "not yet submitted" Export CSV holds that write-off with its exact amount, audited, nothing submitted by it
+    const f = await approvalsCsv(fin, "to_submit");
+    expect(f.body).toBe(`${WRITEOFFS_TO_SUBMIT_CSV_HEADER.join(",")}\r\n${before.writeoffsToSubmit[0].id},BK-25102,14.16,AED,"Proposed by the engine, not submitted"\r\n`);
+    expect(f.fileName).toMatch(/^clearline-writeoffs-to-submit-/);
+    expect((await listMerchantApprovals(fin)).writeoffsToSubmit).toHaveLength(1);
+    const [rec] = await rows(sql`select details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "writeoffs_to_submit", counts: { rows: 1 }, sha256: f.sha256 });
+    expect((await approvalsCsv({ ...fin, entityScope: ["ENT-NONE"] }, "to_submit")).rows).toBe(0);
+    expect((await approvalsCsv(await ctx("finance@straits-demo.example", "sg"), "to_submit")).body).not.toContain("BK-25102");
+    await expect(approvalsCsv(await ctx("ops@dunehaven-demo.example", "ae"), "to_submit")).rejects.toMatchObject({ status: 403 });
     const p = await proposeWriteoff(fin, before.writeoffsToSubmit[0].id, key());
     const list = await listMerchantApprovals(fin);
     expect(list.requests[0]).toMatchObject({ kind: "merchant_writeoff", status: "pending", payloadSha256: p.body.payloadSha256, amount: "AED 14.16", orderId: "BK-25102" });
