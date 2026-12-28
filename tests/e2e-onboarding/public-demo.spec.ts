@@ -215,13 +215,13 @@ test("Explore the demo workspace: the guided tour on the Overview leads to a rea
   await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
   await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
   await page.goto("/control/merchant/overview");
-  // B273: six stops, in order, each a filtered page of this workspace
+  // B273: seven stops (B276 added the journal), in order, each a filtered page of this workspace
   const tour = page.getByTestId("sample-tour");
   // a visitor who lands at the top is told the tour is there
   await page.getByTestId("tour-jump").click();
   await expect(tour).toBeInViewport({ ratio: 0.1 });
   await expect(page.getByRole("heading", { name: "Guided tour", level: 2 })).toBeVisible();
-  const keys = ["matched", "exceptions", "poisoning", "workbench", "report", "wallet"];
+  const keys = ["matched", "exceptions", "poisoning", "workbench", "journal", "report", "wallet"];
   await expect(tour.locator("li")).toHaveCount(keys.length);
   await expectNoAxeViolations(page, "demo overview guided tour");
   await expectNoOverflow(page, "demo overview guided tour");
@@ -242,6 +242,7 @@ test("Explore the demo workspace: the guided tour on the Overview leads to a rea
     await expect(page.getByRole("heading", { name: /went wrong|not found/i }), href!).toHaveCount(0);
     // the stops that promise records show at least one
     if (keys[i] === "matched") await expect(page.locator("main a[href^='/control/merchant/payments/'], main a[href*='open=']").first()).toBeVisible();
+    if (keys[i] === "journal") await expect(page.getByTestId("journal-line").first()).toBeVisible();
     if (keys[i] === "poisoning") await expect(page.locator("main a[href^='/control/merchant/exceptions/EX-']").first()).toBeVisible();
   }
   expect((await owner(`select 1 from audit_events where actor_user_id = 'svc-demo-visitor'`)).length).toBe(0);

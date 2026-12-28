@@ -1,6 +1,7 @@
 /**
  * B273 (v4 M4 demo mode, PROGRESS "RP Guided demo tour"): the short guided path a visitor follows in the sample
- * company (the public "Explore the demo workspace"). Each stop is a real page of the same workspace with a filter,
+ * company (the public "Explore the demo workspace"). B276: a journal stop, so the tour shows the accounting side the
+ * brief's one-line promise names ("syncs the result to the accounting system"). Each stop is a real page of the same workspace with a filter,
  * never a hard-coded record id, so it keeps working when the sample company is rebuilt. Pure: no I/O.
  */
 export const POISONING_TYPE = "M1.identity.address_poisoning";
@@ -30,6 +31,9 @@ export function sampleTour(at: { entityId?: string; month?: string }): TourStop[
     { key: "workbench", title: "Reconcile by hand", cta: "Open the workbench",
       what: "Unmatched payments beside open invoices, with suggestions and the tolerance in use. In the public demo nothing you pick is saved.",
       href: "/control/merchant/reconciliation" },
+    { key: "journal", title: "The entries for your books", cta: "Open the journal",
+      what: "Each match becomes a balanced journal entry, debits and credits, ready for Xero. Sending it waits for an approval and is off in the demo: nothing is posted.",
+      href: q("/control/merchant/journal", scope) },
     { key: "report", title: "The month for your auditor", cta: "Open the reconciliation report",
       what: "The month's reconciliation report, then the evidence pack (PDF and CSV) and the tamper-evident audit log.",
       href: q("/control/merchant/month-end", { ...scope, month: at.month }) },
