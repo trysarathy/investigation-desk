@@ -210,6 +210,18 @@ describe("the fictional Wool World trade, end to end", () => {
     const ev = await rows(sql`select entity_id, details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' and details->>'scope' = 'trade_payments'`);
     expect(ev.some((e) => e.entity_id === caseId && (e.details as { sha256: string }).sha256 === r.sha256)).toBe(true);
   });
+
+  it("a linked credit in another currency than the credit's shows as not counted, with the reason, on the page and in the file (B265)", async () => {
+    await ownerDb().execute(sql`insert into bank_lines (org_id, line_id, account, currency, value_date, amount_minor, description, source, entity_id) values (${fin.orgId}, 'FICT-WW-SGD', 'FICT-0003', 'SGD', '2026-11-29', 700000, 'SGD receipt (fictional)', 'seed_fictional', 'ENT-LIVE-US')`);
+    const paid = (await tradeCaseDetail(fin, caseId)).paid;
+    await linkTradePayment(fin, caseId, { kind: "bank_line", bankLineId: "FICT-WW-SGD" }, key());
+    const d = await tradeCaseDetail(fin, caseId);
+    expect(d.paid).toEqual({ ...paid, notCounted: [expect.objectContaining({ ref: "FICT-WW-SGD" })] });
+    expect(d.payments.find((p) => p.ref === "FICT-WW-SGD")).toMatchObject({ counted: false, reason: "In SGD, not the credit's currency USD: not counted." });
+    expect(d.payments.filter((p) => p.counted).map((p) => p.ref)).toEqual(["FICT-WW-1", "FICT-WW-2"]);
+    const line = (await tradePaymentsCsv(fin, caseId)).body.trimEnd().split("\r\n").find((l) => l.includes("FICT-WW-SGD"))!;
+    expect(line).toContain(`,No,"In SGD, not the credit's currency USD: not counted.",`);
+  });
 });
 
 describe("row-level security: organisation B never sees or writes organisation A's trade rows", () => {
