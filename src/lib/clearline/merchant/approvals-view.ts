@@ -45,3 +45,17 @@ export function approvalsCsvRows(reqs: readonly ApprovalCsvInput[]): string[][] 
     ];
   })];
 }
+
+export const WAITING_APPROVALS_CSV_HEADER = ["prepared_utc", "request", "kind", "subject", "version", "prepared_by", "payment", "payload_sha256", "request_id"] as const;
+
+/**
+ * B263: Approvals > "Awaiting a decision" Export CSV: the requests still waiting for a second person, in the order the
+ * screen lists them, with who prepared each, the payment it touches and the SHA-256 of the exact version waiting, so the
+ * approver can check the version they decide against the file. No decision columns: nothing is decided yet. Cells are
+ * made safe for a spreadsheet by the caller (draftCell).
+ */
+export function waitingApprovalsCsvRows(reqs: readonly (ApprovalCsvInput & { orderId?: string | null })[]): string[][] {
+  return [[...WAITING_APPROVALS_CSV_HEADER], ...reqs.map((r) => [
+    r.createdAt, approvalRequestLabel(r), r.kind, r.subjectId, String(r.version), r.requestedByName, r.orderId ?? "", r.payloadSha256, r.id,
+  ])];
+}

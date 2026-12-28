@@ -434,6 +434,13 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
 
   await test.step("the second person approves the exact hash of version 2; the exception is resolved", async () => {
     await signIn(page, "approver@straits-demo.example", info);
+    // B263: "Awaiting a decision" Export CSV holds the waiting version 2 with its exact hash, before anyone decides it
+    await nav(page, "Approvals");
+    const [w] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-approvals-waiting-csv").click()]);
+    expect(w.suggestedFilename()).toMatch(/^clearline-approvals-waiting-.+\.csv$/);
+    const waiting = (await (await import("node:fs/promises")).readFile((await w.path())!, "utf8")).split("\r\n");
+    expect(waiting[0]).toBe("prepared_utc,request,kind,subject,version,prepared_by,payment,payload_sha256,request_id");
+    expect(waiting.filter((l) => l.includes(hash))).toHaveLength(1);
     await decide(page, info, hash, "approve", 2);
     await page.goto(`/control/merchant/exceptions/${EXCEPTION}`);
     await expect(page.getByTestId("exception-status")).toHaveText("Resolved");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APPROVALS_CSV_HEADER, approvalRequestLabel, approvalsCsvRows, statementLabel, type ApprovalCsvInput } from "../src/lib/clearline/merchant/approvals-view";
+import { APPROVALS_CSV_HEADER, WAITING_APPROVALS_CSV_HEADER, approvalRequestLabel, approvalsCsvRows, statementLabel, waitingApprovalsCsvRows, type ApprovalCsvInput } from "../src/lib/clearline/merchant/approvals-view";
 import { draftCell } from "../src/lib/clearline/exports/journal-drafts";
 
 /** B146: Approvals "Export CSV". Fictional requests and people only. */
@@ -38,5 +38,23 @@ describe("approvals CSV", () => {
   it("a reason that starts like a formula is made safe by the cell writer the export uses", () => {
     const r = approvalsCsvRows([req({ decisions: [{ decision: "approve", by: "x", reason: "=1+1", at: "2026-12-21T03:00:00.000Z" }] })])[1];
     expect(draftCell(r[11]).startsWith("=")).toBe(false);
+  });
+});
+
+describe("approvals awaiting a decision CSV (B263)", () => {
+  it("lists the waiting requests in the order given, with maker, payment, hash and id, and no decision columns", () => {
+    const [head, ...rows] = waitingApprovalsCsvRows([
+      { ...req({ id: "ar-3", status: "pending", decisions: [], closedAt: null, version: 2 }), orderId: "INV-7" },
+      req({ id: "ar-4", kind: "merchant_rate", subjectId: "USDC/SGD@2026-12-21", status: "pending", decisions: [], closedAt: null, amount: null }),
+    ]);
+    expect(head).toEqual([...WAITING_APPROVALS_CSV_HEADER]);
+    expect(head).not.toContain("decision");
+    expect(rows[0]).toEqual(["2026-12-21T02:00:00.000Z", "Write-off SGD 12.00 v2", "merchant_writeoff", "WO-1", "2", "Fin One (fictional)", "INV-7", "a".repeat(64), "ar-3"]);
+    expect(rows[1][1]).toBe("Exchange rate USDC/SGD v1");
+    expect(rows[1][6]).toBe("");
+  });
+  it("a preparer's name that starts like a formula is made safe by the cell writer", () => {
+    const r = waitingApprovalsCsvRows([req({ requestedByName: "@SUM(A1)", status: "pending" })])[1];
+    expect(draftCell(r[5]).startsWith("@")).toBe(false);
   });
 });
