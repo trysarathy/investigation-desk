@@ -26,6 +26,14 @@ export const TRY_DEMO_TOO_MANY = "The demo reads a few wallets per visitor each 
 export function demoWalletLimiter(sessionId: string, ip: string | null): RunLimiter {
   return async () => (await take("public_demo_wallet_ip", ip)) && (await take("public_demo_wallet_session", sessionId)) && (await take("public_demo_wallet_all", "all"));
 }
+/**
+ * B277: whether this deployment can read a real wallet at all (the same switch tryWalletClientFromEnv needs), so the
+ * page and the demo's guided tour say so before a visitor pastes an address, not only after "Read transfers".
+ */
+export const tryWalletOn = (env: NodeJS.ProcessEnv = process.env): boolean => env.CLEARLINE_CHAIN_LIVE === "1";
+/** B277: what the page and the tour say while live reads are off. */
+export const TRY_OFF_NOTICE = "Reading real wallets is not switched on here yet, so an address you paste below is not read. Everything else in this workspace works.";
+export const TRY_OFF_TOUR = "Paste any public wallet address and see its real stablecoin transfers read from the chain. Not switched on here yet: the page says so, and nothing is read.";
 export function tryWalletClientFromEnv(env: NodeJS.ProcessEnv = process.env): VerifyChainClient | null {
   if (env.CLEARLINE_CHAIN_LIVE !== "1") return null;
   return liveChainClientFromEnv(env, { timeoutMs: LIVE_REQUEST_TIMEOUT_MS, callTimeoutMs: 20_000 }); // leaves a second provider time to answer

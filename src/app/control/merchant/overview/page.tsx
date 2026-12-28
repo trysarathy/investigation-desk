@@ -21,6 +21,7 @@ import o from "@/components/merchant/overview.module.css";
 import { integrityStatus } from "@/server/integrity/status";
 import { auditBadge } from "@/lib/clearline/integrity/audit-badge";
 import { sampleTour } from "@/lib/clearline/merchant/sample-tour";
+import { TRY_OFF_TOUR, tryWalletOn } from "@/server/try-wallet";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -96,7 +97,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   // B232 (mockup 01): the thin bar under "Matched"; decoration, the counts are said in words on the Reconciliation report
   const bar = ov ? matchedBar(ov.cockpit.completeness) : [];
   const demo = demoBuild() && shell.dataMode === "demo";
-  const tour = !demo && shell.dataMode === "sample_company" ? sampleTour({ entityId: picked?.entity.id, month: picked?.month }) : null;
+  // B277: while live chain reads are off, the "Try a real wallet" stop says so before the visitor gets there
+  const tour = !demo && shell.dataMode === "sample_company" ? sampleTour({ entityId: picked?.entity.id, month: picked?.month }).map((t) => (t.key === "wallet" && !tryWalletOn() ? { ...t, what: TRY_OFF_TOUR } : t)) : null;
   const evaluated = Object.values(c.decisions).reduce((a, x) => a + (x ?? 0), 0);
   return (
     <>

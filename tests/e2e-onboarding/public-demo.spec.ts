@@ -55,6 +55,7 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
 
   // the one form a visitor may send; live chain reads are off in this suite, and the page says so
   await page.goto("/control/merchant/wallets/try");
+  await expect(page.getByTestId("try-off-notice")).toContainText("not switched on here yet"); // B277: said before pasting
   await page.getByLabel("Wallet address").fill("0x" + "ab12cd34ef".repeat(4));
   await page.getByRole("button", { name: "Read transfers" }).click();
   await expect(page.getByTestId("try-error")).toContainText("not switched on here yet");
@@ -224,6 +225,7 @@ test("Explore the demo workspace: the guided tour on the Overview leads to a rea
   await expect(tour.locator("li")).toHaveCount(keys.length);
   await expectNoAxeViolations(page, "demo overview guided tour");
   await expectNoOverflow(page, "demo overview guided tour");
+  await expect(page.getByTestId("tour-wallet")).toContainText("Not switched on here yet"); // B277: live reads are off in this suite
   if (dir) { await tour.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${dir}/${size}-demo-guided-tour.jpg`, type: "jpeg", quality: 80 }); }
   // the light theme (the toggle) passes axe too
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
