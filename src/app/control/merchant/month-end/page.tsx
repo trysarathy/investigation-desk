@@ -107,7 +107,7 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
                       <th scope="row"><a href={href}>{x.label}</a></th>
                       <td className={k.barCell}><span className={k.bar} aria-hidden="true"><span style={{ width: `${Math.round((bars[x.type] ?? 0) * 100)}%` }} /></span></td>
                       <td className={g.num}>{x.count.toLocaleString("en-US")}</td>
-                      <td className={g.num}><FiatAmount minor={x.valueMinor} currency={cc.currency} />{x.valueUnknown ? <span className={s.small}> + {x.valueUnknown} without a known value</span> : null}</td>
+                      <td className={g.num}><FiatAmount minor={x.valueMinor} currency={cc.currency} />{x.valueUnknown ? <span className={`${s.small} ${k.note}`}> + {x.valueUnknown} without a known value</span> : null}</td>
                       <td>{x.owners.join(", ")}</td>
                     </tr>
                   );

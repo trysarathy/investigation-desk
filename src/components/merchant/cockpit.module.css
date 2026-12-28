@@ -14,11 +14,21 @@
 .big { display: block; font-size: 30px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .big a { color: inherit; }
 .sub { display: block; margin-top: 6px; font-size: 13px; color: var(--cl-muted); font-variant-numeric: tabular-nums; }
-.barCell { width: 30%; min-width: 80px; }
+/* The share bar is a glance, not a reading: at 30% it pushed the Close page's Owner column out of the half-width card
+   at 1440 px, so the table scrolled sideways. 16% (at least 56 px) keeps every column in view. */
+.barCell { width: 16%; min-width: 56px; }
 .bar { display: block; height: 8px; border-radius: 999px; background: var(--cl-sunk); overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--cl-st-exception-fg); border-radius: 999px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; margin: 0 0 16px; align-items: start; }
 .pairItem { min-width: 0; }
+/* The app root lets text break anywhere (overflow-wrap: anywhere, inherited; B278), which squeezed the Close page's
+   "Open exceptions by type" Type and Owner columns to one letter a line at 1440 px ("Batc / h / doe / s"). Words in
+   these half-width tables wrap between words only; amounts and hashes keep their own rule (.mono). */
+.pairItem th, .pairItem td { overflow-wrap: normal; word-break: normal; }
+/* Headers there may wrap ("Amount to / explain") and the "+ n without a known value" note sits on its own line under
+   the amount, which stays whole: together with the narrower share bar the table fits its card at 1440 px. */
+.pairItem thead th { white-space: normal; }
+.note { display: block; white-space: normal; }
 .cardTitle { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
 .blockers { list-style: none; margin: 0; padding: 0; }
 .blocker { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--cl-border); }
