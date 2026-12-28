@@ -20,6 +20,8 @@ test("How Clearline handles your data: from Settings, read-only, honest about SO
   await expect(page.getByTestId("data-read-only")).toContainText("never holds private keys");
   await expect(page.getByTestId("data-handled")).toContainText("Wallet addresses and their labels");
   await expect(page.getByTestId("data-encryption")).toContainText("Posting to Xero");
+  await expect(page.getByTestId("data-sign-in")).toContainText("Email and password: On.");
+  await expect(page.getByTestId("data-sign-in")).toContainText("Single sign-on (SAML or OIDC): Not built yet.");
   await expect(page.getByTestId("data-soc2")).toContainText("has not been audited and has no SOC 2 report");
   await expect(page.getByTestId("data-own-security").getByRole("link", { name: "Security" })).toHaveAttribute("href", "/control/security");
   for (const theme of ["light", "dark"] as const) {

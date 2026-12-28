@@ -8,6 +8,8 @@ import { xeroPostingEnabled } from "@/server/ledger-connect";
 import { kmsFromEnv } from "@/server/crypto/kms";
 import { signingKey } from "@/server/integrity/signing";
 import { uploadsOverview } from "@/server/upload-ui";
+import { signInMethods } from "@/server/auth-methods";
+import { signInLines } from "@/lib/clearline/sign-in-facts";
 
 export const metadata: Metadata = { title: "How Clearline handles your data" };
 
@@ -22,6 +24,7 @@ export default async function DataSecurityPage() {
   // the audit chain check is an export role's (Admin page, Evidence); here it is left to those pages
   const lines = securityStatus({ xeroPosting: xeroPostingEnabled(), fieldEncryption: kmsFromEnv() !== null, uploadEncryption: !!process.env.CLEARLINE_UPLOAD_KEY,
     signingKeyId: signingKey()?.keyId ?? null, auditChain: null, retentionDays: up.retentionDays }).filter((l) => l.id !== "audit-chain");
+  const signIn = signInLines(signInMethods());
   return (
     <>
       <div className={x.head}>
@@ -49,6 +52,13 @@ export default async function DataSecurityPage() {
         <div className={x.sectionHead}><h2 id="enc-h">Encryption and controls on this server</h2><p>Read from this server&rsquo;s configuration now, not a promise.</p></div>
         <div className={x.card}>
           <ul>{lines.map((l) => <li key={l.id} data-state={l.state}><strong>{l.label}:</strong> {l.state === "attention" ? <strong>Check. </strong> : null}{l.detail}</li>)}</ul>
+        </div>
+      </section>
+
+      <section className={x.section} aria-labelledby="signin-h" data-testid="data-sign-in">
+        <div className={x.sectionHead}><h2 id="signin-h">How people sign in</h2><p>Read from this server&rsquo;s configuration now. Roles come from the membership, whichever way someone signs in.</p></div>
+        <div className={x.card}>
+          <ul>{signIn.map((l) => <li key={l.id} data-state={l.state}><strong>{l.label}:</strong> {l.detail}</li>)}</ul>
         </div>
       </section>
 
