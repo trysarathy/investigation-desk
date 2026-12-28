@@ -33,6 +33,9 @@ test.describe("trade finance (CLEARLINE_TRADE_FINANCE=1)", () => {
     await expect(page.getByTestId("finding-LATE_SHIPMENT")).toContainText("2026-11-18");
     await expect(page.getByTestId("finding-PORT_OF_DISCHARGE_MISMATCH")).toContainText("Port Klang");
     await expect(page.getByRole("button", { name: "Accept finding" })).toHaveCount(0);
+    // B265: no record is linked to this seeded case yet, so its Payments section offers no "Export CSV"
+    await expect(page.getByText("No payment records linked yet.")).toBeVisible();
+    await expect(page.getByTestId("export-trade-payments-csv")).toHaveCount(0);
     // each version's hash is shown with a copy button
     await expect(page.getByTestId("trade-doc-bill_of_lading").getByRole("button", { name: /Copy the SHA-256 of Bill of lading version 2/ })).toBeVisible();
     await expectNoAxeViolations(page, "trade case (finance)");

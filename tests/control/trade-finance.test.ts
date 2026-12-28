@@ -23,6 +23,7 @@ import {
 } from "../../src/server/trade";
 import { GET as casesGET, POST as casesPOST } from "../../src/app/api/control/merchant/trade/cases/route";
 import { tradeCasesCsv } from "../../src/server/trade-cases-csv";
+import { tradePaymentsCsv } from "../../src/server/trade-payments-csv";
 
 const DIR = path.resolve(__dirname, "../../samples/trade");
 const TABLES = ["trade_cases", "trade_parties", "trade_documents", "trade_lc_terms", "trade_check_runs", "trade_findings", "trade_finding_decisions", "trade_case_payments"];
@@ -187,6 +188,27 @@ describe("the fictional Wool World trade, end to end", () => {
     await refused(linkTradePayment(appr, caseId, { kind: "bank_line", bankLineId: "FICT-WW-1" }, key()), status(403));
     const audit = await rows(sql`select count(*)::int as n from audit_events where org_id = ${fin.orgId} and action = 'trade_payment_linked'`);
     expect(audit[0].n).toBe(2);
+  });
+
+  it("payments Export CSV (B265): the page's linked records, exact amounts, read only and audited; payment ops, a viewer, a scoped member and another organisation refused", async () => {
+    const before = await tradeCaseDetail(fin, caseId);
+    const r = await tradePaymentsCsv(fin, caseId);
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("case_reference,kind,record,shows,evidence,counted,why_not_counted,note,linked_utc,link_id");
+    expect(lines.slice(1).map((l) => l.split(",")[2])).toEqual(["FICT-WW-1", "FICT-WW-2"]);
+    expect(lines[2]).toContain('"45,000.01 USD"');
+    expect(lines[1].split(",")[0]).toBe(before.case.reference);
+    expect(r.rows).toBe(2);
+    expect(await tradePaymentsCsv(appr, caseId)).toMatchObject({ rows: 2 });
+    await refused(tradePaymentsCsv(ops, caseId), status(403));
+    await refused(tradePaymentsCsv(viewer, caseId), status(403));
+    await refused(tradePaymentsCsv({ ...fin, entityScope: ["ENT-LIVE-US"] }, caseId), status(404));
+    await refused(tradePaymentsCsv(finB, caseId), status(404));
+    const after = await tradeCaseDetail(fin, caseId);
+    expect(after.payments).toEqual(before.payments);
+    expect(after.paid).toEqual(before.paid);
+    const ev = await rows(sql`select entity_id, details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' and details->>'scope' = 'trade_payments'`);
+    expect(ev.some((e) => e.entity_id === caseId && (e.details as { sha256: string }).sha256 === r.sha256)).toBe(true);
   });
 });
 
