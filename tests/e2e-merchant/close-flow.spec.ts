@@ -101,6 +101,9 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // B159: no "Export CSV" of Open exceptions by type for payment operations, and the direct link is refused
     await expect(page.getByTestId("export-close-types-csv")).toHaveCount(0);
     expect((await api(page, "GET", `/api/control/merchant/exports/close-types?entity=${ENTITY}&month=${MONTH}`)).status(), "close-types CSV as payment operations").toBe(403);
+    // B266: nor of Net movement by account
+    await expect(page.getByTestId("export-net-movement-csv")).toHaveCount(0);
+    expect((await api(page, "GET", `/api/control/merchant/exports/net-movement?entity=${ENTITY}&month=${MONTH}`)).status(), "net-movement CSV as payment operations").toBe(403);
     await screen(page, info, "close cockpit");
     if (process.env.MERCHANT_SCREENSHOT_DIR) { // the PR screenshots, light and dark (the theme cookie the toggle writes)
       const origin = new URL(page.url()).origin;
@@ -487,6 +490,15 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const typeLines = types.bytes.toString("utf8").trimEnd().split("\r\n");
     expect(typeLines[0]).toBe("entity,month,type,currency,open,amount_to_explain,without_known_value,owners,exceptions,oldest_opened_at");
     expect(typeLines.slice(1).map((l) => l.split(",")[2])).toEqual(labels.map((l) => l.trim()));
+    // B266: "Export CSV" of Net movement by account holds one line per row of that table, when the month has proposals
+    const netRows = page.getByRole("region", { name: "Net movement by account table" }).locator("tbody tr");
+    if (await netRows.count()) {
+      const net = await download(page, () => page.getByTestId("export-net-movement-csv").click());
+      expect(net.name).toMatch(new RegExp(`^clearline-net-movement-by-account-.+-${ENTITY}-${MONTH}\\.csv$`));
+      const netLines = net.bytes.toString("utf8").trimEnd().split("\r\n");
+      expect(netLines[0]).toBe("entity,month,account_code,account,currency,net_debit_positive");
+      expect(netLines).toHaveLength((await netRows.count()) + 1);
+    } else await expect(page.getByTestId("export-net-movement-csv")).toHaveCount(0);
     for (const theme of ["light", "dark"] as const) {
       await page.evaluate((th) => { document.documentElement.dataset.theme = th; }, theme);
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
