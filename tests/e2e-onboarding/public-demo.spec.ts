@@ -123,6 +123,14 @@ test("Explore the demo workspace: the first record of each list opens, read only
     return out;
   }));
   expect(split, "status words split across lines").toEqual([]);
+  // B282: Settlement batches comes in pages of 50 (the demo has over 100; a phone showed every one in a single page)
+  await page.goto("/control/merchant/batches");
+  const pager = page.getByRole("navigation", { name: "Pages of Settlement batches" });
+  await expect(pager).toContainText(/Page 1 of \d+/);
+  await expect(page.getByTestId("batch-row")).toHaveCount(50);
+  await pager.getByRole("button", { name: "Next" }).click();
+  await expect(pager).toContainText(/Page 2 of \d+/);
+  await expect(page.getByTestId("batch-row").first()).toBeVisible();
   // the same check on the Close page's "Open exceptions by type" (Type and Owner were one letter a line at 1440 px)
   await page.goto("/control/merchant/month-end");
   const cells = page.locator("[data-testid='exceptions-by-type'] tbody th, [data-testid='exceptions-by-type'] tbody td:last-child");
