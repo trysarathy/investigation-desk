@@ -73,7 +73,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
 
       <section className={x.section} aria-labelledby="step-h" data-testid={`step-${step}`}>
         <div className={x.sectionHead}><h2 id="step-h">Step {i + 1}: {STEP_LABELS[step]}</h2></div>
-        <Step step={step} v={v} signedUp={signedUp} solana={solana} />
+        <Step step={step} v={v} signedUp={signedUp} solana={solana} mayExport={can(ctx.role, "merchant_export")} />
         {!v.finished && step !== "finish" ? (
           <div className={x.row}>
             {v.steps[step] ? <p className={x.note}><Chip tone="ok">Done</Chip> on <span className={x.mono}>{when(v.steps[step])}</span></p>
@@ -86,7 +86,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function Step({ step, v, signedUp, solana = false }: { step: SetupStep; v: SetupView; signedUp?: { baseCurrency: string; timezone: string } | null; solana?: boolean }) {
+function Step({ step, v, signedUp, solana = false, mayExport = false }: { step: SetupStep; v: SetupView; signedUp?: { baseCurrency: string; timezone: string } | null; solana?: boolean; mayExport?: boolean }) {
   const open = !v.finished;
   const entityOptions = v.entities.map((e) => ({ value: e.id, label: `${e.id} · ${e.name} (${e.currency})` }));
   switch (step) {
@@ -119,6 +119,7 @@ function Step({ step, v, signedUp, solana = false }: { step: SetupStep; v: Setup
     case "bank_accounts": return (
       <>
         <p className={x.note}>The accounts your statements come from. Only the last four characters of the account number are stored, never the full number. An account&rsquo;s currency may differ from its entity&rsquo;s.</p>
+        {mayExport && v.bankAccounts.length > 0 ? <p><a className={`${s.button} ${s.buttonSecondary}`} href="/api/control/merchant/exports/bank-accounts" download data-testid="export-bank-accounts-csv">Export CSV</a></p> : null}
         <Table caption="Bank accounts" head={["Entity", "Name", "Currency", "Number", "Bank", "Status"]} rows={v.bankAccounts.map((a) => [a.entityId, a.name, a.currency, `•••• ${a.last4}`, a.bankName, a.status])} empty="No bank account yet." testid="bank-account-row" mono={[0, 2, 3]} />
         {open && v.entities.length ? <div className={`${x.card} ${x.formCard}`}><JsonForm flashKey="setup:bank" url={`${API}/bank-account`} submit="Add bank account" success="Saved: the bank account was added."
           fields={[
