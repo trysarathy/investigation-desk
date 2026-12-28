@@ -33,10 +33,11 @@ const BATCH_COLUMNS: Column<BatchRow>[] = [
     </span> },
 ];
 
+// B282: pages of 50, as every other list that grows (the demo has 106 batches; a phone showed them all in one long page)
 export function BatchesTable({ rows }: { rows: BatchRow[] }) {
   return (
     <div role="region" aria-label="Settlement batches table">
-      <DataTable rows={rows} columns={BATCH_COLUMNS} rowKey={(b) => b.batchId} label="Settlement batches" filterLabel="Filter batches" onOpen={(b) => go(batchHref(b))} virtualizeAbove={Infinity} rowTestId={() => "batch-row"} />
+      <DataTable rows={rows} columns={BATCH_COLUMNS} rowKey={(b) => b.batchId} label="Settlement batches" filterLabel="Filter batches" onOpen={(b) => go(batchHref(b))} virtualizeAbove={Infinity} pageSize={50} rowTestId={() => "batch-row"} />
     </div>
   );
 }
