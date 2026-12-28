@@ -177,7 +177,7 @@ test("Explore the demo workspace: the first record of each list opens, read only
 
 // B270: a payment sent to a look-alike of an invoice's deposit address (address poisoning) shows the calm safety alert
 // with the chain's own fields on its exception page, as a visitor sees it; nothing written
-test("Explore the demo workspace: a payment to a look-alike address shows the safety alert", async ({ page }, info) => {
+test("Explore the demo workspace: a look-alike of the payer in the history shows the safety alert", async ({ page }, info) => {
   test.setTimeout(240_000);
   const size = info.project.name === "mobile" ? 390 : 1440;
   await page.goto("/control/sign-in");

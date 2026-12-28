@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXCEPTION_TYPES, closeCockpit, exceptionRule, exceptionType, exceptionTypeLabel, typeFilter, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
+import { EXCEPTION_TYPES, closeCockpit, exceptionRule, exceptionType, exceptionTypeLabel, queueRule, typeFilter, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
 import { RULES } from "../src/lib/clearline/merchant/rules";
 import { completenessModel } from "../src/components/ui/completeness";
 
@@ -126,5 +126,17 @@ describe("exceptionRule: a closed exception keeps the type it was raised as (B23
   it("falls back to the payment's current rule when nothing is stored (rows from before drizzle/0146)", () => {
     expect(exceptionRule("resolved", null, "M4.tolerance.within_band")).toBe("M4.tolerance.within_band");
     expect(exceptionRule("resolved", undefined, undefined)).toBeNull();
+  });
+});
+
+describe("queueRule: a transfer no invoice claims is shown under its own rule (B270)", () => {
+  it("an open look-alike-address transfer is a Look-alike address, not Not classified", () => {
+    expect(queueRule({ status: "open", orderId: null, exceptionRuleId: "M1.identity.address_poisoning" }, null)).toBe("M1.identity.address_poisoning");
+    expect(exceptionTypeLabel(exceptionType({ id: "EX-abc-0", orderId: null, ruleId: queueRule({ status: "open", orderId: null, exceptionRuleId: "M1.identity.address_poisoning" }, null), ownerRole: "Treasury" }))).toBe("Look-alike address");
+  });
+  it("an invoice's exception is unchanged (B236)", () => {
+    expect(queueRule({ status: "open", orderId: "INV-1", exceptionRuleId: "M4.tolerance.underpaid" }, "M4.tolerance.within_band")).toBe("M4.tolerance.within_band");
+    expect(queueRule({ status: "in_review", orderId: "INV-1", exceptionRuleId: "M4.tolerance.underpaid" }, null)).toBeNull();
+    expect(queueRule({ status: "resolved", orderId: "INV-1", exceptionRuleId: "M4.tolerance.underpaid" }, "M4.tolerance.within_band")).toBe("M4.tolerance.underpaid");
   });
 });
