@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { approvalsCsv } from "../../src/server/exports";
 import { GET as exportApprovals } from "../../src/app/api/control/merchant/exports/approvals/route";
-import { APPROVALS_CSV_HEADER } from "../../src/lib/clearline/merchant/approvals-view";
+import { APPROVALS_CSV_HEADER, WAITING_APPROVALS_CSV_HEADER } from "../../src/lib/clearline/merchant/approvals-view";
 import { closeOwner, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
 import { AccessDenied, resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
@@ -291,6 +291,44 @@ describe("Approvals Export CSV (B146)", () => {
   it("is refused to a role without exports, and the route needs a session", async () => {
     await expect(approvalsCsv(await ctx("ops@straits-demo.example", "sg"))).rejects.toMatchObject({ status: 403 });
     const res = await exportApprovals(new Request("http://127.0.0.1/api/control/merchant/exports/approvals"));
+    expect([401, 403]).toContain(res.status);
+  });
+});
+
+describe("Approvals awaiting a decision Export CSV (B263)", () => {
+  it("holds the screen's waiting requests in its order with the hash of each version, is audited and changes nothing", async () => {
+    const fin = await ctx("finance@straits-demo.example", "sg");
+    // a resolution waiting for a second person (the exception the rejection above reopened), so the list is never empty
+    const ops = await ctx("ops@straits-demo.example", "sg");
+    const ev = (await addExceptionNote(ops, "EX-BK-24871", { kind: "evidence", body: "Bank line B-1126 seen (fictional).", reference: "B-1126" }, key())).body as { id: string };
+    const asked = await requestMerchantResolution(ops, { exceptionId: "EX-BK-24871", note: "Settled in B-1126-SGD (fictional).", evidenceIds: [ev.id] }, key());
+    const waiting = (await listMerchantApprovals(fin)).requests.filter((r) => r.status === "pending");
+    expect(waiting.map((w) => w.id)).toContain(asked.body.requestId);
+    expect(waiting.length).toBeGreaterThan(0);
+    const before = await rows(sql`select id, status, version from approval_requests where org_id = ${fin.orgId} order by id`);
+    const r = await approvalsCsv(fin, "waiting");
+    const lines = r.body.trimEnd().split("\r\n");
+    expect(lines[0]).toBe(WAITING_APPROVALS_CSV_HEADER.join(","));
+    expect(r.rows).toBe(waiting.length);
+    expect(r.fileName).toMatch(/^clearline-approvals-waiting-/);
+    expect(lines.slice(1).map((l) => l.split(",").at(-1))).toEqual(waiting.map((x) => x.id));
+    expect(lines.slice(1).map((l) => l.split(",").at(-2))).toEqual(waiting.map((x) => x.payloadSha256));
+    // nothing decided or superseded is in it, and nothing decided from it
+    for (const c of (await listMerchantApprovals(fin)).requests.filter((x) => x.status !== "pending")) expect(r.body).not.toContain(c.id);
+    expect(await rows(sql`select id, status, version from approval_requests where org_id = ${fin.orgId} order by id`)).toEqual(before);
+    const [rec] = await rows(sql`select actor_user_id, details from audit_events where org_id = ${fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`);
+    expect(rec.actor_user_id).toBe(fin.userId);
+    expect(rec.details).toMatchObject({ format: "csv", scope: "approvals_waiting", counts: { rows: waiting.length }, sha256: r.sha256 });
+    expect((await approvalsCsv({ ...fin, entityScope: ["ENT-NONE"] }, "waiting")).body).toBe(`${WAITING_APPROVALS_CSV_HEADER.join(",")}\r\n`);
+    // an Approver gets the same list
+    expect((await approvalsCsv(await ctx("approver@straits-demo.example", "sg"), "waiting")).rows).toBe(waiting.length);
+  });
+  it("another merchant's file holds none of these requests; Operations is refused; the route needs a session", async () => {
+    const sg = (await approvalsCsv(await ctx("finance@straits-demo.example", "sg"), "waiting")).body;
+    const ae = (await approvalsCsv(await ctx("finance@dunehaven-demo.example", "ae"), "waiting")).body;
+    for (const id of sg.trimEnd().split("\r\n").slice(1).map((l) => l.split(",").at(-1)!)) expect(ae).not.toContain(id);
+    await expect(approvalsCsv(await ctx("ops@straits-demo.example", "sg"), "waiting")).rejects.toMatchObject({ status: 403 });
+    const res = await exportApprovals(new Request("http://127.0.0.1/api/control/merchant/exports/approvals?view=waiting"));
     expect([401, 403]).toContain(res.status);
   });
 });

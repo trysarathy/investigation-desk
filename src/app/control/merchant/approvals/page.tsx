@@ -46,7 +46,11 @@ export default async function ApprovalsPage() {
       {pending.filter((r) => r.kind === "merchant_writeoff").map((r) => <FlashMessage key={r.id} flashKey={`writeoff:${r.subjectId}`} />)}
 
       <section className={s.section} aria-labelledby="pending">
-        <h2 className={s.h2} id="pending">Awaiting a decision ({pending.length})</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="pending">Awaiting a decision ({pending.length})</h2>
+          {/* B263: the waiting requests with the SHA-256 of each version; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && pending.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/approvals?view=waiting" download data-testid="export-approvals-waiting-csv">Export CSV</a> : null}
+        </div>
         {pending.length === 0 ? <Empty>Nothing is waiting for approval.</Empty> : pending.map((r) => {
           const mine = r.requestedBy === ctx.userId;
           const what = r.kind === "merchant_writeoff" ? "write-off" : r.kind === "merchant_allocation" ? "allocation" : r.kind === "merchant_rate" ? "rate" : r.kind === "ledger_reversal" ? "reversal" : "resolution";
