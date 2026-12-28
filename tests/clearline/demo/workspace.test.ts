@@ -68,23 +68,24 @@ describe("the matching engine on it", () => {
       expect(isDuplicatePayment({ ruleId: r.explanation.ruleId, ledger: r.ledger as never, transfers, records: recs }, 0n), r.orderId).toBe(true);
     }
   });
-  it("shows a customer who paid an open invoice to a look-alike of its deposit address as address poisoning (B270)", () => {
+  it("shows a dust transfer from a look-alike of the customer's wallet as address poisoning (B270)", () => {
     const poisoned = d.world.transferMeta.filter((m) => m.extra === "poisoned_deposit");
     expect(poisoned.length).toBeGreaterThanOrEqual(1);
     const findings = runs.flatMap((r) => r.transferFindings);
     for (const m of poisoned) {
       const t = d.world.transfers.find((x) => transferKey(x) === m.key)!;
-      const q = d.world.quotes.find((x) => x.orderId === m.coincidesWithOrderId)!;
-      // the same first and last four characters, a different address, the invoice's own token and amount
-      expect(t.to).not.toBe(q.depositAddress);
-      expect(looksAlike(t.network, t.to, q.depositAddress)).toBe(true);
-      expect(t.amountBaseUnits).toBe(q.quotedBaseUnits);
+      const order = d.world.orders.find((o) => o.orderId === m.coincidesWithOrderId)!;
+      const real = d.world.transfers.find((x) => transferKey(x) === order.design.transferKeys[0])!;
+      // to the invoice's own deposit address, from an address that matches the payer only at both ends, moving dust only
+      expect(t.to).toBe(real.to);
+      expect(t.from).not.toBe(real.from);
+      expect(looksAlike(t.network, t.from, real.from)).toBe(true);
+      expect(t.amountBaseUnits > 0n && t.amountBaseUnits <= 10_000n).toBe(true);
       const f = findings.find((x) => x.transfer.txHash === t.txHash)!;
       expect(f).toMatchObject({ ruleId: "M1.identity.address_poisoning", kind: "exception" });
       expect(safetyAlertFromMatch(f.ruleId, { network: t.network, symbol: "USDT", tokenContract: t.tokenContract, txHash: t.txHash, from: t.from, to: t.to })?.kind).toBe("address_poisoning");
-      // nothing reached the provider, so the invoice is not closed by it
-      expect(records.some((r) => r.orderId === m.coincidesWithOrderId && r.explanation.decision.startsWith("matched"))).toBe(false);
-      expect(d.world.providerRecords.some((p) => p.transferRef?.txHash === t.txHash)).toBe(false);
+      // the real payment still pays its invoice
+      expect(records.find((r) => r.orderId === order.orderId)!.explanation.decision.startsWith("matched")).toBe(true);
     }
   });
   it("does not call a two-minute-old Base payment final", () => {

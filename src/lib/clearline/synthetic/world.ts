@@ -45,8 +45,8 @@ export const EXTRAS = ["unattributed", "unattributed_amount_coincidence", "disab
 export type Extra = (typeof EXTRAS)[number];
 /**
  * v4 M4 (B270): extras a world carries only when its `extras` names them, drawn from their own random stream after every
- * other draw, so every older world (and its evals) keeps its exact data. "poisoned_deposit": a customer pays an open
- * invoice to an address that only looks like its deposit address (same first and last characters): address poisoning.
+ * other draw, so every older world (and its evals) keeps its exact data. "poisoned_deposit": a dust transfer to a
+ * paid invoice's deposit address from a look-alike of the customer's wallet (same first and last characters).
  */
 export const OPT_IN_EXTRAS: ReadonlySet<Extra> = new Set(["poisoned_deposit"]);
 
@@ -876,22 +876,21 @@ export function generateWorld(params: WorldParams): SyntheticWorld {
     refundTotals.set(target, already + amount);
     batchLines.push({ batchId: target, kind: "refund", refundId, orderId: src.o.orderId, amountMinor: amount });
   }
-  // v4 M4 (B270): address poisoning. The customer copies a look-alike of an open invoice's deposit address (from their
-  // history, where an attacker planted it) and pays the full amount there. Nothing reaches the provider, so there is no
-  // record and the invoice stays open; the engine flags the transfer (M1.identity.address_poisoning). Own stream, last.
+  // v4 M4 (B270): address poisoning as Clearline can see it. Minutes after a customer pays, an attacker sends a
+  // dust transfer (at most 0.01 of the token) to the invoice's deposit address from an address that matches the
+  // customer's real wallet only at its first and last characters, so the look-alike sits in the history next to the real
+  // payment, waiting to be copied. It belongs to no invoice; the engine flags it (M1.identity.address_poisoning). A
+  // zero-value one is not used: a stored chain transfer is always positive. Own stream, last.
   const nPoison = nExtra("poisoned_deposit");
   if (nPoison > 0) {
     const rp = rng.fork("poisoning");
-    const open = unpaidOrders.filter((x) => x.token.network === "tron" || isEvm(x.token.network));
-    for (let i = 0; i < nPoison && open.length; i++) {
-      const target = open.splice(rp.int(0, open.length - 1), 1)[0];
-      const deposit = quotes.find((q) => q.orderId === target.o.orderId)!.depositAddress;
-      const to = fictionalLookAlike(target.token.network, deposit, rp, VISIBLE_ENDS);
-      addresses.add(to);
-      const c = customers.find((x) => x.customerId === target.o.customerId) ?? rp.pick(customers);
-      const from = rp.pick(c.wallets[target.token.network] ?? [newAddress(target.token.network)]);
-      const quoteMs = ms(quotes.find((q) => q.orderId === target.o.orderId)!.createdAt);
-      makeTransfer({ token: target.token, to, from, amount: target.quoted, tMs: Math.min(quoteMs + rp.int(3, 25) * MIN_MS, asOfMs - 60 * MIN_MS), meta: { entityId: target.o.entityId, orderId: null, extra: "poisoned_deposit", coincidesWithOrderId: target.o.orderId } });
+    const paid = exactOrders.filter((x) => x.token.network === "tron" || isEvm(x.token.network));
+    for (let i = 0; i < nPoison && paid.length; i++) {
+      const target = paid.splice(rp.int(0, paid.length - 1), 1)[0];
+      const real = transfers.find((t) => transferKey(t) === target.o.design.transferKeys[0])!;
+      const from = fictionalLookAlike(real.network, real.from, rp, VISIBLE_ENDS);
+      addresses.add(from);
+      makeTransfer({ token: target.token, to: real.to, from, amount: BigInt(rp.int(1, 10_000)), tMs: Math.min(ms(real.timestamp) + rp.int(2, 40) * MIN_MS, asOfMs - 60 * MIN_MS), meta: { entityId: target.o.entityId, orderId: null, extra: "poisoned_deposit", coincidesWithOrderId: target.o.orderId } });
     }
   }
   const batches: SettlementBatch[] = sortedBatchIds.map((id) => {
