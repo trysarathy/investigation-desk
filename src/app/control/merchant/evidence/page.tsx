@@ -67,7 +67,7 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
               <h3 className={s.h2} style={{ fontSize: "1rem" }}>Give an auditor access to more months</h3>
               <GrantAuditorMonths auditors={auditorPeople} defaultMonth={pick.month} />
             </> : null}
-            <p className={s.small}>You can give an existing auditor more months, or end access early, here. To make someone an auditor for the first time, ask Clearline support for now: new auditor accounts are created on the provisioning path.</p>
+            <p className={s.small}>You can give an auditor months, or end access early, here. To make someone an auditor for the first time, invite them with the Auditor role on <a href="/control/merchant/admin">Admin</a>; once they accept, choose them above to give months. Until then they see nothing.</p>
           </section> : null}
           <section className={s.section} aria-labelledby="levels">
             <h2 className={s.h2} id="levels">How bank evidence is labelled</h2>

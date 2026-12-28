@@ -13,13 +13,14 @@ import { closeProvisioningDatabase, withProvisioning } from "../../src/server/db
 import { readOutbox } from "../support/email-outbox";
 import { createUser, grantMembership } from "../../src/server/admin";
 import { createMerchant } from "../../src/server/merchant-setup";
-import { resolveTenant, type TenantContext } from "../../src/server/tenant";
+import { resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
 import { acceptInvitation, INVITATION_HOURS, tokenSha256 } from "../../src/server/onboarding/invitations";
 import { createOrganizationAndInvite } from "../../src/server/onboarding/platform";
 import { grantPlatformOperator } from "../../src/server/onboarding/operator";
 import { deactivateMember, inviteMemberByLink, membersView, revokeMemberInvitation } from "../../src/server/onboarding/members";
 import * as wizard from "../../src/server/onboarding/wizard";
 import { assertMfaGate } from "../../src/server/mfa-gate";
+import { auditorMembers, grantAuditorMonths } from "../../src/server/org-admin";
 
 if (!process.env.CLEARLINE_TEST_PROVISIONING_URL) throw new Error("BLOCKED: set CLEARLINE_TEST_PROVISIONING_URL (clearline_provisioning; scripts/db/setup-local.sh with a 5th password)");
 process.env.DATABASE_PROVISIONING_URL = process.env.CLEARLINE_TEST_PROVISIONING_URL;
@@ -159,6 +160,44 @@ describe("only an unscoped Admin manages members", () => {
     await refused(inviteMemberByLink(c.admin, { email: "x@xi-a.example", role: "provider_admin" as never }), /Invalid|invalid/);
     expect((await rows(sql`select count(*)::int as n from org_invitations where email = 'x@xi-a.example'`))[0].n).toBe(0);
     expect((await rows(sql`select count(*)::int as n from organization_memberships where org_id = ${orgs.a} and revoked_at is not null`))[0].n).toBe(0);
+  });
+});
+
+describe("v4 B268 (drizzle/0148): an Admin invites a new Auditor, who sees no month until given months", () => {
+  const period = (userId: string) => withTenant({ userId, orgId: orgs.a }, async (tx) => String(((await tx.execute(sql`select app_auditor_period()::text as p`)).rows[0] as { p: string }).p), { read: true });
+  it("invited and accepted: an Auditor membership with no grant (an empty period); months given on Evidence open them", async () => {
+    noSender();
+    const r = await inviteMemberByLink(c.admin, { email: "new-auditor@xi-a.example", role: "auditor" }) as LinkResult;
+    expect(await rows(sql`select role, invited_via from org_invitations where id = ${r.invitationId}`)).toEqual([{ role: "auditor", invited_via: "merchant_admin" }]);
+    const accepted = await acceptInvitation({ token: tokenOf(linkOf(r)), name: "New Auditor (fictional)", password: "a-long-fictional-pass-21" });
+    expect(accepted).toMatchObject({ orgSlug: "xi-merchant-a", role: "auditor", existingUser: false });
+    const [m] = await rows(sql`select m.user_id, m.role, m.entity_scoped from organization_memberships m join users u on u.id = m.user_id where u.email = 'new-auditor@xi-a.example' and m.org_id = ${orgs.a} and m.revoked_at is null`);
+    expect(m).toMatchObject({ role: "auditor", entity_scoped: false });
+    const uid = String(m.user_id);
+    // no grant was made by the invitation: the new Auditor sees no month at all
+    expect((await rows(sql`select count(*)::int as n from auditor_grants where user_id = ${uid}`))[0].n).toBe(0);
+    expect(await period(uid)).toBe("empty");
+    // the Evidence page now offers this person for months, and the 0115 caps still hold
+    expect((await auditorMembers(c.admin))!.map((a) => a.userId)).toContain(uid);
+    await refused(grantAuditorMonths(c.admin, { userId: uid, from: "2026-01", to: "2026-12", days: 91 }, "xi-auditor-months-0001"), /90 days/);
+    await grantAuditorMonths(c.admin, { userId: uid, from: "2026-11", to: "2026-11", days: 30 }, "xi-auditor-months-0002");
+    expect(await period(uid)).toBe("[2026-11-01,2026-12-01)");
+  });
+  it("only an unscoped Admin invites an Auditor; never someone already a member; never another organisation", async () => {
+    noSender();
+    for (const k of ["finance", "approver"] as const) {
+      await refused(inviteMemberByLink(c[k], { email: "aud2@xi-a.example", role: "auditor" }), /Only an Admin/, k);
+      await refused(withProvisioning({ userId: ids[k], orgId: orgs.a }, (tx) => tx.call("prov_member_invite", ["aud2@xi-a.example", "auditor", "c".repeat(64), new Date(Date.now() + 3600_000)])), /only an Admin/, k);
+    }
+    await refused(inviteMemberByLink(c.scoped, { email: "aud2@xi-a.example", role: "auditor" }), /limited to some entities/);
+    await refused(withProvisioning({ userId: ids.scoped, orgId: orgs.a }, (tx) => tx.call("prov_member_invite", ["aud2@xi-a.example", "auditor", "d".repeat(64), new Date(Date.now() + 3600_000)])), /limited to some entities/);
+    // an existing member (here Finance) cannot be turned into an Auditor by an invitation: an Auditor is a separate account
+    await refused(inviteMemberByLink(c.admin, { email: "finance@xi-a.example", role: "auditor" }), /already a member/);
+    // org B's Admin cannot invite into org A (the function acts on the caller's own organisation only)
+    const b = await inviteMemberByLink(c.adminB, { email: "aud3@xi-b.example", role: "auditor" }) as LinkResult;
+    expect(await rows(sql`select org_id from org_invitations where id = ${b.invitationId}`)).toEqual([{ org_id: orgs.b }]);
+    await revokeMemberInvitation(c.adminB, { invitationId: b.invitationId });
+    expect((await rows(sql`select count(*)::int as n from org_invitations where email = 'aud2@xi-a.example'`))[0].n).toBe(0);
   });
 });
 

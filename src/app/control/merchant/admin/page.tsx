@@ -4,8 +4,7 @@ import { can, isAppRole, ROLE_LABELS } from "@/server/authz";
 import { merchantMember } from "@/server/merchant-page";
 import { auditLogPage, listOrgUsers } from "@/server/org-admin";
 import { MFA_LABEL, scopeLabel } from "@/server/access-review";
-import { membersView } from "@/server/onboarding/members";
-import { MEMBER_ROLES } from "@/server/onboarding/wizard";
+import { ADMIN_INVITE_ROLES, membersView } from "@/server/onboarding/members";
 import s from "@/components/control/control.module.css";
 import x from "@/components/control/screens.module.css";
 import { JsonForm } from "@/components/onboarding/forms";
@@ -84,11 +83,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <>
                 <div className={`${x.card} ${x.formCard}`}>
                   <p className={x.note}>The person gets a one-time link to choose their name and password (or, where it is on, they can sign in with Google or an email code using the invited address). When this deployment sends email, the invitation is emailed and the link is also shown to you once to copy; with no email provider, the link is shown to you once, right after you submit: copy it and send it to them yourself. It works once and expires after 72 hours.</p>
-                  <p className={x.note}>Choose the least role that fits: Finance prepares, an Approver approves (never their own request), a Viewer only reads.</p>
+                  <p className={x.note}>Choose the least role that fits: Finance prepares, an Approver approves (never their own request), a Viewer only reads. An Auditor reads only the months you give them: after they accept, give them months on <a href="/control/merchant/evidence#auditor-access">Evidence &gt; Auditor access</a>; until then they see nothing.</p>
                   <JsonForm flashKey="admin:invite" url={`${API}/invite`} submit="Create invitation link" success="Sent: the invitation email is on its way."
                     fields={[
                       { name: "email", label: "Email", type: "email", required: true, maxLength: 254 },
-                      { name: "role", label: "Role", type: "select", required: true, options: MEMBER_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] })), defaultValue: "finance" },
+                      { name: "role", label: "Role", type: "select", required: true, options: ADMIN_INVITE_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] })), defaultValue: "finance" },
                     ]} />
                 </div>
                 <div className={x.sectionHead}>

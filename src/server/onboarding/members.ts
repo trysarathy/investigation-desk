@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { can, ROLE_LABELS } from "../authz";
+import { can, ROLE_LABELS, type AppRole } from "../authz";
 import { accessReview, type AccessReviewRow } from "../access-review";
 import { withProvisioning } from "../db/provisioning";
 import { invitationSender } from "../email";
@@ -43,7 +43,13 @@ export async function membersView(ctx: TenantContext): Promise<MembersView> {
   return { members: review.rows, invitations };
 }
 
-export const MemberInviteInput = z.object({ email: Email, role: z.enum(MEMBER_ROLES) }).strict();
+/**
+ * v4 B268 (drizzle/0148): the Admin page also invites a NEW Auditor. Accepting makes an Auditor membership with no
+ * months: they see nothing until an Admin gives months on the Evidence page (at most twelve, for at most 90 days).
+ * The setup wizard keeps MEMBER_ROLES (an Auditor is not part of setting up).
+ */
+export const ADMIN_INVITE_ROLES = [...MEMBER_ROLES, "auditor"] as const satisfies readonly AppRole[];
+export const MemberInviteInput = z.object({ email: Email, role: z.enum(ADMIN_INVITE_ROLES) }).strict();
 /** Invite a member with a role: by email when a sender exists, otherwise the one-time link is returned once. */
 export async function inviteMemberByLink(ctx: TenantContext, input: z.input<typeof MemberInviteInput>) {
   requireMemberAdmin(ctx);
