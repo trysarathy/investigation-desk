@@ -14,7 +14,7 @@ import { stableJson } from "@/lib/clearline/merchant/adapters";
 import { differenceIdsFor, splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { exceptionRate, exceptionRateCounts } from "@/lib/clearline/merchant/exception-rate";
 import { NEEDS_RATE_STATUS, minorOrNull, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
-import { closeCockpit, exceptionType, exceptionTypeLabel } from "@/lib/clearline/merchant/close-cockpit";
+import { closeCockpit, exceptionType, exceptionTypeLabel, queueRule } from "@/lib/clearline/merchant/close-cockpit";
 import { duplicateOrders } from "./duplicate-payments";
 import { signedResidual, type AttentionItem } from "@/lib/clearline/merchant/needs-attention";
 import type { StatementLineInput } from "@/lib/clearline";
@@ -915,13 +915,16 @@ export async function closeCockpitView(ctx: TenantContext, entityId: string, mon
       .filter((e) => (e.orderId ? orders.has(e.orderId) : e.entityId === entityId));
     const ruleOf = new Map(recs.map((r) => [r.row.orderId, r.row.ruleId]));
     const dup = await duplicateOrders(tx, ctx.orgId, recs.map((r) => r.row));
-    const exType = (e: { id: string; orderId: string | null; ownerRole: string }) =>
-      exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) });
+    // B279: the same rule as the queue (queueRule), so a transfer no invoice claims (a look-alike address) is named by
+    // its own stored rule here too, not "Not classified"
+    const ruleFor = (e: { status: string; orderId: string | null; exceptionRuleId: string | null }) => queueRule(e, e.orderId ? ruleOf.get(e.orderId) ?? null : null);
+    const exType = (e: { id: string; status: string; orderId: string | null; exceptionRuleId: string | null; ownerRole: string }) =>
+      exceptionType({ id: e.id, orderId: e.orderId, ruleId: ruleFor(e), ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) });
     const model = closeCockpit(
       recs.map((r) => ({ orderId: r.row.orderId, decision: r.rec.decision, ruleId: r.row.ruleId, closedByPerson: byPerson.has(r.row.orderId),
         openBalanceMinor: unknownFiat(r.rec.ledger).open ? null : amountToExplain(r.rec.ledger),
         creditedMinor: unknownFiat(r.rec.ledger).invoice ? null : String(r.rec.ledger.creditedMinor ?? 0) })),
-      ex.map((e) => ({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) })),
+      ex.map((e) => ({ id: e.id, orderId: e.orderId, ruleId: ruleFor(e), ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) })),
     );
     const lastRunAt = recs.map((r) => r.row.computedAt.toISOString()).sort().at(-1) ?? null;
     // v3 D3: the oldest open exception per type, for the age on the "Blockers to close" card

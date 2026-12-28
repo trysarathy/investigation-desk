@@ -85,4 +85,16 @@ describe("Close cockpit counts", () => {
     const ae = MERCHANT_SEED_USERS.find((u) => u.org === "ae");
     if (ae) await expect(closeCockpitView(await ctx(ae.email, MERCHANT_SEED_ORGS.ae.slug), "ENT-SG-01", MONTH)).rejects.toMatchObject({ status: 404 });
   });
+
+  it("B279: an open exception on a transfer no invoice claims (a look-alike address) is named by its own rule, on the Overview and in the inbox", async () => {
+    const entity = "ENT-SG-01", id = "EX-0xb279lookalike:0";
+    await ownerDb().execute(sql`insert into recon_exceptions (org_id, id, order_id, owner_role, reason, next_step, status, opened_at, entity_id, exception_rule_id)
+      values (${seed.orgs.sg}, ${id}, null, 'Treasury', 'A tiny transfer from a look-alike of a known payer (fictional).', 'Investigate', 'open', now(), ${entity}, 'M1.identity.address_poisoning')`);
+    const v = await closeCockpitView(await ctx(FIN), entity, MONTH);
+    const g = v.exceptionsByType.find((x) => x.ids.includes(id));
+    expect([g?.type, g?.label]).toEqual(["M1.identity.address_poisoning", "Look-alike address"]);
+    expect(v.exceptionsByType.some((x) => x.type === "unknown")).toBe(false);
+    const inbox = (await exceptionsView(await ctx(FIN))).exceptions;
+    expect(inbox.find((e) => e.id === id)?.type).toBe("M1.identity.address_poisoning");
+  });
 });
