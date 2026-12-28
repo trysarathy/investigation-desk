@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SafetyAlert } from "@/components/ui/SafetyAlert";
-import { safetyAlertFromMatch, transferOfExceptionId } from "@/lib/clearline/merchant/safety-alert";
+import { mimickedSender, safetyAlertFromMatch, transferOfExceptionId } from "@/lib/clearline/merchant/safety-alert";
 import { safetyAlertModel } from "@/components/ui/safety";
 
 const tx = { network: "tron", symbol: "USDT", tokenContract: "TFakeContract", txHash: "fict_tx_1", from: "TSender1", to: "TDeposit1" };
@@ -59,5 +59,40 @@ describe("a transfer no invoice claims (B270)", () => {
     const html = renderToStaticMarkup(h(SafetyAlert, a));
     expect(html).toContain("TDepoXXXXXXXXsit1");
     expect(html).toContain("Clearline never resolves this automatically.");
+  });
+});
+
+describe("the real sender a dust transfer imitates (B271)", () => {
+  const net = "ethereum", dep = "0xDeP0000000000000000000000000000000000001";
+  const payer = "0xAbCd1111111111111111111111111111111d1234", fake = "0xabcd2222222222222222222222222222222d1234";
+  const bound = 2_000_000n;
+  const paid = { network: net, from: payer, to: dep, amountBaseUnits: 500_000_000n };
+  const dust = { network: net, from: fake, to: dep.toLowerCase(), amountBaseUnits: 1_000n };
+  it("names the payer of a real payment to the same address whose ends match", () => {
+    expect(mimickedSender(dust, [paid], bound)).toBe(payer);
+  });
+  it("names no one when the payment was itself dust, to another address, on another network, or the ends differ", () => {
+    expect(mimickedSender(dust, [{ ...paid, amountBaseUnits: bound }], bound)).toBeNull();
+    expect(mimickedSender(dust, [{ ...paid, to: "0xDeP0000000000000000000000000000000000002" }], bound)).toBeNull();
+    expect(mimickedSender(dust, [{ ...paid, network: "polygon" }], bound)).toBeNull();
+    expect(mimickedSender(dust, [{ ...paid, from: "0x9999111111111111111111111111111111111234" }], bound)).toBeNull();
+  });
+  it("names no one for a transfer above the dust bound, or when two different payers both look alike", () => {
+    expect(mimickedSender({ ...dust, amountBaseUnits: bound + 1n }, [paid], bound)).toBeNull();
+    const other = { ...paid, from: "0xabcd3333333333333333333333333333333d1234" };
+    expect(mimickedSender(dust, [paid, other], bound)).toBeNull();
+    expect(mimickedSender(dust, [paid, { ...paid, from: payer.toLowerCase() }], bound)).toBe(payer);
+  });
+  it("the alert shows both full addresses, look-alike first, and still never resolves itself", () => {
+    const a = safetyAlertFromMatch("M1.identity.address_poisoning", { ...tx, network: net, from: fake, to: dep }, null, { lookalike: fake, known: payer })!;
+    const m = safetyAlertModel(a);
+    expect(m.evidence.slice(0, 2)).toEqual([{ label: "Look-alike address", value: fake }, { label: "Known address", value: payer }]);
+    expect(m.sentence).toMatch(/^0xabcd.*starts and ends like your known address 0xAbCd.*, but the middle is different\.$/);
+    expect(renderToStaticMarkup(h(SafetyAlert, a))).toContain("Clearline never resolves this automatically.");
+  });
+  it("without the parties the alert stays as before and names no address it does not have", () => {
+    const a = safetyAlertFromMatch("M1.identity.address_poisoning", tx, null, null)!;
+    expect(a.lookalike).toBeUndefined();
+    expect(safetyAlertModel(a).sentence).toContain("an address you already know");
   });
 });

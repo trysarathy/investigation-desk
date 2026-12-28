@@ -5,7 +5,8 @@ import { reconcile } from "@/lib/clearline/merchant";
 import { ALLOWED_REAL_CONTRACTS, USDC_BASE_CONTRACT, USDC_SOLANA_CONTRACT, computeTruth, eip55Valid, monthWorld, scoreRun, solanaAddressValid, transferKey, tronChecksumValid } from "@/lib/clearline/synthetic";
 import { isDuplicatePayment } from "@/lib/clearline/merchant/duplicate-payment";
 import { looksAlike } from "@/lib/clearline/merchant/poisoning";
-import { safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
+import { mimickedSender, safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
+import { safetyAlertModel } from "@/components/ui/safety";
 import { plainJson } from "./plain";
 
 /** v4 M4: the sales demo workspace's data. Sample data, fictional company. */
@@ -84,6 +85,12 @@ describe("the matching engine on it", () => {
       const f = findings.find((x) => x.transfer.txHash === t.txHash)!;
       expect(f).toMatchObject({ ruleId: "M1.identity.address_poisoning", kind: "exception" });
       expect(safetyAlertFromMatch(f.ruleId, { network: t.network, symbol: "USDT", tokenContract: t.tokenContract, txHash: t.txHash, from: t.from, to: t.to })?.kind).toBe("address_poisoning");
+      // B271: the alert names the real payer it imitates, found from the workspace's own transfers alone
+      const known = mimickedSender(t, d.world.transfers, d.inputs[0].policy.senderFeeBoundBaseUnits);
+      expect(known).toBe(real.from);
+      const alert = safetyAlertModel(safetyAlertFromMatch(f.ruleId, { network: t.network, symbol: "USDT", tokenContract: t.tokenContract, txHash: t.txHash, from: t.from, to: t.to }, null, { lookalike: t.from, known: known! })!);
+      expect(alert.evidence.slice(0, 2)).toEqual([{ label: "Look-alike address", value: t.from }, { label: "Known address", value: real.from }]);
+      expect(alert.sentence).toContain("your known address");
       // the real payment still pays its invoice
       expect(records.find((r) => r.orderId === order.orderId)!.explanation.decision.startsWith("matched")).toBe(true);
     }

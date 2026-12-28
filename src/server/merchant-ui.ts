@@ -5,12 +5,12 @@ import { duplicateOrders } from "./duplicate-payments";
 import { allocationRequestEntities, decideAllocation } from "./allocations";
 import { isFormulaLike } from "@/lib/csv/cell";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { BANK_EVIDENCE_LABEL, BANK_EVIDENCE_SHORT, MERCHANT_ACCOUNTS, fmtFiat, localDate, reconcile, type BankEvidenceLevel, type FiatCurrency } from "@/lib/clearline/merchant";
 import { safeTheme, type SafeTheme } from "@/lib/clearline/merchant/theme";
 import { tokenKey } from "@/lib/clearline/merchant/config";
-import { transferOfExceptionId } from "@/lib/clearline/merchant/safety-alert";
+import { mimickedSender, transferOfExceptionId, type PoisoningParties } from "@/lib/clearline/merchant/safety-alert";
 import { splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { NEEDS_A_RATE, NEEDS_RATE_STATUS, differenceNeedsRate, ledgerWire, minorOrNull } from "@/lib/clearline/merchant/fiat-value";
 import type { Tx } from "./db/client";
@@ -391,6 +391,26 @@ async function ownerChoices(tx: Tx, orgId: string) {
   return ms.filter((x) => x.role === "payment_ops" || x.role === "finance").map((x) => ({ userId: x.userId, name: x.name, role: x.role }));
 }
 
+/** How far back a dust transfer's real sender is looked for (the demo's dust follows the real payment within an hour). */
+const POISONING_LOOKBACK_MS = 7 * 24 * 3600_000;
+
+/**
+ * v4 M4 (B271): for a dust transfer the engine flagged as address poisoning, the real sender it imitates, read from the
+ * same organisation's transfers to the same address in the week before it (addresses are sealed, so they are compared
+ * after opening, never in SQL). Null when there is no single such sender.
+ */
+async function poisoningParties(tx: Tx, orgId: string, entityId: string | null, xf: { network: string; fromAddress: string; toAddress: string; amountBaseUnits: string; blockTime: Date }): Promise<PoisoningParties | null> {
+  const [pol] = entityId ? await tx.select({ bound: t.merchantPolicy.senderFeeBoundBaseUnits }).from(t.merchantPolicy).where(and(eq(t.merchantPolicy.orgId, orgId), eq(t.merchantPolicy.entityId, entityId))) : [];
+  if (!pol) return null;
+  const bound = BigInt(pol.bound);
+  if (BigInt(xf.amountBaseUnits) > bound) return null;
+  const rows = await openRows(tx, orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.network, xf.network),
+    gt(t.chainTransfers.amountBaseUnits, pol.bound), gte(t.chainTransfers.blockTime, new Date(xf.blockTime.getTime() - POISONING_LOOKBACK_MS)), lte(t.chainTransfers.blockTime, xf.blockTime))).limit(5000));
+  const known = mimickedSender({ network: xf.network, from: xf.fromAddress, to: xf.toAddress, amountBaseUnits: BigInt(xf.amountBaseUnits) },
+    rows.map((r) => ({ network: r.network, from: r.fromAddress, to: r.toAddress, amountBaseUnits: BigInt(r.amountBaseUnits) })), bound);
+  return known ? { lookalike: xf.fromAddress, known } : null;
+}
+
 export async function exceptionDetail(ctx: TenantContext, exceptionId: string) {
   require(ctx, "read");
   return tenantRead(ctx, async (tx) => {
@@ -412,7 +432,9 @@ export async function exceptionDetail(ctx: TenantContext, exceptionId: string) {
       .orderBy(sql`(${t.chainTransfers.source} = 'chain_client') desc`).limit(1)) : [];
     const sym = xf ? (await tx.select({ symbol: t.tokenConfig.symbol, contract: t.tokenConfig.contract }).from(t.tokenConfig).where(eq(t.tokenConfig.network, xf.network)))
       .find((k) => tokenKey(xf.network, k.contract) === tokenKey(xf.network, xf.tokenContract))?.symbol : undefined;
+    const poisoning = xf && e.exceptionRuleId === "M1.identity.address_poisoning" ? await poisoningParties(tx, ctx.orgId, e.entityId, xf) : null;
     return {
+      poisoning,
       transfer: xf ? { network: xf.network, symbol: sym ?? "not a configured token", tokenContract: xf.tokenContract, txHash: xf.txHash, from: xf.fromAddress, to: xf.toAddress } : null,
       label: await orgLabel(tx, ctx.orgId), exception: { id: e.id, orderId: e.orderId, ruleId: e.exceptionRuleId, ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: who(e.ownerUserId), reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(), closedAt: e.closedAt?.toISOString() ?? null },
       match: m ? { decision: m.decision, decidingStep: m.decidingStep, ruleId: m.ruleId, differences: (m.explanation as StoredExplanation).differences, ledger: m.ledger as StoredLedger } : null,
