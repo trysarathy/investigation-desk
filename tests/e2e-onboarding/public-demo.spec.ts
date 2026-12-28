@@ -144,6 +144,13 @@ test("Explore the demo workspace: the first record of each list opens, read only
     const fits = await page.locator("[role='region'][aria-label='Open exceptions by type']").evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(fits, "Open exceptions by type scrolls sideways at 1440 px").toBeLessThanOrEqual(1);
   }
+  // B281 (mockup 04): the workbench's count stays with its words; "30" was left beside the title at 390 px with
+  // "unmatched payments" on the next line
+  await page.goto("/control/merchant/reconciliation");
+  const phrases = page.getByTestId("workbench-count").locator(":scope > span");
+  await expect(phrases).toHaveCount(2);
+  const broken = await phrases.evaluateAll((els) => els.filter((el) => new Set([...el.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size > 1).map((el) => el.textContent));
+  expect(broken, "a workbench count split from its words").toEqual([]);
   await page.goto("/control/merchant/payments");
   const panel = await firstHref("main a[href*='open=']");
   expect(panel, "a payment row opens its detail panel").toBeTruthy();
