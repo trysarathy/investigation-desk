@@ -247,6 +247,8 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
       <section className={s.section} aria-labelledby="journals">
         <h2 className={s.h2} id="journals">Journal proposals ready to export ({ready.length})</h2>
         <p className={s.row}><PendingSignOff /> <span className={s.small}>Nothing posts automatically. Journal proposals are previews and files{xeroPostingEnabled() ? " until Finance posts an approved one to Xero from the Ledger page (posting is turned on for this server by the operator)" : "; posting to Xero is turned off on this server"}. Until an Admin signs the current <a href="/control/merchant/posting-rules">posting rules</a>, every journal is a draft. <a href={`/control/merchant/accounting?entity=${encodeURIComponent(entity.id)}&month=${month}`}>Open the accounting export</a>.</span></p>
+        {/* B266: the same rows as the table below; Finance, an Approver or an Admin. A file only: it posts nothing */}
+        {can(ctx.role, "merchant_export") && Object.keys(v.balances).length ? <p className={s.row}><a className={`${s.button} ${s.buttonSecondary}`} href={`/api/control/merchant/exports/net-movement?entity=${encodeURIComponent(entity.id)}&month=${month}`} download data-testid="export-net-movement-csv">Export CSV</a></p> : null}
         {Object.keys(v.balances).length ? (
           <div className={g.wrap} role="region" aria-label="Net movement by account table" tabIndex={0}>
             <table className={g.dense}>
