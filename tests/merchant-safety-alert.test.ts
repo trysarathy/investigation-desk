@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SafetyAlert } from "@/components/ui/SafetyAlert";
-import { mimickedSender, safetyAlertFromMatch, transferOfExceptionId } from "@/lib/clearline/merchant/safety-alert";
+import { freezeUnreadOf, mimickedSender, safetyAlertFromMatch, transferOfExceptionId } from "@/lib/clearline/merchant/safety-alert";
 import { safetyAlertModel } from "@/components/ui/safety";
 import { SAFETY_TYPES } from "@/lib/clearline/merchant/suggest-fix";
 
@@ -43,6 +43,21 @@ describe("safetyAlertFromMatch (SA: only the engine's own safety rules raise an 
     const none = safetyAlertModel({ kind: "freeze_unchecked", network: "ethereum", evidence: [] });
     expect(none.sentence).toMatch(/^Clearline asked the token issuer's contract on Ethereum /);
     expect(safetyAlertModel({ kind: "frozen_address", network: "tron", evidence: [] }).sentence).toBe("The token issuer has frozen an address in this payment on Tron.");
+  });
+  it("names the address (or both) whose freeze read failed, from the engine's history (B275)", () => {
+    const hist = [{ ruleId: "M4.tolerance.x" }, { ruleId: "M1.identity.issuer_freeze_unknown", freezeUnread: ["TDeposit1"] }];
+    expect(freezeUnreadOf(hist)).toEqual(["TDeposit1"]);
+    expect(freezeUnreadOf([{ ruleId: "M1.identity.issuer_freeze_unknown" }])).toEqual([]);
+    expect(freezeUnreadOf(undefined)).toEqual([]);
+    const one = safetyAlertFromMatch("M1.identity.issuer_freeze_unknown", tx, null, null, ["TDeposit1"])!;
+    const m = safetyAlertModel(one);
+    expect(m.sentence).toBe("Clearline asked the USDT issuer's contract on Tron whether TDeposit1 is frozen, and got no answer. That is not the same as not frozen.");
+    expect(m.evidence[0]).toEqual({ label: "Not checked", value: "TDeposit1" });
+    const two = safetyAlertModel(safetyAlertFromMatch("M1.identity.issuer_freeze_unknown", tx, null, null, ["TDeposit1", "TSender1"])!);
+    expect(two.sentence).toContain("whether TDeposit1 or TSender1 are frozen");
+    expect(two.evidence.slice(0, 2)).toEqual([{ label: "Not checked", value: "TDeposit1" }, { label: "Not checked", value: "TSender1" }]);
+    // other kinds ignore the list
+    expect(safetyAlertFromMatch("M1.identity.issuer_frozen_sender", tx, null, null, ["X"])).not.toHaveProperty("unchecked");
   });
   it("without a transfer the alert still shows, with no invented evidence", () => {
     expect(safetyAlertFromMatch("M2.reference.address_poisoning", null)!.evidence).toEqual([]);

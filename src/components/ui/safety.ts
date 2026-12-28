@@ -63,6 +63,8 @@ export interface SafetyAlertInput {
   known?: string;
   /** frozen_address: the frozen address. */
   address?: string;
+  /** freeze_unchecked (B275): the addresses whose freeze read failed, when the engine recorded them. */
+  unchecked?: readonly string[];
   evidence: readonly Evidence[];
 }
 export interface SafetyAlertModel { title: string; sentence: string; nextStep: string; note: string | null; evidence: Evidence[]; autoResolved: false }
@@ -111,13 +113,18 @@ export function safetyAlertModel(i: SafetyAlertInput): SafetyAlertModel {
         note: "Freeze checks cover USDT and USDC issuer freeze events only; coverage is partial.",
         evidence, autoResolved: false,
       };
-    case "freeze_unchecked":
+    case "freeze_unchecked": {
+      // B275: name the address (or both) when the engine recorded which read failed; otherwise "an address"
+      const u = i.unchecked ?? [];
+      u.forEach((a, n) => evidence.splice(n, 0, { label: "Not checked", value: a }));
+      const which = u.length === 0 ? "an address in this payment is" : u.length === 1 ? `${shortenMiddle(u[0])} is` : `${u.map((a) => shortenMiddle(a)).join(" or ")} are`;
       return {
         title: "Freeze check could not be read",
-        sentence: `Clearline asked ${issuer}'s contract on ${net} whether an address in this payment is frozen, and got no answer. That is not the same as not frozen.`,
+        sentence: `Clearline asked ${issuer}'s contract on ${net} whether ${which} frozen, and got no answer. That is not the same as not frozen.`,
         nextStep: "Re-run the chain check, or check the address with the issuer, before treating this payment as received.",
         note: "Freeze checks cover USDT and USDC issuer freeze events only; coverage is partial.",
         evidence, autoResolved: false,
       };
+    }
   }
 }

@@ -104,7 +104,7 @@ export interface StoredLedger {
   fiatValue?: { status: "rated"; amountMinor: string; pair: string; rate: string; source: string; at: string } | { status: "needs_rate"; pair: string; reason: string };
 }
 export interface StoredDifference { id: string; persistedId?: string; type: string; amountMinor: string; currency: string; reason: string; ruleId: string }
-export interface StoredExplanation { decision: string; decidingStep: number; ruleId: string; differences: StoredDifference[]; history: { step: number; ruleId: string; outcome: string; detail: string }[]; attention: { owner: string; reason: string; nextStep: string } | null }
+export interface StoredExplanation { decision: string; decidingStep: number; ruleId: string; differences: StoredDifference[]; history: { step: number; ruleId: string; outcome: string; detail: string; freezeUnread?: string[] }[]; attention: { owner: string; reason: string; nextStep: string } | null }
 
 export function partsOf(m: typeof t.matchRecords.$inferSelect) {
   return {
@@ -437,7 +437,7 @@ export async function exceptionDetail(ctx: TenantContext, exceptionId: string) {
       poisoning,
       transfer: xf ? { network: xf.network, symbol: sym ?? "not a configured token", tokenContract: xf.tokenContract, txHash: xf.txHash, from: xf.fromAddress, to: xf.toAddress } : null,
       label: await orgLabel(tx, ctx.orgId), exception: { id: e.id, orderId: e.orderId, ruleId: e.exceptionRuleId, ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: who(e.ownerUserId), reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(), closedAt: e.closedAt?.toISOString() ?? null },
-      match: m ? { decision: m.decision, decidingStep: m.decidingStep, ruleId: m.ruleId, differences: (m.explanation as StoredExplanation).differences, ledger: m.ledger as StoredLedger } : null,
+      match: m ? { decision: m.decision, decidingStep: m.decidingStep, ruleId: m.ruleId, differences: (m.explanation as StoredExplanation).differences, history: (m.explanation as StoredExplanation).history ?? [], ledger: m.ledger as StoredLedger } : null,
       notes: notes.map((n) => ({ id: n.id, kind: n.kind, body: n.body, reference: n.reference, author: who(n.authorUserId), createdAt: n.createdAt.toISOString() })),
       requests: reqs.map((r) => ({
         id: r.id, version: r.version, status: r.status, requestedBy: r.requestedBy, requestedByName: who(r.requestedBy), payloadSha256: r.payloadSha256, payload: r.payload, createdAt: r.createdAt.toISOString(),

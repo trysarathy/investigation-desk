@@ -21,7 +21,13 @@ export interface SafetyTransfer { network: string; symbol: string; tokenContract
 /** address_poisoning: the look-alike in the transfer and the real address it imitates, when Clearline knows both. */
 export interface PoisoningParties { lookalike: string; known: string }
 
-export function safetyAlertFromMatch(ruleId: string | null | undefined, transfer: SafetyTransfer | null, expectedNetwork?: string | null, poisoning?: PoisoningParties | null): SafetyAlertInput | null {
+/** B275: the addresses whose freeze read failed, from the engine's own history entry for that rule (older runs have none). */
+export function freezeUnreadOf(history: readonly { ruleId: string; freezeUnread?: unknown }[] | null | undefined): string[] {
+  const h = history?.find((x) => x.ruleId === FREEZE_UNKNOWN && Array.isArray(x.freezeUnread));
+  return h ? (h.freezeUnread as unknown[]).filter((a): a is string => typeof a === "string" && a.length > 0) : [];
+}
+
+export function safetyAlertFromMatch(ruleId: string | null | undefined, transfer: SafetyTransfer | null, expectedNetwork?: string | null, poisoning?: PoisoningParties | null, freezeUnread?: readonly string[]): SafetyAlertInput | null {
   const kind = ruleId === FREEZE_UNKNOWN ? "freeze_unchecked" : ruleId ? SAFETY_TYPES[ruleId] : undefined;
   if (!kind) return null;
   const evidence = transfer ? [
@@ -34,6 +40,7 @@ export function safetyAlertFromMatch(ruleId: string | null | undefined, transfer
   const base = { kind, network: transfer?.network ?? null, token: transfer?.symbol ?? null, evidence };
   if (kind === "wrong_network") return { ...base, expectedNetwork: expectedNetwork ?? null };
   if (kind === "address_poisoning" && poisoning) return { ...base, lookalike: poisoning.lookalike, known: poisoning.known };
+  if (kind === "freeze_unchecked" && freezeUnread?.length) return { ...base, unchecked: [...freezeUnread] };
   if (kind === "frozen_address" && transfer) return { ...base, address: ruleId === "M1.identity.issuer_frozen_sender" ? transfer.from : transfer.to };
   return base;
 }

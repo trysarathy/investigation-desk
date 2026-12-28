@@ -12,7 +12,7 @@ import type { Attention, Decision, ExceptionItem, HistoryEntry, IssuerFreezeFact
 
 const RANK: Record<Decision, number> = { matched: 0, matched_with_difference: 1, suggested_for_review: 2, exception: 3 };
 
-interface Hit { decision: Decision; ruleId: RuleId; attention: Attention }
+interface Hit { decision: Decision; ruleId: RuleId; attention: Attention; freezeUnread?: string[] }
 
 const key = (network: string, contract: string, address: string) => `${network}|${normAddress(network, contract)}|${normAddress(network, address)}`;
 
@@ -29,6 +29,7 @@ export function applyIssuerFreezes(records: MatchRecord[], facts: readonly Issue
   for (const rec of records) {
     let worst: Hit | undefined;
     const consider = (h: Hit) => { if (!worst || RANK[h.decision] > RANK[worst.decision]) worst = h; };
+    const unread: { role: "deposit" | "sending"; address: string }[] = [];
     for (const t of rec.chain.transfers) {
       const dep = byKey.get(key(t.network, t.tokenContract, t.to));
       const snd = byKey.get(key(t.network, t.tokenContract, t.from));
@@ -38,13 +39,21 @@ export function applyIssuerFreezes(records: MatchRecord[], facts: readonly Issue
       if (snd?.status === "frozen") consider({ decision: "suggested_for_review", ruleId: "M1.identity.issuer_frozen_sender", attention: {
         owner: "Treasury", reason: `The token issuer has frozen the sending address ${t.from} (checked ${snd.checkedAt}).`,
         nextStep: "Review with compliance before closing this payment." } });
-      if (dep?.status === "unknown" || snd?.status === "unknown") consider({ decision: "suggested_for_review", ruleId: "M1.identity.issuer_freeze_unknown", attention: {
-        owner: "Treasury", reason: "The issuer freeze check could not be read for this transfer's addresses. That is not the same as 'not frozen'.",
+      if (dep?.status === "unknown") unread.push({ role: "deposit", address: t.to });
+      if (snd?.status === "unknown") unread.push({ role: "sending", address: t.from });
+    }
+    // B275: name the addresses whose freeze read failed (once each), so the alert and the history say which one
+    if (unread.length) {
+      const seen = new Set<string>();
+      const named = unread.filter((u) => { const k = `${u.role}|${u.address}`; if (seen.has(k)) return false; seen.add(k); return true; });
+      const words = named.map((u) => `the ${u.role} address ${u.address}`).join(" and ");
+      consider({ decision: "suggested_for_review", ruleId: "M1.identity.issuer_freeze_unknown", freezeUnread: [...new Set(named.map((u) => u.address))], attention: {
+        owner: "Treasury", reason: `The issuer freeze check could not be read for ${words}. That is not the same as 'not frozen'.`,
         nextStep: "Re-run the chain check, or check the address with the issuer before closing." } });
     }
     if (!worst) continue;
     const h: Hit = worst;
-    const entry: HistoryEntry = { step: 1, ruleId: h.ruleId, outcome: "fail", detail: `${h.attention.reason} Decision: ${h.decision}.` };
+    const entry: HistoryEntry = { step: 1, ruleId: h.ruleId, outcome: "fail", detail: `${h.attention.reason} Decision: ${h.decision}.`, ...(h.freezeUnread ? { freezeUnread: h.freezeUnread } : {}) };
     // already as strict or stricter for another reason: the decision stays, but the freeze is still on the record
     // (a frozen deposit address must never be invisible behind an unrelated exception)
     if (RANK[h.decision] <= RANK[rec.explanation.decision]) { rec.explanation = { ...rec.explanation, history: [...rec.explanation.history, entry] }; continue; }
