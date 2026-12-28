@@ -104,6 +104,24 @@ test("Explore the demo workspace: the first record of each list opens, read only
   };
 
   await page.goto("/control/merchant/payments");
+  // B278 (mockup 02): a Status chip may wrap between words but never splits one ("Matche / d" at 1440 px)
+  const chips = page.locator("main [class*='txStatus']");
+  await expect(chips.first()).toBeVisible();
+  const split = await chips.evaluateAll((els) => els.flatMap((el) => {
+    const out: string[] = [];
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (n.parentElement?.closest(".sr-only")) continue;
+      const text = n.textContent ?? "";
+      for (const m of text.matchAll(/\S+/g)) {
+        const r = document.createRange(); r.setStart(n, m.index!); r.setEnd(n, m.index! + m[0].length);
+        const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)));
+        if (tops.size > 1) out.push(m[0]);
+      }
+    }
+    return out;
+  }));
+  expect(split, "status words split across lines").toEqual([]);
   const panel = await firstHref("main a[href*='open=']");
   expect(panel, "a payment row opens its detail panel").toBeTruthy();
   await check(panel!, "payment-panel");
