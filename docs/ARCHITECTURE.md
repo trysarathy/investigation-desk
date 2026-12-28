@@ -12,6 +12,31 @@ it. Big choices are recorded as ADRs in `docs/adr/`.
 
 ---
 
+## 0. Tool choices, one line each (brief: "Explain each major tool choice in one line")
+
+Checked 28 Dec 2026 against `package.json` and the imports on `v1/integrated` (B267). Versions are pinned in `package.json`.
+
+| Tool | Why | Where |
+|---|---|---|
+| Next.js 15 + TypeScript | The repo already used it and the brief says keep it; one app serves the screens, the `/v1` API and the cron routes. | `src/app` |
+| Postgres + drizzle-orm (pg driver) | Money and audit need transactions and row-level security per tenant; drizzle keeps SQL visible and migrations plain files. | `src/server/db`, `drizzle/`, `src/server/tenant.ts` |
+| Postgres job queue (no Redis) | `SELECT … FOR UPDATE SKIP LOCKED` gives one worker per job with nothing extra to run or pay for. | `src/server/jobs.ts` |
+| viem | Typed ERC-20 `Transfer` log decoding and checksummed addresses for the EVM chains; our own transport still does every HTTP call, so the outbound host list and rate limits apply. | `src/lib/clearline/chain-ingest/evm-source.ts` |
+| Own JSON-RPC readers for TRON and Solana | Their APIs are small and read-only; a thin reader keeps the same cursor, finality and reorg path as EVM. | `src/lib/clearline/chain-ingest/`, `src/lib/chain/` |
+| zod | Every request body, file row and provider answer is checked before it is used. | 70+ files under `src/server` |
+| better-auth (+ passkeys, TOTP) | Sign-up, sessions, MFA and passkeys from one maintained library, with the session read on the server. | `src/server/auth-route.ts`, `src/server/auth-plugin.ts` |
+| Node `crypto` SHA-256 | Hash-chained audit log and file digests use the platform's own hash, nothing hand-written. | `src/lib/clearline/integrity/` |
+| @noble/hashes (keccak-256) | Keccak for EVM address checksums, which Node's `crypto` does not offer. | `src/lib/csv/files.ts`, `src/lib/clearline/onboarding/wallets.ts` |
+| pdf-lib | The month-end evidence pack PDF is drawn in code, so the same numbers as the CSV and Excel files, with no browser to run. | `src/lib/clearline/exports/month-end-pack.ts` |
+| exceljs | The pack's Excel workbook and reading uploaded `.xlsx` files. | `src/lib/clearline/exports/month-end-pack.ts`, `src/lib/clearline/ingest/xlsx.ts` |
+| fast-xml-parser | Bank statements in camt.053 XML and the S3 file store's XML answers. | `src/lib/clearline/ingest/bank/camt.ts`, `src/server/storage/s3.ts` |
+| qrcode | The QR code for setting up an authenticator app (and on the pay page). | `src/components/control/security-forms.tsx` |
+| Inter and JetBrains Mono (@fontsource) | The brief's fonts, served from the app itself rather than a font CDN. | `src/app/layout.tsx` |
+| @anthropic-ai/sdk | Only the older investigation console (`/clearline`): it rewords a verdict the rules already decided. Matching, exceptions and the `/control` product never call it. | `src/lib/ai/anthropic.ts`, `src/lib/view.ts` |
+| Vitest, Playwright, axe-core | Unit and Postgres tests; browser tests at 1440 and 390 px with an accessibility check on each page. | `tests/` |
+
+---
+
 ## 1. Today: the shape of the system
 
 One Next.js 15.5 app (React 19, TypeScript 5.9, Vitest 3.2), one Node 22 process, no database.
