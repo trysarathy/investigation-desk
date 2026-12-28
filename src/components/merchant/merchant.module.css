@@ -298,6 +298,9 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .txTable table th, .txTable table td { padding-left: 8px; padding-right: 8px; }
 .txStatus { display: inline-block; max-width: 132px; }
 .txStatus > .chip { white-space: normal; line-height: 16px; border-radius: 10px; }
+/* B278: the app root lets text break anywhere (overflow-wrap: anywhere, inherited), which let the Status column shrink
+   to one letter at 1440 px ("Matche / d"). A status chip may wrap between words, never inside one. */
+.txStatus, .txStatus > .chip { overflow-wrap: normal; word-break: normal; }
 .mark { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; line-height: 1; background: var(--cl-border); color: var(--cl-text); flex: none; }
 .markStrong { background: var(--cl-accent); color: var(--cl-bg); }
 
