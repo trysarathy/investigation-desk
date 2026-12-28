@@ -77,6 +77,15 @@ test("a scoped Finance member sees one entity; a scoped Approver does not see an
     const lines = (await (await import("node:fs/promises")).readFile((await dl.path())!, "utf8")).trimEnd().split("\r\n");
     expect(lines[0]).toBe("batch,step,step_code,difference,amount,currency,payments,why");
     expect(lines).toHaveLength(steps + 1);
+    // B262: "Bank credits considered" "Export CSV" holds one row per credit the page lists
+    const credits = await page.getByTestId("batch-candidate").count();
+    if (credits) {
+      const [cdl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-batch-credits-csv").click()]);
+      expect(cdl.suggestedFilename()).toMatch(/^clearline-batch-credits-.+\.csv$/);
+      const clines = (await (await import("node:fs/promises")).readFile((await cdl.path())!, "utf8")).trimEnd().split("\r\n");
+      expect(clines[0]).toBe("batch,bank_line,value_date,amount,currency,names_batch,amount_equals_net,chosen,why");
+      expect(clines).toHaveLength(credits + 1);
+    } else await expect(page.getByTestId("export-batch-credits-csv")).toHaveCount(0);
     await expectNoAxeViolations(page, "batch bridge with Export CSV");
     if (process.env.MERCHANT_SCREENSHOT_DIR) await page.locator("main").screenshot({ path: `${process.env.MERCHANT_SCREENSHOT_DIR}/${info.project.name === "mobile" ? 390 : 1440}-batch-bridge-export.jpg`, type: "jpeg", quality: 80 });
   }

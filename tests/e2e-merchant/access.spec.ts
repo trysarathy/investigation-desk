@@ -21,7 +21,7 @@ test("mutations need the exact Origin and an Idempotency-Key; roles and tenants 
   // Payment Operations may not export (rc8 decision 3: Finance, an Approver or an Admin) nor decide approvals (Approver)
   for (const path of ["/api/control/merchant/journals/export?entity=ENT-SG-01&month=2026-11&format=csv", "/api/control/merchant/evidence?order=BK-24817&format=json",
     "/api/control/merchant/evidence?entity=ENT-SG-01&month=2026-11&format=csv", "/api/control/merchant/exports/month-end?entity=ENT-SG-01&month=2026-11",
-    "/api/control/merchant/exports/journal-draft?entity=ENT-SG-01&month=2026-11&tool=quickbooks", "/api/control/merchant/exports/daily-roots"]) expect((await api(page, "GET", path)).status(), path).toBe(403);
+    "/api/control/merchant/exports/journal-draft?entity=ENT-SG-01&month=2026-11&tool=quickbooks", "/api/control/merchant/exports/daily-roots", "/api/control/merchant/exports/batch-credits/B-1125-SGD"]) expect((await api(page, "GET", path)).status(), path).toBe(403);
   // and the links are not shown
   await page.goto("/control/merchant/payments/BK-24817");
   await expect(page.getByTestId("export-not-allowed")).toBeVisible();

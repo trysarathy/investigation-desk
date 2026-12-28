@@ -105,7 +105,11 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         <p data-testid="batch-headline">{b.view.headline}</p>
         <p className={s.small} data-testid="batch-residual">{b.view.residual.text}</p>
         {b.view.ambiguity ? <p className={s.warnBox} role="note" data-testid="batch-ambiguity">{b.view.ambiguity}</p> : null}
-        <h3 className={s.small}>Bank credits considered (on the batch&rsquo;s account, in {b.currency})</h3>
+        <div className={m.titleRow}>
+          <h3 className={s.small}>Bank credits considered (on the batch&rsquo;s account, in {b.currency})</h3>
+          {/* B262: the bank credits listed below, with why each was or was not chosen; Finance, an Approver or an Admin */}
+          {b.view.candidates.length > 0 && can(ctx.role, "merchant_export") ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/batch-credits/${encodeURIComponent(b.batchId)}`} download data-testid="export-batch-credits-csv">Export CSV</a> : null}
+        </div>
         {b.view.candidates.length === 0 ? <p className={s.small} data-testid="batch-no-candidates">No bank credit on this account names the batch or has its net amount.</p> : (
           <div className={s.tableWrap} role="region" aria-label="Bank credits considered" tabIndex={0}>
             <table className={s.table}>
