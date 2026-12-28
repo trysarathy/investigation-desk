@@ -123,6 +123,23 @@ test("Explore the demo workspace: the first record of each list opens, read only
     return out;
   }));
   expect(split, "status words split across lines").toEqual([]);
+  // the same check on the Close page's "Open exceptions by type" (Type and Owner were one letter a line at 1440 px)
+  await page.goto("/control/merchant/month-end");
+  const cells = page.locator("[data-testid='exceptions-by-type'] tbody th, [data-testid='exceptions-by-type'] tbody td:last-child");
+  await expect(cells.first()).toBeVisible();
+  const splitClose = await cells.evaluateAll((els) => els.flatMap((el) => {
+    const out: string[] = [];
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      for (const m of (n.textContent ?? "").matchAll(/\S+/g)) {
+        const r = document.createRange(); r.setStart(n, m.index!); r.setEnd(n, m.index! + m[0].length);
+        if (new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size > 1) out.push(m[0]);
+      }
+    }
+    return out;
+  }));
+  expect(splitClose, "Close page type and owner words split across lines").toEqual([]);
+  await page.goto("/control/merchant/payments");
   const panel = await firstHref("main a[href*='open=']");
   expect(panel, "a payment row opens its detail panel").toBeTruthy();
   await check(panel!, "payment-panel");
