@@ -78,13 +78,15 @@ export function safetyAlertModel(i: SafetyAlertInput): SafetyAlertModel {
         note: null, evidence, autoResolved: false,
       };
     case "address_poisoning": {
-      const a = i.lookalike ? shortenMiddle(i.lookalike) : "an address";
-      const b = i.known ? shortenMiddle(i.known) : "a known address";
+      // B270 follow-up: say only what is known. Without the known address the sentence never names one
+      // (it used to read "like your known address a known address").
+      const a = i.lookalike ? shortenMiddle(i.lookalike) : "An address in this transfer";
+      const b = i.known ? `your known address ${shortenMiddle(i.known)}` : "an address you already know";
       if (i.lookalike) evidence.unshift({ label: "Look-alike address", value: i.lookalike });
       if (i.known) evidence.splice(i.lookalike ? 1 : 0, 0, { label: "Known address", value: i.known });
       return {
         title: "Look-alike address",
-        sentence: `${a} starts and ends like your known address ${b}, but the middle is different.`,
+        sentence: `${a} starts and ends like ${b}, but the middle is different.`,
         nextStep: "Do not copy this address. Compare it character by character with your own records before using it.",
         note: null, evidence, autoResolved: false,
       };
