@@ -149,8 +149,20 @@ test("Explore the demo workspace: the first record of each list opens, read only
   await page.goto("/control/merchant/reconciliation");
   const phrases = page.getByTestId("workbench-count").locator(":scope > span");
   await expect(phrases).toHaveCount(2);
+  // measured only once the title is laid out, so neither check can pass on an empty box (both read 0 before it)
+  await expect(phrases.first()).toBeVisible();
   const broken = await phrases.evaluateAll((els) => els.filter((el) => new Set([...el.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size > 1).map((el) => el.textContent));
   expect(broken, "a workbench count split from its words").toEqual([]);
+  // B283: a count that wraps under the title starts flush with it (no 6 px indent on the phone)
+  const box = await phrases.first().evaluate((el) => {
+    const h1 = el.closest("h1")!;
+    const title = h1.firstElementChild!.getBoundingClientRect();
+    const first = el.getBoundingClientRect();
+    return { width: title.width, wrapped: first.top >= title.bottom - 2, indent: Math.round(first.left - h1.getBoundingClientRect().left) };
+  });
+  expect(box.width, "the workbench title has no size").toBeGreaterThan(0);
+  const indent = box.wrapped ? box.indent : 0;
+  expect(indent, "a wrapped workbench count is indented").toBe(0);
   await page.goto("/control/merchant/payments");
   const panel = await firstHref("main a[href*='open=']");
   expect(panel, "a payment row opens its detail panel").toBeTruthy();

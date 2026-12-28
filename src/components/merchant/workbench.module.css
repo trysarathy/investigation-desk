@@ -1,6 +1,8 @@
 /* v4 M3b: the Reconciliation workbench (mockup 04-reconciliation-dark). Tokens only. */
 .root { display: grid; gap: 14px; margin-top: 12px; min-width: 0; }
-.count { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--cl-muted); font-variant-numeric: tabular-nums; }
+/* B283: the 6 px gap sits after the title, not before the count, so a count that wraps on a phone starts flush with the title */
+.titleText { margin-inline-end: 6px; }
+.count { font-size: 14px; font-weight: 400; color: var(--cl-muted); font-variant-numeric: tabular-nums; }
 /* B281: a count stays with its words ("30 unmatched payments"); the line may break only at the " · " between phrases */
 .phrase { white-space: nowrap; }
 .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
