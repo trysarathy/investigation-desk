@@ -18,7 +18,7 @@ import { FlashMessage } from "@/components/control/forms";
 import { EvidenceBadge, EvidenceRail, HashLink, Mono, StatusBadge } from "@/components/ui";
 import { railFromMatch } from "@/lib/clearline/merchant/rail";
 import { SafetyAlert } from "@/components/ui/SafetyAlert";
-import { safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
+import { freezeUnreadOf, safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
 import { PaymentLineage } from "@/components/merchant/payment-lineage";
 import { Chip, DecisionChip, STEP_NAMES, bankStatusLabel, differenceLabel, fiat, networkLabel, token, whenIn } from "@/components/merchant/ui";
 import { chainSourceNote } from "@/lib/clearline/merchant/chain-source-note";
@@ -75,7 +75,7 @@ export default async function MerchantPaymentPage({ params }: { params: Promise<
   const unk = unknownFiat(ledger);
   const diffAmount = (x: { type: string; amountMinor: string; currency: string }) => fiatOrNeedsRate(differenceNeedsRate(x.type, ledger), () => fiat(x.amountMinor, x.currency));
   // SA: only the engine's own safety rule raises the alert; evidence is the stored transfer's own fields
-  const safety = safetyAlertFromMatch(d.ruleId, chain.transfers[0] ?? null, price?.token.network);
+  const safety = safetyAlertFromMatch(d.ruleId, chain.transfers[0] ?? null, price?.token.network, null, freezeUnreadOf(ex.history));
   const invoiceText = price ? `${price.baseUnits} base units of ${price.token.contract} on ${networkLabel(price.token.network)} (priced in a token)` : fiat(ledger.invoice.amountMinor, cur);
   return (
     <>
