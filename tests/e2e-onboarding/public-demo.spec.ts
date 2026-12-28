@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoAxeViolations, expectNoOverflow } from "../e2e-merchant/helpers";
 import { ONBOARDING_E2E } from "./env";
 import { ensureSampleCompany, owner } from "./sample-company";
+import { serverErrorsSince, serverErrorMark } from "./server-errors";
 
 /*
  * v4 P1 in the browser, desktop and phone: a visitor with no account opens the demo from the sign-in page (mockup
@@ -11,6 +12,11 @@ import { ensureSampleCompany, owner } from "./sample-company";
  */
 const dir = process.env.DEMO_SCREENSHOT_DIR;
 test.beforeAll(ensureSampleCompany);
+// B272: a demo page can answer 200 and still throw on the server while rendering part of itself (seen once as a
+// TypeError on the phone Overview, B271). Each test fails on any such error, and names its route, type and frames.
+let mark = 0;
+test.beforeEach(async () => { mark = await serverErrorMark(); });
+test.afterEach(async () => { expect(await serverErrorsSince(mark), "the server threw no error while the demo was read").toEqual([]); });
 
 test("Explore the demo workspace: no account, read only, every page", async ({ page }, info) => {
   test.setTimeout(400_000);
