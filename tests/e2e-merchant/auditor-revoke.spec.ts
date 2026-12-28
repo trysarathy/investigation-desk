@@ -29,6 +29,10 @@ test("an Admin ends an Auditor's access from the Evidence page", async ({ page }
   expect(res.status()).toBe(200);
   const line = (await res.text()).split("\r\n").find((l) => l.includes(email))!;
   expect(line.split(",").slice(2, 5)).toEqual(["2026-11", "2026-11", "Active"]);
+  // B261: the daily roots file answers the Admin with its header (and one row per root the page lists); the button shows only when there is a root
+  const roots = await api(page, "GET", "/api/control/merchant/exports/daily-roots");
+  expect(roots.status()).toBe(200);
+  expect((await roots.text()).split("\r\n")[0]).toBe("day,records,root,signed,key_id,sig_alg,signature_hex,sealed,computed_at,tree_alg,leaf_alg,statement");
   const origin = new URL(page.url()).origin;
   await page.context().addCookies([{ name: "clearline_theme", value: "light", url: origin }]);
   await page.reload();

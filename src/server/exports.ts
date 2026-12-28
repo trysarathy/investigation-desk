@@ -49,6 +49,8 @@ import { baseUnitsToDecimal, transactionsCsv } from "@/lib/clearline/merchant/tr
 import { exceptionTypeLabel } from "@/lib/clearline/merchant/close-cockpit";
 import { auditorGrantRecords } from "./org-admin";
 import { auditorAccessCsvRows } from "@/lib/clearline/merchant/auditor-access";
+import { recentRoots } from "./integrity/roots";
+import { dailyRootsCsvRows } from "@/lib/clearline/integrity/daily-roots-csv";
 import { QUEUE_STATUS_WORD, filterQueue, inTab, isClosed, overSla, type QueueAmount, type QueueFilter, type QueueTabId } from "@/lib/clearline/merchant/exception-queue";
 
 /** The result digest as listed in manifest.json: the hash, which files it covers and which it leaves out and why. */
@@ -427,6 +429,22 @@ export async function auditorAccessCsv(ctx: TenantContext, now = new Date()) {
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Auditor access CSV: ${grants.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
     { format: "csv", scope: "auditor_access", counts: { rows: grants.length }, sha256: digest }));
   return { body, sha256: digest, rows: grants.length, fileName: `clearline-auditor-access-${ctx.orgSlug}-${now.toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+}
+
+/**
+ * B261: Evidence > "Tamper-evident records" "Export CSV": the daily roots the page lists (`recentRoots`, the newest 7),
+ * with the full root, the signed statement and the signature as stored. Same role rule as the page (merchant_export);
+ * audited with the count and SHA-256 only. Read-only: it seals no root and signs nothing.
+ */
+export async function dailyRootsCsv(ctx: TenantContext, now = new Date()) {
+  requireExport(ctx);
+  const roots = await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => recentRoots(tx, ctx.orgId, 7), { read: true });
+  const body = csv(dailyRootsCsvRows(roots.map((r) => ({ day: r.day, root: r.root, leafCount: r.leafCount, treeAlg: r.treeAlg, leafAlg: r.leafAlg, statement: r.statement,
+    signature: r.signature, sigAlg: r.sigAlg, keyId: r.keyId, computedBy: r.computedBy, computedAt: r.computedAt.toISOString() }))));
+  const digest = sha256(body);
+  await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Daily roots CSV: ${roots.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+    { format: "csv", scope: "daily_roots", counts: { rows: roots.length }, sha256: digest }));
+  return { body, sha256: digest, rows: roots.length, fileName: `clearline-daily-roots-${ctx.orgSlug}-${now.toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
 /** v4 M3b: the Invoices list for the page's own tab and filters. Exact decimals; an open amount the records do not state is empty. Same role rule, entity scope and audit entry as the other exports. */
