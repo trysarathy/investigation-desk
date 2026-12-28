@@ -139,6 +139,11 @@ test("Explore the demo workspace: the first record of each list opens, read only
     return out;
   }));
   expect(splitClose, "Close page type and owner words split across lines").toEqual([]);
+  // and the table fits its card: no sideways scroll for the Owner column at 1440 px (the share bar was 30% wide)
+  if ((page.viewportSize()?.width ?? 0) >= 1400) {
+    const fits = await page.locator("[role='region'][aria-label='Open exceptions by type']").evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(fits, "Open exceptions by type scrolls sideways at 1440 px").toBeLessThanOrEqual(1);
+  }
   await page.goto("/control/merchant/payments");
   const panel = await firstHref("main a[href*='open=']");
   expect(panel, "a payment row opens its detail panel").toBeTruthy();
