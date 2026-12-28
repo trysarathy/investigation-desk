@@ -39,7 +39,9 @@ export default async function EvidencePage({ searchParams }: { searchParams: Pro
             </ul>
           </section>
           {integ ? <section className={s.section} aria-labelledby="integrity">
-            <h2 className={s.h2} id="integrity">Tamper-evident records</h2>
+            <div className={m.titleRow}><h2 className={s.h2} id="integrity">Tamper-evident records</h2>
+              {/* B261: the roots listed below, with their statements and signatures; the download is audited on the server */}
+              {integ.roots.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/daily-roots" download data-testid="export-daily-roots-csv">Export CSV</a> : null}</div>
             <p className={s.small}>Every audit event is chained to the one before it by its SHA-256, and every day&rsquo;s events and imported files are sealed in a signed daily root. An edited, removed or back-dated record breaks the check.</p>
             <p data-testid="audit-chain-status">{integ.chain.ok
               ? <><StatusBadge kind="matched" label="Audit chain intact" wrap /> <span className={s.small}>{integ.chain.entries} events checked{integ.chain.erased ? `, ${integ.chain.erased} removed on purpose (retention or erasure) with their links kept` : ""}.</span></>
