@@ -20,6 +20,7 @@ import { xeroPostingEnabled } from "@/server/ledger-posting";
 import o from "@/components/merchant/overview.module.css";
 import { integrityStatus } from "@/server/integrity/status";
 import { auditBadge } from "@/lib/clearline/integrity/audit-badge";
+import { sampleTour } from "@/lib/clearline/merchant/sample-tour";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -95,6 +96,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   // B232 (mockup 01): the thin bar under "Matched"; decoration, the counts are said in words on the Reconciliation report
   const bar = ov ? matchedBar(ov.cockpit.completeness) : [];
   const demo = demoBuild() && shell.dataMode === "demo";
+  const tour = !demo && shell.dataMode === "sample_company" ? sampleTour({ entityId: picked?.entity.id, month: picked?.month }) : null;
   const evaluated = Object.values(c.decisions).reduce((a, x) => a + (x ?? 0), 0);
   return (
     <>
@@ -103,6 +105,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <h1 className={o.h1}>Overview {picked ? <span className={o.c}>{picked.entity.name} · {cur} books</span> : null}</h1>
         <div className={o.headRight}>{audit ? <a href="/control/merchant/evidence" className={audit.tone === "ok" ? o.stOk : o.stBreak} title={audit.detail} data-testid="audit-verified"><span aria-hidden="true">{audit.tone === "ok" ? "✓" : "!"}</span> {audit.text}<span className={o.sr}>: {audit.detail}</span></a> : null}{picked ? <a className={o.btn} href={`/control/merchant/month-end?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} data-testid="overview-report">Reconciliation report</a> : null}</div>
       </div>
+      {tour ? <p className={m.tourJump}><a href="#start-h" data-testid="tour-jump">New here? Follow the guided tour ({tour.length} stops)</a></p> : null}
       {picked && ov ? (
         <>
           <EntityMonthForm action="/control/merchant/overview" entities={shell.entities} entity={picked.entity} month={picked.month} label="Entity and month for the overview" />
@@ -206,7 +209,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       </section>
 
       <section className={s.section} aria-labelledby="start-h">
-        <h2 className={s.h2} id="start-h">{demo ? "The demo" : "Start here"}</h2>
+        <h2 className={s.h2} id="start-h">{demo ? "The demo" : tour ? "Guided tour" : "Start here"}</h2>
         {demo ? (
           <div className={s.panel}>
             <p>Northwind Travel (demo) takes stablecoin payments through Provider P (demo) in Singapore (SGD and a USD account) and the UAE (AED). The data covers the 30 days to {DEMO_LAST_DAY}; the demo&rsquo;s today is {DEMO_TODAY}, and its files are on the Uploads page. Everything is fictional.</p>
@@ -220,6 +223,18 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             </ol>
             <p><a className={m.cta} href={`/control/merchant?date=${DEMO_LAST_DAY}`} data-testid="start-demo">Start demo</a></p>
           </div>
+        ) : tour ? (
+          // B273: the guided tour of the sample company (the public demo); each stop is a filtered page, never a record id
+          <ol className={m.tour} data-testid="sample-tour" aria-label="Guided tour of the demo workspace">
+            {tour.map((x, i) => (
+              <li key={x.key} className={m.tourStop} data-testid={`tour-${x.key}`}>
+                <p className={m.tourNum} aria-hidden="true">{i + 1}</p>
+                <h3 className={m.flowTitle}>{x.title}</h3>
+                <p className={s.small}>{x.what}</p>
+                <p className={s.small}><a href={x.href}>{x.cta}</a></p>
+              </li>
+            ))}
+          </ol>
         ) : (
           <p><a className={m.cta} href="/control/merchant" data-testid="start-demo">Open the daily report</a></p>
         )}

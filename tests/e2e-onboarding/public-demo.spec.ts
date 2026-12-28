@@ -206,3 +206,41 @@ test("Explore the demo workspace: a look-alike of the payer in the history shows
   if (dir) await page.screenshot({ path: `${dir}/${size}-demo-address-poisoning.jpg`, type: "jpeg", quality: 80, fullPage: false });
   expect((await owner(`select 1 from audit_events where actor_user_id = 'svc-demo-visitor'`)).length).toBe(0);
 });
+
+test("Explore the demo workspace: the guided tour on the Overview leads to a real page at every stop", async ({ page }, info) => {
+  test.setTimeout(300_000);
+  const size = info.project.name === "mobile" ? 390 : 1440;
+  await page.goto("/control/sign-in");
+  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
+  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await page.goto("/control/merchant/overview");
+  // B273: six stops, in order, each a filtered page of this workspace
+  const tour = page.getByTestId("sample-tour");
+  // a visitor who lands at the top is told the tour is there
+  await page.getByTestId("tour-jump").click();
+  await expect(tour).toBeInViewport({ ratio: 0.1 });
+  await expect(page.getByRole("heading", { name: "Guided tour", level: 2 })).toBeVisible();
+  const keys = ["matched", "exceptions", "poisoning", "workbench", "report", "wallet"];
+  await expect(tour.locator("li")).toHaveCount(keys.length);
+  await expectNoAxeViolations(page, "demo overview guided tour");
+  await expectNoOverflow(page, "demo overview guided tour");
+  if (dir) { await tour.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${dir}/${size}-demo-guided-tour.jpg`, type: "jpeg", quality: 80 }); }
+  // the light theme (the toggle) passes axe too
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+  await page.waitForTimeout(600); // the buttons' colour transition (--cl-dur) ends before axe reads the colours
+  await expectNoAxeViolations(page, "demo overview guided tour, light");
+  if (dir) await page.screenshot({ path: `${dir}/${size}-demo-guided-tour-light.jpg`, type: "jpeg", quality: 80 });
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  const hrefs = await Promise.all(keys.map((k) => page.getByTestId(`tour-${k}`).getByRole("link").getAttribute("href")));
+  for (const [i, href] of hrefs.entries()) {
+    const res = await page.goto(href!);
+    expect(res!.status(), href!).toBe(200);
+    await expect(page.getByTestId("public-demo-notice"), href!).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }).first(), href!).toBeVisible();
+    await expect(page.getByRole("heading", { name: /went wrong|not found/i }), href!).toHaveCount(0);
+    // the stops that promise records show at least one
+    if (keys[i] === "matched") await expect(page.locator("main a[href^='/control/merchant/payments/'], main a[href*='open=']").first()).toBeVisible();
+    if (keys[i] === "poisoning") await expect(page.locator("main a[href^='/control/merchant/exceptions/EX-']").first()).toBeVisible();
+  }
+  expect((await owner(`select 1 from audit_events where actor_user_id = 'svc-demo-visitor'`)).length).toBe(0);
+});
