@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXCEPTION_TYPES, closeCockpit, exceptionRule, exceptionType, exceptionTypeLabel, queueRule, typeFilter, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
+import { EXCEPTION_TYPES, closeCockpit, exceptionRule, exceptionType, exceptionTypeLabel, groupValueCell, queueRule, typeFilter, type CockpitException, type CockpitRecord } from "../src/lib/clearline/merchant/close-cockpit";
 import { RULES } from "../src/lib/clearline/merchant/rules";
 import { completenessModel } from "../src/components/ui/completeness";
 
@@ -138,5 +138,19 @@ describe("queueRule: a transfer no invoice claims is shown under its own rule (B
     expect(queueRule({ status: "open", orderId: "INV-1", exceptionRuleId: "M4.tolerance.underpaid" }, "M4.tolerance.within_band")).toBe("M4.tolerance.within_band");
     expect(queueRule({ status: "in_review", orderId: "INV-1", exceptionRuleId: "M4.tolerance.underpaid" }, null)).toBeNull();
     expect(queueRule({ status: "resolved", orderId: "INV-1", exceptionRuleId: "M4.tolerance.underpaid" }, "M4.tolerance.within_band")).toBe("M4.tolerance.underpaid");
+  });
+});
+
+describe("B280: the Overview's value cell of one exception type", () => {
+  it("says there is no known value when none of the type has one, instead of 0.00 +1 unknown", () => {
+    expect(groupValueCell({ count: 1, valueMinor: "0", valueUnknown: 1 })).toEqual({ showAmount: false, note: "no known value" });
+    expect(groupValueCell({ count: 3, valueMinor: "0", valueUnknown: 3 })).toEqual({ showAmount: false, note: "no known value" });
+  });
+  it("shows the known total and how many are left out when only some have a value", () => {
+    expect(groupValueCell({ count: 3, valueMinor: "12550", valueUnknown: 1 })).toEqual({ showAmount: true, note: "+ 1 without a known value" });
+  });
+  it("shows the total alone when every one has a value, a zero total included", () => {
+    expect(groupValueCell({ count: 2, valueMinor: "900719925474099312", valueUnknown: 0 })).toEqual({ showAmount: true, note: null });
+    expect(groupValueCell({ count: 1, valueMinor: "0", valueUnknown: 0 })).toEqual({ showAmount: true, note: null });
   });
 });

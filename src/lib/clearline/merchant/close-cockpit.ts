@@ -200,3 +200,13 @@ export function typeFilter<R extends { type: string }>(rows: R[], current: strin
     .sort((a, b) => b.count - a.count || a.type.localeCompare(b.type));
   return { chips, rows: current ? rows.filter((r) => r.type === current) : rows };
 }
+
+/**
+ * B280: the Overview's "Value" cell of one exception type. When no exception of the type has a known value (the demo's
+ * look-alike-address dust names no invoice), the cell says so ("–", "no known value") instead of "0.00 +1 unknown";
+ * when only some do, the known total and how many are left out, in the month report's words.
+ */
+export function groupValueCell(g: Pick<ExceptionGroup, "count" | "valueMinor" | "valueUnknown">): { showAmount: boolean; note: string | null } {
+  if (g.valueUnknown > 0 && g.valueUnknown >= g.count && BigInt(g.valueMinor) === 0n) return { showAmount: false, note: "no known value" };
+  return { showAmount: true, note: g.valueUnknown ? `+ ${g.valueUnknown.toLocaleString("en-US")} without a known value` : null };
+}

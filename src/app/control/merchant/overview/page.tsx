@@ -13,6 +13,7 @@ import { BANK_EVIDENCE_SHORT, fmtFiat, type FiatCurrency } from "@/lib/clearline
 import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
 import { Mono } from "@/components/ui";
 import { depositWords, matchedBar, matchedBarWords, overviewKpis, type ReceivedByChain } from "@/lib/clearline/merchant/overview";
+import { groupValueCell } from "@/lib/clearline/merchant/close-cockpit";
 import { overviewView } from "@/server/overview";
 import { ChainBadge, isNetwork } from "@/components/merchant/chain-token";
 import { dayTicks, niceTicks, tickLabel } from "@/lib/clearline/merchant/chart-axis";
@@ -140,7 +141,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                     <tr key={g.type}>
                       <td><a href={`/control/merchant/exceptions?type=${encodeURIComponent(g.type)}`}>{g.label}</a></td>
                       <td className={o.num}><Mono>{g.count}</Mono></td>
-                      <td className={o.num}><Mono>{fmt(g.valueMinor).replace(`${cur} `, "")}</Mono>{g.valueUnknown ? <span className={o.muted}> +{g.valueUnknown} unknown</span> : null}</td>
+                      <td className={o.num} data-testid="overview-exception-value">{((v) => <>{v.showAmount ? <Mono>{fmt(g.valueMinor).replace(`${cur} `, "")}</Mono> : <Mono>–</Mono>}{v.note ? <span className={o.muted}> {v.note}</span> : null}</>)(groupValueCell(g))}</td>
                       <td className={o.num}><Mono>{ov.cockpit.oldestOpenedAt[g.type] ? `${ageDays(ov.cockpit.oldestOpenedAt[g.type], ref)} d` : "–"}</Mono></td>
                     </tr>
                   ))}</tbody>
