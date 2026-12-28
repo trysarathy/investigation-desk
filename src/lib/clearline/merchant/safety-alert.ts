@@ -10,10 +10,15 @@
  */
 import type { SafetyAlertInput } from "@/components/ui/safety";
 import { SAFETY_TYPES } from "./suggest-fix";
+import { normAddress } from "./config";
+import { looksAlike } from "./poisoning";
 
 export interface SafetyTransfer { network: string; symbol: string; tokenContract: string; txHash: string; from: string; to: string }
 
-export function safetyAlertFromMatch(ruleId: string | null | undefined, transfer: SafetyTransfer | null, expectedNetwork?: string | null): SafetyAlertInput | null {
+/** address_poisoning: the look-alike in the transfer and the real address it imitates, when Clearline knows both. */
+export interface PoisoningParties { lookalike: string; known: string }
+
+export function safetyAlertFromMatch(ruleId: string | null | undefined, transfer: SafetyTransfer | null, expectedNetwork?: string | null, poisoning?: PoisoningParties | null): SafetyAlertInput | null {
   const kind = ruleId ? SAFETY_TYPES[ruleId] : undefined;
   if (!kind) return null;
   const evidence = transfer ? [
@@ -25,6 +30,7 @@ export function safetyAlertFromMatch(ruleId: string | null | undefined, transfer
   ] : [];
   const base = { kind, network: transfer?.network ?? null, token: transfer?.symbol ?? null, evidence };
   if (kind === "wrong_network") return { ...base, expectedNetwork: expectedNetwork ?? null };
+  if (kind === "address_poisoning" && poisoning) return { ...base, lookalike: poisoning.lookalike, known: poisoning.known };
   if (kind === "frozen_address" && transfer) return { ...base, address: ruleId === "M1.identity.issuer_frozen_sender" ? transfer.from : transfer.to };
   return base;
 }
@@ -38,4 +44,24 @@ export function transferOfExceptionId(id: string): { txHash: string; logIndex: n
   if (id.startsWith("EX-UR-")) return null;
   const m = /^EX-([0-9A-Za-z]{20,120})-(\d{1,9})$/.exec(id);
   return m ? { txHash: m[1], logIndex: Number(m[2]) } : null;
+}
+
+export interface SentTransfer { network: string; from: string; to: string; amountBaseUnits: bigint }
+
+/**
+ * v4 M4 (B271): the real sender a dust or zero-value transfer to a deposit address imitates, the same test the engine
+ * applies (match.ts identifyAndReference, A3): a sender of a real payment (above the sender-fee bound) to that same
+ * address, on the same network, whose address looks like the dust's sender at both visible ends but is different.
+ * Pure. Only a dust transfer (at most the bound) can have one; with none, or more than one look-alike candidate,
+ * nothing is named (the alert then says "an address you already know").
+ */
+export function mimickedSender(dust: SentTransfer, others: readonly SentTransfer[], boundBaseUnits: bigint): string | null {
+  if (dust.amountBaseUnits > boundBaseUnits) return null;
+  const to = normAddress(dust.network, dust.to);
+  const found = new Map<string, string>();
+  for (const o of others) {
+    if (o.network !== dust.network || o.amountBaseUnits <= boundBaseUnits || normAddress(o.network, o.to) !== to) continue;
+    if (looksAlike(dust.network, o.from, dust.from) && !found.has(normAddress(o.network, o.from))) found.set(normAddress(o.network, o.from), o.from);
+  }
+  return found.size === 1 ? [...found.values()][0] : null;
 }

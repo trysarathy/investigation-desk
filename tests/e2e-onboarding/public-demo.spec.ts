@@ -191,6 +191,9 @@ test("Explore the demo workspace: a look-alike of the payer in the history shows
   await expect(alert).toBeVisible();
   await expect(alert).toContainText("Clearline never resolves this automatically.");
   for (const label of ["Network", "Token contract", "Transaction", "From", "To"]) await expect(alert.getByText(label, { exact: true })).toBeVisible();
+  // B271: the real payer it imitates, beside the look-alike, read from the workspace's own transfers
+  for (const label of ["Look-alike address", "Known address"]) await expect(alert.getByText(label, { exact: true })).toBeVisible();
+  await expect(alert).toContainText("starts and ends like your known address");
   await expect(page.getByTestId("public-demo-notice")).toBeVisible();
   await expectNoAxeViolations(page, "demo address-poisoning exception");
   await expectNoOverflow(page, "demo address-poisoning exception");
