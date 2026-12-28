@@ -1,3 +1,4 @@
+import { SSO_NOT_BUILT } from "./sign-in-facts";
 /**
  * Step 10 (spec §10 screen 10, "security status (honest)"): what the Admin page says about this server's security
  * controls. Pure: each line is read from a fact the server can check right now, never assumed; the "not built yet"
@@ -27,6 +28,7 @@ export const NOT_BUILT_YET: readonly string[] = [
   "SOC 2 report: none. Clearline has not been audited.",
   "Uploads use one application-wide key, not a per-organisation key.",
   "Hosted key management (cloud KMS): the adapter exists; keys come from server configuration today.",
+  SSO_NOT_BUILT,
 ];
 
 export function securityStatus(f: SecurityFacts): SecurityLine[] {

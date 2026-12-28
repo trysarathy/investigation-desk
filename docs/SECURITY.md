@@ -16,3 +16,4 @@ The Admin page shows the same status live for the running server (`src/lib/clear
 - SOC 2 report: none. Clearline has not been audited.
 - Uploads use one application-wide key, not a per-organisation key.
 - Hosted key management (cloud KMS): the adapter exists; keys come from server configuration today.
+- Single sign-on with your company's identity provider (SAML or OIDC): not built yet. Roles belong to the membership, not to the way someone signs in, so adding it would change nobody's access.

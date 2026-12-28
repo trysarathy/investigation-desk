@@ -197,6 +197,17 @@ a bypass for a repository role. It has **no `required_status_checks` rule**, so 
 required. Classic branch protection: none (`GET .../branches/main/protection` → 404). For the
 merge gate this counts as "branch protection **not complete**" (playbook §4).
 
+
+### 1.10 Sign-in and single sign-on (brief §9 "SSO-ready auth structure", B269)
+
+Every way of signing in (email and password, Google, an emailed code, and the second factor) goes through one auth
+layer, better-auth (`src/server/auth.ts`). It keeps one `accounts` row per user and sign-in provider (`provider_id`).
+Roles and entity scope live on the membership (`memberships.role`), never on the sign-in account. A company identity
+provider (SAML or OIDC) would therefore be one more provider row: nobody's role or access would change, and the
+server's role checks and row-level security stay as they are. SSO itself is **not built yet**; the workspace page
+"How Clearline handles your data" lists the sign-in methods this server offers, read from its configuration
+(`src/lib/clearline/sign-in-facts.ts`), and says SSO is not built (`tests/sign-in-facts.test.ts`).
+
 ---
 
 ## 2. Target shape for the 14-day demo (Day 14 = Sat 14 Nov 2026)
