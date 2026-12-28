@@ -163,7 +163,9 @@ async function readCase(tx: Tx, ctx: TenantContext, c: typeof t.tradeCases.$infe
     parties, terms, termsMeta: termsRow ? { id: termsRow.id, version: termsRow.version, source: termsRow.source, notes: termsRow.notes, by: who(termsRow.createdBy), at: termsRow.createdAt.toISOString(), versions: termRows.length } : null,
     documents, uploaders,
     run: run ? { id: run.id, presentationDate: run.presentationDate, engineVersion: run.engineVersion, inputSha256: run.inputSha256, findingCount: run.findingCount, by: who(run.runBy), at: run.runAt.toISOString(), runs: runs.length } : null,
-    findings, payments: payments.map((p) => p.view), paid,
+    // B265: a line in another currency than the credit's is shown as not counted, with paidStatus's own reason (it was shown "Yes")
+    findings, payments: payments.map((p) => !terms || !p.view.counted || p.line.currency.toUpperCase() === terms.currency.toUpperCase() ? p.view
+      : { ...p.view, counted: false, reason: `In ${p.line.currency}, not the credit's currency ${terms.currency}: not counted.` }), paid,
   };
 }
 

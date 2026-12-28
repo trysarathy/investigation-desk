@@ -142,7 +142,11 @@ export default async function TradeCasePage({ params }: { params: Promise<{ id: 
       </section>
 
       <section className={s.section} aria-labelledby="payments">
-        <h2 className={s.h2} id="payments">Payments</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="payments">Payments</h2>
+          {/* B265: the linked records listed below, with what each shows and whether it counts; Finance, an Approver or an Admin */}
+          {d.payments.length > 0 && can(ctx.role, "merchant_export") ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/trade-payments/${encodeURIComponent(d.case.id)}`} download data-testid="export-trade-payments-csv">Export CSV</a> : null}
+        </div>
         <p className={s.small}>Clearline does not move money. Linked records show what was received against the credit; a stablecoin transfer is counted through the reconciled payment it belongs to, never at an assumed rate.</p>
         {d.paid && t ? (
           <dl className={tr.fieldList} data-testid="trade-paid">
