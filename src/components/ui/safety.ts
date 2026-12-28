@@ -48,7 +48,9 @@ export function hashPillModel(i: HashPillInput): HashPillModel {
   return { badge: parts.length ? parts.join(" · ") : null, warnings, tone };
 }
 
-export const SAFETY_KINDS = ["counterfeit_token", "address_poisoning", "wrong_network", "frozen_address"] as const;
+// freeze_unchecked (B274): the issuer freeze read was attempted and failed. A review, not an exception: it is shown in
+// amber and never reads as "not frozen".
+export const SAFETY_KINDS = ["counterfeit_token", "address_poisoning", "wrong_network", "frozen_address", "freeze_unchecked"] as const;
 export type SafetyKind = (typeof SAFETY_KINDS)[number];
 export interface Evidence { label: string; value: string }
 export interface SafetyAlertInput {
@@ -68,6 +70,8 @@ export interface SafetyAlertModel { title: string; sentence: string; nextStep: s
 export function safetyAlertModel(i: SafetyAlertInput): SafetyAlertModel {
   const net = networkName(i.network);
   const token = i.token ?? "the token";
+  // never "the the token issuer" when the token is not known
+  const issuer = i.token ? `the ${i.token} issuer` : "the token issuer";
   const evidence = [...i.evidence];
   switch (i.kind) {
     case "counterfeit_token":
@@ -102,8 +106,16 @@ export function safetyAlertModel(i: SafetyAlertInput): SafetyAlertModel {
       if (i.address) evidence.unshift({ label: "Frozen address", value: i.address });
       return {
         title: "Frozen address",
-        sentence: `The ${token} issuer has frozen ${i.address ? shortenMiddle(i.address) : "an address"} in this payment on ${net}.`,
+        sentence: `${issuer[0].toUpperCase()}${issuer.slice(1)} has frozen ${i.address ? shortenMiddle(i.address) : "an address"} in this payment on ${net}.`,
         nextStep: "Hold this payment and ask your compliance lead before treating it as received.",
+        note: "Freeze checks cover USDT and USDC issuer freeze events only; coverage is partial.",
+        evidence, autoResolved: false,
+      };
+    case "freeze_unchecked":
+      return {
+        title: "Freeze check could not be read",
+        sentence: `Clearline asked ${issuer}'s contract on ${net} whether an address in this payment is frozen, and got no answer. That is not the same as not frozen.`,
+        nextStep: "Re-run the chain check, or check the address with the issuer, before treating this payment as received.",
         note: "Freeze checks cover USDT and USDC issuer freeze events only; coverage is partial.",
         evidence, autoResolved: false,
       };

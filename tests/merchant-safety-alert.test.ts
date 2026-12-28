@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SafetyAlert } from "@/components/ui/SafetyAlert";
 import { mimickedSender, safetyAlertFromMatch, transferOfExceptionId } from "@/lib/clearline/merchant/safety-alert";
 import { safetyAlertModel } from "@/components/ui/safety";
+import { SAFETY_TYPES } from "@/lib/clearline/merchant/suggest-fix";
 
 const tx = { network: "tron", symbol: "USDT", tokenContract: "TFakeContract", txHash: "fict_tx_1", from: "TSender1", to: "TDeposit1" };
 
@@ -25,6 +26,23 @@ describe("safetyAlertFromMatch (SA: only the engine's own safety rules raise an 
   it("a frozen sender points at the sender, a frozen deposit at the deposit address", () => {
     expect(safetyAlertFromMatch("M1.identity.issuer_frozen_sender", tx)!.address).toBe("TSender1");
     expect(safetyAlertFromMatch("M1.identity.issuer_frozen_deposit", tx)!.address).toBe("TDeposit1");
+  });
+  it("a freeze check that could not be read is an amber alert, never 'not frozen', and keeps its re-run fix (B274)", () => {
+    const a = safetyAlertFromMatch("M1.identity.issuer_freeze_unknown", tx)!;
+    expect(a.kind).toBe("freeze_unchecked");
+    expect(a.evidence).toContainEqual({ label: "From", value: "TSender1" });
+    const m = safetyAlertModel(a);
+    expect(m.title).toBe("Freeze check could not be read");
+    expect(m.sentence).toBe("Clearline asked the USDT issuer's contract on Tron whether an address in this payment is frozen, and got no answer. That is not the same as not frozen.");
+    expect(m.nextStep).toMatch(/^Re-run the chain check/);
+    const html = renderToStaticMarkup(h(SafetyAlert, a));
+    expect(html).toContain('data-kind="freeze_unchecked"');
+    expect(html).toContain("Clearline never resolves this automatically.");
+    // its suggested fix is still the missing-data one, not "Investigate"
+    expect(SAFETY_TYPES["M1.identity.issuer_freeze_unknown"]).toBeUndefined();
+    const none = safetyAlertModel({ kind: "freeze_unchecked", network: "ethereum", evidence: [] });
+    expect(none.sentence).toMatch(/^Clearline asked the token issuer's contract on Ethereum /);
+    expect(safetyAlertModel({ kind: "frozen_address", network: "tron", evidence: [] }).sentence).toBe("The token issuer has frozen an address in this payment on Tron.");
   });
   it("without a transfer the alert still shows, with no invented evidence", () => {
     expect(safetyAlertFromMatch("M2.reference.address_poisoning", null)!.evidence).toEqual([]);

@@ -5,13 +5,16 @@
  * - The kind comes only from the engine's rule (SAFETY_TYPES, the same map the suggested fix uses); nothing is
  *   inferred from amounts or names, so a payment the engine did not flag never shows an alert.
  * - Evidence is the chain's own fields (network, token contract, tx, from, to); the invoice's expected network is
- *   passed in when the invoice is priced in a token (its network). Freeze "could not check" (issuer read unavailable) comes in part 2 with the
- *   engine's freeze reads.
+ *   passed in when the invoice is priced in a token (its network).
+ * - B274: the engine's "freeze check could not be read" rule (M1.identity.issuer_freeze_unknown) shows an amber
+ *   freeze_unchecked alert. It is not in SAFETY_TYPES, so its suggested fix stays "Re-run when the data is in".
  */
 import type { SafetyAlertInput } from "@/components/ui/safety";
 import { SAFETY_TYPES } from "./suggest-fix";
 import { normAddress } from "./config";
 import { looksAlike } from "./poisoning";
+
+const FREEZE_UNKNOWN = "M1.identity.issuer_freeze_unknown";
 
 export interface SafetyTransfer { network: string; symbol: string; tokenContract: string; txHash: string; from: string; to: string }
 
@@ -19,7 +22,7 @@ export interface SafetyTransfer { network: string; symbol: string; tokenContract
 export interface PoisoningParties { lookalike: string; known: string }
 
 export function safetyAlertFromMatch(ruleId: string | null | undefined, transfer: SafetyTransfer | null, expectedNetwork?: string | null, poisoning?: PoisoningParties | null): SafetyAlertInput | null {
-  const kind = ruleId ? SAFETY_TYPES[ruleId] : undefined;
+  const kind = ruleId === FREEZE_UNKNOWN ? "freeze_unchecked" : ruleId ? SAFETY_TYPES[ruleId] : undefined;
   if (!kind) return null;
   const evidence = transfer ? [
     { label: "Network", value: transfer.network },
