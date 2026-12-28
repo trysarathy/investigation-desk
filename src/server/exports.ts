@@ -16,7 +16,7 @@ import { can } from "./authz";
 import { serverAudit } from "./control";
 import { MissingEntity, loadReconcileInput } from "./merchant-store";
 import { listMerchantApprovals, memberNames, merchantShell, orgLabel, packData } from "./merchant-ui";
-import { approvalsCsvRows, waitingApprovalsCsvRows } from "@/lib/clearline/merchant/approvals-view";
+import { approvalsCsvRows, waitingApprovalsCsvRows, writeoffsToSubmitCsvRows } from "@/lib/clearline/merchant/approvals-view";
 import { pageNow } from "./demo-build";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
 import type { FiatCurrency } from "@/lib/clearline/merchant/types";
@@ -406,9 +406,19 @@ export async function reportCsv(ctx: TenantContext, r: { report: "aging"; entity
  * applied), with the maker, the checker, the reason and the SHA-256 of the version decided. Finance, an Approver or an
  * Admin (merchant_export). Audited with the row count and SHA-256 only.
  */
-export async function approvalsCsv(ctx: TenantContext, view: "decided" | "waiting" = "decided") {
+export async function approvalsCsv(ctx: TenantContext, view: "decided" | "waiting" | "to_submit" = "decided") {
   requireExport(ctx);
-  const all = (await listMerchantApprovals(ctx)).requests;
+  const list = await listMerchantApprovals(ctx);
+  if (view === "to_submit") {
+    // B264: the engine's write-offs not yet sent for approval, as the screen lists them (entity scope applied there)
+    const ws = list.writeoffsToSubmit;
+    const body = csv(writeoffsToSubmitCsvRows(ws, (minor, currency) => baseUnitsToDecimal(minor, FIAT_DECIMALS[currency as FiatCurrency] ?? 2)));
+    const digest = sha256(body);
+    await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Write-offs not yet submitted CSV: ${ws.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
+      { format: "csv", scope: "writeoffs_to_submit", counts: { rows: ws.length }, sha256: digest }));
+    return { body, sha256: digest, rows: ws.length, fileName: `clearline-writeoffs-to-submit-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
+  }
+  const all = list.requests;
   // B263: view "waiting" is the "Awaiting a decision" list; the default stays the decided and superseded table (B146)
   const waiting = view === "waiting";
   const rows = all.filter((r) => (r.status === "pending") === waiting);

@@ -115,7 +115,11 @@ export default async function ApprovalsPage() {
       </section>
 
       <section className={s.section} aria-labelledby="to-submit">
-        <h2 className={s.h2} id="to-submit">Write-offs proposed by the engine, not yet submitted ({a.writeoffsToSubmit.length})</h2>
+        <div className={m.titleRow}>
+          <h2 className={s.h2} id="to-submit">Write-offs proposed by the engine, not yet submitted ({a.writeoffsToSubmit.length})</h2>
+          {/* B264: exact amounts in each write-off's currency; Finance, an Approver or an Admin */}
+          {can(ctx.role, "merchant_export") && a.writeoffsToSubmit.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/approvals?view=to_submit" download data-testid="export-writeoffs-to-submit-csv">Export CSV</a> : null}
+        </div>
         {a.writeoffsToSubmit.length === 0 ? <p>None.</p> : (
           <ul className={s.plainList}>{a.writeoffsToSubmit.map((w) => (
             <li key={w.id} className={s.panel}>

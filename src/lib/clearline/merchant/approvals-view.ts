@@ -59,3 +59,14 @@ export function waitingApprovalsCsvRows(reqs: readonly (ApprovalCsvInput & { ord
     r.createdAt, approvalRequestLabel(r), r.kind, r.subjectId, String(r.version), r.requestedByName, r.orderId ?? "", r.payloadSha256, r.id,
   ])];
 }
+
+export const WRITEOFFS_TO_SUBMIT_CSV_HEADER = ["writeoff", "payment", "amount", "currency", "state"] as const;
+
+/**
+ * B264: Approvals > "Write-offs proposed by the engine, not yet submitted" Export CSV: the engine's write-offs nobody has
+ * sent for approval yet, in the screen's order, with the amount as an exact decimal of the stored minor units in the
+ * write-off's own currency (`decimals` from FIAT_DECIMALS, never a float). Cells are made safe by the caller (draftCell).
+ */
+export function writeoffsToSubmitCsvRows(ws: readonly { id: string; orderId: string; amountMinor: string; currency: string }[], decimal: (minor: string, currency: string) => string): string[][] {
+  return [[...WRITEOFFS_TO_SUBMIT_CSV_HEADER], ...ws.map((w) => [w.id, w.orderId, decimal(w.amountMinor, w.currency), w.currency, "Proposed by the engine, not submitted"])];
+}

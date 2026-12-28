@@ -607,7 +607,7 @@ export async function listMerchantApprovals(ctx: TenantContext) {
             secondFactorVerifiedAt: st.statement.approver.secondFactorVerifiedAt } : null,
         };
       }),
-      writeoffsToSubmit: proposed.map((w) => ({ id: w.id, orderId: w.orderId, amount: money(w.amountMinor, w.currency) })),
+      writeoffsToSubmit: proposed.map((w) => ({ id: w.id, orderId: w.orderId, amount: money(w.amountMinor, w.currency), amountMinor: String(w.amountMinor), currency: w.currency })),
     };
   });
 }
