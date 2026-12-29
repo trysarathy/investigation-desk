@@ -56,6 +56,11 @@ server) or, when nothing is stored, through `prefers-color-scheme`.
 | `--cl-on-brand` | #ffffff | #ffffff | text on the navy |
 | `--cl-on-brand-muted` | #b8c6db | #b8c6db | secondary text on the navy |
 | `--cl-brand-accent` | #60a5fa | #60a5fa | blue on the navy: active tab, header stripe |
+| `--cl-site-black` | #060709 | #060709 | website v3 black: the panel of the signed-out screens |
+| `--cl-site-white` | #f4f1ea | #f4f1ea | warm white text on the website black |
+| `--cl-site-muted` | #8b9099 | #8b9099 | secondary text and the website link on the black |
+| `--cl-site-line` | #262a31 | #262a31 | decorative hairline on the black |
+| `--cl-site-amber` | #ffb020 | #ffb020 | website amber: sign-in button, icons, focus ring and italic headline on the black |
 | `--cl-notice-fg` | #5b21b6 | #c4b5fd | pilot banner and test-mode chip text |
 | `--cl-notice-bg` | #f3eefe | #231d45 | pilot banner and test-mode chip fill |
 | `--cl-qr-bg` | #ffffff | #ffffff | QR code quiet zone (white in both themes, for scanners) |
@@ -149,6 +154,10 @@ the focus ring is `--cl-on-brand` (white); inside a provider's header it is the 
 | light | `--cl-on-brand` #ffffff | `--cl-brand` #0a1f44 | 16.25:1 | 4.5:1 | header text, links and focus ring on the navy |
 | light | `--cl-on-brand-muted` #afc0e0 | `--cl-brand` #0a1f44 | 8.85:1 | 4.5:1 | secondary header text and menu tabs on the navy |
 | light | `--cl-brand-accent` #3d8bff | `--cl-brand` #0a1f44 | 4.90:1 | 3:1 | active menu tab marker and stripe on the navy (UI) |
+| light | `--cl-site-white` #f4f1ea | `--cl-site-black` #060709 | 17.87:1 | 4.5:1 | sign-in panel text on the website black |
+| light | `--cl-site-muted` #8b9099 | `--cl-site-black` #060709 | 6.28:1 | 4.5:1 | sign-in panel secondary text on the website black |
+| light | `--cl-site-amber` #ffb020 | `--cl-site-black` #060709 | 11.02:1 | 4.5:1 | sign-in panel icons, website link and focus ring on the black |
+| light | `--cl-site-black` #060709 | `--cl-site-amber` #ffb020 | 11.02:1 | 4.5:1 | label on the amber sign-in button |
 | light | `--cl-notice-fg` #0756d1 | `--cl-notice-bg` #eef5ff | 5.87:1 | 4.5:1 | pilot banner and test-mode chip |
 | light | `--cl-notice-fg` #0756d1 | `--cl-surface` #ffffff | 6.44:1 | 3:1 | test-mode chip border against a panel (UI) |
 | light | `--cl-accent` #0756d1 | `--cl-notice-bg` #eef5ff | 5.87:1 | 4.5:1 | a link inside a notice |
@@ -231,6 +240,10 @@ the focus ring is `--cl-on-brand` (white); inside a provider's header it is the 
 | dark | `--cl-on-brand` #ffffff | `--cl-brand` #0a1f44 | 16.25:1 | 4.5:1 | header text, links and focus ring on the navy |
 | dark | `--cl-on-brand-muted` #afc0e0 | `--cl-brand` #0a1f44 | 8.85:1 | 4.5:1 | secondary header text and menu tabs on the navy |
 | dark | `--cl-brand-accent` #3d8bff | `--cl-brand` #0a1f44 | 4.90:1 | 3:1 | active menu tab marker and stripe on the navy (UI) |
+| dark | `--cl-site-white` #f4f1ea | `--cl-site-black` #060709 | 17.87:1 | 4.5:1 | sign-in panel text on the website black |
+| dark | `--cl-site-muted` #8b9099 | `--cl-site-black` #060709 | 6.28:1 | 4.5:1 | sign-in panel secondary text on the website black |
+| dark | `--cl-site-amber` #ffb020 | `--cl-site-black` #060709 | 11.02:1 | 4.5:1 | sign-in panel icons, website link and focus ring on the black |
+| dark | `--cl-site-black` #060709 | `--cl-site-amber` #ffb020 | 11.02:1 | 4.5:1 | label on the amber sign-in button |
 | dark | `--cl-notice-fg` #9cc3ff | `--cl-notice-bg` #12305f | 7.23:1 | 4.5:1 | pilot banner and test-mode chip |
 | dark | `--cl-notice-fg` #9cc3ff | `--cl-surface` #0d2148 | 8.78:1 | 3:1 | test-mode chip border against a panel (UI) |
 | dark | `--cl-accent` #7fb0ff | `--cl-notice-bg` #12305f | 5.92:1 | 4.5:1 | a link inside a notice |

@@ -49,3 +49,14 @@ export function timeHeader(offsets: readonly (number | null)[]): string {
   const set = new Set(offsets.filter((o): o is number => o !== null));
   return set.size === 1 ? `Time (${offsetLabel([...set][0])})` : "Time";
 }
+
+/**
+ * B288 (mockup 02-transactions-dark lists "1 Dec 10:14:22" first, then earlier): the Transactions list is newest first
+ * by the time its Time column shows (the earliest transfer's block time). A payment with no final transfer yet has no
+ * time and goes last; equal times keep a stable order, the higher invoice number first. Returns a new array.
+ */
+export function newestFirst<T>(items: readonly T[], timeOf: (x: T) => string | null, idOf: (x: T) => string): T[] {
+  const ms = new Map<T, number>();
+  for (const x of items) { const t = timeOf(x); const v = t === null ? NaN : Date.parse(t); ms.set(x, Number.isFinite(v) ? v : -Infinity); }
+  return [...items].sort((a, b) => (ms.get(a) === ms.get(b) ? 0 : ms.get(b)! > ms.get(a)! ? 1 : -1) || (idOf(a) < idOf(b) ? 1 : idOf(a) > idOf(b) ? -1 : 0));
+}
