@@ -1,35 +1,37 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/jetbrains-mono/400.css";
-import "@fontsource/jetbrains-mono/500.css";
-import "./tokens.css";
+import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import "./site-v3.css";
+import "./pages-v3.css";
 import Header from "@/components/Header";
-import { Footer } from "@/components/Shared";
+import Footer from "@/components/Footer";
 import { SITE_URL } from "@/lib/site";
 
-const description = "Clearline is building the coordination and financial operations layer for cross-border payments: one place to follow payment instructions, provider updates, reconciliation and exceptions. Early product with a fictional-data sandbox.";
+// Website v3 fonts (docs/design/website-v3/README.md), self-hosted by next/font at build time.
+const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif", display: "swap" });
+const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-inter", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono", display: "swap" });
+
+const description = "Clearline matches each USDC and USDT payment to the invoice it paid, explains every difference in plain English, and prepares the entries for your books. Read-only. Never holds keys. Never moves money.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Clearline | Money moves. Context gets lost.", template: "%s | Clearline" },
+  title: { default: "Clearline | Every stablecoin payment, accounted for.", template: "%s | Clearline" },
   description,
   applicationName: "Clearline",
   robots: { index: true, follow: true },
   alternates: { canonical: "/" },
   openGraph: {
-    type: "website", siteName: "Clearline", url: "/", title: "Clearline | Money moves. Context gets lost.", description,
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Clearline. Money moves. Context gets lost." }],
+    type: "website", siteName: "Clearline", url: "/", title: "Clearline | Every stablecoin payment, accounted for.", description,
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Clearline. Every stablecoin payment, accounted for." }],
   },
-  twitter: { card: "summary_large_image", title: "Clearline | Money moves. Context gets lost.", description, images: ["/opengraph-image"] },
+  twitter: { card: "summary_large_image", title: "Clearline | Every stablecoin payment, accounted for.", description, images: ["/opengraph-image"] },
 };
-export const viewport: Viewport = { themeColor: "#F5F1E8", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#060709", width: "device-width", initialScale: 1 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-SG">
+    <html lang="en-SG" className={`${serif.variable} ${inter.variable} ${mono.variable}`}>
       <body>
         <a href="#main" className="skip-link">Skip to content</a>
         <Header />
