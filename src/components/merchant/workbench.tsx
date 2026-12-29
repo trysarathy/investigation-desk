@@ -69,7 +69,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
     { id: "time", header: timeHeader(shownPay.map((x) => offset(x.entityId))), headerText: "Time", sortValue: (x) => x.at,
       cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.at} title={timeTitle(x.at, offset(x.entityId))}>{localMinuteText(x.at, offset(x.entityId))}</time> },
     { id: "chain", header: "Chain", sortValue: (x) => x.network, cell: (x) => <ChainBadge network={x.network} /> },
-    { id: "from", header: "Counterparty", rowHeader: true, sortValue: (x) => senderText(x), filterValue: (x) => `${x.counterparty ?? ""} ${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
+    { id: "from", header: "Counterparty", rowHeader: true, className: w.fill, sortValue: (x) => senderText(x), filterValue: (x) => `${x.counterparty ?? ""} ${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
     { id: "amount", header: "Amount", numeric: true, sortValue: (x) => Number(x.baseUnits) / 10 ** x.decimals, filterValue: amount,
       // the number and the token stay whole but may sit on two lines, so a long token name ("Unlisted token") never
       // pushes the column out of the card, whatever monospace font the reader's computer has (B204)
@@ -82,7 +82,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
       cell: (x) => <input type="checkbox" className={w.box} checked={inv.includes(x.orderId)} onChange={() => toggle(x.orderId)} aria-label={`Pick invoice ${x.orderId}${x.customer ? ` for ${x.customer}` : ""}`} /> },
     { id: "invoice", header: "Invoice", rowHeader: true, sortValue: (x) => x.orderId, cell: (x) => <a className={s.mono} href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a> },
     // Customer and Due as in mockup 04 (B205), from the same sources as the Invoices screen; Issued stays one click away
-    { id: "customer", header: "Customer", sortValue: (x) => x.customer, filterValue: (x) => `${x.orderId} ${x.customer ?? ""}`, cell: (x) => (x.customer ? <span className={w.customer}>{x.customer}</span> : <span className={s.muted}>–</span>) },
+    { id: "customer", header: "Customer", className: w.fill, sortValue: (x) => x.customer, filterValue: (x) => `${x.orderId} ${x.customer ?? ""}`, cell: (x) => (x.customer ? <span className={w.customer} title={x.customer}>{x.customer}</span> : <span className={s.muted}>–</span>) },
     { id: "open", header: "Open amount", numeric: true, sortValue: (x) => (x.openMinor ? Number(x.openMinor) : null), cell: (x) => (x.openMinor ? <FiatAmount minor={x.openMinor} currency={x.currency} /> : <span className={s.muted}>Priced in a token</span>) },
     { id: "due", header: "Due", sortValue: (x) => x.dueOn,
       cell: (x) => (x.dueOn ? <time className={`${s.mono} ${s.muted}`} dateTime={x.dueOn} title={x.dueOn}>{localDayText(`${x.dueOn}T00:00:00Z`, 0)}</time> : <span className={s.muted}>–</span>) },

@@ -360,6 +360,24 @@ test("Explore the demo workspace: the first record of each list opens, read only
     const inv = page.getByTestId("open-invoices");
     for (const h of ["Invoice", "Customer", "Open amount", "Due"]) await expect(inv.getByRole("columnheader", { name: h, exact: true })).toBeVisible();
     await expect(inv.getByTestId("wb-invoice").filter({ hasText: "(sample)" }).first()).toBeVisible();
+    // B308 (mockup 04 "Lumen Retail", "Unknown · 0x5c1d…a903"): a payment's counterparty and an invoice's customer stay
+    // on one line ("Quillharrow" / "(sample)" sat on two); a long name ends in "…" with the full name on hover, and
+    // both cards still fit without sideways scroll
+    for (const [card, rowId] of [[pays, "wb-payment"], [inv, "wb-invoice"]] as const) {
+      const names = await card.getByTestId(rowId).evaluateAll((rows) => rows.map((r) => {
+        const cell = r.querySelector(r.getAttribute("data-testid") === "wb-payment" ? "th" : "th + td") as HTMLElement;
+        const range = document.createRange(); range.selectNodeContents(cell);
+        // mixed fonts ("Unknown ·" and a monospace address) sit a pixel or two apart on one line: a new line is 8 px lower
+        const tops = [...range.getClientRects()].filter((x) => x.width > 0).map((x) => x.top);
+        const lines = tops.length ? Math.round((Math.max(...tops) - Math.min(...tops)) / 8) + 1 : 0;
+        const cut = [...cell.querySelectorAll<HTMLElement>("[title]")].filter((e) => e.scrollWidth > e.clientWidth);
+        return { text: cell.textContent ?? "", lines, hoverOk: cut.every((e) => (e.getAttribute("title") ?? "").trim().length > 0) };
+      }));
+      expect(names.length).toBeGreaterThan(0);
+      expect(names.filter((n) => n.lines !== 1).map((n) => n.text), `${rowId}: a name on more than one line`).toEqual([]);
+      expect(names.filter((n) => !n.hoverOk).map((n) => n.text), `${rowId}: a cut name keeps its full name on hover`).toEqual([]);
+      if (size === 1440) expect(await card.locator("div[class*='scroller']").first().evaluate((el) => el.scrollWidth - el.clientWidth), `${rowId}: card fits at 1440 px`).toBeLessThanOrEqual(0);
+    }
     // B287 (mockup 04 "Suggested 0.82 · 0.74"): with nothing picked, open invoices a suggestion names already show its
     // confidence; pressing one fills the selection bar with that payment and that invoice, and saves nothing
     const band = inv.getByTestId("wb-invoice-suggested").first();
@@ -399,7 +417,9 @@ test("Explore the demo workspace: the first record of each list opens, read only
       await who.selectOption({ label: "Any" });
     }
     for (const id of ["unmatched-payments", "open-invoices"]) {
-      const wide = await page.getByTestId(id).evaluate((sec) => [...sec.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && !e.classList.contains("sr-only")).length);
+      const wide = await page.getByTestId(id).evaluate((sec) => [...sec.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && !e.classList.contains("sr-only")
+        // B308: a name cut with "…" (full name on hover) is meant to be clipped, not a box that scrolls
+        && getComputedStyle(e).textOverflow !== "ellipsis").length);
       expect(wide, `${id} scrolls sideways at 1440 px`).toBe(0);
     }
   }
