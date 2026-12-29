@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectNoAxeViolations, expectNoOverflow } from "../e2e-merchant/helpers";
 import { ONBOARDING_E2E } from "./env";
 import { ensureSampleCompany, owner } from "./sample-company";
@@ -17,6 +17,15 @@ test.beforeAll(ensureSampleCompany);
 let mark = 0;
 test.beforeEach(async () => { mark = await serverErrorMark(); });
 test.afterEach(async () => { expect(await serverErrorsSince(mark), "the server threw no error while the demo was read").toEqual([]); });
+// B289: leaving a page before its HTML has finished streaming makes Node log "TypeError: controller[kState]
+// .transformAlgorithm is not a function" on the server (reproduced locally: 9 of 40 abandoned loads, 0 of 80 waited).
+// That was the B271/B272 error: a test clicked "Open demo" and went to the next page while the Overview still streamed.
+// So a test waits for the Overview to finish loading before it moves on; the error check above stays as strict.
+async function openDemo(page: Page, card: Locator = page.getByTestId("demo-card")) {
+  await card.getByRole("link", { name: "Open demo" }).click();
+  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await page.waitForLoadState("load");
+}
 
 test("Explore the demo workspace: no account, read only, every page", async ({ page }, info) => {
   test.setTimeout(400_000);
@@ -34,8 +43,7 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
   await expectNoOverflow(page, "sign-in with the demo card");
   await shoot("sign-in");
 
-  await card.getByRole("link", { name: "Open demo" }).click();
-  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await openDemo(page, card);
   const notice = page.getByTestId("public-demo-notice");
   await expect(notice).toContainText("Demo workspace · sample data");
   await expect(page.getByTestId("workspace-sample-tag")).toBeVisible();
@@ -115,8 +123,7 @@ test("Explore the demo workspace: the first record of each list opens, read only
   test.setTimeout(300_000);
   const size = info.project.name === "mobile" ? 390 : 1440;
   await page.goto("/control/sign-in");
-  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
-  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await openDemo(page);
   const notice = page.getByTestId("public-demo-notice");
   // Read the Overview to the end before leaving it: going straight to Transactions cancelled the Overview's still
   // streaming answer, and Node then logged "controller[kState].transformAlgorithm is not a function" (CI, #633, phone)
@@ -157,6 +164,10 @@ test("Explore the demo workspace: the first record of each list opens, read only
     return out;
   }));
   expect(split, "status words split across lines").toEqual([]);
+  // B290 (mockup 02): a shortened address in From or To stays on one line ("TYW97o… / GwxU" broke at its ellipsis)
+  const brokenAddr = await page.locator("[data-testid='payment-to'] [aria-hidden='true'], [data-testid='payment-from'] [aria-hidden='true']").evaluateAll((els) =>
+    els.filter((el) => new Set([...el.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size > 1).map((el) => el.textContent));
+  expect(brokenAddr, "shortened addresses split across lines").toEqual([]);
   // B282: Settlement batches comes in pages of 50 (the demo has over 100; a phone showed every one in a single page)
   await page.goto("/control/merchant/batches");
   const pager = page.getByRole("navigation", { name: "Pages of Settlement batches" });
@@ -303,8 +314,7 @@ test("Explore the demo workspace: a look-alike of the payer in the history shows
   test.setTimeout(240_000);
   const size = info.project.name === "mobile" ? 390 : 1440;
   await page.goto("/control/sign-in");
-  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
-  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await openDemo(page);
   await page.goto(`/control/merchant/exceptions?status=all&type=${encodeURIComponent("M1.identity.address_poisoning")}`);
   const link = page.locator("main a[href^='/control/merchant/exceptions/EX-']").first();
   await expect(link).toBeVisible();
@@ -327,8 +337,7 @@ test("Explore the demo workspace: the guided tour on the Overview leads to a rea
   test.setTimeout(300_000);
   const size = info.project.name === "mobile" ? 390 : 1440;
   await page.goto("/control/sign-in");
-  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
-  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await openDemo(page);
   await page.goto("/control/merchant/overview");
   // B273: seven stops (B276 added the journal), in order, each a filtered page of this workspace
   const tour = page.getByTestId("sample-tour");
@@ -369,8 +378,7 @@ test("Explore the demo workspace: Developers shows the read-only example of mock
   test.setTimeout(180_000);
   const size = info.project.name === "mobile" ? 390 : 1440;
   await page.goto("/control/sign-in");
-  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
-  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await openDemo(page);
   await expect(page.locator('a[href="/control/merchant/developers"]').first()).toBeAttached();
   await page.goto("/control/merchant/developers");
   await expect(page.getByTestId("public-demo-notice")).toBeVisible();
