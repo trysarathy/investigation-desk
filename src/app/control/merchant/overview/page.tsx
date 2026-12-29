@@ -22,6 +22,7 @@ import o from "@/components/merchant/overview.module.css";
 import { integrityStatus } from "@/server/integrity/status";
 import { auditBadge } from "@/lib/clearline/integrity/audit-badge";
 import { sampleTour } from "@/lib/clearline/merchant/sample-tour";
+import { shortExceptionLabel } from "@/lib/clearline/merchant/tx-status";
 import { TRY_OFF_TOUR, tryWalletOn } from "@/server/try-wallet";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -139,7 +140,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                   <thead><tr><th scope="col">Type</th><th scope="col" className={o.num}>Open</th><th scope="col" className={o.num}>Value ({cur})</th><th scope="col" className={o.num}>Oldest</th></tr></thead>
                   <tbody>{ov.cockpit.exceptionsByType.map((g) => (
                     <tr key={g.type}>
-                      <td><a href={`/control/merchant/exceptions?type=${encodeURIComponent(g.type)}`}>{g.label}</a></td>
+                      {/* B307 (mockup 01): the type on one line in the card's ink, short as the Transactions chip; the full name on hover (a longer name ends in … rather than push the card wider) */}
+                      <td className={o.typeCell}><a href={`/control/merchant/exceptions?type=${encodeURIComponent(g.type)}`} title={g.label}>{shortExceptionLabel(g.label)}</a></td>
                       <td className={o.num}><Mono>{g.count}</Mono></td>
                       <td className={o.num} data-testid="overview-exception-value">{((v) => <>{v.showAmount ? <Mono>{fmt(g.valueMinor).replace(`${cur} `, "")}</Mono> : <Mono>–</Mono>}{v.note ? <span className={o.muted}> {v.note}</span> : null}</>)(groupValueCell(g))}</td>
                       <td className={o.num}><Mono>{ov.cockpit.oldestOpenedAt[g.type] ? `${ageDays(ov.cockpit.oldestOpenedAt[g.type], ref)} d` : "–"}</Mono></td>
