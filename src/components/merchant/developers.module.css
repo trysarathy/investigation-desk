@@ -15,6 +15,9 @@
 /* words stay whole: a narrow card scrolls sideways inside its own region instead of breaking them letter by letter */
 .hooks table th, .hooks table td { position: relative; padding: 6px 8px; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .hooks table th:first-child, .hooks table td:first-child { padding-left: 14px; }
+/* B306: the last column keeps the card's own inner margin (mockup 07: "Attempt" sat on the card's edge at 1440 px) */
+.hooks table th:last-child, .hooks table td:last-child { padding-right: 14px; }
+.oneLine { white-space: nowrap; }
 .hooks table td details { white-space: normal; }
 /* B298 (mockup 07): an endpoint's address stays on one line; a narrow screen scrolls the table inside its region */
 .url { display: inline-block; white-space: nowrap; font-size: 12.5px; }
