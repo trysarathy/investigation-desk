@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { DepthTable, DEPTH_SETTINGS_HREF } from "@/components/merchant/DepthTable";
 import { SETTINGS_TABS } from "@/server/settings-view";
 
-const rows = [{ network: "base", floor: "5 blocks", final: "The node's finalized block", enabled: true }];
+const rows = [{ network: "base", floor: "5 blocks", final: "finalized block", enabled: true }];
 const html = (settingsLink?: boolean) => renderToStaticMarkup(createElement(DepthTable, { rows, settingsLink }));
 
 describe("v4 M3b (mockup 06, B218): the Wallets depth card links to Settings", () => {

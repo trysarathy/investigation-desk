@@ -72,6 +72,9 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     const depth = page.getByRole("region", { name: /Confirmation depth table/ });
     await expect(depth.getByRole("columnheader", { name: "Used for matching" })).toBeVisible();
     expect(await depth.evaluate((el) => el.scrollWidth - el.clientWidth), "the depth table needs no sideways scroll at 1440 px").toBeLessThanOrEqual(0);
+    // B301: every "Final at" cell is one line of text, as mockup 06's "Final after"
+    const tall = await depth.evaluate((el) => [...el.querySelectorAll("tbody td:nth-child(3)")].filter((td) => { const r = document.createRange(); r.selectNodeContents(td); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((td) => td.textContent));
+    expect(tall, "no depth row wraps onto two lines at 1440 px").toEqual([]);
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
     expect(await depth.evaluate((el) => el.scrollWidth - el.clientWidth), "light theme too").toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page, "demo wallets, light");
