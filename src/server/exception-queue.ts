@@ -76,7 +76,7 @@ export async function exceptionQueue(ctx: TenantContext) {
       // B215 (mockup 05 "0x5c1d…a903 · Base"): who sent a receipt no invoice claims, read from the stored transfer (opened
       // from its sealed copy); null when that transfer is not on file, never guessed. Screen only, like the customer (B213).
       sender: x?.fromAddress ?? null, senderCustomer: x ? extra.senderName({ entityId: x.entityId ?? e.entityId, network: x.network, from: x.fromAddress }) : null,
-      // B294: screen only (the CSV and /v1 keep their fields): the transfer a transfer-level exception names, and its amount
+      // B294: the transfer a transfer-level exception names, and its amount (the Exceptions CSV carries it since B296; /v1 keeps its fields)
       seen: tr && x ? { network: x.network, txHash: x.txHash, logIndex: x.logIndex, amount: tokenAmount } : null,
       id: e.id, orderId: e.orderId, entityId, type, amount, receipt: at, customer: (e.orderId && extra.customer.get(e.orderId)) || null,
       targetDays: slaDays(type, (entityId ? extra.targets.get(entityId) : undefined) ?? undefined),

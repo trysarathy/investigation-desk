@@ -351,9 +351,16 @@ export async function exceptionsListCsv(ctx: TenantContext, tab: QueueTabId, f: 
   const list = filterQueue((await exceptionQueue(ctx)).exceptions, f, ctx.userId, now).filter((e) => inTab(tab, e.queueStatus));
   const amount = (a: QueueAmount) => (!a ? ["", "", ""] : a.kind === "needs_rate" ? ["", "", "needs a recorded rate"]
     : a.kind === "token" ? [baseUnitsToDecimal(a.base, a.decimals), a.symbol, "token units"] : [baseUnitsToDecimal(a.minor, FIAT_DECIMALS[a.currency as FiatCurrency] ?? 2), a.currency, "still to explain"]);
-  const body = csv([["exception_id", "order_id", "entity", "status", "type", "amount", "unit", "amount_note", "team", "owner", "opened_at", "closed_at", "over_age_target", "reason", "next_step", "suggested_resolution"],
-    ...list.map((e) => [e.id, e.orderId ?? "", e.entityId ?? "", QUEUE_STATUS_WORD[e.queueStatus], exceptionTypeLabel(e.type), ...amount(e.amount), e.ownerRole, e.ownerName ?? "", e.openedAt, e.closedAt ?? "",
-      isClosed(e.queueStatus) ? "" : overSla(e, now) ? "yes" : "no", e.reason, e.nextStep, isClosed(e.queueStatus) ? "" : e.suggestion?.label ?? ""])]);
+  // B296 (closes #639's gap): the transfer an exception is about, as the screen names it (B215, B294): a receipt no invoice
+  // claims, or a transfer-level exception (a look-alike sender's dust, a look-alike token). Its token amount fills the
+  // amount columns when the exception has none of its own; the new columns go last so existing readers keep theirs.
+  // The sender address is in the file as in the Transactions CSV's from_addresses; the matched customer stays screen only (B213).
+  const transferOf = (e: (typeof list)[number]) => e.seen ?? (e.receipt ? { ...e.receipt, amount: null } : null);
+  const body = csv([["exception_id", "order_id", "entity", "status", "type", "amount", "unit", "amount_note", "team", "owner", "opened_at", "closed_at", "over_age_target", "reason", "next_step", "suggested_resolution",
+    "network", "tx_hash", "log_index", "from_address"],
+    ...list.map((e) => { const t = transferOf(e); return [e.id, e.orderId ?? "", e.entityId ?? "", QUEUE_STATUS_WORD[e.queueStatus], exceptionTypeLabel(e.type), ...amount(e.amount ?? t?.amount ?? null), e.ownerRole, e.ownerName ?? "", e.openedAt, e.closedAt ?? "",
+      isClosed(e.queueStatus) ? "" : overSla(e, now) ? "yes" : "no", e.reason, e.nextStep, isClosed(e.queueStatus) ? "" : e.suggestion?.label ?? "",
+      t?.network ?? "", t?.txHash ?? "", t ? t.logIndex : "", t ? e.sender ?? "" : ""]; })]);
   const digest = sha256(body);
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Exceptions list CSV (${tab}): ${list.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
     { format: "csv", scope: `exceptions_list:${tab}`, counts: { rows: list.length }, sha256: digest }));
