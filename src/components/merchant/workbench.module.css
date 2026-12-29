@@ -32,11 +32,16 @@
 /* B204: an amount may wrap between its number and its token, never inside either */
 .amount { white-space: normal; }
 .amount > span { white-space: nowrap; }
-/* B205: a long customer name may sit on two lines, so Open invoices still fits its card at 1440 px with the Suggested column in view */
-.customer { white-space: normal; overflow-wrap: anywhere; min-width: 9ch; }
-/* B206: "Unknown · 0x59d2…24C5" may sit on two lines (between the word and the address), so Amount stays in view */
-.sender { white-space: normal; }
-.sender > span { white-space: nowrap; }
+/* B308 (mockup 04: "Lumen Retail", "Unknown · 0x5c1d…a903", one line a row; replaces B205/B206's two lines): the
+   Counterparty and Customer columns take the room the other columns leave, and a name longer than that ends in "…" with
+   the full name on hover, so Amount and Suggested stay in view at 1440 px */
+.customer, .sender { white-space: nowrap; }
+.fill { width: 100%; max-width: 0; }
+.fill .customer { display: block; min-width: 10ch; overflow: hidden; text-overflow: ellipsis; }
+/* an unknown sender's address is never cut: only the word "Unknown ·" gives way first */
+.fill .sender { display: flex; gap: 0.3em; }
+.fill .sender > :first-child { min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+.fill .sender > :last-child { flex: none; }
 /* B303 (mockup 04 Suggested matches "Unknown · 7Hq2…mF4k · 1,260.00"): the full-width suggestions table keeps a payment's
    sender on one line and may wrap only before its amount, never "Unknown ·" / address / "· 140.75 USDC" on three lines */
 .sugPay { white-space: normal; }
