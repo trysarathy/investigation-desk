@@ -40,6 +40,6 @@ export async function PaymentLineage({ ctx, orderId, d, c, utcOffsetMinutes }: {
       finality: row ? { state: row.finalityState === "final" ? "final" : "pending", label: row.finality } : null } : null,
     differences: ex.differences.map((x) => `${differenceLabel(x.type)} ${differenceNeedsRate(x.type, ledger) ? NEEDS_A_RATE : fiat(x.amountMinor, x.currency)}`),
     reason: matchReasonLine({ decision: d.decision, differences: ex.differences.length, transfers: chain.transfers, records: provider.records, issuedAt: c.issuedAt, utcOffsetMinutes }),
-    journal: jr.journal, sync: jr.sync,
+    customer: c.customer, journal: jr.journal, sync: jr.sync,
   })} />{first ? <TxRawEvent transfer={first} /> : null}</>;
 }
