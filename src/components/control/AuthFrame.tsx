@@ -1,22 +1,31 @@
 import type { ReactNode } from "react";
+import "@fontsource/instrument-serif/400.css";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { IconChain, IconLock, IconLog } from "./auth-icons";
 import { ProductMark } from "./member-status";
 import x from "./screens.module.css";
 
+/** The public website the signed-out screens lead back to. */
+export const WEBSITE_URL = "https://clearlineconnect.org";
+
 /**
  * v4 M3b (approved mockup 08-login): the frame of the signed-out screens (sign-in, sign-up, the second step, password
- * reset, e-mail verification, invitation). A navy panel says what Clearline is; the form sits beside it. On a phone the
+ * reset, e-mail verification, invitation). A panel says what Clearline is; the form sits beside it. On a phone the
  * panel is a short band above the form. The environment notice (the pilot banner) stays above both, in the Control root
  * layout, word for word. Every line in the panel must be true of the product today (docs/DECISIONS.md, B75).
+ * Website v3 (approved 22 Dec 2026): the panel is the website's black with its Instrument Serif headline and amber
+ * accent, so a visitor coming from clearlineconnect.org lands on the same look; inside the workspace stays navy.
  */
 export function AuthFrame({ title, lede, children, foot, otp }: { title: string; lede?: ReactNode; children: ReactNode; foot?: ReactNode; otp?: boolean }) {
   return (
     <div className={x.auth}>
       <aside className={x.authPanel} aria-label="About Clearline" data-testid="auth-panel">
-        <p className={x.product}><ProductMark className={x.mark} />Clearline</p>
+        <div className={x.authTop}>
+          <p className={x.product}><ProductMark className={x.mark} />Clearline</p>
+          <a className={x.authBack} href={WEBSITE_URL} data-testid="auth-website-link"><span aria-hidden="true">←</span> Back to clearlineconnect.org</a>
+        </div>
         <div className={x.authPitch}>
-          <p className={x.authHeadline}>Reconciliation for stablecoin payments.</p>
+          <p className={x.authHeadline}>Every stablecoin payment, <em>accounted for.</em></p>
           <p className={x.authSub}>Match every onchain payment to its invoice, explain every difference and prepare the entries for your books.</p>
           <ul className={x.authFacts}>
             <li><IconLock />Read-only by design. Clearline never holds keys or moves funds.</li>
