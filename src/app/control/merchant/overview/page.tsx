@@ -158,7 +158,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                 <tbody>{ov.connectors.map((r) => (
                   <tr key={r.key} data-testid={`connector-${r.key}`}>
                     {/* B221 (mockup 01): a chain's row starts with its round letter mark, as on Transactions; a file's row has none */}
-                    <td>{isNetwork(r.key) ? <ChainBadge network={r.key} label={r.source} /> : r.source}</td><td className={o.muted}>{r.type}</td>
+                    <td className={o.oneLine}>{isNetwork(r.key) ? <ChainBadge network={r.key} label={r.source} /> : r.source}</td><td className={o.muted}>{r.type}</td>
                     <td className={o.num}>{r.wallets == null && r.deposits ? <a href="/control/merchant/wallets?tab=deposit" data-testid={`connector-${r.key}-deposits`} title="No wallet listed on this chain: payments arrived on these deposit addresses">{depositWords(r.deposits)}</a> : <Mono>{r.wallets ?? "–"}</Mono>}</td>
                     <td className={o.num}><Mono>{r.lastBlock}</Mono></td>
                     <td className={o.num}><Mono>{r.lag}</Mono></td>

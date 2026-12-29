@@ -91,6 +91,25 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await expect(page.getByTestId("exception-suggestion").filter({ hasText: /^Ask the customer for \d[\d,]*\.\d{2} [A-Z]{3}$/ }).first()).toBeVisible();
     await expectNoOverflow(page, "exceptions with amounts in the suggestions (1440)");
     await shoot("demo-exceptions-suggestion");
+    // B295 (mockup 01): on the Overview a connector's source name stays on one line ("Provider / export" wrapped at
+    // 1440 px), and the Connectors table still fits its card
+    await page.goto("/control/merchant/overview");
+    const connectors = page.getByTestId("overview-connectors");
+    await expect(connectors).toBeVisible();
+    const lines = await connectors.locator("tbody tr td:first-child").evaluateAll((tds) => tds.map((td) => {
+      const tops = new Set<number>();
+      const walk = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if ((t.textContent ?? "").trim().length < 2) continue; // a chain's one-letter mark sits in its own circle
+        const r = document.createRange(); r.selectNodeContents(t);
+        for (const rect of r.getClientRects()) if (rect.width > 0) tops.add(Math.round(rect.top / 4));
+      }
+      return `${td.textContent?.trim()}: ${tops.size}`;
+    }));
+    expect(lines.length, "the Connectors table has rows").toBeGreaterThan(0);
+    for (const l of lines) expect(l, "a connector's source name is on one line").toMatch(/: 1$/);
+    const conBox = page.getByRole("region", { name: "Connectors table, scrolls sideways" });
+    expect(await conBox.evaluate((el) => el.scrollWidth - el.clientWidth), "the Connectors table needs no sideways scroll at 1440 px").toBeLessThanOrEqual(0);
   }
 
   // the one form a visitor may send; live chain reads are off in this suite, and the page says so
@@ -255,6 +274,10 @@ test("Explore the demo workspace: the first record of each list opens, read only
     const hash = /Transaction (\S+)\.$/.exec((await sender.getAttribute("title")) ?? "")?.[1];
     expect(hash, "the title names the transaction").toBeTruthy();
     expect(await sender.innerText()).not.toContain(hash!.slice(0, 6));
+    // B294 (mockup 05 "Sender not on file · Tron"): a look-alike sender's exception names its sender and chain, not "No invoice"
+    const lookAlike = page.getByRole("row").filter({ hasText: "Look-alike address" }).first();
+    await expect(lookAlike.getByTestId("exception-sender")).toHaveText(/^\S{1,6}…\S{4} · \S/);
+    await expect(page.getByRole("cell", { name: "No invoice", exact: true })).toHaveCount(0);
     if (dir) { await sender.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${dir}/${size}-demo-exceptions-sender.jpg`, type: "jpeg", quality: 80 }); }
     await expectNoOverflow(page, "exceptions with customers (1440)");
     if (dir) await page.screenshot({ path: `${dir}/${size}-demo-exceptions-customer.jpg`, type: "jpeg", quality: 80 });

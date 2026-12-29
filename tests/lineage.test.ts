@@ -55,6 +55,13 @@ describe("buildLineage (v4 M3b transaction detail)", () => {
     expect(m.line).toContain("Medium confidence");
     expect(m.detail.join(" ")).not.toMatch(/\d+%|0\.\d\d/);
   });
+  it("names the invoice's customer after the invoice, as mockup 03 does (B291)", () => {
+    expect(buildLineage({ ...base, customer: " Lumen Retail " })[2].line).toBe("INV-1 · Lumen Retail · Matched with a difference · Medium confidence");
+    // whose invoice it is, whatever the decision: an exception still names the invoice's customer, never a payer
+    expect(buildLineage({ ...base, decision: "exception", customer: "Lumen Retail" })[2].line).toBe("INV-1 · Lumen Retail · Exception · Low confidence");
+    // no source names one: nothing is guessed
+    for (const customer of [null, undefined, "  "]) expect(buildLineage({ ...base, customer })[2].line).toBe("INV-1 · Matched with a difference · Medium confidence");
+  });
   it("calls a journal balanced only when debits equal credits", () => {
     expect(buildLineage(base)[3].line).toBe("JE-7731 · draft · balanced");
     const off = { ...base.journal!, lines: base.journal!.lines.slice(0, 2) };
