@@ -109,9 +109,10 @@ export function walletViews(i: { wallets: readonly WalletRecord[]; facts: readon
 
 export interface DepthRow { network: string; floor: string; final: string; enabled: boolean }
 
+/** Short, one line, as mockup 06's "Final after" column ("finalized"): the row already names the chain (B301). */
 const FINAL_WORDS: Record<string, string> = {
-  finalized_checkpoint: "Ethereum's finalized checkpoint", solidified: "TRON's solidified block", finalized_tag: "The node's finalized block",
-  commitment: "Solana's finalized commitment", depth: "The depth alone",
+  finalized_checkpoint: "finalized checkpoint", solidified: "solidified block", finalized_tag: "finalized block",
+  commitment: "finalized commitment", depth: "depth only",
 };
 
 /** The confirmation-depth table: the configured floor (raised, never lowered, by the environment) and the finality rule the readers apply. */
