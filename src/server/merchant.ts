@@ -48,7 +48,7 @@ import { countPaymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 import { receivedBySymbol, usdValueOf } from "@/lib/clearline/merchant/received-amount";
 import { walletLabeller } from "@/lib/clearline/merchant/wallet-labels";
 import { ISO_DAY, inDayRange, walletMatches } from "@/lib/clearline/merchant/tx-wallet-period";
-import { earliestTime } from "@/lib/clearline/merchant/tx-time";
+import { earliestTime, newestFirst } from "@/lib/clearline/merchant/tx-time";
 import type { FxRate } from "@/lib/clearline/merchant/types";
 
 /**
@@ -736,8 +736,8 @@ export async function listMerchantPayments(ctx: TenantContext, filters: z.input<
 }
 
 /**
- * One page of the payments list, computed for that page only: the same rows, values, order and counts as
- * listMerchantPayments (then the `orders` restriction, then the page slice), but the full stored records, deposit
+ * One page of the payments list, computed for that page only: the same rows, values and counts as
+ * listMerchantPayments, newest first by the Time column (B288; the API and CSV keep invoice order), (then the `orders` restriction, then the page slice), but the full stored records, deposit
  * addresses and record summaries are read only for the rows shown. The filters run on a light projection of every
  * record (decision, difference types, networks, tokens, batches, hashes, age); deposit addresses are read for every
  * order only when a search needs them.
@@ -788,7 +788,8 @@ export async function merchantPaymentsPage(ctx: TenantContext, filters: z.input<
       pendingTransfers: Number(r.pendingTransfers ?? 0),
       receivers: r.receivers ?? [], transferTimes: r.times ?? [], utcOffsetMinutes: (r.entityId && offsets.get(r.entityId)) || 0,
     });
-    const filtered = light.filter((r) => keep(asFilterable(r))).map((r) => r.orderId);
+    // B288: newest first by the Time column (the earliest transfer's block time), as mockup 02
+    const filtered = newestFirst(light.filter((r) => keep(asFilterable(r))), (r) => earliestTime(r.times ?? []), (r) => r.orderId).map((r) => r.orderId);
     // v4 M3b: the status tabs' counts, over every filter except the status itself (result / pending)
     const keepOthers = paymentFilter({ ...f, result: undefined, pending: undefined });
     const tabCounts = countPaymentTabs(light.map(asFilterable).filter(keepOthers).map((r) => ({ decision: r.decision, pendingTransfers: r.pendingTransfers ?? 0 })));

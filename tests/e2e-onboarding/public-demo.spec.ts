@@ -118,6 +118,10 @@ test("Explore the demo workspace: the first record of each list opens, read only
   await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
   await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
   const notice = page.getByTestId("public-demo-notice");
+  // Read the Overview to the end before leaving it: going straight to Transactions cancelled the Overview's still
+  // streaming answer, and Node then logged "controller[kState].transformAlgorithm is not a function" (CI, #633, phone)
+  await page.waitForLoadState("load");
+  await expect(notice).toBeVisible();
   const firstHref = (sel: string) => page.locator(sel).first().getAttribute("href", { timeout: 10_000 }).catch(() => null);
   const check = async (href: string, name: string) => {
     const res = await page.goto(href);
@@ -131,6 +135,10 @@ test("Explore the demo workspace: the first record of each list opens, read only
   };
 
   await page.goto("/control/merchant/payments");
+  // B288 (mockup 02): newest first, so the first page shows the latest payments, not the oldest of 60 days
+  const times = await page.getByTestId("payment-time").evaluateAll((els) => els.map((el) => el.getAttribute("datetime") ?? ""));
+  expect(times.length, "the first page lists timed payments").toBeGreaterThan(10);
+  expect(times, "the Transactions list is newest first").toEqual([...times].sort().reverse());
   // B278 (mockup 02): a Status chip may wrap between words but never splits one ("Matche / d" at 1440 px)
   const chips = page.locator("main [class*='txStatus']");
   await expect(chips.first()).toBeVisible();
