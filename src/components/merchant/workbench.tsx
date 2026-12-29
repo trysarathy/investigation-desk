@@ -102,7 +102,9 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
     { id: "type", header: "Type", sortValue: (x) => suggestionTypeLabel(x), cell: (x) => <span className={w.tag} data-tone={x.type === "one_to_one" ? "plain" : "review"}>{suggestionTypeLabel(x)}</span> },
     { id: "difference", header: "Difference", numeric: true, sortValue: (x) => Number(x.differenceMinor), cell: (x) => <FiatAmount minor={x.differenceMinor} currency={x.currency} tone={x.type !== "one_to_one"} /> },
     { id: "confidence", header: "Confidence", sortValue: (x) => ({ High: 0, Medium: 1, Low: 2 })[x.band], cell: (x) => <Band band={x.closeCall ? "Too close to call" : x.band} /> },
-    { id: "reason", header: "Reason", filterValue: (x) => x.reason, cell: (x) => <span className={w.reason}>{x.reason}</span> },
+    // B305 (mockup 04): a few words in the cell; the full sentence on hover and for screen readers, and in the CSV
+    { id: "reason", header: "Reason", filterValue: (x) => `${x.short} ${x.reason}`,
+      cell: (x) => (x.short ? <span className={w.reason} title={x.reason} data-testid="wb-suggestion-reason"><span aria-hidden="true">{x.short}</span><span className="sr-only">{x.reason}</span></span> : <span className={w.reason}>{x.reason}</span>) },
     // B210: "Compare" when a rule settles it within tolerance, "Review" for the rest (mockup 04's Accept/Review); both only
     // fill the selection bar, and a second person still approves the proposal
     { id: "act", header: <span className="sr-only">Compare</span>, headerText: "Compare", hideable: false, cell: (x) => { const verb = x.rule === "review" ? "Review" : "Compare"; return <button type="button" className={w.link} onClick={() => compare(x)} aria-label={`${verb} the payment with ${x.orderId}`} data-rule={x.rule}>{verb}</button>; } },
