@@ -54,10 +54,10 @@ describe("confirmation depth rows", () => {
     { network: "arbitrum-one", confirmationsRequired: 64, enabled: false }, { network: "ton", confirmationsRequired: 1, enabled: false }];
   it("states each reader's real finality rule, enabled chains first, and skips a chain no reader covers", () => {
     expect(depthRows(nets)).toEqual([
-      { network: "ethereum", floor: "12 blocks", final: "Ethereum's finalized checkpoint", enabled: true },
-      { network: "tron", floor: "19 blocks", final: "TRON's solidified block", enabled: true },
-      { network: "arbitrum_one", floor: "64 blocks", final: "The node's finalized block", enabled: false },
-      { network: "base", floor: "64 blocks", final: "The node's finalized block", enabled: false },
+      { network: "ethereum", floor: "12 blocks", final: "finalized checkpoint", enabled: true },
+      { network: "tron", floor: "19 blocks", final: "solidified block", enabled: true },
+      { network: "arbitrum_one", floor: "64 blocks", final: "finalized block", enabled: false },
+      { network: "base", floor: "64 blocks", final: "finalized block", enabled: false },
     ]);
   });
   it("an environment override raises a depth and never lowers it", () => {

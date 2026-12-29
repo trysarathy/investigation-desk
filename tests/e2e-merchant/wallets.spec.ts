@@ -21,7 +21,7 @@ test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", 
   await expect(page.getByText("No wallet listed yet.")).toBeVisible();
   // B202: the empty state links the addresses payments already arrived on, so it is not a dead end
   await expect(page.getByTestId("wallets-empty-deposit-link")).toContainText(/^See the \d[\d,]* deposit address(es)? payments arrived on\.$/);
-  await expect(page.getByTestId("depth-table")).toContainText("Ethereum's finalized checkpoint");
+  await expect(page.getByTestId("depth-table")).toContainText("finalized checkpoint");
   // mockup 06 "Settings › Chains" (B218): the card header opens Settings > Confirmation depths
   await expect(page.getByTestId("depth-settings-link")).toHaveAttribute("href", "/control/merchant/settings?tab=depths");
   await expectNoAxeViolations(page, where("wallets, empty"));
