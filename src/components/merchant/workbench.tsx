@@ -6,7 +6,7 @@ import { shortenMiddle } from "@/components/ui/logic";
 import { fmtToken } from "@/lib/clearline/merchant/amounts";
 import { localDay } from "@/lib/clearline/merchant/reports-view";
 import { localDayText, localMinuteText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
-import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, compareSelection, suggestionTypeLabel, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, soleOpenInvoice, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
+import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, compareSelection, invoiceSuggestions, suggestionTypeLabel, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, soleOpenInvoice, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
 import s from "@/components/control/control.module.css";
 import { ChainBadge, networkName } from "./chain-token";
 import { FiatAmount } from "./FiatAmount";
@@ -44,6 +44,8 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   const one1 = soleOpenInvoice(picked);
   const cmp = compareSelection(p, picked, pol, entities.find((e) => e.id === p?.entityId)?.currency ?? null);
   const suggested = pay ? suggestions.find((x) => x.key === pay) : undefined;
+  // B287: every open invoice a suggestion names shows its confidence, as in mockup 04, not only the picked payment's
+  const forInvoice = useMemo(() => invoiceSuggestions(suggestions, pay), [suggestions, pay]);
   const offset = (id: string | null) => entities.find((e) => e.id === id)?.utcOffsetMinutes ?? 0;
   const chains = [...new Set(payments.map((x) => x.network))].sort();
   const whoOptions = counterpartyOptions(payments), customers = customerOptions(invoices), hasDue = invoices.some((x) => x.dueOn);
@@ -86,7 +88,11 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
       cell: (x) => (x.dueOn ? <time className={`${s.mono} ${s.muted}`} dateTime={x.dueOn} title={x.dueOn}>{localDayText(`${x.dueOn}T00:00:00Z`, 0)}</time> : <span className={s.muted}>–</span>) },
     { id: "issued", header: "Issued", defaultHidden: true, sortValue: (x) => x.issuedAt, cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.issuedAt} title={timeTitle(x.issuedAt, offset(x.entityId)).slice(0, 10)}>{localDayText(x.issuedAt, offset(x.entityId))}</time> },
     { id: "entity", header: "Entity", defaultHidden: true, sortValue: (x) => x.entityId, cell: (x) => x.entityId },
-    { id: "suggested", header: "Suggested", sortValue: (x) => (suggested?.orderId === x.orderId ? 0 : 1), cell: (x) => (suggested?.orderId === x.orderId ? <Band band={suggested.band} /> : null) },
+    { id: "suggested", header: "Suggested", sortValue: (x) => { const y = forInvoice.get(x.orderId); return y ? ({ High: 0, Medium: 1, Low: 2 })[y.band] + (y.closeCall ? 3 : 0) : null; },
+      cell: (x) => { const y = forInvoice.get(x.orderId); if (!y) return null; const from = byPay.get(y.key); const label = y.closeCall ? "Too close to call" : y.band;
+        // a button that fills the selection bar with that payment and this invoice, as "Compare" below does; it saves nothing
+        return <button type="button" className={w.bandButton} onClick={() => compare(y)} data-testid="wb-invoice-suggested" title={from ? `Suggested: ${senderText(from)} · ${amount(from)}` : undefined}
+          aria-label={`${label} suggestion for ${x.orderId}${from ? `: payment ${amount(from)} from ${senderText(from)}` : ""}. Compare them`}><Band band={label} /></button>; } },
   ];
   const compare = (x: WbSuggestion) => { setPay(x.key); setInv([x.orderId]); requestAnimationFrame(() => { bar.current?.scrollIntoView({ block: "nearest" }); bar.current?.focus({ preventScroll: true }); }); };
   const sugCols: Column<WbSuggestion>[] = [

@@ -328,3 +328,23 @@ export function toleranceSummary(policies: WbPolicyWire, entities: readonly { id
 export function soleOpenInvoice<T extends Pick<WbInvoice, "openMinor">>(picked: readonly T[]): (T & { openMinor: string }) | null {
   return picked.length === 1 && picked[0].openMinor !== null ? (picked[0] as T & { openMinor: string }) : null;
 }
+
+const BAND_ORDER: Record<string, number> = { High: 0, Medium: 1, Low: 2 };
+/**
+ * B287 (mockup 04 "Suggested 0.82 · 0.74"): the suggestion each open invoice shows in its Suggested column, before any
+ * payment is picked too. For the picked payment's own invoice it is that payment's suggestion; otherwise the strongest
+ * one naming the invoice: a rule that settles it (reference, then tolerance) before one to review, then High before
+ * Medium before Low, a close call last, then the list's own order. Only reads the suggestions; nothing is matched.
+ */
+export function invoiceSuggestions<T extends Pick<WbSuggestion, "key" | "orderId" | "rule" | "band" | "closeCall">>(suggestions: readonly T[], pickedKey: string | null): Map<string, T> {
+  const rank = (x: T) => [x.key === pickedKey ? 0 : 1, x.closeCall ? 1 : 0, WB_RULE_ORDER[x.rule], BAND_ORDER[x.band] ?? 3];
+  const out = new Map<string, T>();
+  for (const x of suggestions) {
+    const had = out.get(x.orderId);
+    if (!had) { out.set(x.orderId, x); continue; }
+    const a = rank(x), b = rank(had);
+    const i = a.findIndex((v, k) => v !== b[k]);
+    if (i >= 0 && a[i] < b[i]) out.set(x.orderId, x);
+  }
+  return out;
+}
