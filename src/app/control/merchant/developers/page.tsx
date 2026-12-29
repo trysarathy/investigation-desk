@@ -5,7 +5,7 @@ import { listApiKeys, managesApiKeys, type ApiKeyRow } from "@/server/api-keys";
 import { webhooksView } from "@/server/webhooks";
 import { dataAsOf } from "@/server/merchant-ui";
 import { API_KEY_STATUS, maskedKey } from "@/lib/clearline/api-keys";
-import { shortEndpoint, successRate, tryOk, tryResult } from "@/lib/clearline/api-v1/webhook-events";
+import { deliveriesDay, deliveriesHead, shortEndpoint, successRate, tryOk, tryResult } from "@/lib/clearline/api-v1/webhook-events";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import o from "@/components/merchant/overview.module.css";
@@ -101,11 +101,12 @@ function Endpoints({ hooks, orgId, userId, readOnly = false }: { hooks: Webhooks
 }
 
 function Deliveries({ hooks, orgId, userId, readOnly = false }: { hooks: Webhooks; orgId: string; userId: string; readOnly?: boolean }) {
+  const sameDay = deliveriesDay(hooks.tries) !== null;
   return (
     <section className={o.card} aria-labelledby="tries-h" data-testid="webhook-tries">
       <div className={d.cardHead}>
         <h2 className={d.cardTitle} id="tries-h">Recent deliveries</h2>
-        <span className={o.r}>{hooks.waiting ? `${hooks.waiting} waiting · ` : ""}latest 50 · UTC</span>
+        <span className={o.r} data-testid="webhook-tries-head">{deliveriesHead(hooks.tries, hooks.waiting)}</span>
         {/* B143: every try the retry log holds, not only the newest 50 shown; same reader, Admin only */}
         {hooks.tries.length > 0 && !readOnly ? <a className={o.btn} href="/api/control/merchant/exports/webhook-deliveries" download data-testid="export-webhook-deliveries-csv">Export CSV</a> : null}
       </div>
@@ -124,7 +125,8 @@ function Deliveries({ hooks, orgId, userId, readOnly = false }: { hooks: Webhook
               key: x.id, testId: "webhook-try",
               sort: { at: x.at, event: x.event, url: x.url, response: tryResult(x), attempt: x.attempt },
               cells: {
-                at: <><Mono>{clock(x.at)}</Mono><span className={w.sub}>{day(x.at)}</span></>,
+                // B306: one line, as in mockup 07; the day is in the card head when every try shares it
+                at: <span className={d.oneLine} data-testid="webhook-try-time">{sameDay ? null : <>{day(x.at)} </>}<Mono>{clock(x.at)}</Mono></span>,
                 event: <Mono>{x.event}</Mono>,
                 url: <span className={o.muted} title={x.url}><span aria-hidden="true">{shortEndpoint(x.url)}</span><span className={o.sr}>{x.url}</span></span>,
                 response: <><span className={tryOk(x) ? o.stOk : o.stBreak}>{tryResult(x)}</span>{x.nextAt ? <span className={w.sub}>again {clock(x.nextAt).slice(0, 5)}</span> : null}</>,
