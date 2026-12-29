@@ -33,7 +33,7 @@ describe("exception queue", () => {
   it("counts as open exactly what the sidebar badge counts, with the signed amount and a suggested resolution", async () => {
     const q = await exceptionQueue(ops);
     expect(q.exceptions.filter((e) => !isClosed(e.queueStatus)).length).toBe(await openExceptionCount(ops));
-    expect(q.exceptions.find((e) => e.id === "EX-BK-24823")).toMatchObject({ queueStatus: "open", amount: { kind: "fiat", minor: "-32400", currency: "SGD" }, suggestion: { label: "Ask the customer" } });
+    expect(q.exceptions.find((e) => e.id === "EX-BK-24823")).toMatchObject({ queueStatus: "open", amount: { kind: "fiat", minor: "-32400", currency: "SGD" }, suggestion: { label: "Ask the customer for 324.00 SGD" } });
   });
 
   it("shows an unidentified receipt in its own token units, never as a fiat value", async () => {

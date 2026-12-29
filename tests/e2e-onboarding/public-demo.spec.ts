@@ -85,6 +85,12 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
       await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
       await shoot(`demo-${path}-fits`);
     }
+    // B293 (mockup 05 "Hold 40.00 as customer credit"): the suggested resolution names the amount it is about
+    await page.goto("/control/merchant/exceptions");
+    await expect(page.getByTestId("exception-suggestion").filter({ hasText: /^Hold \d[\d,]*\.\d{2} [A-Z]{3} as customer credit$/ }).first()).toBeVisible();
+    await expect(page.getByTestId("exception-suggestion").filter({ hasText: /^Ask the customer for \d[\d,]*\.\d{2} [A-Z]{3}$/ }).first()).toBeVisible();
+    await expectNoOverflow(page, "exceptions with amounts in the suggestions (1440)");
+    await shoot("demo-exceptions-suggestion");
   }
 
   // the one form a visitor may send; live chain reads are off in this suite, and the page says so
