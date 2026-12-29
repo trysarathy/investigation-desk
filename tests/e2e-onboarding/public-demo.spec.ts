@@ -425,6 +425,22 @@ test("Explore the demo workspace: Developers shows the read-only example of mock
     await page.waitForTimeout(600); // the buttons' colour transition (--cl-dur) ends before axe reads the colours
     await expectNoAxeViolations(page, `demo developers ${theme}`);
     await expectNoOverflow(page, `demo developers ${theme}`);
+    // B298 (mockup 07): at 1440 px an endpoint's address stays on one line (".../hooks/clearli / ne" broke inside a word)
+    // and both webhook tables still fit their cards with no sideways scroll
+    if (size === 1440) {
+      const urlLines = await page.getByTestId("webhook-row").locator("td:first-child, th:first-child").evaluateAll((cells) => cells.map((c) => {
+        const tops = new Set<number>();
+        const r = document.createRange(); r.selectNodeContents(c);
+        for (const rect of r.getClientRects()) if (rect.width > 0) tops.add(Math.round(rect.top / 4));
+        return `${c.textContent?.trim()}: ${tops.size}`;
+      }));
+      expect(urlLines.length, "the endpoints table has rows").toBe(2);
+      for (const l of urlLines) expect(l, `an endpoint's address is on one line (${theme})`).toMatch(/: 1$/);
+      for (const name of ["Webhook endpoints table", "Recent deliveries table"]) {
+        const box = page.getByRole("region", { name, exact: true });
+        expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth), `${name} (${theme}) needs no sideways scroll at 1440 px`).toBeLessThanOrEqual(0);
+      }
+    }
     if (dir) await page.screenshot({ path: `${dir}/${size}-demo-developers-${theme}.png`, fullPage: true });
   }
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
