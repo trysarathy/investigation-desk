@@ -44,10 +44,10 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
   // v4 (mockup 02-transactions): who sent it (the sender address, or the customer: B224) and where it arrived (the name
   // the entity gave that receiving wallet, else its address); "+N" when the payment arrived in several transfers. Copy and explorer links are in the detail panel, so the status fits on screen
   // B224: a matched payment whose invoice names its customer reads the customer, the address on hover and for screen readers
-  { id: "from", header: "From", sortValue: (r) => r.payer ?? r.transfers[0]?.from ?? null, filterValue: (r) => `${r.payer ?? ""} ${r.transfers.map((x) => x.from ?? "").join(" ")}`,
+  { id: "from", header: "From", className: m.fitCell, sortValue: (r) => r.payer ?? r.transfers[0]?.from ?? null, filterValue: (r) => `${r.payer ?? ""} ${r.transfers.map((x) => x.from ?? "").join(" ")}`,
     cell: (r) => { const from = r.transfers[0]?.from; if (!from) return <span className={s.muted}>—</span>;
       return <span data-testid="payment-from">{r.payer ? <span title={from} data-testid="payment-from-payer">{r.payer}<span className="sr-only"> ({from})</span></span> : <Address value={from} />}{more(r)}</span>; } },
-  { id: "to", header: "To", sortValue: (r) => (r.transfers[0] ? r.transfers[0].toLabel ?? r.transfers[0].to : null), filterValue: (r) => r.transfers.map((x) => `${x.toLabel ?? ""} ${x.to}`).join(" "),
+  { id: "to", header: "To", className: m.fitCell, sortValue: (r) => (r.transfers[0] ? r.transfers[0].toLabel ?? r.transfers[0].to : null), filterValue: (r) => r.transfers.map((x) => `${x.toLabel ?? ""} ${x.to}`).join(" "),
     cell: (r) => { const x = r.transfers[0]; if (!x) return <span className={s.muted}>—</span>;
       return <span data-testid="payment-to">{x.toLabel ? <span title={x.to}>{x.toLabel}<span className="sr-only"> ({x.to})</span></span> : <Address value={x.to} />}{more(r)}</span>; } },
   // v4 (mockup 02-transactions): the amount received on chain in token units (exact, from base units), and under it the
