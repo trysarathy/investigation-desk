@@ -118,6 +118,10 @@ test("Explore the demo workspace: the first record of each list opens, read only
   await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
   await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
   const notice = page.getByTestId("public-demo-notice");
+  // Read the Overview to the end before leaving it: going straight to Transactions cancelled the Overview's still
+  // streaming answer, and Node then logged "controller[kState].transformAlgorithm is not a function" (CI, #633, phone)
+  await page.waitForLoadState("load");
+  await expect(notice).toBeVisible();
   const firstHref = (sel: string) => page.locator(sel).first().getAttribute("href", { timeout: 10_000 }).catch(() => null);
   const check = async (href: string, name: string) => {
     const res = await page.goto(href);
