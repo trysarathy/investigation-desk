@@ -39,6 +39,11 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
   await page.goto("/control/sign-in");
   const card = page.getByTestId("demo-card");
   await expect(card).toContainText("Explore the demo workspace");
+  // B299 (mockup 08-login): "Open demo" is a bordered button in the card's ink, not an underlined accent link
+  const open = card.getByRole("link", { name: "Open demo" });
+  const look = await open.evaluate((a) => ({ line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color }));
+  const ink = await card.getByRole("heading", { name: "Explore the demo workspace" }).evaluate((h) => getComputedStyle(h).color);
+  expect(look, "Open demo looks like a button").toEqual({ line: "none", color: ink });
   await expectNoAxeViolations(page, "sign-in with the demo card");
   await expectNoOverflow(page, "sign-in with the demo card");
   await shoot("sign-in");
