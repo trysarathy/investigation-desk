@@ -9,7 +9,7 @@
 import { invoicePaidState, paymentRemainder, toleranceBand, type TolerancePolicy } from "./allocations";
 import { fmtFiat } from "./amounts";
 import { FIAT_DECIMALS, normAddress } from "./config";
-import { rankCandidates, type MatchBandLevel } from "./rank";
+import { rankCandidates, type FieldEvidence, type MatchBandLevel } from "./rank";
 import type { FiatCurrency, NetworkId } from "./types";
 
 export interface WbPayment {
@@ -143,6 +143,11 @@ export const WB_TYPE_LABEL: Record<WbType, string> = { one_to_one: "1 : 1", unde
 export interface WbSuggestion {
   key: string; orderId: string; type: WbType; differenceMinor: string; currency: string; band: MatchBandLevel; closeCall: boolean; reason: string;
   /**
+   * B305 (mockup 04 Reason "Sender wallet on file · memo … · half of invoice amount"): the same evidence as `reason` in a
+   * few words joined by " · ", for the Reason cell. `reason` stays the full sentence (CSV, hover, screen readers).
+   */
+  short: string;
+  /**
    * B210: which rule put it here, as mockup 04's "deterministic rules first, then tolerance rules": "reference" when the
    * payment went to the address issued for this invoice and the amount is within tolerance; "tolerance" when only the
    * amount (within tolerance) and the other evidence point to it; "review" for a difference outside tolerance or a close call.
@@ -169,6 +174,20 @@ const earlier = (k: number) => (k === 1 ? "1 earlier payment" : `${k} earlier pa
 function partWords(orderId: string, part: WbPart, diff: bigint, cur: FiatCurrency): string {
   return part.final ? `Pays the rest of ${orderId} after ${earlier(part.n - 1)}.`
     : `Part ${part.n} of ${orderId} after ${earlier(part.n - 1)}; ${fmtFiat(-diff, cur)} stays open.`;
+}
+/** B305: a few words per piece of evidence, in the order `reason` gives it; nothing a full sentence does not say. */
+const SHORT_FIELD: Record<FieldEvidence["field"], Partial<Record<FieldEvidence["outcome"], string>>> = {
+  reference: { agree: "paid to its invoice address", disagree: "other reference" },
+  wallet: { agree: "sender wallet on file", disagree: "wallet of another customer" },
+  amount: { agree: "within tolerance", near: "outside tolerance", disagree: "amount far off" },
+  date: { agree: "in date window", disagree: "outside date window" },
+  network: { agree: "network as asked", disagree: "other network" },
+};
+function shortWords(fields: readonly FieldEvidence[], part: WbPart | null, diff: bigint, cur: FiatCurrency): string {
+  const agree = fields.filter((f) => f.outcome === "agree"), against = fields.filter((f) => f.outcome === "disagree" || f.outcome === "near");
+  const bits = [...(part ? [part.final ? "pays the rest" : `${fmtFiat(-diff, cur)} stays open`] : []), ...[...agree, ...against].map((f) => SHORT_FIELD[f.field][f.outcome]).filter((x): x is string => !!x)];
+  const text = bits.join(" · ");
+  return text ? text[0].toUpperCase() + text.slice(1) : "";
 }
 export type WbRule = "reference" | "tolerance" | "review";
 /** B210: the order the list is read in; also the words of the Suggested matches header. */
@@ -214,7 +233,9 @@ export function suggestMatches(payments: readonly WbPayment[], invoices: readonl
     const rule: WbRule = r.closeCall || type !== "one_to_one" ? "review" : byReference ? "reference" : "tolerance";
     out.push({
       key: p.key, orderId: top.orderId, type, differenceMinor: diff.toString(), currency: p.currency, band: top.band, closeCall: r.closeCall,
-      reason: r.closeCall ? r.sentence : [...(part ? [partWords(top.orderId, part, diff, p.currency as FiatCurrency)] : []), ...why, ...against].join(" "), rule, part,
+      reason: r.closeCall ? r.sentence : [...(part ? [partWords(top.orderId, part, diff, p.currency as FiatCurrency)] : []), ...why, ...against].join(" "),
+      short: r.closeCall ? `Too close to call · ${r.candidates[1]?.orderId ? `${top.orderId} or ${r.candidates[1].orderId}` : "two invoices fit"}` : shortWords(top.fields, part, diff, p.currency as FiatCurrency),
+      rule, part,
     });
   }
   const rank = { High: 0, Medium: 1, Low: 2 } as const;

@@ -322,6 +322,25 @@ test("Explore the demo workspace: the first record of each list opens, read only
     expect(await sugPays.count()).toBeGreaterThan(0);
     const lines = await sugPays.evaluateAll((cells) => cells.map((c) => [...c.children].map((part) => new Set([...part.getClientRects()].map((r) => Math.round(r.top))).size)));
     expect(lines.filter((parts) => parts.length !== 2 || parts.some((n) => n !== 1)), "a suggestion's sender or amount broken across lines").toEqual([]);
+    // B305 (mockup 04 Reason "Sender wallet on file · outside tolerance"): a suggestion's reason is a few words joined by
+    // " · " on at most two lines; the full sentence stays for hover and screen readers
+    const reasons = page.getByTestId("wb-suggestion-reason");
+    expect(await reasons.count()).toBeGreaterThan(0);
+    const shown = await reasons.evaluateAll((cells) => cells.map((c) => {
+      const words = c.querySelector('[aria-hidden="true"]') as HTMLElement | null, h = words ? parseFloat(getComputedStyle(words).lineHeight) : 0;
+      return { text: words?.textContent ?? "", lines: words && h ? Math.round(words.getBoundingClientRect().height / h) : 0, full: c.getAttribute("title") ?? "", sr: c.querySelector(".sr-only")?.textContent ?? "" };
+    }));
+    for (const r of shown) {
+      expect(r.text, "a short reason").not.toMatch(/\.\s|\.$/);
+      expect(r.lines, `"${r.text}" on at most two lines`).toBeLessThanOrEqual(2);
+      expect(r.full.length, "the full sentence on hover").toBeGreaterThan(r.text.length);
+      expect(r.sr, "the full sentence for screen readers").toBe(r.full);
+    }
+    if (dir) for (const theme of ["dark", "light"]) {
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      await page.locator('section[aria-labelledby="wb-sug"]').screenshot({ path: `${dir}/${size}-demo-workbench-reasons-${theme}.jpg`, type: "jpeg", quality: 80 });
+    }
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     // B205 (mockup 04): the open invoices name their customer and due date, as on the Invoices screen
     const inv = page.getByTestId("open-invoices");
     for (const h of ["Invoice", "Customer", "Open amount", "Due"]) await expect(inv.getByRole("columnheader", { name: h, exact: true })).toBeVisible();

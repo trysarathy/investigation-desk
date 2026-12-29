@@ -168,6 +168,25 @@ describe("counterparty names (B206)", () => {
   });
 });
 
+describe("a short reason for the Reason cell (B305, mockup 04 \"Sender wallet on file · … · half of invoice amount\")", () => {
+  it("says the same evidence in a few words joined by ' · ', and keeps the full sentence", () => {
+    const [x] = suggestMatches([pay()], [inv()], policies);
+    expect(x.short).toBe("Paid to its invoice address · within tolerance · in date window · network as asked");
+    expect(x.reason).toMatch(/^Paid to the address issued for INV-1\./);
+    expect(x.short.length).toBeLessThan(x.reason.length);
+  });
+  it("names what speaks against it, and the part still open", () => {
+    expect(suggestMatches([pay({ creditedMinor: "98000" })], [inv()], policies)[0].short).toMatch(/ · outside tolerance$/);
+    expect(suggestMatches([pay({ network: "base" })], [inv()], policies)[0].short).toBe("Paid to its invoice address · within tolerance · in date window · other network");
+    const [p] = suggestMatches([pay({ creditedMinor: "40000" })], [inv({ amountMinor: "300000", openMinor: "100000", paidParts: 2 })], policies);
+    expect(p.short).toMatch(/^SGD 600\.00 stays open · /);
+  });
+  it("says a close call names both invoices", () => {
+    const [x] = suggestMatches([pay({ claimOrderId: null })], [inv(), inv({ orderId: "INV-2" })], policies);
+    expect(x.short).toMatch(/^Too close to call · INV-\d or INV-\d$/);
+  });
+});
+
 describe("a payment that pays part of an invoice (B211, mockup 04 \"Partial 1 of 2\")", () => {
   const partly = inv({ amountMinor: "200000", openMinor: "100000", paidParts: 1 });
   it("says Partial 2 of 2 when it pays the rest of an invoice that already has one approved payment", () => {
