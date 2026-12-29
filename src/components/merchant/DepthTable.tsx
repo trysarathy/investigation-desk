@@ -19,7 +19,7 @@ export function DepthTable({ rows, exportable = false, settingsLink = false }: {
       <div className={o.scroll} tabIndex={0} role="region" aria-label="Confirmation depth table, scrolls sideways">
         <table className={`${o.table} ${w.depth}`} data-testid="depth-table">
           <thead><tr><th scope="col">Chain</th><th scope="col">Minimum depth</th><th scope="col">Final at</th><th scope="col">Used for matching</th></tr></thead>
-          <tbody>{rows.map((d) => <tr key={d.network}><td><ChainBadge network={d.network} /></td><td><Mono>{d.floor}</Mono></td><td className={w.final}>{d.final}</td><td>{d.enabled ? "Yes" : <span className={o.muted}>Not yet</span>}</td></tr>)}</tbody>
+          <tbody>{rows.map((d) => <tr key={d.network}><td><ChainBadge network={d.network} /></td><td><Mono>{d.floor}</Mono></td><td>{d.final}</td><td>{d.enabled ? "Yes" : <span className={o.muted}>Not yet</span>}</td></tr>)}</tbody>
         </table>
       </div>
       {exportable && rows.length > 0 ? <div className={w.depthExport}><a className={`${c.button} ${c.buttonSecondary}`} href="/api/control/merchant/exports/depths" download aria-describedby="depth-h" data-testid="export-depths-csv">Export CSV</a></div> : null}

@@ -75,6 +75,9 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     // B300 (mockup 06): "Try a real wallet" is a bordered button at the head's right, not an underlined link
     const tryLook = await page.getByTestId("try-wallet-link").evaluate((a) => ({ line: getComputedStyle(a).textDecorationLine, border: getComputedStyle(a).borderTopStyle }));
     expect(tryLook, "Try a real wallet looks like a button").toEqual({ line: "none", border: "solid" });
+    // B301: every "Final at" cell is one line of text, as mockup 06's "Final after"
+    const tall = await depth.evaluate((el) => [...el.querySelectorAll("tbody td:nth-child(3)")].filter((td) => { const r = document.createRange(); r.selectNodeContents(td); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((td) => td.textContent));
+    expect(tall, "no depth row wraps onto two lines at 1440 px").toEqual([]);
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
     // B300: the page now has a button, whose colours ease over --cl-dur; axe must read them after that ends, not mid-way
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));

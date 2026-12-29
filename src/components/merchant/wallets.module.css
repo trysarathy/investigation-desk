@@ -19,7 +19,7 @@
 .remove p { max-width: 240px; margin: 4px 0 8px; font-size: 12px; white-space: normal; color: var(--cl-muted); }
 .depth th, .depth td { white-space: nowrap; }
 /* B284: "Final at" is a sentence; it wraps so the card fits its half of Wallets at 1440 px without scrolling sideways */
-.depth td.final { white-space: normal; min-width: 150px; line-height: 1.35; padding-block: 6px; }
+/* B301: "Final at" holds short words (wallets-view FINAL_WORDS) and stays on one line, as mockup 06 */
 .depth tbody th.duty { height: 40px; background: transparent; color: var(--cl-text); font-size: 13px; }
 .depth tr:last-child th.duty { border-bottom: 0; }
 /* Settings on a phone: seven tabs wrap, so the current one is always on screen, and the duty column leaves room for the answers */
