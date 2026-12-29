@@ -450,6 +450,12 @@ test("Explore the demo workspace: Developers shows the read-only example of mock
   await expect(page.getByTestId("api-key-row")).toHaveCount(3);
   await expect(page.getByTestId("webhook-row")).toHaveCount(2);
   await expect(page.getByTestId("webhook-try")).toHaveCount(5);
+  // B306 (mockup 07: "10:14:31" on one line): each try's time is one line; the shared day, if any, is in the card head
+  await expect(page.getByTestId("webhook-tries-head")).toHaveText(/^latest 50 · (\d{1,2} [A-Z][a-z]{2} \d{4}, )?UTC$/);
+  const timeLines = await page.getByTestId("webhook-try-time").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || "18"))));
+  expect(timeLines, "each delivery time on one line").toEqual([1, 1, 1, 1, 1]);
+  const lastPad = await page.getByTestId("webhook-try").first().locator("td").last().evaluate((td) => getComputedStyle(td).paddingRight);
+  expect(lastPad, "Attempt keeps the card's inner margin").toBe("14px");
   await expect(page.getByTestId("dev-tab-keys")).toContainText("3");
   for (const id of ["create-key", "add-webhook", "export-api-keys-csv", "export-webhook-endpoints-csv", "export-webhook-deliveries-csv", "api-keys-note"]) await expect(page.getByTestId(id), id).toHaveCount(0);
   await expect(page.locator("main").getByText(/^(Rotate|Revoke|Remove)$/)).toHaveCount(0);
