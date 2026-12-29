@@ -131,6 +131,10 @@ test("Explore the demo workspace: the first record of each list opens, read only
   };
 
   await page.goto("/control/merchant/payments");
+  // B288 (mockup 02): newest first, so the first page shows the latest payments, not the oldest of 60 days
+  const times = await page.getByTestId("payment-time").evaluateAll((els) => els.map((el) => el.getAttribute("datetime") ?? ""));
+  expect(times.length, "the first page lists timed payments").toBeGreaterThan(10);
+  expect(times, "the Transactions list is newest first").toEqual([...times].sort().reverse());
   // B278 (mockup 02): a Status chip may wrap between words but never splits one ("Matche / d" at 1440 px)
   const chips = page.locator("main [class*='txStatus']");
   await expect(chips.first()).toBeVisible();
