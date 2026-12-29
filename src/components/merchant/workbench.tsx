@@ -97,7 +97,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   const compare = (x: WbSuggestion) => { setPay(x.key); setInv([x.orderId]); requestAnimationFrame(() => { bar.current?.scrollIntoView({ block: "nearest" }); bar.current?.focus({ preventScroll: true }); }); };
   const sugCols: Column<WbSuggestion>[] = [
     { id: "payment", header: "Payment", hideable: false, rowHeader: true, sortValue: (x) => byPay.get(x.key)!.at, filterValue: (x) => `${byPay.get(x.key)!.counterparty ?? ""} ${byPay.get(x.key)!.from} ${amount(byPay.get(x.key)!)}`,
-      cell: (x) => { const y = byPay.get(x.key)!; return <>{sender(y)} · <span className={s.mono}>{amount(y)}</span></>; } },
+      cell: (x) => { const y = byPay.get(x.key)!; return <span className={w.sugPay} data-testid="wb-suggestion-payment"><span className={w.sugWho}>{sender(y)} ·</span> <span className={`${s.mono} ${w.sugAmount}`}>{amount(y)}</span></span>; } },
     { id: "invoice", header: "Invoice", sortValue: (x) => x.orderId, cell: (x) => <span className={s.mono}>{x.orderId}</span> },
     { id: "type", header: "Type", sortValue: (x) => suggestionTypeLabel(x), cell: (x) => <span className={w.tag} data-tone={x.type === "one_to_one" ? "plain" : "review"}>{suggestionTypeLabel(x)}</span> },
     { id: "difference", header: "Difference", numeric: true, sortValue: (x) => Number(x.differenceMinor), cell: (x) => <FiatAmount minor={x.differenceMinor} currency={x.currency} tone={x.type !== "one_to_one"} /> },
