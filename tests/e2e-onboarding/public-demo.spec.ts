@@ -243,6 +243,20 @@ test("Explore the demo workspace: the first record of each list opens, read only
     const inv = page.getByTestId("open-invoices");
     for (const h of ["Invoice", "Customer", "Open amount", "Due"]) await expect(inv.getByRole("columnheader", { name: h, exact: true })).toBeVisible();
     await expect(inv.getByTestId("wb-invoice").filter({ hasText: "(sample)" }).first()).toBeVisible();
+    // B287 (mockup 04 "Suggested 0.82 · 0.74"): with nothing picked, open invoices a suggestion names already show its
+    // confidence; pressing one fills the selection bar with that payment and that invoice, and saves nothing
+    const band = inv.getByTestId("wb-invoice-suggested").first();
+    await expect(band).toBeVisible();
+    expect(await inv.getByTestId("wb-invoice-suggested").count()).toBeGreaterThan(1);
+    const named = /suggestion for ([^\s:]+)/.exec((await band.getAttribute("aria-label")) ?? "")?.[1];
+    await band.click();
+    await expect(page.getByTestId("selection-bar")).toContainText(named!);
+    await expect(page.getByTestId("selection-bar")).not.toContainText("Pick a payment and one or more invoices");
+    // the payment list scrolls inside its card (windowed), so the picked row may be out of view: the bar names it instead
+    await expect(page.getByTestId("selection-bar")).not.toContainText(/Selected payment\s*None/);
+    await expectNoAxeViolations(page, "workbench suggestion picked (1440)");
+    if (dir) await page.screenshot({ path: `${dir}/${size}-demo-workbench-suggested.jpg`, type: "jpeg", quality: 80 });
+    await page.reload();
     // B207 (mockup 04): Customer and Due filters narrow the open invoices in the browser only (a visitor writes nothing)
     const due = page.getByTestId("wb-due"), rows = inv.getByTestId("wb-invoice");
     await expect(due.locator("option")).toHaveText(["Any", "Past due", "Due in the next 7 days", "Due later", "No due date"]);
