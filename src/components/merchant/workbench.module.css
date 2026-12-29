@@ -37,6 +37,10 @@
 /* B206: "Unknown · 0x59d2…24C5" may sit on two lines (between the word and the address), so Amount stays in view */
 .sender { white-space: normal; }
 .sender > span { white-space: nowrap; }
+/* B303 (mockup 04 Suggested matches "Unknown · 7Hq2…mF4k · 1,260.00"): the full-width suggestions table keeps a payment's
+   sender on one line and may wrap only before its amount, never "Unknown ·" / address / "· 140.75 USDC" on three lines */
+.sugPay { white-space: normal; }
+.sugWho, .sugWho .sender, .sugAmount { white-space: nowrap; }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; background: var(--cl-st-awaiting-bg); color: var(--cl-st-awaiting-fg); }
 .tag[data-tone="good"] { background: var(--cl-st-matched-bg); color: var(--cl-st-matched-fg); }
 .tag[data-tone="review"] { background: var(--cl-st-review-bg); color: var(--cl-st-review-fg); }
