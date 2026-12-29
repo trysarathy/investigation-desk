@@ -300,6 +300,12 @@ test("Explore the demo workspace: the first record of each list opens, read only
     const pays = page.getByTestId("unmatched-payments");
     await expect(pays.getByRole("columnheader", { name: "Counterparty", exact: true })).toBeVisible();
     await expect(pays.getByTestId("wb-payment").first()).toContainText(/\S/);
+    // B303 (mockup 04 Suggested matches "Unknown · 7Hq2…mF4k · 1,260.00"): a suggestion's payment keeps its sender on
+    // one line and wraps only before its amount ("Unknown ·" / address / "· 140.75 USDC" sat on three lines)
+    const sugPays = page.getByTestId("wb-suggestion-payment");
+    expect(await sugPays.count()).toBeGreaterThan(0);
+    const lines = await sugPays.evaluateAll((cells) => cells.map((c) => [...c.children].map((part) => new Set([...part.getClientRects()].map((r) => Math.round(r.top))).size)));
+    expect(lines.filter((parts) => parts.length !== 2 || parts.some((n) => n !== 1)), "a suggestion's sender or amount broken across lines").toEqual([]);
     // B205 (mockup 04): the open invoices name their customer and due date, as on the Invoices screen
     const inv = page.getByTestId("open-invoices");
     for (const h of ["Invoice", "Customer", "Open amount", "Due"]) await expect(inv.getByRole("columnheader", { name: h, exact: true })).toBeVisible();
