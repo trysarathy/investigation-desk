@@ -41,6 +41,12 @@ export interface LineageInput {
   /** Why the payment belongs to this invoice (match-reason.ts), or null when it is not closed. */
   reason?: string | null;
   /**
+   * B302 (brief: a plain-English reason on every match): why the engine held a payment it did not close, in the
+   * engine's own words (its stored attention reason, e.g. "Settlement batch … does not tie to the cent."), or null.
+   * Shown only when the payment is not closed; a closed payment says why it belongs to the invoice instead.
+   */
+  heldBecause?: string | null;
+  /**
    * B291 (mockup 03 Match "INV-20481 · Lumen Retail · confidence 0.82"): the invoice's customer, as the Invoices screen
    * names it (B223), or null when no source names one (never guessed). It names whose invoice this is, not who paid.
    */
@@ -80,7 +86,7 @@ export function buildLineage(x: LineageInput): LineageStep[] {
   const closed = x.decision === "matched" || x.decision === "matched_with_difference";
   const match: LineageStep = { key: "match", title: "Match", state: closed ? "done" : "waiting",
     line: `${x.orderId}${x.customer?.trim() ? ` · ${x.customer.trim()}` : ""} · ${DECISION_WORDS[x.decision] ?? x.decision} · ${band} confidence`,
-    detail: [...(x.reason ? [x.reason] : []), ...(x.differences.length ? [x.differences.join(" · ")] : []), `Rule ${x.ruleId}. ${BAND_RULE[band]}`] };
+    detail: [...(x.reason ? [x.reason] : !closed && x.heldBecause?.trim() ? [x.heldBecause.trim()] : []), ...(x.differences.length ? [x.differences.join(" · ")] : []), `Rule ${x.ruleId}. ${BAND_RULE[band]}`] };
   const j = x.journal;
   const journal: LineageStep = j
     ? { key: "journal", title: "Journal entry", state: "done",

@@ -467,3 +467,26 @@ test("Explore the demo workspace: Developers shows the read-only example of mock
   await expectNoOverflow(page, "demo developers logs");
   if (dir) await page.screenshot({ path: `${dir}/${size}-demo-developers-logs-dark.png`, fullPage: true });
 });
+
+// B302 (brief "a plain-English reason on every match", mockup 03 Match step): a payment the engine held (an exception)
+// says why in the engine's own words on the Lineage tab and the Match tab, not only "Rule M5….".
+test("Explore the demo workspace: a held payment's lineage says why in plain words", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/control/sign-in");
+  await openDemo(page);
+  await page.goto("/control/merchant/payments");
+  await page.getByTestId("payment-tab-exception").click();
+  await page.waitForLoadState("load");
+  const href = await page.locator("main a[href*='open=']").first().getAttribute("href");
+  expect(href, "the demo lists an exception").toBeTruthy();
+  await page.goto(href!);
+  const step = page.getByTestId("tx-panel").getByTestId("lineage-match");
+  await expect(step).toContainText("Exception");
+  const first = (await step.locator("p").nth(2).textContent())!.trim();
+  expect(first, "the first detail line is a plain reason, not a rule code").not.toMatch(/^Rule /);
+  expect(first.length).toBeGreaterThan(20);
+  await page.getByTestId("tx-tab-match").click();
+  await expect(page.getByTestId("match-reason")).toContainText(first);
+  await expectNoAxeViolations(page, "held payment lineage");
+  await expectNoOverflow(page, "held payment lineage");
+});
