@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
-import { txCause, TX_DEFAULT_COLUMNS } from "@/lib/clearline/merchant/tx-status";
-import { EXCEPTION_TYPES, REORG_TYPE } from "@/lib/clearline/merchant/close-cockpit";
+import { shortExceptionLabel, txCause, TX_DEFAULT_COLUMNS } from "@/lib/clearline/merchant/tx-status";
+import { EXCEPTION_TYPES, REORG_TYPE, exceptionTypeLabel } from "@/lib/clearline/merchant/close-cockpit";
 import { RULES } from "@/lib/clearline/merchant/rules";
 import { PaymentsTable, type PaymentsTableRow } from "@/components/merchant/payments-table";
 
@@ -22,6 +22,13 @@ describe("v4 M3b: the Transactions status column", () => {
     expect(txCause("suggested_for_review", "M1.finality.pending")).toBe("Not final yet");
     expect(txCause("exception", "M5.batch.not_tied")).toBe("Batch not tied");
     expect(txCause("suggested_for_review", "M9.rule.without_a_name")).toBe("Needs review");
+  });
+  it("B307: one short name per queue type, for the chip and the Overview's Exceptions by type", () => {
+    expect(shortExceptionLabel("Batch does not tie to the bank")).toBe("Batch not tied");
+    expect(shortExceptionLabel("Provider claim with no transfer")).toBe("Claim with no transfer");
+    expect(shortExceptionLabel("Underpaid beyond policy")).toBe("Underpaid");
+    expect(shortExceptionLabel("Look-alike address")).toBe("Look-alike address");
+    for (const type of EXCEPTION_TYPES) expect(shortExceptionLabel(exceptionTypeLabel(type)).length, type).toBeLessThanOrEqual(exceptionTypeLabel(type).length);
   });
   it("never puts a cause on a matched payment, and never shows a rule id", () => {
     for (const rule of Object.keys(RULES)) {
