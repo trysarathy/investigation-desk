@@ -140,7 +140,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       <FlashMessage flashKey={FLASH} />
       <div className={w.head}>
         <h1 className={s.title}>Wallets <span className={m.titleCount} data-testid="wallets-count">{n(v.rows.listed.length)}</span></h1>
-        <Link className={w.try} href={`${PATH}/try`} data-testid="try-wallet-link">Try a real wallet</Link>
+        <Link className={`${s.button} ${s.buttonSecondary} ${w.try}`} href={`${PATH}/try`} data-testid="try-wallet-link">Try a real wallet</Link>
         {!custodian && can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href={`/api/control/merchant/exports/wallets${tab === "listed" ? "" : `?tab=${tab}`}`} download data-testid="export-wallets-csv">Export CSV</a> : null}
         {custodian && can(ctx.role, "merchant_export") && offchain.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href="/api/control/merchant/exports/wallets-custodian" download data-testid="export-offchain-csv">Export CSV</a> : null}
         {upload ? (
