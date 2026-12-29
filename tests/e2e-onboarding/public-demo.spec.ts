@@ -64,6 +64,19 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await expectNoAxeViolations(page, "demo wallets, light");
     await shoot("demo-wallets-light");
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    // B285: the three main lists fit the desktop card too (mockups 02 and 05): the last column is not cut at the edge
+    for (const [path, last] of [["payments", "Status"], ["exceptions", "Suggested resolution"], ["invoices", "Next"]]) {
+      await page.goto(`/control/merchant/${path}`);
+      const header = page.getByRole("columnheader", { name: last, exact: true }).first();
+      await expect(header).toBeVisible();
+      const box = header.locator("xpath=ancestor::div[contains(@class,'scroller')][1]");
+      for (const theme of ["dark", "light"]) {
+        await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+        expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth), `${path} (${theme}) needs no sideways scroll at 1440 px`).toBeLessThanOrEqual(0);
+      }
+      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+      await shoot(`demo-${path}-fits`);
+    }
   }
 
   // the one form a visitor may send; live chain reads are off in this suite, and the page says so

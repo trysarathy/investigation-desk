@@ -47,7 +47,7 @@ const COLUMNS: Column<QueueRow>[] = [
   { id: "exception", header: "ID", hideable: false, rowHeader: true, sortValue: (r) => r.id, filterValue: (r) => `${r.id} ${r.reason}`,
     cell: (r) => <a href={exceptionHref(r.id)} data-exception-id={r.id} className={q.id} title={r.id}>{r.id}</a> },
   { id: "type", header: "Type", sortValue: (r) => r.typeLabel, cell: (r) => <span className={`${q.pill} ${r.tone === "review" ? q.review : q.exception}`} title={r.reason} data-testid="exception-type"><span className={q.dot} aria-hidden="true" />{r.typeLabel}</span> },
-  { id: "payment", header: "Payment / invoice", sortValue: (r) => r.orderId ?? r.subject?.text ?? "", filterValue: (r) => [r.customer, r.orderId ?? r.subject?.text, r.subject?.title].filter(Boolean).join(" "),
+  { id: "payment", header: "Payment / invoice", className: m.fitCell, sortValue: (r) => r.orderId ?? r.subject?.text ?? "", filterValue: (r) => [r.customer, r.orderId ?? r.subject?.text, r.subject?.title].filter(Boolean).join(" "),
     cell: (r) => (r.orderId ? <>{r.customer ? <span data-testid="exception-customer">{r.customer} · </span> : null}<a href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`} className={s.mono}>{r.orderId}</a></> : r.subject ? <span className={r.subject.address ? s.mono : undefined} title={r.subject.title} data-testid="exception-sender">{r.subject.text}</span> : <span className={s.muted}>No invoice</span>) },
   { id: "amount", header: "Amount", numeric: true, sortValue: (r) => (r.amount && r.amount !== "needs_rate" ? r.amount.sort : null), filterValue: (r) => (r.amount && r.amount !== "needs_rate" ? `${r.amount.text} ${r.amount.unit}` : ""),
     cell: (r) => <span className={q.amount} data-testid="exception-amount">{r.amount === "needs_rate" ? <span className={s.muted}>needs a rate</span> : r.amount ? <>{r.amount.text} <span className={q.unit}>{r.amount.unit}</span></> : <span className={s.muted}>—</span>}</span> },
@@ -58,7 +58,7 @@ const COLUMNS: Column<QueueRow>[] = [
   // oldest first when sorted ascending: the opening instant; the age target is written out, never colour alone
   { id: "age", header: "Age", sortValue: (r) => r.openedAt, filterValue: () => "",
     cell: (r) => (r.age ? <span className={r.late ? q.late : q.age} title={`Opened ${r.openedAt}. Target: ${r.slaDays} days.`} data-testid={r.late ? "exception-late" : undefined}>{r.age}{r.late ? <span className={q.sub}>over {r.slaDays} d target</span> : null}</span> : <span className={s.muted}>—</span>) },
-  { id: "suggestion", header: "Suggested resolution", sortValue: (r) => r.suggestion?.label ?? "",
+  { id: "suggestion", header: "Suggested resolution", className: m.fitCell, sortValue: (r) => r.suggestion?.label ?? "",
     cell: (r) => (r.suggestion ? <span className={q.suggestion} title={`${r.suggestion.label}. ${r.suggestion.sentence}`}>{r.suggestion.label}</span> : <span className={s.muted}>—</span>) },
   { id: "team", header: "Team", defaultHidden: true, sortValue: (r) => r.ownerRole, cell: (r) => r.ownerRole },
   { id: "rail", header: "Clear line", defaultHidden: true, sortValue: (r) => railSort(r.rail), cell: (r) => railCell(r.rail) },

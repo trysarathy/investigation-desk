@@ -24,7 +24,7 @@ const PATH = "/control/merchant/invoices";
 
 const COLUMNS: StaticColumn[] = [
   { id: "invoice", header: "Invoice", sortable: true, hideable: false, rowHeader: true },
-  { id: "customer", header: "Customer", sortable: true },
+  { id: "customer", header: "Customer", sortable: true, className: m.fitCell },
   { id: "entity", header: "Entity", sortable: true },
   { id: "issued", header: "Issued", sortable: true },
   { id: "due", header: "Due", sortable: true },
@@ -33,7 +33,7 @@ const COLUMNS: StaticColumn[] = [
   { id: "open", header: "Still open", numeric: true, sortable: true },
   { id: "status", header: "Status", sortable: true },
   { id: "age", header: "Age", sortable: true },
-  { id: "next", header: "Next", hideable: false },
+  { id: "next", header: "Next", hideable: false, className: m.fitCell },
 ];
 const settled = (r: InvoiceRow) => inInvoiceTab("paid", r.state) || r.state === "void";
 const none = <span className={s.muted}>–</span>;
