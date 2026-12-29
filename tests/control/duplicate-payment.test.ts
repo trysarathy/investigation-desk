@@ -53,7 +53,7 @@ describe("Duplicate payment", () => {
 
   it("two identical transfers that each pay the invoice read 'Duplicate payment' in every view", async () => {
     await paidTwice("invoice");
-    expect((await exceptionQueue(ops)).exceptions.find((e) => e.id === target.exceptionId)).toMatchObject({ type: DUPLICATE_PAYMENT_TYPE, suggestion: { label: "Refund the second payment" } });
+    expect((await exceptionQueue(ops)).exceptions.find((e) => e.id === target.exceptionId)).toMatchObject({ type: DUPLICATE_PAYMENT_TYPE, suggestion: { label: "Refund the second payment of 145.80 SGD" } });
     expect((await exceptionsView(ops)).exceptions.find((e) => e.id === target.exceptionId)?.type).toBe(DUPLICATE_PAYMENT_TYPE);
     const c = await closeCockpitView(ops, target.entityId, target.month);
     expect(c.exceptionsByType.find((g) => g.type === DUPLICATE_PAYMENT_TYPE)?.ids).toContain(target.exceptionId);

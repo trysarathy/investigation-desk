@@ -4,7 +4,8 @@ import { exceptionType, queueRule } from "@/lib/clearline/merchant/close-cockpit
 import { tokenKey } from "@/lib/clearline/merchant/config";
 import { ageTargetsOf, ledgerAmount, queueStatus, receiptOf, slaDays, transferOf, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
 import { unknownFiat } from "@/lib/clearline/merchant/fiat-value";
-import { fixAmountMinor, suggestFix } from "@/lib/clearline/merchant/suggest-fix";
+import { fixAmountMinor, suggestFix, suggestionLabel } from "@/lib/clearline/merchant/suggest-fix";
+import { FIAT_DECIMALS, fmtFiat, type FiatCurrency } from "@/lib/clearline/merchant";
 import { ledgerFacts, withOwnDue } from "@/lib/clearline/merchant/invoices-view";
 import { senderNames } from "@/lib/clearline/merchant/workbench";
 import { openRows } from "./crypto/fields";
@@ -70,7 +71,10 @@ export async function exceptionQueue(ctx: TenantContext) {
     const x = at ? extra.xfers.find((y) => y.network === at.network && y.txHash === at.txHash && y.logIndex === at.logIndex) : trs.length === 1 ? trs[0] : undefined;
     const tokenAmount: QueueAmount = x ? { kind: "token", base: x.amountBaseUnits.toString(), decimals: x.decimals, symbol: extra.symbol.get(tokenKey(x.network, x.tokenContract)) ?? "unknown token" } : null;
     const amount: QueueAmount = at ? tokenAmount : ledgerAmount(l, unknownFiat(l).open);
-    const fix = suggestFix({ type, amountMinor: fixAmountMinor(type, l, unknownFiat(l).open), currency: l?.invoice.currency ?? "" }).options.find((f) => f.recommended);
+    const fixMinor = fixAmountMinor(type, l, unknownFiat(l).open), cur = l?.invoice.currency ?? "";
+    const fix = suggestFix({ type, amountMinor: fixMinor, currency: cur }).options.find((f) => f.recommended);
+    // B293: "Hold 1,056.17 SGD as customer credit", from the exact minor units the fix would book; a positive amount only
+    const fixText = fixMinor !== null && fixMinor > 0n && cur in FIAT_DECIMALS ? `${fmtFiat(fixMinor, cur as FiatCurrency).slice(cur.length + 1)} ${cur}` : null;
     const entityId = invoiceEntity ?? e.entityId;
     return {
       // B215 (mockup 05 "0x5c1d…a903 · Base"): who sent a receipt no invoice claims, read from the stored transfer (opened
@@ -84,7 +88,7 @@ export async function exceptionQueue(ctx: TenantContext) {
       openedAt: e.openedAt.toISOString(), closedAt: e.closedAt?.toISOString() ?? null, reason: e.reason, nextStep: e.nextStep,
       queueStatus: queueStatus({ status: e.status, noteCount: v?.noteCount ?? 0, evidenceCount: v?.evidenceCount ?? 0, pendingResolution: !!v?.pendingResolutionVersion, writtenOff: !!e.orderId && extra.writtenOff.has(e.orderId) }),
       pendingResolutionVersion: v?.pendingResolutionVersion ?? null, evidenceCount: v?.evidenceCount ?? 0, noteCount: v?.noteCount ?? 0, rail: v?.rail ?? null,
-      suggestion: fix ? { label: fix.label, sentence: fix.sentence } : null,
+      suggestion: fix ? { label: suggestionLabel(fix, fixText), sentence: fix.sentence } : null,
     };
   }).sort((a, b) => a.openedAt.localeCompare(b.openedAt) || a.id.localeCompare(b.id));
   return { exceptions, needsReview: view.needsReview, owners: view.owners, ageTargets: [...extra.targets.values()] };

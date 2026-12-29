@@ -59,7 +59,7 @@ const COLUMNS: Column<QueueRow>[] = [
   { id: "age", header: "Age", sortValue: (r) => r.openedAt, filterValue: () => "",
     cell: (r) => (r.age ? <span className={r.late ? q.late : q.age} title={`Opened ${r.openedAt}. Target: ${r.slaDays} days.`} data-testid={r.late ? "exception-late" : undefined}>{r.age}{r.late ? <span className={q.sub}>over {r.slaDays} d target</span> : null}</span> : <span className={s.muted}>—</span>) },
   { id: "suggestion", header: "Suggested resolution", className: m.fitCell, sortValue: (r) => r.suggestion?.label ?? "",
-    cell: (r) => (r.suggestion ? <span className={q.suggestion} title={`${r.suggestion.label}. ${r.suggestion.sentence}`}>{r.suggestion.label}</span> : <span className={s.muted}>—</span>) },
+    cell: (r) => (r.suggestion ? <span className={q.suggestion} title={`${r.suggestion.label}. ${r.suggestion.sentence}`} data-testid="exception-suggestion">{r.suggestion.label}</span> : <span className={s.muted}>—</span>) },
   { id: "team", header: "Team", defaultHidden: true, sortValue: (r) => r.ownerRole, cell: (r) => r.ownerRole },
   { id: "rail", header: "Clear line", defaultHidden: true, sortValue: (r) => railSort(r.rail), cell: (r) => railCell(r.rail) },
   { id: "reason", header: "Reason", defaultHidden: true, sortValue: (r) => r.reason, className: m.wrapCell, cell: (r) => <span className={m.clamp2} title={r.reason}>{r.reason}</span> },
