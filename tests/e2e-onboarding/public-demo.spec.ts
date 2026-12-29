@@ -340,3 +340,42 @@ test("Explore the demo workspace: the guided tour on the Overview leads to a rea
   }
   expect((await owner(`select 1 from audit_events where actor_user_id = 'svc-demo-visitor'`)).length).toBe(0);
 });
+
+// B286 (mockup 07-developers-dark): the demo's Developers page shows the fixed, labelled example of the sample company
+// (three keys, two endpoints, recent deliveries) with no button that makes, changes, removes or downloads anything.
+test("Explore the demo workspace: Developers shows the read-only example of mockup 07", async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const size = info.project.name === "mobile" ? 390 : 1440;
+  await page.goto("/control/sign-in");
+  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
+  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await expect(page.locator('a[href="/control/merchant/developers"]').first()).toBeAttached();
+  await page.goto("/control/merchant/developers");
+  await expect(page.getByTestId("public-demo-notice")).toBeVisible();
+  await expect(page.getByTestId("developers-sample-label")).toContainText("not real");
+  await expect(page.getByTestId("api-key-row")).toHaveCount(3);
+  await expect(page.getByTestId("webhook-row")).toHaveCount(2);
+  await expect(page.getByTestId("webhook-try")).toHaveCount(5);
+  await expect(page.getByTestId("dev-tab-keys")).toContainText("3");
+  for (const id of ["create-key", "add-webhook", "export-api-keys-csv", "export-webhook-endpoints-csv", "export-webhook-deliveries-csv", "api-keys-note"]) await expect(page.getByTestId(id), id).toHaveCount(0);
+  await expect(page.locator("main").getByText(/^(Rotate|Revoke|Remove)$/)).toHaveCount(0);
+  await expect(page.locator("main")).toContainText("cl_test_4f2a••••••••••••9c1e");
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await page.waitForTimeout(600); // the buttons' colour transition (--cl-dur) ends before axe reads the colours
+    await expectNoAxeViolations(page, `demo developers ${theme}`);
+    await expectNoOverflow(page, `demo developers ${theme}`);
+    if (dir) await page.screenshot({ path: `${dir}/${size}-demo-developers-${theme}.png`, fullPage: true });
+  }
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  // the Logs tab is not a dead end in the demo: the example requests, labelled, no export
+  await page.getByTestId("dev-tab-logs").click();
+  await expect(page).toHaveURL(/\/developers\/logs$/);
+  await expect(page.getByTestId("developers-sample-label")).toContainText("not real");
+  await expect(page.getByTestId("api-log-row")).toHaveCount(6);
+  for (const id of ["api-logs-note", "export-api-logs-csv"]) await expect(page.getByTestId(id), id).toHaveCount(0);
+  await expectNoAxeViolations(page, "demo developers logs");
+  await expectNoOverflow(page, "demo developers logs");
+  if (dir) await page.screenshot({ path: `${dir}/${size}-demo-developers-logs-dark.png`, fullPage: true });
+});

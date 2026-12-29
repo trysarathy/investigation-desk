@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { merchantMember } from "@/server/merchant-page";
 import { listApiKeys, managesApiKeys, type ApiKeyRow } from "@/server/api-keys";
 import { webhooksView } from "@/server/webhooks";
+import { dataAsOf } from "@/server/merchant-ui";
 import { API_KEY_STATUS, maskedKey } from "@/lib/clearline/api-keys";
 import { shortEndpoint, successRate, tryOk, tryResult } from "@/lib/clearline/api-v1/webhook-events";
 import s from "@/components/control/control.module.css";
@@ -17,6 +18,8 @@ import { StaticTable, type StaticColumn, type StaticRow } from "@/components/mer
 import { ApiKeysCard } from "@/components/merchant/ApiKeysCard";
 import { DeveloperTabs } from "@/components/merchant/developer-tabs";
 import { Mono } from "@/components/ui";
+import { DataChip } from "@/components/merchant/ui";
+import { sampleDevelopers } from "@/lib/clearline/sample-developers";
 
 export const metadata: Metadata = { title: "Developers" };
 const FLASH = "api-keys";
@@ -33,8 +36,8 @@ const COLUMNS: StaticColumn[] = [
 ];
 const day = (iso: string) => iso.slice(0, 10), minute = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
 
-function row(k: ApiKeyRow): StaticRow {
-  const works = k.status === "active" || k.status === "stopping";
+function row(k: ApiKeyRow, readOnly = false): StaticRow {
+  const works = !readOnly && (k.status === "active" || k.status === "stopping");
   const cells: Record<string, ReactNode> = {
     name: k.name,
     key: <Mono>{maskedKey(k.prefix, k.last4)}</Mono>,
@@ -56,16 +59,18 @@ function row(k: ApiKeyRow): StaticRow {
     sort: { name: k.name, scopes: k.scopes.join(" "), status: k.status, created: k.createdAt, used: k.lastUsedAt, expires: k.expiresAt } };
 }
 
-type Webhooks = Awaited<ReturnType<typeof webhooksView>>;
+type Webhooks = Pick<Awaited<ReturnType<typeof webhooksView>>, "waiting"> & { endpoints: Omit<Awaited<ReturnType<typeof webhooksView>>["endpoints"][number], "createdAt" | "createdBy">[]; tries: Omit<Awaited<ReturnType<typeof webhooksView>>["tries"][number], "state">[] };
 const clock = (iso: string) => iso.slice(11, 19);
 
-function Endpoints({ hooks, orgId, userId }: { hooks: Webhooks; orgId: string; userId: string }) {
+function Endpoints({ hooks, orgId, userId, readOnly = false }: { hooks: Webhooks; orgId: string; userId: string; readOnly?: boolean }) {
   return (
     <section className={o.card} aria-labelledby="hooks-h" data-testid="webhook-endpoints">
       <div className={d.cardHead}>
         <h2 className={d.cardTitle} id="hooks-h">Webhook endpoints</h2>
-        {hooks.endpoints.length > 0 ? <a className={`${o.btn} ${d.headEnd}`} href="/api/control/merchant/exports/webhook-endpoints" download data-testid="export-webhook-endpoints-csv">Export CSV</a> : null}
-        <details className={`${w.add} ${hooks.endpoints.length > 0 ? "" : d.headEnd}`} data-testid="add-webhook"><summary className={o.btn}>+ Add endpoint</summary><div className={w.addForm}><AddWebhookForm /></div></details>
+        {readOnly ? null : <>
+          {hooks.endpoints.length > 0 ? <a className={`${o.btn} ${d.headEnd}`} href="/api/control/merchant/exports/webhook-endpoints" download data-testid="export-webhook-endpoints-csv">Export CSV</a> : null}
+          <details className={`${w.add} ${hooks.endpoints.length > 0 ? "" : d.headEnd}`} data-testid="add-webhook"><summary className={o.btn}>+ Add endpoint</summary><div className={w.addForm}><AddWebhookForm /></div></details>
+        </>}
       </div>
       {hooks.endpoints.length === 0 ? <p className={o.empty}>No endpoint yet. Add one and Clearline tells your system when a payment is matched or needs a person.</p> : (
         // B192: a StaticTable like every other Control list (sort, filter, hide a column kept per person, pages of 50)
@@ -75,7 +80,7 @@ function Endpoints({ hooks, orgId, userId }: { hooks: Webhooks; orgId: string; u
               { id: "url", header: "Endpoint", sortable: true, rowHeader: true, hideable: false },
               { id: "events", header: "Events", sortable: true },
               { id: "rate", header: "24 h success", numeric: true, sortable: true },
-              { id: "change", header: "Change", hideable: false },
+              ...(readOnly ? [] : [{ id: "change", header: "Change", hideable: false }]),
             ]}
             rows={hooks.endpoints.map((e) => ({
               key: e.id, testId: "webhook-row",
@@ -84,7 +89,7 @@ function Endpoints({ hooks, orgId, userId }: { hooks: Webhooks; orgId: string; u
                 url: <span className={d.url}><Mono>{e.url}</Mono></span>,
                 events: <span className={o.muted}>{e.events.map((v) => <span key={v} className={d.event}>{v}</span>)}</span>,
                 rate: successRate(e.ok24h, e.tries24h) ?? <span className={o.muted}>Nothing sent</span>,
-                change: <details className={`${w.remove} ${d.danger}`}><summary>Remove<span className={o.sr}> {e.url}</span></summary>
+                change: readOnly ? null : <details className={`${w.remove} ${d.danger}`}><summary>Remove<span className={o.sr}> {e.url}</span></summary>
                   <p>Nothing more is sent here, including what is waiting.</p>
                   <ActionButton flashKey={FLASH} url="/api/control/merchant/webhooks/remove" body={{ endpointId: e.id }} label="Remove endpoint" success="Saved: the endpoint was removed." variant="danger" /></details>,
               },
@@ -95,14 +100,14 @@ function Endpoints({ hooks, orgId, userId }: { hooks: Webhooks; orgId: string; u
   );
 }
 
-function Deliveries({ hooks, orgId, userId }: { hooks: Webhooks; orgId: string; userId: string }) {
+function Deliveries({ hooks, orgId, userId, readOnly = false }: { hooks: Webhooks; orgId: string; userId: string; readOnly?: boolean }) {
   return (
     <section className={o.card} aria-labelledby="tries-h" data-testid="webhook-tries">
       <div className={d.cardHead}>
         <h2 className={d.cardTitle} id="tries-h">Recent deliveries</h2>
         <span className={o.r}>{hooks.waiting ? `${hooks.waiting} waiting · ` : ""}latest 50 · UTC</span>
         {/* B143: every try the retry log holds, not only the newest 50 shown; same reader, Admin only */}
-        {hooks.tries.length > 0 ? <a className={o.btn} href="/api/control/merchant/exports/webhook-deliveries" download data-testid="export-webhook-deliveries-csv">Export CSV</a> : null}
+        {hooks.tries.length > 0 && !readOnly ? <a className={o.btn} href="/api/control/merchant/exports/webhook-deliveries" download data-testid="export-webhook-deliveries-csv">Export CSV</a> : null}
       </div>
       {hooks.tries.length === 0 ? <p className={o.empty}>{hooks.waiting ? "Nothing sent yet. The first messages go out within a minute or two." : "Nothing sent yet. Each try is listed here with its answer."}</p> : (
         // B192: newest first as the server reads them (no initial sort, so tries in the same second keep that order)
@@ -132,9 +137,13 @@ function Deliveries({ hooks, orgId, userId }: { hooks: Webhooks; orgId: string; 
 }
 
 export default async function DevelopersPage() {
-  const { ctx } = await merchantMember();
+  const { ctx, shell } = await merchantMember();
   const manage = managesApiKeys(ctx);
-  const [keys, hooks] = manage ? await Promise.all([listApiKeys(ctx), webhooksView(ctx)]) : [[], null];
+  // B286: a Viewer of the sample company (every public-demo visitor) sees the fixed example of mockup 07, read only,
+  // its times counted back from the sample's own "Data as of" so they agree with the top bar
+  const sample = !manage && shell.dataMode === "sample_company" ? sampleDevelopers(Date.parse(dataAsOf(shell.entities) ?? "") || Date.now()) : null;
+  const [keys, hooks]: [ApiKeyRow[], Webhooks | null] = manage ? await Promise.all([listApiKeys(ctx), webhooksView(ctx)])
+    : sample ? [sample.keys.map((k) => ({ ...k, replaced: false, status: "active" as const })), { endpoints: sample.endpoints, tries: sample.tries, waiting: 0 }] : [[], null];
   const working = keys.filter((k) => k.status === "active" || k.status === "stopping").length;
   return (
     <>
@@ -148,13 +157,14 @@ export default async function DevelopersPage() {
           <a className={`${s.button} ${s.buttonSecondary} ${d.headLink}`} href="/control/merchant/developers/api" data-testid="api-docs-link">API docs ↗</a>
         </p>
       </div>
-      {manage ? <DeveloperTabs current="keys" keys={working} hooks={hooks?.endpoints.length ?? 0} /> : null}
-      {!manage ? <p className={s.small} data-testid="api-keys-note">An Admin with access to every entity manages API keys.</p> : (
+      {manage || sample ? <DeveloperTabs current="keys" keys={working} hooks={hooks?.endpoints.length ?? 0} /> : null}
+      {sample ? <p className={s.row} data-testid="developers-sample-label"><DataChip label={shell.label} /><span className={s.small}>Example keys and webhooks of the fictional sample company. They are not real: no key here can read data, nothing is sent to these addresses, and the demo cannot create or change them.</span></p> : null}
+      {!manage && !sample ? <p className={s.small} data-testid="api-keys-note">An Admin with access to every entity manages API keys.</p> : (
         <ApiKeysCard working={working} total={keys.length}
-          exportCsv={<a className={`${o.btn} ${d.headEnd}`} href="/api/control/merchant/exports/api-keys" download data-testid="export-api-keys-csv">Export CSV</a>} createForm={<CreateApiKeyForm />}
-          table={<StaticTable columns={COLUMNS} rows={keys.map(row)} label="API keys" filterLabel="Search keys" columnsKey={`clearline:developers-keys:columns:${ctx.orgId}:${ctx.userId}`} />} />
+          exportCsv={sample ? null : <a className={`${o.btn} ${d.headEnd}`} href="/api/control/merchant/exports/api-keys" download data-testid="export-api-keys-csv">Export CSV</a>} createForm={sample ? null : <CreateApiKeyForm />}
+          table={<StaticTable columns={sample ? COLUMNS.filter((c) => c.id !== "change") : COLUMNS} rows={keys.map((k) => row(k, !!sample))} label="API keys" filterLabel="Search keys" columnsKey={`clearline:developers-keys:columns:${ctx.orgId}:${ctx.userId}`} />} />
       )}
-      {hooks ? <div className={d.hooks} id="webhooks"><Endpoints hooks={hooks} orgId={ctx.orgId} userId={ctx.userId} /><Deliveries hooks={hooks} orgId={ctx.orgId} userId={ctx.userId} /></div> : null}
+      {hooks ? <div className={d.hooks} id="webhooks"><Endpoints hooks={hooks} orgId={ctx.orgId} userId={ctx.userId} readOnly={!!sample} /><Deliveries hooks={hooks} orgId={ctx.orgId} userId={ctx.userId} readOnly={!!sample} /></div> : null}
       <div className={w.cards}>
         <section className={o.card} aria-labelledby="ro-h">
           <h2 className={o.hd} id="ro-h">Read-only by design</h2>
