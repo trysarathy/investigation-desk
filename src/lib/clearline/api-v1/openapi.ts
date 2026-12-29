@@ -31,7 +31,7 @@ const MATCH = {
 const EXCEPTION = {
   id: str, invoice_id: { ...nstr, description: "null for a payment no invoice claims" }, entity_id: nstr, type: str, type_label: str, status: { ...str, enum: EXCEPTION_STATUS },
   amount: { type: ["object", "null"], description: "Signed: negative is short of the invoice, positive is over it, or a payment no invoice claims", required: ["value", "currency"], properties: { value: str, currency: { ...str, description: "A currency code, or the token's symbol" } } },
-  transfer_id: nstr, owner_role: str, assigned: { type: "boolean" }, reason: str, next_step: str, suggested_resolution: nstr,
+  transfer_id: { ...nstr, description: "The on-chain transfer the exception is about (a receipt no invoice claims, a look-alike sender or token), as GET /transfers/{id} takes it; null for an invoice's exception" }, owner_role: str, assigned: { type: "boolean" }, reason: str, next_step: str, suggested_resolution: nstr,
   opened_at: { ...str, format: "date-time" }, due_at: { ...str, format: "date-time", description: "Opened time plus the age target for its type, as set for its entity in Settings (default: underpayments 3 days, unidentified payments 5, others 3)" }, closed_at: { ...nstr, format: "date-time" },
 };
 const INVOICE_STATUS = ["open", "part_paid", "review", "exception", "paid", "paid_difference", "overpaid", "void"];

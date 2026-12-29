@@ -21,6 +21,14 @@ describe("exact amounts in /v1", () => {
     expect(e).toMatchObject({ amount: { value: "12.34", currency: "USDT" }, transfer_id: "tron:ab:0", due_at: "2026-11-29T00:00:00.000Z", assigned: true });
     expect(JSON.stringify(e)).not.toContain("u1"); // who it is assigned to is not returned
   });
+  it("a transfer-level exception names the transfer it was raised on, and its token amount (B297)", () => {
+    const base = { orderId: null, entityId: "E", queueStatus: "open" as const, amount: null, receipt: null, ownerRole: "Finance", ownerUserId: null, reason: "r", nextStep: "n", openedAt: "2026-11-24T00:00:00.000Z", closedAt: null, suggestion: null };
+    const e = apiException({ ...base, id: "EX-tx1-3", type: "M5.safety.counterfeit_token", seen: { network: "tron", txHash: "tx1", logIndex: 3, amount: { kind: "token", base: "50000000", decimals: 6, symbol: "unknown token" } } });
+    expect(e).toMatchObject({ amount: { value: "50.00", currency: "unknown token" }, transfer_id: "tron:tx1:3", invoice_id: null });
+    // nothing stored to name: both stay null, never guessed
+    expect(apiException({ ...base, id: "EX-tx2-0", type: "M5.safety.counterfeit_token", seen: null })).toMatchObject({ amount: null, transfer_id: null });
+    expect(apiException({ ...base, id: "EX-tx2-0", type: "M5.safety.counterfeit_token", seen: { network: "tron", txHash: "tx2", logIndex: 0, amount: null } })).toMatchObject({ amount: null, transfer_id: "tron:tx2:0" });
+  });
 });
 
 it("a cursor round-trips and anything else is refused", () => {

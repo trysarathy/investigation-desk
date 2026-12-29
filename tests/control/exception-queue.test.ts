@@ -11,6 +11,7 @@ import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant
 import { writeIngested } from "../../src/server/merchant-store";
 import { runReconciliation } from "../../src/server/merchant";
 import { exceptionQueue } from "../../src/server/exception-queue";
+import { apiException } from "../../src/lib/clearline/api-v1/records";
 import { openExceptionCount } from "../../src/server/merchant-ui";
 import { isClosed } from "../../src/lib/clearline/merchant/exception-queue";
 import { USDT, depositAddress, transfer, walletAddress } from "../../src/lib/clearline/merchant/fixtures/common";
@@ -52,8 +53,9 @@ describe("exception queue", () => {
     // the network, sender and amount come from the stored transfer; the token's name never from what it calls itself
     expect(lt).toMatchObject({ orderId: null, receipt: null, sender: walletAddress("tron", "FICT_LT_XQ_SENDER"), senderCustomer: null,
       seen: { network: "tron", txHash: "fict_tron_tx_LT-XQ", logIndex: 0, amount: { kind: "token", base: "50000000", decimals: 6, symbol: "unknown token" } } });
-    // screen only: the CSV and /v1 read `amount` and `receipt`, which stay as before
+    // `amount` and `receipt` stay as before; /v1 reads `seen` too (B297): the transfer's id and its token amount
     expect(lt.amount).toBeNull();
+    expect(apiException(lt)).toMatchObject({ transfer_id: "tron:fict_tron_tx_LT-XQ:0", amount: { value: "50.00", currency: "unknown token" }, invoice_id: null });
     // an invoice's exception is never read as a transfer, and a receipt keeps its own fields
     expect((await find("EX-BK-24823")).seen).toBeNull();
     expect((await exceptionQueue(ops)).exceptions.find((e) => e.id.includes("UR-XQ"))!.seen).toBeNull();
