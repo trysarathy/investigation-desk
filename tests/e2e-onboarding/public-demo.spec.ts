@@ -249,6 +249,10 @@ test("Explore the demo workspace: the first record of each list opens, read only
     const hash = /Transaction (\S+)\.$/.exec((await sender.getAttribute("title")) ?? "")?.[1];
     expect(hash, "the title names the transaction").toBeTruthy();
     expect(await sender.innerText()).not.toContain(hash!.slice(0, 6));
+    // B294 (mockup 05 "Sender not on file · Tron"): a look-alike sender's exception names its sender and chain, not "No invoice"
+    const lookAlike = page.getByRole("row").filter({ hasText: "Look-alike address" }).first();
+    await expect(lookAlike.getByTestId("exception-sender")).toHaveText(/^\S{1,6}…\S{4} · \S/);
+    await expect(page.getByRole("cell", { name: "No invoice", exact: true })).toHaveCount(0);
     if (dir) { await sender.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${dir}/${size}-demo-exceptions-sender.jpg`, type: "jpeg", quality: 80 }); }
     await expectNoOverflow(page, "exceptions with customers (1440)");
     if (dir) await page.screenshot({ path: `${dir}/${size}-demo-exceptions-customer.jpg`, type: "jpeg", quality: 80 });
