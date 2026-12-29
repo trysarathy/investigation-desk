@@ -53,6 +53,19 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await shoot(`demo${href.replace("/control/merchant", "").replaceAll("/", "-") || "-home"}`);
   }
 
+  // B284: on the desktop the Confirmation depth card fits its half of Wallets (mockup 06): no column cut off at the edge
+  if (size === 1440) {
+    await page.goto("/control/merchant/wallets");
+    const depth = page.getByRole("region", { name: /Confirmation depth table/ });
+    await expect(depth.getByRole("columnheader", { name: "Used for matching" })).toBeVisible();
+    expect(await depth.evaluate((el) => el.scrollWidth - el.clientWidth), "the depth table needs no sideways scroll at 1440 px").toBeLessThanOrEqual(0);
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+    expect(await depth.evaluate((el) => el.scrollWidth - el.clientWidth), "light theme too").toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page, "demo wallets, light");
+    await shoot("demo-wallets-light");
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  }
+
   // the one form a visitor may send; live chain reads are off in this suite, and the page says so
   await page.goto("/control/merchant/wallets/try");
   await expect(page.getByTestId("try-off-notice")).toContainText("not switched on here yet"); // B277: said before pasting
