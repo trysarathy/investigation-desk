@@ -139,6 +139,21 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     for (const l of lines) expect(l, "a connector's source name is on one line").toMatch(/: 1$/);
     const conBox = page.getByRole("region", { name: "Connectors table, scrolls sideways" });
     expect(await conBox.evaluate((el) => el.scrollWidth - el.clientWidth), "the Connectors table needs no sideways scroll at 1440 px").toBeLessThanOrEqual(0);
+    // B307 (mockup 01 "Exceptions by type"): each type is one line in the card's ink ("Batch does not tie to the / bank"
+    // wrapped, as an underlined link), the short name the Transactions chip uses, the full name in its title
+    const ebt = page.getByTestId("overview-exceptions");
+    await expect(ebt.locator("tbody tr").first()).toBeVisible();
+    const typeCells = await ebt.locator("tbody td:first-child a").evaluateAll((as) => as.map((a) => {
+      const r = document.createRange(); r.selectNodeContents(a);
+      const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top / 4)));
+      return { text: a.textContent, lines: tops.size, line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, cut: a.scrollWidth > a.clientWidth, title: a.getAttribute("title") };
+    }));
+    const cardInk = await page.locator("#ebt-h").evaluate((h) => getComputedStyle(h).color);
+    for (const c of typeCells) expect({ ...c, title: undefined }, `${c.text} is one plain line`).toEqual({ text: c.text, lines: 1, line: "none", color: cardInk, cut: false, title: undefined });
+    expect(typeCells.map((c) => c.text)).not.toContain("Batch does not tie to the bank");
+    const notTied = typeCells.find((c) => c.text === "Batch not tied");
+    if (notTied) expect(notTied.title).toBe("Batch does not tie to the bank");
+    expect(await ebt.evaluate((el) => el.scrollWidth - (el.parentElement?.clientWidth ?? 0)), "the Exceptions by type table fits its card").toBeLessThanOrEqual(0);
   }
 
   // the one form a visitor may send; live chain reads are off in this suite, and the page says so

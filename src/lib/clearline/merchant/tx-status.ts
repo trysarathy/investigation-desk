@@ -3,7 +3,16 @@ import { exceptionTypeLabel } from "./close-cockpit";
 /** The queue's longer names, cut to what fits a chip in the list; the meaning stays the same. */
 const SHORT: Readonly<Record<string, string>> = {
   "Unexplained difference": "Unexplained", "Batch does not tie to the bank": "Batch not tied", "Settlement batch missing": "Batch missing", "Held by the provider": "Held by provider",
+  "Provider claim with no transfer": "Claim with no transfer",
 };
+
+/**
+ * B307: a queue type name cut to what fits one line (a status chip on Transactions, a row of the Overview's
+ * "Exceptions by type", mockup 01: "Underpayment", "Wrong chain"). The meaning stays the same; the full name is kept for a tooltip.
+ */
+export function shortExceptionLabel(label: string): string {
+  return SHORT[label] ?? label.replace(/ beyond policy$/, "");
+}
 
 /**
  * v4 M3b (mockup 02-transactions, Status column): a payment that is not closed says what is wrong ("Underpaid", "Wrong
@@ -15,7 +24,7 @@ export function txCause(decision: string, ruleId: string): string | null {
   if (decision !== "exception" && decision !== "suggested_for_review") return null;
   const label = exceptionTypeLabel(ruleId);
   if (label === ruleId) return decision === "suggested_for_review" ? "Needs review" : null;
-  return SHORT[label] ?? label.replace(/ beyond policy$/, "");
+  return shortExceptionLabel(label);
 }
 
 /**

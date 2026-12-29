@@ -82,3 +82,10 @@ a.stOk, a.stBreak { gap: 5px; height: 26px; text-decoration: none; }
 .after { margin-top: 24px; }
 /* B295 (mockup 01, Connectors): a source's name ("Provider export", "Bank statement") stays on one line, as in the mockup */
 .oneLine { white-space: nowrap; }
+/* B307 (mockup 01 "Exceptions by type"): each type is one line of plain text in the card's ink, underlined only on hover
+   or focus; a name longer than the column ends in … (its title has it whole); on a phone it may wrap so the card never scrolls sideways */
+.table td.typeCell a { color: var(--cl-text); text-decoration: none; }
+.table td.typeCell a:hover, .table td.typeCell a:focus-visible { text-decoration: underline; }
+@media (min-width: 720px) {
+  .table td.typeCell a { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+}
