@@ -104,6 +104,22 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await expect(page.getByTestId("exception-suggestion").filter({ hasText: /^Ask the customer for \d[\d,]*\.\d{2} [A-Z]{3}$/ }).first()).toBeVisible();
     await expectNoOverflow(page, "exceptions with amounts in the suggestions (1440)");
     await shoot("demo-exceptions-suggestion");
+    // B304 (mockup 05 "Lumen Retail · INV-20481", "Invoice asked Tron USDT; … Confirm and ..."): Payment / invoice is one
+    // line; a suggested resolution is at most two (as the age and its target), cut with an ellipsis, whole in its title
+    const paymentLines = await page.locator("[data-testid='exception-payment'], [data-testid='exception-sender']").evaluateAll((els) => els.map((el) => {
+      const tops = new Set<number>();
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        const r = document.createRange(); r.selectNodeContents(t);
+        for (const rect of r.getClientRects()) if (rect.width > 0) tops.add(Math.round(rect.top / 4));
+      }
+      return `${el.textContent?.trim()}: ${tops.size}`;
+    }));
+    expect(paymentLines.length, "the exceptions list has rows").toBeGreaterThan(0);
+    expect(paymentLines.filter((l) => !/: 1$/.test(l)), "Payment / invoice cells on more than one line at 1440 px").toEqual([]);
+    const tallSuggestions = await page.getByTestId("exception-suggestion").evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().height > 2.6 * (parseFloat(getComputedStyle(el).lineHeight) || 1.3 * parseFloat(getComputedStyle(el).fontSize))).map((el) => el.textContent));
+    expect(tallSuggestions, "suggested resolutions taller than two lines at 1440 px").toEqual([]);
+    for (const el of await page.getByTestId("exception-suggestion").all()) expect(await el.getAttribute("title"), "the whole suggestion is in its title").toBeTruthy();
     // B295 (mockup 01): on the Overview a connector's source name stays on one line ("Provider / export" wrapped at
     // 1440 px), and the Connectors table still fits its card
     await page.goto("/control/merchant/overview");
