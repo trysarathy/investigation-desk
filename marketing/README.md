@@ -10,7 +10,7 @@ Design source: `docs/design/website-v3/` on branch `design/website-v3-mockup` (`
 
 ## Design system (v2, being replaced page by page)
 
-- Tokens: `app/tokens.css` (CSS custom properties, shared with the product console; copy verbatim).
+- Colours: `app/site-v3.css` (`--v3-*`, website v3). The product console's v2 tokens are in `docs/design/product-tokens-v2.css`, not loaded by the website.
 - Spec: `../docs/design/DESIGN_SYSTEM.md` (colour and contrast, type scale, spacing, status families, stage labels, states).
 
 ## Links and settings

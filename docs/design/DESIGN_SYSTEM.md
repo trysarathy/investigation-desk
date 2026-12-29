@@ -1,8 +1,10 @@
 # Clearline design system
 
-One identity for the **website** (`marketing/`) and the **product console** (`/clearline`, `/clearline/trial`, `/clearline/docs`). Same tokens; the console is lighter and denser.
+This file now describes the **product console** (`/clearline`, `/clearline/trial`, `/clearline/docs`), which stays Midnight & Electric Blue.
 
-- **Token file:** `marketing/app/tokens.css` (CSS custom properties, `--cl-*`). The console copies this file **verbatim from that path**. Change a value here and in the token file in the same PR.
+- **Website (23 Dec 2026):** the website (`marketing/`) uses the approved v3 design instead: black `#060709`, warm white `#F4F1EA`, amber `#FFB020`, coral `#E5484D` for problems only, no blue. Its colours live in `marketing/app/site-v3.css` (`--v3-*`); source: `docs/design/website-v3/` on `design/website-v3-mockup`.
+
+- **Token file:** `docs/design/product-tokens-v2.css` (moved unchanged from `marketing/app/tokens.css` on 23 Dec 2026; CSS custom properties, `--cl-*`). The console copies this file **verbatim**. Change a value here and in the token file in the same PR.
 - **Version:** v2.1 (palette v2.0 "Midnight & Electric Blue"), 13 Nov 2026, website workstream. Founder approval pending.
 - **Superseded:** the v1 warm-ivory / signal orange-red palette (`#F5F1E8`, `#D04B31`, `#A93A24`, `#B33D28`) and the earlier green brand direction are retired. Neither may appear in site or console code; a test enforces it for `marketing/`.
 - **Contrast:** every ratio below was computed from the hex values with the WCAG 2.x relative-luminance formula and **truncated** to two decimals (never rounded up). A ratio is not an "AA" claim for a page until the rendered page has also been checked (see the audit in the PR body).

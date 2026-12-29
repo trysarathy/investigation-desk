@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
-import "./tokens.css";
 import "./globals.css";
 import "./site-v3.css";
 import "./pages-v3.css";
@@ -13,20 +12,20 @@ const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["nor
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-inter", display: "swap" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono", display: "swap" });
 
-const description = "Clearline connects payment instructions, provider events and financial evidence, so operations teams can understand what happened and what needs attention. Early product with a fictional-data sandbox.";
+const description = "Clearline matches each USDC and USDT payment to the invoice it paid, explains every difference in plain English, and prepares the entries for your books. Read-only. Never holds keys. Never moves money.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Clearline | Every payment. One clear answer.", template: "%s | Clearline" },
+  title: { default: "Clearline | Every stablecoin payment, accounted for.", template: "%s | Clearline" },
   description,
   applicationName: "Clearline",
   robots: { index: true, follow: true },
   alternates: { canonical: "/" },
   openGraph: {
-    type: "website", siteName: "Clearline", url: "/", title: "Clearline | Every payment. One clear answer.", description,
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Clearline. Money moves. Context gets lost." }],
+    type: "website", siteName: "Clearline", url: "/", title: "Clearline | Every stablecoin payment, accounted for.", description,
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Clearline. Every stablecoin payment, accounted for." }],
   },
-  twitter: { card: "summary_large_image", title: "Clearline | Every payment. One clear answer.", description, images: ["/opengraph-image"] },
+  twitter: { card: "summary_large_image", title: "Clearline | Every stablecoin payment, accounted for.", description, images: ["/opengraph-image"] },
 };
 export const viewport: Viewport = { themeColor: "#060709", width: "device-width", initialScale: 1 };
 
