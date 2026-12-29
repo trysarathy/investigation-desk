@@ -80,3 +80,5 @@ a.stOk, a.stBreak { gap: 5px; height: 26px; text-decoration: none; }
 .table td.about { min-width: 320px; padding-top: 10px; padding-bottom: 10px; }
 .table td.who { min-width: 180px; }
 .after { margin-top: 24px; }
+/* B295 (mockup 01, Connectors): a source's name ("Provider export", "Bank statement") stays on one line, as in the mockup */
+.oneLine { white-space: nowrap; }
