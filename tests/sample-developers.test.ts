@@ -41,6 +41,19 @@ describe("sample company Developers example", () => {
     expect(sampleDevelopers(now + 86_400_000).keys[0].createdAt).not.toBe(x.keys[0].createdAt);
   });
 
+  it("Logs: requests to real /v1 routes made with the example keys, newest first, one refused for a missing scope", () => {
+    const routes = ["transfers", "matches", "exceptions", "invoices", "wallets"].map((r) => `/api/control/v1/${r}`);
+    for (const r of x.requests) {
+      expect(routes).toContain(r.path);
+      expect(x.keys.some((k) => r.key === `${k.prefix}…${k.last4}` && r.keyName === k.name)).toBe(true);
+    }
+    const at = x.requests.map((r) => Date.parse(r.at));
+    expect(at).toEqual([...at].sort((a, b) => b - a));
+    // a request answered 200 had its scope; the refused one did not
+    for (const r of x.requests) expect(x.keys.find((k) => k.name === r.keyName)!.scopes.includes(`${r.path.split("/").at(-1)}:read`)).toBe(r.status === 200);
+    expect(x.requests.filter((r) => r.status !== 200).map((r) => [r.status, r.path])).toEqual([[403, "/api/control/v1/wallets"]]);
+  });
+
   it("success rates read as in the mockup and never round up to 100%", () => {
     expect(x.endpoints.map((e) => successRate(e.ok24h, e.tries24h))).toEqual(["99.6%", "100%"]);
     expect(x.tries.filter((t) => !tryOk(t)).map((t) => t.status)).toEqual([503]);

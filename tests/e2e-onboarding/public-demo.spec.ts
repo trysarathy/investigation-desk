@@ -356,4 +356,13 @@ test("Explore the demo workspace: Developers shows the read-only example of mock
     if (dir) await page.screenshot({ path: `${dir}/${size}-demo-developers-${theme}.png`, fullPage: true });
   }
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  // the Logs tab is not a dead end in the demo: the example requests, labelled, no export
+  await page.getByTestId("dev-tab-logs").click();
+  await expect(page).toHaveURL(/\/developers\/logs$/);
+  await expect(page.getByTestId("developers-sample-label")).toContainText("not real");
+  await expect(page.getByTestId("api-log-row")).toHaveCount(6);
+  for (const id of ["api-logs-note", "export-api-logs-csv"]) await expect(page.getByTestId(id), id).toHaveCount(0);
+  await expectNoAxeViolations(page, "demo developers logs");
+  await expectNoOverflow(page, "demo developers logs");
+  if (dir) await page.screenshot({ path: `${dir}/${size}-demo-developers-logs-dark.png`, fullPage: true });
 });
