@@ -12,6 +12,7 @@ import { resolveTenant, type TenantContext } from "../../src/server/tenant";
 import { listMerchantPayments, merchantPaymentsPage, runReconciliation } from "../../src/server/merchant";
 import { merchantShell, partsSummaries, partsSummaryOf } from "../../src/server/merchant-ui";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
+import { newestFirst } from "../../src/lib/clearline/merchant/tx-time";
 
 let fin: TenantContext;
 
@@ -30,7 +31,8 @@ type Filters = Parameters<typeof listMerchantPayments>[1];
 /** The page as it was built before: everything, then restrict, then slice (src/app/control/merchant/payments/page.tsx). */
 async function oldPage(ctx: TenantContext, filters: Filters, orders: string[], page: number, size: number) {
   const [rows, parts] = await Promise.all([listMerchantPayments(ctx, filters), partsSummaries(ctx)]);
-  const shown = orders.length ? rows.filter((r) => orders.includes(r.orderId)) : rows;
+  const sorted = newestFirst(rows, (r) => r.receivedAt, (r) => r.orderId); // B288: the page is newest first
+  const shown = orders.length ? sorted.filter((r) => orders.includes(r.orderId)) : sorted;
   const pages = Math.max(1, Math.ceil(shown.length / size));
   const pageNo = Math.min(pages, Math.max(1, page));
   const visible = shown.slice((pageNo - 1) * size, pageNo * size);
