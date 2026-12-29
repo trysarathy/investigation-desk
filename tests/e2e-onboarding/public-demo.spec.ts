@@ -76,6 +76,8 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     const tryLook = await page.getByTestId("try-wallet-link").evaluate((a) => ({ line: getComputedStyle(a).textDecorationLine, border: getComputedStyle(a).borderTopStyle }));
     expect(tryLook, "Try a real wallet looks like a button").toEqual({ line: "none", border: "solid" });
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+    // B300: the page now has a button, whose colours ease over --cl-dur; axe must read them after that ends, not mid-way
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
     expect(await depth.evaluate((el) => el.scrollWidth - el.clientWidth), "light theme too").toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page, "demo wallets, light");
     await shoot("demo-wallets-light");
