@@ -112,7 +112,7 @@ export function receiptSubject(receipt: { network: string; txHash: string }, sen
 }
 
 /**
- * B292: the transfer a transfer-level exception names (match.ts writes its id as EX-txHash-logIndex, with no invoice).
+ * B294: the transfer a transfer-level exception names (match.ts writes its id as EX-txHash-logIndex, with no invoice).
  * Only a guess at the key: the caller must find exactly one stored transfer with it, and an invoice's exception is never read this way.
  */
 export function transferOf(id: string): { txHash: string; logIndex: number } | null {

@@ -64,7 +64,7 @@ export async function exceptionQueue(ctx: TenantContext) {
     const v = open.get(e.id), l = ledger as Ledger;
     const type = exceptionType({ id: e.id, orderId: e.orderId, ruleId: queueRule(e, ruleId), ownerRole: e.ownerRole, duplicate: !!e.orderId && extra.dup.has(e.orderId) });
     const at = receiptOf(e.id), tr = at || e.orderId ? null : transferOf(e.id);
-    // B292 (mockup 05 "Sender not on file · Tron"): a transfer-level exception (a look-alike sender's dust, a payment to
+    // B294 (mockup 05 "Sender not on file · Tron"): a transfer-level exception (a look-alike sender's dust, a payment to
     // an address no order was given) names its stored transfer; its network comes from that row, so exactly one must match
     const trs = tr ? extra.xfers.filter((y) => y.txHash === tr.txHash && y.logIndex === tr.logIndex) : [];
     const x = at ? extra.xfers.find((y) => y.network === at.network && y.txHash === at.txHash && y.logIndex === at.logIndex) : trs.length === 1 ? trs[0] : undefined;
@@ -76,7 +76,7 @@ export async function exceptionQueue(ctx: TenantContext) {
       // B215 (mockup 05 "0x5c1d…a903 · Base"): who sent a receipt no invoice claims, read from the stored transfer (opened
       // from its sealed copy); null when that transfer is not on file, never guessed. Screen only, like the customer (B213).
       sender: x?.fromAddress ?? null, senderCustomer: x ? extra.senderName({ entityId: x.entityId ?? e.entityId, network: x.network, from: x.fromAddress }) : null,
-      // B292: screen only (the CSV and /v1 keep their fields): the transfer a transfer-level exception names, and its amount
+      // B294: screen only (the CSV and /v1 keep their fields): the transfer a transfer-level exception names, and its amount
       seen: tr && x ? { network: x.network, txHash: x.txHash, logIndex: x.logIndex, amount: tokenAmount } : null,
       id: e.id, orderId: e.orderId, entityId, type, amount, receipt: at, customer: (e.orderId && extra.customer.get(e.orderId)) || null,
       targetDays: slaDays(type, (entityId ? extra.targets.get(entityId) : undefined) ?? undefined),

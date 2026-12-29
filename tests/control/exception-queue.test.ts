@@ -23,7 +23,7 @@ beforeAll(async () => {
   await resetAndSeed();
   seed = await seedMerchantCases(ownerDb(), { password: PASSWORD });
   const extra = transfer(USDT, "UR-XQ", depositAddress(USDT, "BK-24817"), walletAddress("tron", "FICT_UR_XQ_SENDER"), "12.34", "2026-11-24T02:05:00.000Z", 9_100_000);
-  // B292: a token that calls itself USDT from another contract (a look-alike token): an exception on the transfer, with no invoice
+  // B294: a token that calls itself USDT from another contract (a look-alike token): an exception on the transfer, with no invoice
   const fake = { ...transfer({ network: "tron", contract: "T_FICTIONAL_FAKE_USDT_CONTRACT" }, "LT-XQ", walletAddress("tron", "FICT_LT_XQ_TO"), walletAddress("tron", "FICT_LT_XQ_SENDER"), "50", "2026-11-24T03:05:00.000Z", 9_100_100), claimedSymbol: "USDT" };
   await ownerDb().transaction((tx) => writeIngested(tx, seed.orgs.sg, "ENT-SG-01", { transfers: [extra, fake] }, { chainSource: "seed_fictional" }));
   ops = await resolveTenant({ userId: seed.users["ops@straits-demo.example"], name: "ops", email: "ops@straits-demo.example" }, MERCHANT_SEED_ORGS.sg.slug);
@@ -47,7 +47,7 @@ describe("exception queue", () => {
     expect(ur.senderCustomer, "a new sender is never named by a guess").toBeNull();
   });
 
-  it("names a transfer-level exception by its stored transfer's sender, network and amount (B292)", async () => {
+  it("names a transfer-level exception by its stored transfer's sender, network and amount (B294)", async () => {
     const lt = await find("EX-fict_tron_tx_LT-XQ-0");
     // the network, sender and amount come from the stored transfer; the token's name never from what it calls itself
     expect(lt).toMatchObject({ orderId: null, receipt: null, sender: walletAddress("tron", "FICT_LT_XQ_SENDER"), senderCustomer: null,

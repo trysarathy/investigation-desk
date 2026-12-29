@@ -85,7 +85,7 @@ describe("exception queue (v4 M3b)", () => {
     expect([typeTone(UNDER), typeTone("M4.tolerance.overpayment"), typeTone("M3.currency.token_mismatch")]).toEqual(["exception", "review", "review"]);
   });
 
-  it("reads the transfer key of a transfer-level exception, never of a receipt (B292)", () => {
+  it("reads the transfer key of a transfer-level exception, never of a receipt (B294)", () => {
     expect(transferOf("EX-0x24290c179b8a5d94fae0cc209574531d05af64cd9fef125db6d84c6308a634c4-50")).toEqual({ txHash: "0x24290c179b8a5d94fae0cc209574531d05af64cd9fef125db6d84c6308a634c4", logIndex: 50 });
     expect(transferOf("EX-fict_tron_tx_LT-XQ-0")).toEqual({ txHash: "fict_tron_tx_LT-XQ", logIndex: 0 });
     expect(transferOf("EX-UR-tron-abc-0")).toBeNull();
