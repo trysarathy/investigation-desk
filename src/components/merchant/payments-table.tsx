@@ -81,7 +81,8 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
 ];
 
 /** A short address; the full one on hover and for a screen reader. */
-const Address = ({ value }: { value: string }) => <span className={s.mono} title={value}><span aria-hidden="true">{shortenMiddle(value)}</span><span className="sr-only">{value}</span></span>;
+// B290: a shortened address stays on one line ("TYW97o… / GwxU" broke at the ellipsis in the To column at 1440 px)
+const Address = ({ value }: { value: string }) => <span className={s.mono} title={value}><span aria-hidden="true" className={m.oneLine}>{shortenMiddle(value)}</span><span className="sr-only">{value}</span></span>;
 
 const more = (r: PaymentsTableRow) => (r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null);
 

@@ -164,6 +164,10 @@ test("Explore the demo workspace: the first record of each list opens, read only
     return out;
   }));
   expect(split, "status words split across lines").toEqual([]);
+  // B290 (mockup 02): a shortened address in From or To stays on one line ("TYW97o… / GwxU" broke at its ellipsis)
+  const brokenAddr = await page.locator("[data-testid='payment-to'] [aria-hidden='true'], [data-testid='payment-from'] [aria-hidden='true']").evaluateAll((els) =>
+    els.filter((el) => new Set([...el.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size > 1).map((el) => el.textContent));
+  expect(brokenAddr, "shortened addresses split across lines").toEqual([]);
   // B282: Settlement batches comes in pages of 50 (the demo has over 100; a phone showed every one in a single page)
   await page.goto("/control/merchant/batches");
   const pager = page.getByRole("navigation", { name: "Pages of Settlement batches" });
