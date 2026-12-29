@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageTargetsLine, ageTargetsOf, filterQueue, inTab, ledgerAmount, openValue, overSla, queueStatus, queueTab, queueTabs, receiptOf, receiptSubject, slaDays, typeTone } from "../src/lib/clearline/merchant/exception-queue";
+import { ageTargetsLine, ageTargetsOf, filterQueue, inTab, ledgerAmount, openValue, overSla, queueStatus, queueTab, queueTabs, receiptOf, receiptSubject, transferOf, slaDays, typeTone } from "../src/lib/clearline/merchant/exception-queue";
 
 const NOW = Date.parse("2026-12-10T00:00:00.000Z"), DAY = 86_400_000;
 const base = { status: "open", noteCount: 0, evidenceCount: 0, pendingResolution: false, writtenOff: false };
@@ -83,6 +83,13 @@ describe("exception queue (v4 M3b)", () => {
     expect(receiptOf("EX-UR-tron-ab-cd-3")).toEqual({ network: "tron", txHash: "ab-cd", logIndex: 3 });
     expect(receiptOf("EX-BK-24823")).toBeNull();
     expect([typeTone(UNDER), typeTone("M4.tolerance.overpayment"), typeTone("M3.currency.token_mismatch")]).toEqual(["exception", "review", "review"]);
+  });
+
+  it("reads the transfer key of a transfer-level exception, never of a receipt (B292)", () => {
+    expect(transferOf("EX-0x24290c179b8a5d94fae0cc209574531d05af64cd9fef125db6d84c6308a634c4-50")).toEqual({ txHash: "0x24290c179b8a5d94fae0cc209574531d05af64cd9fef125db6d84c6308a634c4", logIndex: 50 });
+    expect(transferOf("EX-fict_tron_tx_LT-XQ-0")).toEqual({ txHash: "fict_tron_tx_LT-XQ", logIndex: 0 });
+    expect(transferOf("EX-UR-tron-abc-0")).toBeNull();
+    expect(transferOf("EX-INV-2003")).toEqual({ txHash: "INV", logIndex: 2003 }); // only a key: the caller never reads an invoice's exception this way
   });
 
   it("names a receipt no invoice claims by its sender, as in mockup 05 (B215)", () => {

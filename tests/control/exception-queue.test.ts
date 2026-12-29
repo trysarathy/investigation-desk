@@ -23,7 +23,9 @@ beforeAll(async () => {
   await resetAndSeed();
   seed = await seedMerchantCases(ownerDb(), { password: PASSWORD });
   const extra = transfer(USDT, "UR-XQ", depositAddress(USDT, "BK-24817"), walletAddress("tron", "FICT_UR_XQ_SENDER"), "12.34", "2026-11-24T02:05:00.000Z", 9_100_000);
-  await ownerDb().transaction((tx) => writeIngested(tx, seed.orgs.sg, "ENT-SG-01", { transfers: [extra] }, { chainSource: "seed_fictional" }));
+  // B292: a token that calls itself USDT from another contract (a look-alike token): an exception on the transfer, with no invoice
+  const fake = { ...transfer({ network: "tron", contract: "T_FICTIONAL_FAKE_USDT_CONTRACT" }, "LT-XQ", walletAddress("tron", "FICT_LT_XQ_TO"), walletAddress("tron", "FICT_LT_XQ_SENDER"), "50", "2026-11-24T03:05:00.000Z", 9_100_100), claimedSymbol: "USDT" };
+  await ownerDb().transaction((tx) => writeIngested(tx, seed.orgs.sg, "ENT-SG-01", { transfers: [extra, fake] }, { chainSource: "seed_fictional" }));
   ops = await resolveTenant({ userId: seed.users["ops@straits-demo.example"], name: "ops", email: "ops@straits-demo.example" }, MERCHANT_SEED_ORGS.sg.slug);
   for (const e of ["ENT-SG-01", "ENT-SG-02"]) await runReconciliation(ops, e, `xq-${e}-${Date.now()}`);
 });
@@ -43,6 +45,18 @@ describe("exception queue", () => {
     // B215: the sender, read from the stored transfer (opened from its sealed copy when field encryption is on)
     expect(ur.sender).toBe(walletAddress("tron", "FICT_UR_XQ_SENDER"));
     expect(ur.senderCustomer, "a new sender is never named by a guess").toBeNull();
+  });
+
+  it("names a transfer-level exception by its stored transfer's sender, network and amount (B292)", async () => {
+    const lt = await find("EX-fict_tron_tx_LT-XQ-0");
+    // the network, sender and amount come from the stored transfer; the token's name never from what it calls itself
+    expect(lt).toMatchObject({ orderId: null, receipt: null, sender: walletAddress("tron", "FICT_LT_XQ_SENDER"), senderCustomer: null,
+      seen: { network: "tron", txHash: "fict_tron_tx_LT-XQ", logIndex: 0, amount: { kind: "token", base: "50000000", decimals: 6, symbol: "unknown token" } } });
+    // screen only: the CSV and /v1 read `amount` and `receipt`, which stay as before
+    expect(lt.amount).toBeNull();
+    // an invoice's exception is never read as a transfer, and a receipt keeps its own fields
+    expect((await find("EX-BK-24823")).seen).toBeNull();
+    expect((await exceptionQueue(ops)).exceptions.find((e) => e.id.includes("UR-XQ"))!.seen).toBeNull();
   });
 
   it("follows the stored facts: a note, then closed, then closed with an approved write-off", async () => {

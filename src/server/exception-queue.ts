@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { exceptionType, queueRule } from "@/lib/clearline/merchant/close-cockpit";
 import { tokenKey } from "@/lib/clearline/merchant/config";
-import { ageTargetsOf, ledgerAmount, queueStatus, receiptOf, slaDays, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
+import { ageTargetsOf, ledgerAmount, queueStatus, receiptOf, slaDays, transferOf, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
 import { unknownFiat } from "@/lib/clearline/merchant/fiat-value";
 import { fixAmountMinor, suggestFix } from "@/lib/clearline/merchant/suggest-fix";
 import { ledgerFacts, withOwnDue } from "@/lib/clearline/merchant/invoices-view";
@@ -30,7 +30,7 @@ export async function exceptionQueue(ctx: TenantContext) {
       .leftJoin(t.users, eq(t.users.id, e.ownerUserId)).where(eq(e.orgId, o))).filter((x) => inEntityScope(ctx, x.e.entityId));
     const writtenOff = new Set((await tx.select({ orderId: t.writeoffProposals.orderId }).from(t.writeoffProposals)
       .where(and(eq(t.writeoffProposals.orgId, o), eq(t.writeoffProposals.status, "approved")))).map((w) => w.orderId));
-    const hashes = [...new Set(rows.map((x) => receiptOf(x.e.id)?.txHash).filter((h): h is string => !!h))];
+    const hashes = [...new Set(rows.map((x) => receiptOf(x.e.id)?.txHash ?? (x.e.orderId ? undefined : transferOf(x.e.id)?.txHash)).filter((h): h is string => !!h))];
     const xfers = hashes.length ? await openRows(tx, o, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, o), inArray(t.chainTransfers.txHash, hashes)))) : [];
     // the symbol comes from the issuer-contract list, never from what a token calls itself (a counterfeit can say USDT)
     const symbol = new Map((await tx.select({ network: t.tokenConfig.network, contract: t.tokenConfig.contract, symbol: t.tokenConfig.symbol }).from(t.tokenConfig)).map((k) => [tokenKey(k.network, k.contract), k.symbol]));
@@ -63,14 +63,21 @@ export async function exceptionQueue(ctx: TenantContext) {
   const exceptions = extra.rows.map(({ e, ruleId, ledger, invoiceEntity, ownerName }) => {
     const v = open.get(e.id), l = ledger as Ledger;
     const type = exceptionType({ id: e.id, orderId: e.orderId, ruleId: queueRule(e, ruleId), ownerRole: e.ownerRole, duplicate: !!e.orderId && extra.dup.has(e.orderId) });
-    const at = receiptOf(e.id), x = at ? extra.xfers.find((y) => y.network === at.network && y.txHash === at.txHash && y.logIndex === at.logIndex) : undefined;
-    const amount: QueueAmount = x ? { kind: "token", base: x.amountBaseUnits.toString(), decimals: x.decimals, symbol: extra.symbol.get(tokenKey(x.network, x.tokenContract)) ?? "unknown token" } : at ? null : ledgerAmount(l, unknownFiat(l).open);
+    const at = receiptOf(e.id), tr = at || e.orderId ? null : transferOf(e.id);
+    // B292 (mockup 05 "Sender not on file · Tron"): a transfer-level exception (a look-alike sender's dust, a payment to
+    // an address no order was given) names its stored transfer; its network comes from that row, so exactly one must match
+    const trs = tr ? extra.xfers.filter((y) => y.txHash === tr.txHash && y.logIndex === tr.logIndex) : [];
+    const x = at ? extra.xfers.find((y) => y.network === at.network && y.txHash === at.txHash && y.logIndex === at.logIndex) : trs.length === 1 ? trs[0] : undefined;
+    const tokenAmount: QueueAmount = x ? { kind: "token", base: x.amountBaseUnits.toString(), decimals: x.decimals, symbol: extra.symbol.get(tokenKey(x.network, x.tokenContract)) ?? "unknown token" } : null;
+    const amount: QueueAmount = at ? tokenAmount : ledgerAmount(l, unknownFiat(l).open);
     const fix = suggestFix({ type, amountMinor: fixAmountMinor(type, l, unknownFiat(l).open), currency: l?.invoice.currency ?? "" }).options.find((f) => f.recommended);
     const entityId = invoiceEntity ?? e.entityId;
     return {
       // B215 (mockup 05 "0x5c1d…a903 · Base"): who sent a receipt no invoice claims, read from the stored transfer (opened
       // from its sealed copy); null when that transfer is not on file, never guessed. Screen only, like the customer (B213).
       sender: x?.fromAddress ?? null, senderCustomer: x ? extra.senderName({ entityId: x.entityId ?? e.entityId, network: x.network, from: x.fromAddress }) : null,
+      // B292: screen only (the CSV and /v1 keep their fields): the transfer a transfer-level exception names, and its amount
+      seen: tr && x ? { network: x.network, txHash: x.txHash, logIndex: x.logIndex, amount: tokenAmount } : null,
       id: e.id, orderId: e.orderId, entityId, type, amount, receipt: at, customer: (e.orderId && extra.customer.get(e.orderId)) || null,
       targetDays: slaDays(type, (entityId ? extra.targets.get(entityId) : undefined) ?? undefined),
       ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: e.ownerUserId ? v?.ownerName ?? ownerName ?? "A former member" : null,
