@@ -67,7 +67,8 @@ function roleNav(ctx: Pick<TenantContext, "role" | "entityScope">, kind: "mercha
   // rc8 founder decision 3: the evidence packs page is listed only for the roles that may download them
   const evidenceFiltered = MERCHANT_NAV.filter((i) => i.href !== "/control/merchant/evidence" || can(ctx.role, "merchant_export"))
     // v4 M5: API keys are an Admin's (with access to every entity), so only that Admin sees the Developers page listed
-    .filter((i) => i.href !== "/control/merchant/developers" || (can(ctx.role, "manage_members") && ctx.entityScope === null));
+    // (B286: in a sample company everyone sees it listed: a member who cannot manage keys sees the read-only example)
+    .filter((i) => i.href !== "/control/merchant/developers" || opts.sampleCompany === true || (can(ctx.role, "manage_members") && ctx.entityScope === null));
   // v1/ledger-grade part 6: "Trade cases" only with CLEARLINE_TRADE_FINANCE=1, for members with access to every entity
   // (v1/email-access: or in a sample company, whose fictional trade cases show whatever the flag)
   const trade = (process.env.CLEARLINE_TRADE_FINANCE === "1" || opts.sampleCompany === true) && ctx.entityScope === null && can(ctx.role, "read");
