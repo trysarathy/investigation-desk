@@ -56,9 +56,10 @@ const COLUMNS: Column<QueueRow>[] = [
     cell: (r) => (r.ownerName ? <span title={r.ownerName}><span className={q.avatar} aria-hidden="true">{initials(r.ownerName)}</span><span className={m.srOnly}>{r.ownerName}</span></span> : <span className={s.muted}>Unassigned</span>) },
   { id: "status", header: "Status", sortValue: (r) => QUEUE_STATUS_WORD[r.queueStatus],
     cell: (r) => <><span className={`${q.pill} ${STATUS_CLASS[r.queueStatus]}`} data-testid="exception-queue-status">{QUEUE_STATUS_WORD[r.queueStatus]}</span>{r.pendingResolutionVersion ? <span className={q.sub}>v{r.pendingResolutionVersion} awaits approval</span> : null}</> },
-  // oldest first when sorted ascending: the opening instant; the age target is written out, never colour alone
+  // oldest first when sorted ascending: the opening instant; the age target is written out, never colour alone.
+  // B313 (mockup 05 "3 d", one line): a late age says "late" on the same line; the target is in its title and for screen readers
   { id: "age", header: "Age", sortValue: (r) => r.openedAt, filterValue: () => "",
-    cell: (r) => (r.age ? <span className={r.late ? q.late : q.age} title={`Opened ${r.openedAt}. Target: ${r.slaDays} days.`} data-testid={r.late ? "exception-late" : undefined}>{r.age}{r.late ? <span className={q.sub}>over {r.slaDays} d target</span> : null}</span> : <span className={s.muted}>—</span>) },
+    cell: (r) => (r.age ? <span className={r.late ? q.late : q.age} title={`Opened ${r.openedAt}. Target: ${r.slaDays} days.`} data-testid={r.late ? "exception-late" : undefined}>{r.age}{r.late ? <span className={q.lateWord} data-testid="exception-late-word"> late<span className={m.srOnly}>, over the {r.slaDays} day target</span></span> : null}</span> : <span className={s.muted}>—</span>) },
   { id: "suggestion", header: "Suggested resolution", className: `${m.fitCell} ${q.suggestCell}`, sortValue: (r) => r.suggestion?.label ?? "",
     cell: (r) => (r.suggestion ? <span className={q.suggestion} title={`${r.suggestion.label}. ${r.suggestion.sentence}`} data-testid="exception-suggestion">{r.suggestion.label}</span> : <span className={s.muted}>—</span>) },
   { id: "team", header: "Team", defaultHidden: true, sortValue: (r) => r.ownerRole, cell: (r) => r.ownerRole },
