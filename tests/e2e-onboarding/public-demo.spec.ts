@@ -377,6 +377,18 @@ test("Explore the demo workspace: the first record of each list opens, read only
       expect(await names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth && !(el.getAttribute("title") ?? "").startsWith((el.firstChild?.textContent ?? "").trim())).length), `a cut ${id} keeps its full name on hover`).toBe(0);
     }
   }
+  // B319 (list style of mockup 02: IDs in plain monospace ink): on Pilot metrics a sampled payment is not an accent
+  // link, is never cut, and is underlined on keyboard focus
+  await page.goto("/control/merchant/pilot");
+  const pilotIds = page.getByTestId("pilot-sample-row").locator("a[href^='/control/merchant/payments/']");
+  await expect(pilotIds.first()).toBeVisible();
+  const pilotLook = await pilotIds.evaluateAll((as) => as.map((a) => ({ text: a.textContent, line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, ink: getComputedStyle(a.closest("td, th")!).color, cut: a.scrollWidth > a.clientWidth })));
+  for (const l of pilotLook) expect({ line: l.line, color: l.color, cut: l.cut }, `${l.text} is plain ink, not cut`).toEqual({ line: "none", color: l.ink, cut: false });
+  await pilotIds.first().focus();
+  await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+  expect(await page.locator("[data-testid='pilot-sample-row'] a:focus").evaluate((a) => getComputedStyle(a).textDecorationLine), "a focused payment ID is underlined").toBe("underline");
+  await expectNoAxeViolations(page, "pilot IDs in ink");
+  await expectNoOverflow(page, "pilot IDs in ink");
   // B282: Settlement batches comes in pages of 50 (the demo has over 100; a phone showed every one in a single page)
   await page.goto("/control/merchant/batches");
   const pager = page.getByRole("navigation", { name: "Pages of Settlement batches" });
