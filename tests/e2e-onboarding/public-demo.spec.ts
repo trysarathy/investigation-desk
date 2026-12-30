@@ -122,8 +122,16 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     for (const el of await page.getByTestId("exception-suggestion").all()) expect(await el.getAttribute("title"), "the whole suggestion is in its title").toBeTruthy();
     // B313 (mockup 05: "Suggested resolution" header and "3 d" ages on one line): the headers and every age, late or
     // not, are one line; a late age still says so in words ("late"), with its target in the title
-    const twoLine = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().height > 1.6 * (parseFloat(getComputedStyle(el).lineHeight) || 1.3 * parseFloat(getComputedStyle(el).fontSize))).map((el) => el.textContent?.trim()));
-    expect(await twoLine("main table thead th"), "exception headers on two lines at 1440 px").toEqual([]);
+    const twoLine = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((el) => {
+      const tops = new Set<number>();
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        const r = document.createRange(); r.selectNodeContents(t);
+        for (const rect of r.getClientRects()) if (rect.width > 0 && (t.parentElement?.closest(".sr-only, [class*='srOnly']") == null)) tops.add(Math.round(rect.top / 4));
+      }
+      return tops.size > 1;
+    }).map((el) => el.textContent?.trim()));
+    expect(await twoLine("main table:has([data-testid='exception-suggestion']) thead th"), "exception headers on two lines at 1440 px").toEqual([]);
     await page.goto("/control/merchant/exceptions?status=all");
     expect(await twoLine("main [title^='Opened ']"), "exception ages on two lines at 1440 px").toEqual([]);
     const late = page.getByTestId("exception-late");
