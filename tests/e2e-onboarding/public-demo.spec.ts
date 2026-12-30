@@ -104,6 +104,19 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await expect(page.getByTestId("exception-suggestion").filter({ hasText: /^Ask the customer for \d[\d,]*\.\d{2} [A-Z]{3}$/ }).first()).toBeVisible();
     await expectNoOverflow(page, "exceptions with amounts in the suggestions (1440)");
     await shoot("demo-exceptions-suggestion");
+    // B312 (mockup 05 "EX-1042"): an exception's ID is in the table's ink, not an underlined accent link; it is still the
+    // row's link, underlined on keyboard focus
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      const id = page.locator("a[data-exception-id]").first();
+      const look = await id.evaluate((a) => ({ line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color }));
+      const ink = await page.getByTestId("exception-amount").first().evaluate((el) => getComputedStyle(el).color);
+      expect(look, `the exception ID is plain text in ink (${theme})`).toEqual({ line: "none", color: ink });
+    }
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    await page.locator("a[data-exception-id]").first().focus();
+    await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab"); // focus from the keyboard, so :focus-visible applies
+    expect(await page.locator("a[data-exception-id]:focus").evaluate((a) => getComputedStyle(a).textDecorationLine), "focused ID is underlined").toBe("underline");
     // B304 (mockup 05 "Lumen Retail · INV-20481", "Invoice asked Tron USDT; … Confirm and ..."): Payment / invoice is one
     // line; a suggested resolution is at most two (as the age and its target), cut with an ellipsis, whole in its title
     const paymentLines = await page.locator("[data-testid='exception-payment'], [data-testid='exception-sender']").evaluateAll((els) => els.map((el) => {
