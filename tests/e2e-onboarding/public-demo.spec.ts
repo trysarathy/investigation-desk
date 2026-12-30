@@ -567,6 +567,20 @@ test("Explore the demo workspace: a held payment's lineage says why in plain wor
   const first = (await step.locator("p").nth(2).textContent())!.trim();
   expect(first, "the first detail line is a plain reason, not a rule code").not.toMatch(/^Rule /);
   expect(first.length).toBeGreaterThan(20);
+  // B311 (mockup 03 RAW EVENT): a long hash or address starts beside its key and wraps under it, never at the box's left edge
+  const raw = page.getByTestId("tx-raw-event-json");
+  expect(JSON.parse((await raw.textContent())!).event, "the raw event is still exactly the JSON").toBe("Transfer");
+  const lines = await raw.evaluate((pre) => [...pre.children].map((el) => {
+    const text = el.textContent!, colon = text.indexOf('": ');
+    const at = (i: number) => { const r = document.createRange(); r.setStart(el.firstChild!, i); r.setEnd(el.firstChild!, i + 1); return r.getBoundingClientRect(); };
+    const rects = [...(() => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects(); })()].filter((x) => x.width > 0);
+    const tops = [...new Set(rects.map((x) => Math.round(x.top)))];
+    const startLeft = at(text.search(/\S/)).left;
+    return { text: text.trim().slice(0, 12), valueBesideKey: colon < 0 || Math.abs(at(colon + 3).top - at(0).top) < 2,
+      hangs: rects.every((x) => Math.round(x.top) === tops[0] || x.left > startLeft + 2) };
+  }));
+  expect(lines.length, "one block per JSON line").toBeGreaterThan(8);
+  for (const l of lines) expect(l, `raw event line ${l.text}`).toEqual({ text: l.text, valueBesideKey: true, hangs: true });
   await page.getByTestId("tx-tab-match").click();
   await expect(page.getByTestId("match-reason")).toContainText(first);
   await expectNoAxeViolations(page, "held payment lineage");
