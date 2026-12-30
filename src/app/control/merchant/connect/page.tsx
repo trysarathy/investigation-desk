@@ -85,7 +85,7 @@ export default async function IntegrationsPage() {
         <div className={o.scroll} tabIndex={0} role="region" aria-label="Change a connection, scrolls sideways">
           <table className={o.table}>
             <thead><tr><th scope="col">What</th><th scope="col">About</th><th scope="col">Who</th><th scope="col">Where</th></tr></thead>
-            <tbody>{cards.map((c) => <tr key={c.id} data-testid={`connect-${c.id}`}><th scope="row">{c.title}</th><td className={`${o.muted} ${o.about}`}>{c.what}</td><td className={`${o.muted} ${o.who}`}>{c.who}</td><td><Link className={o.links} href={c.href}>{c.action}</Link></td></tr>)}</tbody>
+            <tbody>{cards.map((c) => <tr key={c.id} data-testid={`connect-${c.id}`}><th scope="row">{c.title}</th><td className={`${o.muted} ${o.about}`}>{c.what}</td><td className={`${o.muted} ${o.who}`}>{c.who}</td><td><Link className={o.rowBtn} href={c.href} data-testid={`connect-open-${c.id}`}>{c.action}</Link></td></tr>)}</tbody>
           </table>
         </div>
       </section>
