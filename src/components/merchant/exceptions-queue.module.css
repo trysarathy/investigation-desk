@@ -20,6 +20,9 @@
    taller than its age and target; the whole sentence is in the title and on the exception's page */
 /* B304: the room a shorter ID cut and a one-line Payment / invoice leave goes to the suggestion, so its amount stays in view */
 :is(td, th).suggestCell.suggestCell.suggestCell { max-width: 13rem; }
+/* B313 (mockup 05: "Suggested resolution" and "Age" headers on one line; "3 d" one line a row) */
+th.suggestCell.suggestCell.suggestCell { white-space: nowrap; }
+.lateWord { font-family: var(--sans, inherit); font-size: 11.5px; white-space: nowrap; }
 .suggestion { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--cl-muted); }
 .keys { margin: 8px 0 0; color: var(--cl-muted); font-size: 13px; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 4px 0 28px; color: var(--cl-muted); font-size: 13px; }
