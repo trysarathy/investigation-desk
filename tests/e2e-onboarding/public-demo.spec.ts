@@ -120,6 +120,31 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     const tallSuggestions = await page.getByTestId("exception-suggestion").evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().height > 2.6 * (parseFloat(getComputedStyle(el).lineHeight) || 1.3 * parseFloat(getComputedStyle(el).fontSize))).map((el) => el.textContent));
     expect(tallSuggestions, "suggested resolutions taller than two lines at 1440 px").toEqual([]);
     for (const el of await page.getByTestId("exception-suggestion").all()) expect(await el.getAttribute("title"), "the whole suggestion is in its title").toBeTruthy();
+    // B314 (Invoices in the list style of mockup 02: "INV-20481" plain monospace ink, "Lumen Retail" on one line): the
+    // invoice number is not an underlined accent link, a customer and the next step ("Open exception") are one line each
+    await page.goto("/control/merchant/invoices");
+    const firstId = page.getByTestId("invoice-row").locator("a[href^='/control/merchant/payments/']").first();
+    await expect(firstId).toBeVisible();
+    const idLook = await firstId.evaluate((a) => ({ line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, ink: getComputedStyle(a.closest("td, th")!).color }));
+    expect(idLook.line, "invoice number not underlined").toBe("none");
+    expect(idLook.color, "invoice number in the table's ink").toBe(idLook.ink);
+    // the visible words only: a link's screen-reader text (" INV-2122", 1 px and clipped) is not a line
+    const invLines = await page.locator("[data-testid='invoice-customer'], [data-testid='invoice-row'] td:last-child a").evaluateAll((els) => els.flatMap((el) => {
+      const tops = new Set<number>();
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if (t.parentElement && getComputedStyle(t.parentElement).position === "absolute") continue;
+        const r = document.createRange(); r.selectNodeContents(t);
+        for (const rect of r.getClientRects()) if (rect.width > 1 && rect.height > 1) tops.add(Math.round(rect.top / 4));
+      }
+      return tops.size > 1 ? [`${(el.textContent ?? "").trim()}: ${tops.size}`] : [];
+    }));
+    expect(await page.getByTestId("invoice-customer").count(), "the demo's invoices name their customer").toBeGreaterThan(0);
+    expect(invLines, "Invoices customer or next step on more than one line at 1440 px").toEqual([]);
+    expect(await page.getByTestId("invoice-customer").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth && el.getAttribute("title") !== el.textContent).length), "a cut customer keeps its full name on hover").toBe(0);
+    await expectNoAxeViolations(page, "invoices one line a row (1440)");
+    await expectNoOverflow(page, "invoices one line a row (1440)");
+    await shoot("demo-invoices-one-line");
     // B295 (mockup 01): on the Overview a connector's source name stays on one line ("Provider / export" wrapped at
     // 1440 px), and the Connectors table still fits its card
     await page.goto("/control/merchant/overview");
