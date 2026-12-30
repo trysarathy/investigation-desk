@@ -9,6 +9,9 @@
 .headRight { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .btn { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--cl-border-strong); background: var(--cl-surface); color: var(--cl-text); font-weight: 500; font-size: 13px; text-decoration: none; }
 .btn:hover { background: var(--cl-tint); }
+/* B310 (mockup 01): the Control layout's `.root a` (accent, underlined) outranked the one class; naming the head too keeps
+   "Reconciliation report" a bordered button in the page's ink, as B299/B300 did on the sign-in card and Wallets. */
+.headRight > a.btn { color: var(--cl-text); text-decoration: none; }
 .kpis { list-style: none; margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-surface); }
 .kpi { padding: 12px 16px; border-right: 1px solid var(--cl-border); min-width: 0; }
 .kpi:last-child { border-right: 0; }
