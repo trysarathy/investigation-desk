@@ -82,7 +82,8 @@
 .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; color: var(--cl-text); }
 .table caption { text-align: left; padding: 8px 10px; color: var(--cl-muted); font-size: 12px; caption-side: top; }
 .table th, .table td { text-align: left; vertical-align: middle; padding: 0 10px; height: var(--cl-row-h); border-bottom: 1px solid var(--cl-border); white-space: nowrap; }
-.table thead th { position: sticky; top: 0; z-index: 2; background: var(--cl-sunk); color: var(--cl-muted); font-size: 11.5px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+/* B331: as the approved mockups (clearline-design-source th: 11.5px, weight 500, sentence case, no letter-spacing) */
+.table thead th { position: sticky; top: 0; z-index: 2; background: var(--cl-sunk); color: var(--cl-muted); font-size: 11.5px; font-weight: 500; }
 .table .right { text-align: right; font-variant-numeric: tabular-nums; }
 .sortButton { all: unset; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; border-radius: 3px; min-height: 24px; }
 .sortButton:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
