@@ -86,7 +86,7 @@ function Endpoints({ hooks, orgId, userId, readOnly = false }: { hooks: Webhooks
               key: e.id, testId: "webhook-row",
               sort: { url: e.url, events: e.events.join(" "), rate: e.tries24h ? e.ok24h / e.tries24h : null },
               cells: {
-                url: <span className={d.url}><Mono>{e.url}</Mono></span>,
+                url: <span className={d.url} title={e.url}><Mono>{e.url}</Mono></span>,
                 events: <span className={o.muted}>{e.events.map((v) => <span key={v} className={d.event}>{v}</span>)}</span>,
                 rate: successRate(e.ok24h, e.tries24h) ?? <span className={o.muted}>Nothing sent</span>,
                 change: readOnly ? null : <details className={`${w.remove} ${d.danger}`}><summary>Remove<span className={o.sr}> {e.url}</span></summary>
