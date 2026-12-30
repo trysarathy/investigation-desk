@@ -257,6 +257,8 @@
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 860px) { .three { grid-template-columns: minmax(0, 1fr); } }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+/* B322: a table cell's badges on one line (Batches' Bank column) */
+.badgesOneLine { display: flex; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
 
 /* Data freshness strip: one quiet line per source, wrapping on a phone. */
 .freshness { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin: 8px 0 16px; padding: 8px 12px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius, 6px); background: var(--cl-surface); font-size: 13px; }

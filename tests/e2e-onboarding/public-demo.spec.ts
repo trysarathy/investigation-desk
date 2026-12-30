@@ -285,6 +285,23 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await expectNoAxeViolations(page, "batch IDs in ink (1440)");
     await expectNoOverflow(page, "batch IDs in ink (1440)");
     await shoot("demo-batches-ink");
+    // B322 (one status pill a row, as mockup 02): every batch's Bank cell is one line, and the table needs no sideways
+    // scroll at 1440 px in either theme
+    const bankCells = page.getByTestId("batch-bank");
+    await expect(bankCells.first()).toBeVisible();
+    const bankLook = await bankCells.evaluateAll((els) => els.map((el) => {
+      const tops = Array.from(el.children).map((c) => Math.round(c.getBoundingClientRect().top));
+      return { text: el.textContent, oneLine: new Set(tops).size === 1, cut: el.scrollWidth > el.clientWidth + 1 };
+    }));
+    for (const l of bankLook) expect({ oneLine: l.oneLine, cut: l.cut }, `${l.text} on one line, not cut`).toEqual({ oneLine: true, cut: false });
+    const batchBox = page.getByRole("columnheader", { name: "Bank", exact: true }).first().locator("xpath=ancestor::div[contains(@class,'scroller')][1]");
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      expect(await batchBox.evaluate((el) => el.scrollWidth - el.clientWidth), `batches (${theme}) needs no sideways scroll at 1440 px`).toBeLessThanOrEqual(0);
+      await shoot(`demo-batches-bank-${theme}`);
+    }
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    await expectNoAxeViolations(page, "batches bank on one line (1440)");
   }
 
   // the one form a visitor may send; live chain reads are off in this suite, and the page says so
