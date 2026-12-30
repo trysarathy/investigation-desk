@@ -43,13 +43,14 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
     cell: (r) => (r.transfers.length ? <span data-testid="payment-tx"><HashLink value={r.transfers[0].txHash} network={r.transfers[0].network} />{r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null}</span> : <span className={s.muted}>No transfer</span>) },
   // v4 (mockup 02-transactions): who sent it (the sender address, or the customer: B224) and where it arrived (the name
   // the entity gave that receiving wallet, else its address); "+N" when the payment arrived in several transfers. Copy and explorer links are in the detail panel, so the status fits on screen
+  // B309 (mockup 02, "Lumen Retail" on one line a row): a name stays on one line; a long one ends in "…", the full name on hover
   // B224: a matched payment whose invoice names its customer reads the customer, the address on hover and for screen readers
   { id: "from", header: "From", className: m.fitCell, sortValue: (r) => r.payer ?? r.transfers[0]?.from ?? null, filterValue: (r) => `${r.payer ?? ""} ${r.transfers.map((x) => x.from ?? "").join(" ")}`,
     cell: (r) => { const from = r.transfers[0]?.from; if (!from) return <span className={s.muted}>—</span>;
-      return <span data-testid="payment-from">{r.payer ? <span title={from} data-testid="payment-from-payer">{r.payer}<span className="sr-only"> ({from})</span></span> : <Address value={from} />}{more(r)}</span>; } },
+      return <span data-testid="payment-from">{r.payer ? <span className={m.txName} title={`${r.payer} · ${from}`} data-testid="payment-from-payer">{r.payer}<span className="sr-only"> ({from})</span></span> : <Address value={from} />}{more(r)}</span>; } },
   { id: "to", header: "To", className: m.fitCell, sortValue: (r) => (r.transfers[0] ? r.transfers[0].toLabel ?? r.transfers[0].to : null), filterValue: (r) => r.transfers.map((x) => `${x.toLabel ?? ""} ${x.to}`).join(" "),
     cell: (r) => { const x = r.transfers[0]; if (!x) return <span className={s.muted}>—</span>;
-      return <span data-testid="payment-to">{x.toLabel ? <span title={x.to}>{x.toLabel}<span className="sr-only"> ({x.to})</span></span> : <Address value={x.to} />}{more(r)}</span>; } },
+      return <span data-testid="payment-to">{x.toLabel ? <span className={m.txName} title={`${x.toLabel} · ${x.to}`} data-testid="payment-to-label">{x.toLabel}<span className="sr-only"> ({x.to})</span></span> : <Address value={x.to} />}{more(r)}</span>; } },
   // v4 (mockup 02-transactions): the amount received on chain in token units (exact, from base units), and under it the
   // USD equivalent only from a recorded <TOKEN>/USD rate (its rate and source on hover); never an assumed 1:1 peg
   { id: "amount", header: "Amount", numeric: true, sortValue: (r) => (r.received.length === 1 ? scaled(r.received[0]) : null), filterValue: (r) => r.received.map((x) => x.text).join(" "),
@@ -105,7 +106,7 @@ function Received({ r }: { r: PaymentsTableRow }) {
           <span className={s.mono}>{x.text}</span>
           {x.usd.usdMinor !== null
             ? <span className={m.receivedUsd} title={x.usd.note} data-testid="payment-usd">≈ <FiatAmount minor={x.usd.usdMinor} currency="USD" /><span className="sr-only">. {x.usd.note}</span></span>
-            : <span className={m.receivedUsd} title={x.usd.note} data-testid="payment-usd-none">USD: no recorded rate<span className="sr-only">. {x.usd.note}</span></span>}
+            : <span className={m.receivedUsd} title={x.usd.note} data-testid="payment-usd-none">No USD rate<span className="sr-only">. {x.usd.note}</span></span>}
         </span>
       ))}
     </span>

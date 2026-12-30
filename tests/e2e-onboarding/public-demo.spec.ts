@@ -243,6 +243,23 @@ test("Explore the demo workspace: the first record of each list opens, read only
   const brokenAddr = await page.locator("[data-testid='payment-to'] [aria-hidden='true'], [data-testid='payment-from'] [aria-hidden='true']").evaluateAll((els) =>
     els.filter((el) => new Set([...el.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size > 1).map((el) => el.textContent));
   expect(brokenAddr, "shortened addresses split across lines").toEqual([]);
+  // B309 (mockup 02: "Lumen Retail", "Collections – Base", "Matched", one line a row): at 1440 px a status chip, a
+  // customer and a wallet name each sit on one line; a cut name ends in "…" and keeps the full name on hover
+  if (size === 1440) {
+    const lines = (sel: string) => page.locator(sel).evaluateAll((els) => els.flatMap((el) => {
+      const r = document.createRange(); r.selectNodeContents(el);
+      const tops = new Set([...r.getClientRects()].filter((x) => x.width > 0 && x.height > 0).map((x) => Math.round(x.top)));
+      return tops.size > 1 ? [`${(el.textContent ?? "").trim()}: ${tops.size}`] : [];
+    }));
+    expect(await lines("main [class*='txStatus'] > *:not(.sr-only)"), "status chips on more than one line at 1440 px").toEqual([]);
+    for (const id of ["payment-from-payer", "payment-to-label"]) {
+      const names = page.getByTestId(id);
+      // the demo names its customers; it keeps no wallet names (B202), so To shows addresses there
+      if (id === "payment-from-payer") expect(await names.count(), `${id} shown`).toBeGreaterThan(0);
+      expect(await names.evaluateAll((els) => els.filter((el) => el.getClientRects().length > 1 || el.getBoundingClientRect().height > 24).map((el) => el.textContent)), `${id} on more than one line at 1440 px`).toEqual([]);
+      expect(await names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth && !(el.getAttribute("title") ?? "").startsWith((el.firstChild?.textContent ?? "").trim())).length), `a cut ${id} keeps its full name on hover`).toBe(0);
+    }
+  }
   // B282: Settlement batches comes in pages of 50 (the demo has over 100; a phone showed every one in a single page)
   await page.goto("/control/merchant/batches");
   const pager = page.getByRole("navigation", { name: "Pages of Settlement batches" });

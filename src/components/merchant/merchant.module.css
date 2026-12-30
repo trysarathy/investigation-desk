@@ -294,10 +294,11 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .markRow { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* one mark under the other when a payment used several chains or tokens, as the amounts are */
 .markStack { flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 0; }
-/* the ten columns fit a 1440 px screen: slightly tighter cells, and a long status wraps inside its chip */
-.txTable table th, .txTable table td { padding-left: 8px; padding-right: 8px; }
-.txStatus { display: inline-block; max-width: 132px; }
-.txStatus > .chip { white-space: normal; line-height: 16px; border-radius: 10px; }
+/* the ten columns fit a 1440 px screen: slightly tighter cells (B309: 4 px a side, so every row is one line with room to spare) */
+.txTable table th, .txTable table td { padding-left: 4px; padding-right: 4px; }
+/* B309 (mockup 02: one line a row): the status chip stays on one line ("Matched with difference"); B278 below still
+   keeps every word whole if a narrower screen ever wraps it */
+.txStatus { display: inline-block; white-space: nowrap; }
 /* B278: the app root lets text break anywhere (overflow-wrap: anywhere, inherited), which let the Status column shrink
    to one letter at 1440 px ("Matche / d"). A status chip may wrap between words, never inside one. */
 .txStatus, .txStatus > .chip { overflow-wrap: normal; word-break: normal; }
@@ -308,6 +309,10 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 :is(td, th).fitCell.fitCell * { white-space: normal; overflow-wrap: normal; word-break: normal; }
 /* B290: a shortened address ("TYW97o…GwxU") wraps as a whole, never at its ellipsis; stronger than the rule above */
 :is(td, th).fitCell.fitCell .oneLine, :is(td, th).fitCell.fitCell .oneLine *, .oneLine { white-space: nowrap; }
+/* B309 (mockup 02: "Lumen Retail", "Collections – Base", one line a row): a customer or wallet name in Transactions stays
+   on one line; a longer one ends in "…" and its title has the full name and address */
+:is(td, th).fitCell.fitCell:has(.txName), :is(td, th).fitCell.fitCell:has(.txName) * { white-space: nowrap; }
+:is(td, th).fitCell.fitCell .txName { display: inline-block; max-width: 6.5rem; vertical-align: bottom; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mark { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; line-height: 1; background: var(--cl-border); color: var(--cl-text); flex: none; }
 .markStrong { background: var(--cl-accent); color: var(--cl-bg); }
 
