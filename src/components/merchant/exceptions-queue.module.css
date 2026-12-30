@@ -58,3 +58,8 @@ th.suggestCell.suggestCell.suggestCell, th.suggestCell.suggestCell.suggestCell *
 .viewsMenu li button { min-height: 24px; padding: 0 6px; border: 0; background: none; color: var(--cl-accent); font: inherit; cursor: pointer; }
 .viewsMenu form { display: grid; gap: 6px; }
 .viewsMenu form p { margin: 0; }
+/* B333 (mockup 05: "Type: Any ▾", "Owner: Me, Unassigned ▾" are short pills): a menu was as wide as its longest choice
+   ("Batch does not tie to the bank"), so four pills filled the row and pushed View and Columns away; each pill is now as
+   wide as the choice it shows (field-sizing), at most 16rem where a browser cannot size it, so the filters, View and
+   Columns share one row at 1440 px */
+.filterRow select { field-sizing: content; max-width: 16rem; text-overflow: ellipsis; }
