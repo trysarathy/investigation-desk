@@ -95,14 +95,17 @@ export default async function RunsPage() {
                 { id: "entity", header: "Entity", sortable: true },
                 { id: "trigger", header: "Trigger", sortable: true },
                 { id: "status", header: "Status", sortable: true },
-                { id: "rules", header: "Rules and policy", sortable: true },
+                // B323 (mockup 02: every column whole at 1440 px, one line a row): the rule set ("rc6-merchant-engine/1#…") is the
+                // same as "Rules in force" above on almost every run, so its column starts hidden (Columns shows it, the CSV has
+                // it), and the multi-word count headers wrap between words (B285's fitCell); no column is cut at the card's edge
+                { id: "rules", header: "Rules and policy", sortable: true, defaultHidden: true },
                 { id: "matched", header: "Matched", numeric: true, sortable: true },
-                { id: "diff", header: "With difference", numeric: true, sortable: true },
+                { id: "diff", header: "With difference", numeric: true, sortable: true, className: m.fitCell },
                 { id: "review", header: "Review", numeric: true, sortable: true },
                 { id: "exceptions", header: "Exceptions", numeric: true, sortable: true },
                 { id: "unpaid", header: "Unpaid", numeric: true, sortable: true },
-                { id: "kept", header: "Closed, kept", numeric: true, sortable: true },
-                { id: "notices", header: "Rule-change notices", numeric: true, sortable: true },
+                { id: "kept", header: "Closed, kept", numeric: true, sortable: true, className: m.fitCell },
+                { id: "notices", header: "Rule-change notices", numeric: true, sortable: true, className: m.fitCell },
               ]}
               rows={v.runs.map((r) => ({
                 key: r.id, testId: "run-row",

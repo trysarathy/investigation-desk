@@ -85,8 +85,8 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await expectNoAxeViolations(page, "demo wallets, light");
     await shoot("demo-wallets-light");
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
-    // B285: the three main lists fit the desktop card too (mockups 02 and 05): the last column is not cut at the edge
-    for (const [path, last] of [["payments", "Status"], ["exceptions", "Suggested resolution"], ["invoices", "Next"], ["trade", "Paid"]]) {
+    // B285 (B321 for Trade cases, B323 for Runs): the main lists fit the desktop card too (mockups 02 and 05): the last column is not cut at the edge
+    for (const [path, last] of [["payments", "Status"], ["exceptions", "Suggested resolution"], ["invoices", "Next"], ["trade", "Paid"], ["runs", "Rule-change notices"]]) {
       await page.goto(`/control/merchant/${path}`);
       const header = page.getByRole("columnheader", { name: last, exact: true }).first();
       await expect(header).toBeVisible();
