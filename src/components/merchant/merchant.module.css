@@ -317,7 +317,7 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
    on one line; a longer one ends in "…" and its title has the full name and address */
 :is(td, th).fitCell.fitCell:has(.txName), :is(td, th).fitCell.fitCell:has(.txName) * { white-space: nowrap; }
 :is(td, th).fitCell.fitCell .txName { display: inline-block; max-width: 6.5rem; vertical-align: bottom; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* B314 (Invoices, in the list style of mockup 02: "INV-20481" plain monospace in the table's ink): the Control layout's
+/* B314 (Invoices) and B328 (Transactions, mockup 02: "INV-20481" plain monospace in the table's ink): the Control layout's
    `.root a` (accent, underlined) outranks one class, so the element is named too; still underlined on hover and focus.
    The number is alone in its cell, so axe's link-in-text-block rule does not apply. */
 :is(td, th) a.inkId { color: var(--cl-text); text-decoration: none; }
