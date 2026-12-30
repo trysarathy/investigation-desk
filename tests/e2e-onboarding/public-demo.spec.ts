@@ -247,6 +247,19 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await expectNoAxeViolations(page, "aging invoice numbers in ink (1440)");
     await expectNoOverflow(page, "aging invoice numbers in ink (1440)");
     await shoot("demo-aging-ink");
+    // B317 (Batches in the list style of mockup 02: IDs in plain monospace ink): a batch ID is not an underlined accent
+    // link, is never cut, and is underlined on keyboard focus
+    await page.goto("/control/merchant/batches");
+    const batchIds = page.getByTestId("batch-row").locator("a[href^='/control/merchant/batches/']");
+    await expect(batchIds.first()).toBeVisible();
+    const batchLook = await batchIds.evaluateAll((as) => as.map((a) => ({ text: a.textContent, line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, ink: getComputedStyle(a.closest("td, th")!).color, cut: a.scrollWidth > a.clientWidth })));
+    for (const l of batchLook) expect({ line: l.line, color: l.color, cut: l.cut }, `${l.text} is plain ink, not cut`).toEqual({ line: "none", color: l.ink, cut: false });
+    await batchIds.first().focus();
+    await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+    expect(await page.locator("[data-testid='batch-row'] a:focus").evaluate((a) => getComputedStyle(a).textDecorationLine), "a focused batch ID is underlined").toBe("underline");
+    await expectNoAxeViolations(page, "batch IDs in ink (1440)");
+    await expectNoOverflow(page, "batch IDs in ink (1440)");
+    await shoot("demo-batches-ink");
   }
 
   // the one form a visitor may send; live chain reads are off in this suite, and the page says so

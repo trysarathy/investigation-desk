@@ -3,6 +3,7 @@
 import { DataTable, EvidenceBadge, StatusBadge, type Column, type EvidenceLevel } from "@/components/ui";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
+import x from "./exceptions-queue.module.css";
 import { FiatAmount } from "./ui";
 
 /** Dense tables for the daily report and the batches list: the rows the server sent, sorted and filtered here. */
@@ -20,7 +21,9 @@ const money = (k: "grossMinor" | "feesMinor" | "refundsMinor" | "netMinor", head
   id: k, header, numeric: true, sortValue: (b) => BigInt(b[k]), filterValue: () => "", cell: (b) => <FiatAmount minor={b[k]} currency={b.currency} />,
 });
 const BATCH_COLUMNS: Column<BatchRow>[] = [
-  { id: "batch", header: "Batch", hideable: false, rowHeader: true, sortValue: (b) => b.batchId, cell: (b) => <a href={batchHref(b)} className={s.mono}>{b.batchId}</a> },
+  { id: "batch", header: "Batch", hideable: false, rowHeader: true, sortValue: (b) => b.batchId, // B317 (list style of mockup 02: IDs in plain monospace ink): the batch ID is the row's link without the accent and
+  // underline (B312's `a.id` rule; underlined on hover and keyboard focus)
+  cell: (b) => <a href={batchHref(b)} className={`${s.mono} ${x.id}`}>{b.batchId}</a> },
   { id: "entity", header: "Entity", sortValue: (b) => b.entityId ?? "", cell: (b) => <span className={s.mono}>{b.entityId}</span> },
   { id: "day", header: "Provider day", sortValue: (b) => b.providerDay, cell: (b) => <span className="tabular-nums">{b.providerDay}</span> },
   money("grossMinor", "Gross"), money("feesMinor", "Fees"), money("refundsMinor", "Refunds"), money("netMinor", "Net"),
