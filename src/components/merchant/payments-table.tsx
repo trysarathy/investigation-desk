@@ -28,7 +28,7 @@ const href = (r: PaymentsTableRow) => r.panelHref ?? `/control/merchant/payments
 const COLUMNS: Column<PaymentsTableRow>[] = [
   { id: "order", header: "Invoice", hideable: false, rowHeader: true, sortValue: (r) => r.orderId, filterValue: (r) => `${r.orderId} ${r.txHashes.join(" ")}`,
     // a plain link: opening a payment is a full page load (the payment page renders on the server)
-    cell: (r) => <a href={href(r)} id={txRowAnchor(r.orderId)} aria-current={r.isOpen ? "true" : undefined} className={s.mono} data-testid="payment-open">{r.orderId}</a> },
+    cell: (r) => <a href={href(r)} id={txRowAnchor(r.orderId)} aria-current={r.isOpen ? "true" : undefined} className={`${s.mono} ${m.inkId}`} data-testid="payment-open">{r.orderId}</a> },
   // v4 M3b (mockup 02-transactions): when the payment was received (earliest transfer), in the entity's local time
   { id: "time", header: "Time", sortValue: (r) => r.receivedAt, filterValue: (r) => (r.receivedAt ? localTimeText(r.receivedAt, r.utcOffsetMinutes ?? 0) : ""),
     cell: (r) => (r.receivedAt ? <time className={s.mono} dateTime={r.receivedAt} title={timeTitle(r.receivedAt, r.utcOffsetMinutes ?? 0)} data-testid="payment-time">{localTimeText(r.receivedAt, r.utcOffsetMinutes ?? 0)}</time> : <span className={s.muted}>—</span>) },
