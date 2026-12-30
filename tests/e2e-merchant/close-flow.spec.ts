@@ -258,7 +258,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       const matchedRow = page.getByRole("row").filter({ has: page.getByTestId("payment-open").filter({ hasText: "BK-24817" }) });
       // the sender address stays in the accessible name (screen readers) and on hover
       await expect(matchedRow.getByTestId("payment-from-payer")).toHaveText(/^Harbor Goods \(fictional\) \(\S{6,}\)$/);
-      await expect(matchedRow.getByTestId("payment-from-payer")).toHaveAttribute("title", /^\S{6,}$/);
+      await expect(matchedRow.getByTestId("payment-from-payer")).toHaveAttribute("title", /^Harbor Goods \(fictional\) · \S{6,}$/);
       await page.goto("/control/merchant/payments?search=BK-24823");
       const exceptionRow = page.getByRole("row").filter({ has: page.getByTestId("payment-open").filter({ hasText: "BK-24823" }) });
       await expect(exceptionRow.getByTestId("payment-from")).toBeVisible();
