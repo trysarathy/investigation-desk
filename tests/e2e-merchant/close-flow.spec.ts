@@ -227,6 +227,23 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // v4: the transaction column: a truncated hash with its copy button (the full hash is the accessible name)
     const tx = page.getByTestId("payment-tx").first();
     await expect(tx.getByRole("button", { name: /^Copy transaction hash / })).toBeVisible();
+    // B329 (mockup 02: "9f3a…c21e ↗"): a hash a block explorer can open is itself the link, in the accent colour with
+    // "↗" (the format check is in tests/hashlink-text.test.ts); this suite's fictional hashes have no explorer page,
+    // so they stay ink text with no "↗" and no link
+    const txLink = tx.getByRole("link", { name: /, transaction hash .+, open in the .+ block explorer \(new tab\)$/ });
+    if (await txLink.count()) {
+      await expect(txLink).toContainText("↗");
+      const txColours = await txLink.evaluate((a) => {
+        const probe = a.parentElement!.appendChild(document.createElement("span"));
+        probe.style.color = "var(--cl-accent)";
+        const accent = getComputedStyle(probe).color; probe.remove();
+        return { link: getComputedStyle(a).color, accent };
+      });
+      expect(txColours.link, "hash link in the accent colour").toBe(txColours.accent);
+    } else {
+      await expect(tx).not.toContainText("↗");
+      await expect(tx.getByRole("link")).toHaveCount(0);
+    }
     // v4: status tabs with counts (All = the list without a status) and a finality cell on every row with a transfer
     // v4 M3b: the page is called Transactions, with the count of payments beside it (mockup 02)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Transactions \d[\d,]*$/);
