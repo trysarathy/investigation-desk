@@ -401,6 +401,17 @@ test("Explore the demo workspace: the first record of each list opens, read only
     return out;
   }));
   expect(splitClose, "Close page type and owner words split across lines").toEqual([]);
+  // B318 (list style of mockup 01 "Exceptions by type": "Underpayment" in plain ink): on Close each type is not an
+  // underlined accent link, and is underlined on keyboard focus
+  const closeTypes = page.locator("[data-testid='exceptions-by-type'] tbody th a");
+  const closeLook = await closeTypes.evaluateAll((as) => as.map((a) => ({ text: a.textContent, line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, ink: getComputedStyle(a.closest("th")!).color })));
+  expect(closeLook.length).toBeGreaterThan(0);
+  for (const l of closeLook) expect({ line: l.line, color: l.color }, `${l.text} is plain ink`).toEqual({ line: "none", color: l.ink });
+  await closeTypes.first().focus();
+  await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+  expect(await page.locator("[data-testid='exceptions-by-type'] tbody th a:focus").evaluate((a) => getComputedStyle(a).textDecorationLine), "a focused type is underlined").toBe("underline");
+  await expectNoAxeViolations(page, "Close types in ink");
+  await expectNoOverflow(page, "Close types in ink");
   // and the table fits its card: no sideways scroll for the Owner column at 1440 px (the share bar was 30% wide)
   if ((page.viewportSize()?.width ?? 0) >= 1400) {
     const fits = await page.locator("[role='region'][aria-label='Open exceptions by type']").evaluate((el) => el.scrollWidth - el.clientWidth);
