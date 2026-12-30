@@ -49,6 +49,12 @@ export interface HashLinkProps {
   tail?: number;
   /** Show the whole value instead of shortening it. */
   full?: boolean;
+  /**
+   * v4 (mockup 02-transactions-dark: "9f3a…c21e ↗"): the shortened value itself is the explorer link, in the accent
+   * colour with a small "↗", instead of ink text and a separate explorer icon. Used in lists; ink text when the network
+   * has no explorer. The copy button stays.
+   */
+  linkText?: boolean;
   className?: string;
   "data-testid"?: string;
 }
@@ -57,10 +63,21 @@ export interface HashLinkProps {
  * A shortened hash or address (the middle elided; the full value in title and in the accessible name), a copy button,
  * and a block-explorer link for the networks the code knows.
  */
-export function HashLink({ value, network, kind = "tx", head = 6, tail = 4, full = false, className, ...rest }: HashLinkProps) {
+export function HashLink({ value, network, kind = "tx", head = 6, tail = 4, full = false, linkText = false, className, ...rest }: HashLinkProps) {
   const short = full ? value : shortenMiddle(value, head, tail);
   const what = kind === "tx" ? "transaction hash" : "address";
   const href = explorerUrl(network, kind, value);
+  if (linkText && href) {
+    return (
+      <span className={[u.hash, className ?? ""].filter(Boolean).join(" ")} data-testid={rest["data-testid"]} data-value={value}>
+        {/* the visible text starts the accessible name (axe label-content-name-mismatch), the full value follows */}
+        <a className={`${u.hashText} ${u.hashLinkText}`} href={href} target="_blank" rel="noopener noreferrer" title={value}>
+          {short}<span className={u.srOnly}>{`, ${what} ${value}, open in the ${network} block explorer (new tab)`}</span> <span className={u.hashExt} aria-hidden="true">↗</span>
+        </a>
+        <CopyButton value={value} label={`Copy ${what} ${value}`} />
+      </span>
+    );
+  }
   return (
     <span className={[u.hash, className ?? ""].filter(Boolean).join(" ")} data-testid={rest["data-testid"]} data-value={value}>
       <span className={u.hashText} title={value}>
