@@ -43,6 +43,9 @@ test("demo Invoices: the filters and Columns are one row, as mockup 02", async (
   // the menu still works from its new place
   await columns.click();
   await expect(page.getByRole("checkbox", { name: "Customer" })).toBeVisible();
+  const menu = (await page.getByRole("group", { name: "Show columns" }).boundingBox())!;
+  expect(menu.x, "the Columns menu starts on the screen").toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width, "the Columns menu ends on the screen").toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.keyboard.press("Escape");
   for (const theme of ["dark", "light"]) {
     await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
