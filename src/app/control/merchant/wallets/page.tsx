@@ -22,6 +22,7 @@ import { StaticTable, type StaticColumn, type StaticRow } from "@/components/mer
 import { Empty, one } from "@/components/merchant/ui";
 import { NoEntity } from "@/components/merchant/no-entity";
 import { HashLink, Mono } from "@/components/ui";
+import { WalletAddress } from "@/components/merchant/wallet-address";
 import { OffchainCsvImport } from "@/components/merchant/OffchainCsvImport";
 import { offchainLinesInScope } from "@/server/offchain-transfers";
 import { custodianSummary } from "@/lib/clearline/exports/month-end-pack";
@@ -103,7 +104,7 @@ function staticRow(r: WalletRow, manage: boolean): StaticRow {
   const cells: Record<string, ReactNode> = {
     label: r.label ?? <span className={s.muted}>Not listed</span>,
     chain: <ChainBadge network={r.network} />,
-    address: <HashLink value={r.address} network={r.network} kind="address" />,
+    address: <WalletAddress value={r.address} network={r.network} />,
     tokens: <>{r.tokens.join(", ") || <span className={s.muted}>–</span>}{r.unlisted ? <span className={w.sub}>{n(r.unlisted)} of an unlisted token</span> : null}</>,
     amount: r.amounts30d.length ? <span className={m.received}>{r.amounts30d.map((a) => <span key={a.symbol} className={w.amount}><Mono>{a.amount}</Mono> {a.symbol}</span>)}</span> : <span className={s.muted}>–</span>,
     transfers: <Mono>{n(r.transfers30d)}</Mono>,
