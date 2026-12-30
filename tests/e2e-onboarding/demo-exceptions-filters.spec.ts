@@ -34,6 +34,8 @@ test("demo Exceptions: filters, View and Columns on one row", async ({ page }, i
   await expect(page.getByRole("region", { name: "Open exceptions table" }).getByRole("button", { name: "Columns" })).toHaveCount(0);
   for (const theme of ["dark", "light"]) {
     await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+    // wait for the theme's colour transitions to end, so axe reads the settled colours (as B328's check does)
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
     const [t, v, c] = await Promise.all([type, view, columns].map((l) => l.boundingBox()));
     if (!t || !v || !c) throw new Error("toolbar parts not laid out");
     const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
