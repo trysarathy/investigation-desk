@@ -20,7 +20,9 @@
 .oneLine { white-space: nowrap; }
 .hooks table td details { white-space: normal; }
 /* B298 (mockup 07): an endpoint's address stays on one line; a narrow screen scrolls the table inside its region */
-.url { display: inline-block; white-space: nowrap; font-size: 12.5px; }
+/* B327 (mockup 07: every column whole at 1440 px): the table inside the card scrolled 14 px sideways and cut "24 h
+   success"; a long endpoint address now ends in "…" on one line, the whole address in its title and read out in full */
+.url { display: inline-block; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-size: 12.5px; }
 .event { display: block; }
 .tries { max-height: 420px; overflow-y: auto; }
 /* API docs page: the reference under the mockup's "API docs ↗" button */

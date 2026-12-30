@@ -696,7 +696,11 @@ test("Explore the demo workspace: Developers shows the read-only example of mock
       for (const name of ["Webhook endpoints table", "Recent deliveries table"]) {
         const box = page.getByRole("region", { name, exact: true });
         expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth), `${name} (${theme}) needs no sideways scroll at 1440 px`).toBeLessThanOrEqual(0);
+        // B327: the table's own scroller inside that region, which scrolled 14 px and cut "24 h success"
+        expect(await box.locator("table").first().evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth), `${name} (${theme}): the table itself needs no sideways scroll`).toBeLessThanOrEqual(0);
       }
+      const cut = await page.getByTestId("webhook-row").first().locator("[title^='https://']").count();
+      expect(cut, "a long endpoint address keeps its whole value in its title").toBe(1);
     }
     if (dir) await page.screenshot({ path: `${dir}/${size}-demo-developers-${theme}.png`, fullPage: true });
   }
