@@ -4,6 +4,7 @@ import { DataTable, MiniRail, StatusBadge, type Column } from "@/components/ui";
 import { NEEDS_A_RATE } from "@/lib/clearline/merchant/fiat-value";
 import type { AttentionRow } from "@/lib/clearline/merchant/needs-attention";
 import s from "@/components/control/control.module.css";
+import x from "./exceptions-queue.module.css";
 import { FiatAmount } from "./FiatAmount";
 
 /**
@@ -20,8 +21,10 @@ const num = (x: string | null) => (x === null ? null : Number(x));
 
 export function NeedsAttentionTable({ rows, currency }: { rows: AttentionRow[]; currency: string }) {
   const columns: Column<AttentionRow>[] = [
+    // B320 (mockup 01 lists in ink): the payment ID is the row's link in the table's ink, as B312; inline-block, so the
+    // small line under it does not bring it under axe's link-in-text-block rule
     { id: "payment", header: "Payment", hideable: false, rowHeader: true, sortValue: (r) => r.orderId ?? r.key,
-      cell: (r) => <><a href={r.href} className={s.mono}>{r.orderId ?? r.exceptionId}</a>{r.exceptionId ? <><br /><span className={s.small}>{r.exceptionId} · {r.owner}</span></> : <><br /><span className={s.small}>{r.owner}</span></>}</> },
+      cell: (r) => <><a href={r.href} className={x.id} title={r.orderId ?? r.exceptionId ?? undefined}>{r.orderId ?? r.exceptionId}</a>{r.exceptionId ? <><br /><span className={s.small}>{r.exceptionId} · {r.owner}</span></> : <><br /><span className={s.small}>{r.owner}</span></>}</> },
     { id: "evidence", header: "Evidence", sortValue: (r) => (r.rail ? r.rail.filter((n) => n.state === "proven").length : null),
       cell: (r) => (r.rail ? <span data-testid="attention-minirail"><MiniRail nodes={r.rail} /></span> : <span className={s.muted}>—</span>) },
     { id: "status", header: "Status", sortValue: (r) => r.chip.label, cell: (r) => <StatusBadge kind={r.chip.kind} label={r.chip.label} wrap /> },

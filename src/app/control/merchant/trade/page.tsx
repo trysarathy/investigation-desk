@@ -4,6 +4,7 @@ import { listTradeCases } from "@/server/trade";
 import { tradeMember } from "@/server/trade-page";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
+import x from "@/components/merchant/exceptions-queue.module.css";
 import { Chip, DataChip, Empty } from "@/components/merchant/ui";
 import { StaticTable } from "@/components/merchant/StaticTable";
 import { NewCaseForm } from "@/components/trade/forms";
@@ -38,7 +39,9 @@ export default async function TradeCasesPage() {
             sort: { ref: c.reference, expiry: c.expiryDate, findings: c.openFindings },
             filter: `${c.reference} ${c.title} ${c.exporter ?? ""} ${c.importer ?? ""}`,
             cells: {
-              ref: <><a href={`/control/merchant/trade/${c.id}`}>{c.reference}</a><br /><span className={s.small}>{c.title}</span></>,
+              // B320 (list style of mockup 02: "INV-20481" plain monospace ink): the reference is the row's link without the accent and
+              // underline; B312's inline-block `a.id` keeps it outside axe's link-in-text-block rule though a title line sits under it
+              ref: <><a className={x.id} href={`/control/merchant/trade/${c.id}`} title={c.reference}>{c.reference}</a><br /><span className={s.small}>{c.title}</span></>,
               parties: c.exporter || c.importer ? `${c.exporter ?? "—"} → ${c.importer ?? "—"}` : "—",
               amount: c.amount ?? "No terms yet",
               expiry: c.expiryDate ?? "—",
