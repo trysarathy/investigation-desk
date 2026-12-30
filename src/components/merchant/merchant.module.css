@@ -296,6 +296,8 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .markStack { flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 0; }
 /* the ten columns fit a 1440 px screen: slightly tighter cells (B309: 4 px a side, so every row is one line with room to spare) */
 .txTable table th, .txTable table td { padding-left: 4px; padding-right: 4px; }
+/* B314: the eleven Invoices columns fit a 1440 px screen with a customer and the next step on one line: 5 px a side */
+.invTable table th, .invTable table td { padding-left: 5px; padding-right: 5px; }
 /* B309 (mockup 02: one line a row): the status chip stays on one line ("Matched with difference"); B278 below still
    keeps every word whole if a narrower screen ever wraps it */
 .txStatus { display: inline-block; white-space: nowrap; }
@@ -313,6 +315,11 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
    on one line; a longer one ends in "…" and its title has the full name and address */
 :is(td, th).fitCell.fitCell:has(.txName), :is(td, th).fitCell.fitCell:has(.txName) * { white-space: nowrap; }
 :is(td, th).fitCell.fitCell .txName { display: inline-block; max-width: 6.5rem; vertical-align: bottom; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* B314 (Invoices, in the list style of mockup 02: "INV-20481" plain monospace in the table's ink): the Control layout's
+   `.root a` (accent, underlined) outranks one class, so the element is named too; still underlined on hover and focus.
+   The number is alone in its cell, so axe's link-in-text-block rule does not apply. */
+:is(td, th) a.inkId { color: var(--cl-text); text-decoration: none; }
+:is(td, th) a.inkId:hover, :is(td, th) a.inkId:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .mark { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; line-height: 1; background: var(--cl-border); color: var(--cl-text); flex: none; }
 .markStrong { background: var(--cl-accent); color: var(--cl-bg); }
 
