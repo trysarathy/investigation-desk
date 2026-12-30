@@ -26,3 +26,8 @@
 @media (max-width: 600px) { .wrapTabs.wrapTabs { flex-wrap: wrap; } .depth tbody th.duty { min-width: 132px; max-width: 132px; padding: 8px 12px; white-space: normal; } }
 .depthExport { padding: 12px 14px 0; }
 .depthExport > a { display: inline-flex; align-items: center; text-decoration: none; }
+/* B330 (mockup 06 "0x7a41…e09b ⧉ Basescan ↗"): the explorer named in words beside the address, accent, not underlined, one line */
+.address { gap: 4px; white-space: nowrap; }
+a.explorerName { font-size: 12.5px; color: var(--cl-accent); text-decoration: none; white-space: nowrap; }
+a.explorerName:hover, a.explorerName:focus-visible { text-decoration: underline; }
+.explorerExt { font-size: 10px; }
