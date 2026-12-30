@@ -98,6 +98,20 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
       await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
       await shoot(`demo-${path}-fits`);
     }
+    // B315 (Journal in the list style of mockup 02: "INV-20481" plain monospace ink): a journal line's invoice number is
+    // not an underlined accent link, still underlined on keyboard focus; the lines stay one row each and fit 1440 px
+    await page.goto("/control/merchant/journal");
+    const jInv = page.getByTestId("journal-line").locator("a[href^='/control/merchant/payments/']");
+    await expect(jInv.first()).toBeVisible();
+    const jLook = await jInv.first().evaluate((a) => ({ line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, ink: getComputedStyle(a.closest("td, th")!).color }));
+    expect(jLook.line, "journal invoice number not underlined").toBe("none");
+    expect(jLook.color, "journal invoice number in the table's ink").toBe(jLook.ink);
+    await jInv.first().focus();
+    await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+    expect(await page.locator("[data-testid='journal-line'] a:focus").evaluate((a) => getComputedStyle(a).textDecorationLine), "focused journal invoice is underlined").toBe("underline");
+    await expectNoAxeViolations(page, "journal invoice numbers in ink (1440)");
+    await expectNoOverflow(page, "journal invoice numbers in ink (1440)");
+    await shoot("demo-journal-ink");
     // B293 (mockup 05 "Hold 40.00 as customer credit"): the suggested resolution names the amount it is about
     await page.goto("/control/merchant/exceptions");
     await expect(page.getByTestId("exception-suggestion").filter({ hasText: /^Hold \d[\d,]*\.\d{2} [A-Z]{3} as customer credit$/ }).first()).toBeVisible();
