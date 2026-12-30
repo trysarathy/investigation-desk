@@ -27,13 +27,18 @@ const BATCH_COLUMNS: Column<BatchRow>[] = [
   { id: "entity", header: "Entity", sortValue: (b) => b.entityId ?? "", cell: (b) => <span className={s.mono}>{b.entityId}</span> },
   { id: "day", header: "Provider day", sortValue: (b) => b.providerDay, cell: (b) => <span className="tabular-nums">{b.providerDay}</span> },
   money("grossMinor", "Gross"), money("feesMinor", "Fees"), money("refundsMinor", "Refunds"), money("netMinor", "Net"),
+  // B322 (list style of mockup 02: one status pill a row): the bank cell said tied, settled, the evidence level and the
+  // bank line ID as four pieces that wrapped onto two lines a row at 1440 px. Now one status (Settled / Tied, not
+  // settled / Not tied) and the evidence level without the "Bank evidence:" prefix ("No bank evidence" when there is none), on one
+  // line; the full evidence wording and the bank line ID are on hover, in the filter and on the batch's own page.
   { id: "bank", header: "Bank", sortValue: (b) => (b.settled ? 2 : b.tied ? 1 : 0), filterValue: (b) => `${b.tied ? "Tied to the cent" : "Not tied"} ${b.settled ? "Settled" : "Not settled"} ${b.bankLineId ?? ""}`,
-    cell: (b) => <span className={m.badges}>
-      {b.tied ? <StatusBadge kind="matched" label="Tied to the cent" /> : <StatusBadge kind="exception" label="Not tied" />}
-      {b.settled ? <StatusBadge kind="approved" label="Settled" /> : <StatusBadge kind="awaiting_evidence" label="Not settled" />}
-      <EvidenceBadge level={b.bankEvidence} label={b.bankEvidenceLabel} />
-      {b.bankLineId ? <span className={`${s.small} ${s.mono}`}>{b.bankLineId}</span> : null}
-    </span> },
+    cell: (b) => {
+      const hover = [b.tied ? "Tied to the cent" : "Not tied", b.settled ? "Settled" : "Not settled", b.bankEvidenceLabel, b.bankLineId ? `Bank line ${b.bankLineId}` : "No bank line yet"].join(" · ");
+      return <span className={m.badgesOneLine} title={hover} data-testid="batch-bank">
+        {b.settled ? <StatusBadge kind="approved" label="Settled" /> : b.tied ? <StatusBadge kind="awaiting_evidence" label="Tied, not settled" /> : <StatusBadge kind="exception" label="Not tied" />}
+        <EvidenceBadge level={b.bankEvidence} label={b.bankEvidence === "none" ? "No bank evidence" : b.bankEvidenceLabel.replace(/^Bank evidence: /, "")} />
+      </span>;
+    } },
 ];
 
 // B282: pages of 50, as every other list that grows (the demo has 106 batches; a phone showed them all in one long page)
