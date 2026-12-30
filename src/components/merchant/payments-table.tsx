@@ -37,10 +37,10 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
     cell: (r) => (r.networks.length ? <span className={`${m.markRow} ${m.markStack}`}>{r.networks.map((n) => <ChainBadge key={n} network={n} />)}</span> : <span className={s.muted}>—</span>) },
   { id: "token", header: "Token", sortValue: (r) => [...new Set(r.transfers.map((x) => x.symbol))].join(", ") || null, filterValue: (r) => r.transfers.map((x) => x.symbol).join(" "),
     cell: (r) => { const syms = [...new Set(r.transfers.map((x) => x.symbol))]; return syms.length ? <span className={`${m.markRow} ${m.markStack}`}>{syms.map((x) => <TokenBadge key={x} symbol={x} />)}</span> : <span className={s.muted}>—</span>; } },
-  // v4 (mockup 02-transactions): the on-chain transaction, truncated, with copy and a block-explorer link; "+N" when a
+  // v4 (mockup 02-transactions): the on-chain transaction, truncated, the hash itself the block-explorer link (accent, "↗", B329), with copy; "+N" when a
   // payment arrived in several transfers (all of them are on the payment's page)
   { id: "tx", header: "Tx hash", sortValue: (r) => r.transfers[0]?.txHash ?? null, filterValue: (r) => r.transfers.map((x) => `${x.network} ${x.txHash}`).join(" "),
-    cell: (r) => (r.transfers.length ? <span data-testid="payment-tx"><HashLink value={r.transfers[0].txHash} network={r.transfers[0].network} />{r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null}</span> : <span className={s.muted}>No transfer</span>) },
+    cell: (r) => (r.transfers.length ? <span data-testid="payment-tx"><HashLink value={r.transfers[0].txHash} network={r.transfers[0].network} linkText />{r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null}</span> : <span className={s.muted}>No transfer</span>) },
   // v4 (mockup 02-transactions): who sent it (the sender address, or the customer: B224) and where it arrived (the name
   // the entity gave that receiving wallet, else its address); "+N" when the payment arrived in several transfers. Copy and explorer links are in the detail panel, so the status fits on screen
   // B309 (mockup 02, "Lumen Retail" on one line a row): a name stays on one line; a long one ends in "…", the full name on hover
