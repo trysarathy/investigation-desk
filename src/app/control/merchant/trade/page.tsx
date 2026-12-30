@@ -29,7 +29,9 @@ export default async function TradeCasesPage() {
         {cases.length === 0 ? <Empty>No trade cases yet.</Empty> : (
           <StaticTable label="Trade cases" testId="trade-cases" columnsKey={`clearline:trade-cases:columns:${ctx.orgId}:${ctx.userId}`} columns={[
             { id: "ref", header: "Reference", rowHeader: true, sortable: true },
-            { id: "parties", header: "Exporter → importer" },
+            // B321 (mockup 02: every column whole at 1440 px): the parties wrap between words (B285's fitCell) and the case title
+            // ends in "…" with the whole title on hover, so "Possible discrepancies" and "Paid" are no longer cut at the card's edge
+            { id: "parties", header: "Exporter → importer", className: m.fitCell },
             { id: "amount", header: "Credit amount", numeric: true },
             { id: "expiry", header: "Expiry", sortable: true },
             { id: "findings", header: "Possible discrepancies", numeric: true, sortable: true },
@@ -40,8 +42,9 @@ export default async function TradeCasesPage() {
             filter: `${c.reference} ${c.title} ${c.exporter ?? ""} ${c.importer ?? ""}`,
             cells: {
               // B320 (list style of mockup 02: "INV-20481" plain monospace ink): the reference is the row's link without the accent and
-              // underline; B312's inline-block `a.id` keeps it outside axe's link-in-text-block rule though a title line sits under it
-              ref: <><a className={x.id} href={`/control/merchant/trade/${c.id}`} title={c.reference}>{c.reference}</a><br /><span className={s.small}>{c.title}</span></>,
+              // underline; B312's inline-block `a.id` keeps it outside axe's link-in-text-block rule though a title line sits under it.
+              // B321: the title is clipped to one line by m.caseTitle (full title on hover)
+              ref: <><a className={x.id} href={`/control/merchant/trade/${c.id}`} title={c.reference}>{c.reference}</a><br /><span className={`${s.small} ${m.caseTitle}`} title={c.title}>{c.title}</span></>,
               parties: c.exporter || c.importer ? `${c.exporter ?? "—"} → ${c.importer ?? "—"}` : "—",
               amount: c.amount ?? "No terms yet",
               expiry: c.expiryDate ?? "—",
