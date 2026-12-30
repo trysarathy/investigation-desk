@@ -86,7 +86,7 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await shoot("demo-wallets-light");
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     // B285: the three main lists fit the desktop card too (mockups 02 and 05): the last column is not cut at the edge
-    for (const [path, last] of [["payments", "Status"], ["exceptions", "Suggested resolution"], ["invoices", "Next"]]) {
+    for (const [path, last] of [["payments", "Status"], ["exceptions", "Suggested resolution"], ["invoices", "Next"], ["trade", "Paid"]]) {
       await page.goto(`/control/merchant/${path}`);
       const header = page.getByRole("columnheader", { name: last, exact: true }).first();
       await expect(header).toBeVisible();
