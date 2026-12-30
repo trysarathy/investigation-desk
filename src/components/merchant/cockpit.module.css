@@ -49,3 +49,7 @@
 .attention { margin: 0 0 16px; }
 .attentionHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 8px; }
 .attentionHead .cardTitle, .attentionHead .sub { margin: 0; }
+/* B318 (Close, "Open exceptions by type", the list style of mockup 01's card of the same name: "Underpayment" in plain ink):
+   each type is the row's link in the table's ink, underlined only on hover or keyboard focus (it was an underlined accent link) */
+th.typeCell a { color: var(--cl-text); text-decoration: none; }
+th.typeCell a:hover, th.typeCell a:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
