@@ -37,7 +37,8 @@ function lineRows(e: JournalEntry): StaticRow[] {
         entry: <span className={s.mono} title={e.memo}>{e.id}</span>,
         account: <>{accountName(l.account)}{l.onApproval ? <span className={x.sub} title={l.onApproval}>only after the write-off or resolution is approved</span> : null}</>,
         debit: l.side === "debit" ? amount : null, credit: l.side === "credit" ? amount : null,
-        invoice: l.orderId ? <a className={s.mono} href={`/control/merchant/payments/${encodeURIComponent(l.orderId)}`}>{l.orderId}</a> : none,
+        // B315 (list style of mockup 02: "INV-20481" in plain monospace ink): the invoice number is the line's link without the accent and underline
+        invoice: l.orderId ? <a className={`${s.mono} ${x.id}`} href={`/control/merchant/payments/${encodeURIComponent(l.orderId)}`}>{l.orderId}</a> : none,
         status: <span className={`${x.pill} ${TONE[e.status]}`}><span className={x.dot} aria-hidden="true" />{JOURNAL_STATUS_LABEL[e.status]}</span>,
         entity: e.entityId, batch: l.batchId ? <span className={s.mono}>{l.batchId}</span> : none,
       },
