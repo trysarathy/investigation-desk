@@ -55,8 +55,9 @@ function row(r: InvoiceRow, now: number, offsetMinutes: number): StaticRow {
     cells: {
       // B314 (mockup 02: "INV-20481" in plain monospace ink): the invoice number is the row's link without the accent and underline
       invoice: r.hasPayment ? <a className={`${s.mono} ${m.inkId}`} href={`/control/merchant/payments/${id}`}>{r.orderId}</a> : <span className={s.mono}>{r.orderId}</span>,
-      // B314 (mockup 02: "Lumen Retail" on one line): a customer stays on one line; a longer name ends in "…", whole on hover
-      customer: r.customer ? <span className={m.txName} title={r.customer} data-testid="invoice-customer">{r.customer}</span> : none,
+      // B314 (mockup 02: "Lumen Retail" on one line): a customer stays on one line; a longer name ends in "…", whole on hover.
+      // B335 (mockup 02 shows the customer whole): Invoices gives the name more room than Transactions, so the demo's names fit
+      customer: r.customer ? <span className={`${m.txName} ${m.custName}`} title={r.customer} data-testid="invoice-customer">{r.customer}</span> : none,
       entity: r.entityId,
       issued: <span className={`${s.mono} ${s.muted}`}>{localDay(Date.parse(r.issuedAt))}</span>,
       due: r.dueOn ? <span data-testid="invoice-due"><span className={`${s.mono} ${s.muted}`}>{r.dueOn}</span>{due ? <span className={`${x.sub} ${due.overdue ? x.late : ""}`}>{dueWords(due)}</span> : null}</span> : none,
