@@ -182,6 +182,15 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
       await expect(late.first()).toContainText(/ late\b/);
       expect(await late.first().getAttribute("title")).toMatch(/Target: \d+ days\./);
     }
+    // B326 (mockup 05 shows every column whole): the All tab carries the longest type and status, and scrolled 20 px
+    // sideways at 1440 px, cutting "Suggested resolution"; it fits the card now, dark and light
+    const allBox = page.getByRole("columnheader", { name: "Suggested resolution", exact: true }).first().locator("xpath=ancestor::div[contains(@class,'scroller')][1]");
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      expect(await allBox.evaluate((el) => el.scrollWidth - el.clientWidth), `exceptions, All tab (${theme}) needs no sideways scroll at 1440 px`).toBeLessThanOrEqual(0);
+    }
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    await shoot("demo-exceptions-all-fits");
     // B328 (mockup 02-transactions-dark: "INV-20481" plain monospace in the table's ink): on Transactions the invoice
     // number is the row's link but not an underlined accent link, in dark and light; underlined on keyboard focus
     await page.goto("/control/merchant/payments");
