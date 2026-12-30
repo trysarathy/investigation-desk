@@ -112,6 +112,22 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await expectNoAxeViolations(page, "journal invoice numbers in ink (1440)");
     await expectNoOverflow(page, "journal invoice numbers in ink (1440)");
     await shoot("demo-journal-ink");
+    // B320 (list style of mockup 02: IDs in plain monospace ink): a trade case reference and a Close "Needs attention" payment
+    // ID are not underlined accent links (still underlined on keyboard focus), with their small line under them and axe clean
+    for (const [path, row, name] of [["trade", "[data-testid^='trade-case-']", "trade case reference"], ["month-end", "[data-testid='attention-row']", "needs attention payment ID"]]) {
+      await page.goto(`/control/merchant/${path}`);
+      const link = page.locator(`${row} a[href^='/control/merchant/']`).first();
+      await expect(link).toBeVisible();
+      const look = await link.evaluate((a) => ({ line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, ink: getComputedStyle(a.closest("td, th")!).color }));
+      expect(look.line, `${name} not underlined`).toBe("none");
+      expect(look.color, `${name} in the table's ink`).toBe(look.ink);
+      await link.focus();
+      await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+      expect(await page.locator(`${row} a:focus`).evaluate((a) => getComputedStyle(a).textDecorationLine), `focused ${name} is underlined`).toBe("underline");
+      await expectNoAxeViolations(page, `${name} in ink (1440)`);
+      await expectNoOverflow(page, `${name} in ink (1440)`);
+      await shoot(`demo-${path}-ink`);
+    }
     // B293 (mockup 05 "Hold 40.00 as customer credit"): the suggested resolution names the amount it is about
     await page.goto("/control/merchant/exceptions");
     await expect(page.getByTestId("exception-suggestion").filter({ hasText: /^Hold \d[\d,]*\.\d{2} [A-Z]{3} as customer credit$/ }).first()).toBeVisible();
