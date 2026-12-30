@@ -92,8 +92,11 @@ export function ExceptionsQueue({ rows, label, owners, columnsKey }: { rows: Que
       {bulk ? <FlashMessage flashKey={COMMENT_FLASH} /> : null}
       {bulk ? <BulkAssign rows={rows.map((r) => ({ id: r.id, ownerUserId: r.ownerUserId, ownerName: r.ownerName }))} selected={selected} owners={owners} onClear={() => setSelected([])}
         extra={<BulkComment selected={selected} onSelect={setSelected} />} /> : null}
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} label={label} onOpen={(r) => open(r.id)} filterLabel="Search exceptions"
-        pageSize={50} columnsKey={columnsKey} rowTestId={() => "exception-row"} />
+      {/* B326: the narrower cell padding lets every column fit 1440 px on every tab (mockup 05) */}
+      <div className={q.queueTable}>
+        <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} label={label} onOpen={(r) => open(r.id)} filterLabel="Search exceptions"
+          pageSize={50} columnsKey={columnsKey} rowTestId={() => "exception-row"} />
+      </div>
       <p id="queue-keys" className={q.keys}>Keys: <kbd>j</kbd> / <kbd>k</kbd> move, <kbd>Enter</kbd> opens, <kbd>a</kbd> assigns, <kbd>e</kbd> adds evidence{bulk ? <>, <kbd>x</kbd> selects for a bulk re-assign, <kbd>⌘/Ctrl+Z</kbd> undoes the last one</> : null}.</p>
     </div>
   );
