@@ -13,6 +13,7 @@ import { BANK_EVIDENCE_SHORT, fmtFiat, type FiatCurrency } from "@/lib/clearline
 import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
 import { Mono } from "@/components/ui";
 import { depositWords, matchedBar, matchedBarWords, overviewKpis, type ReceivedByChain } from "@/lib/clearline/merchant/overview";
+import { groupValueCell } from "@/lib/clearline/merchant/close-cockpit";
 import { overviewView } from "@/server/overview";
 import { ChainBadge, isNetwork } from "@/components/merchant/chain-token";
 import { dayTicks, niceTicks, tickLabel } from "@/lib/clearline/merchant/chart-axis";
@@ -20,6 +21,9 @@ import { xeroPostingEnabled } from "@/server/ledger-posting";
 import o from "@/components/merchant/overview.module.css";
 import { integrityStatus } from "@/server/integrity/status";
 import { auditBadge } from "@/lib/clearline/integrity/audit-badge";
+import { sampleTour } from "@/lib/clearline/merchant/sample-tour";
+import { shortExceptionLabel } from "@/lib/clearline/merchant/tx-status";
+import { TRY_OFF_TOUR, tryWalletOn } from "@/server/try-wallet";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -95,6 +99,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   // B232 (mockup 01): the thin bar under "Matched"; decoration, the counts are said in words on the Reconciliation report
   const bar = ov ? matchedBar(ov.cockpit.completeness) : [];
   const demo = demoBuild() && shell.dataMode === "demo";
+  // B277: while live chain reads are off, the "Try a real wallet" stop says so before the visitor gets there
+  const tour = !demo && shell.dataMode === "sample_company" ? sampleTour({ entityId: picked?.entity.id, month: picked?.month }).map((t) => (t.key === "wallet" && !tryWalletOn() ? { ...t, what: TRY_OFF_TOUR } : t)) : null;
   const evaluated = Object.values(c.decisions).reduce((a, x) => a + (x ?? 0), 0);
   return (
     <>
@@ -103,6 +109,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <h1 className={o.h1}>Overview {picked ? <span className={o.c}>{picked.entity.name} · {cur} books</span> : null}</h1>
         <div className={o.headRight}>{audit ? <a href="/control/merchant/evidence" className={audit.tone === "ok" ? o.stOk : o.stBreak} title={audit.detail} data-testid="audit-verified"><span aria-hidden="true">{audit.tone === "ok" ? "✓" : "!"}</span> {audit.text}<span className={o.sr}>: {audit.detail}</span></a> : null}{picked ? <a className={o.btn} href={`/control/merchant/month-end?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} data-testid="overview-report">Reconciliation report</a> : null}</div>
       </div>
+      {tour ? <p className={m.tourJump}><a href="#start-h" data-testid="tour-jump">New here? Follow the guided tour ({tour.length} stops)</a></p> : null}
       {picked && ov ? (
         <>
           <EntityMonthForm action="/control/merchant/overview" entities={shell.entities} entity={picked.entity} month={picked.month} label="Entity and month for the overview" />
@@ -133,9 +140,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                   <thead><tr><th scope="col">Type</th><th scope="col" className={o.num}>Open</th><th scope="col" className={o.num}>Value ({cur})</th><th scope="col" className={o.num}>Oldest</th></tr></thead>
                   <tbody>{ov.cockpit.exceptionsByType.map((g) => (
                     <tr key={g.type}>
-                      <td><a href={`/control/merchant/exceptions?type=${encodeURIComponent(g.type)}`}>{g.label}</a></td>
+                      {/* B307 (mockup 01): the type on one line in the card's ink, short as the Transactions chip; the full name on hover (a longer name ends in … rather than push the card wider) */}
+                      <td className={o.typeCell}><a href={`/control/merchant/exceptions?type=${encodeURIComponent(g.type)}`} title={g.label}>{shortExceptionLabel(g.label)}</a></td>
                       <td className={o.num}><Mono>{g.count}</Mono></td>
-                      <td className={o.num}><Mono>{fmt(g.valueMinor).replace(`${cur} `, "")}</Mono>{g.valueUnknown ? <span className={o.muted}> +{g.valueUnknown} unknown</span> : null}</td>
+                      <td className={o.num} data-testid="overview-exception-value">{((v) => <>{v.showAmount ? <Mono>{fmt(g.valueMinor).replace(`${cur} `, "")}</Mono> : <Mono>–</Mono>}{v.note ? <span className={o.muted}> {v.note}</span> : null}</>)(groupValueCell(g))}</td>
                       <td className={o.num}><Mono>{ov.cockpit.oldestOpenedAt[g.type] ? `${ageDays(ov.cockpit.oldestOpenedAt[g.type], ref)} d` : "–"}</Mono></td>
                     </tr>
                   ))}</tbody>
@@ -152,7 +160,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                 <tbody>{ov.connectors.map((r) => (
                   <tr key={r.key} data-testid={`connector-${r.key}`}>
                     {/* B221 (mockup 01): a chain's row starts with its round letter mark, as on Transactions; a file's row has none */}
-                    <td>{isNetwork(r.key) ? <ChainBadge network={r.key} label={r.source} /> : r.source}</td><td className={o.muted}>{r.type}</td>
+                    <td className={o.oneLine}>{isNetwork(r.key) ? <ChainBadge network={r.key} label={r.source} /> : r.source}</td><td className={o.muted}>{r.type}</td>
                     <td className={o.num}>{r.wallets == null && r.deposits ? <a href="/control/merchant/wallets?tab=deposit" data-testid={`connector-${r.key}-deposits`} title="No wallet listed on this chain: payments arrived on these deposit addresses">{depositWords(r.deposits)}</a> : <Mono>{r.wallets ?? "–"}</Mono>}</td>
                     <td className={o.num}><Mono>{r.lastBlock}</Mono></td>
                     <td className={o.num}><Mono>{r.lag}</Mono></td>
@@ -206,7 +214,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       </section>
 
       <section className={s.section} aria-labelledby="start-h">
-        <h2 className={s.h2} id="start-h">{demo ? "The demo" : "Start here"}</h2>
+        <h2 className={s.h2} id="start-h">{demo ? "The demo" : tour ? "Guided tour" : "Start here"}</h2>
         {demo ? (
           <div className={s.panel}>
             <p>Northwind Travel (demo) takes stablecoin payments through Provider P (demo) in Singapore (SGD and a USD account) and the UAE (AED). The data covers the 30 days to {DEMO_LAST_DAY}; the demo&rsquo;s today is {DEMO_TODAY}, and its files are on the Uploads page. Everything is fictional.</p>
@@ -220,6 +228,18 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             </ol>
             <p><a className={m.cta} href={`/control/merchant?date=${DEMO_LAST_DAY}`} data-testid="start-demo">Start demo</a></p>
           </div>
+        ) : tour ? (
+          // B273: the guided tour of the sample company (the public demo); each stop is a filtered page, never a record id
+          <ol className={m.tour} data-testid="sample-tour" aria-label="Guided tour of the demo workspace">
+            {tour.map((x, i) => (
+              <li key={x.key} className={m.tourStop} data-testid={`tour-${x.key}`}>
+                <p className={m.tourNum} aria-hidden="true">{i + 1}</p>
+                <h3 className={m.flowTitle}>{x.title}</h3>
+                <p className={s.small}>{x.what}</p>
+                <p className={s.small}><a href={x.href}>{x.cta}</a></p>
+              </li>
+            ))}
+          </ol>
         ) : (
           <p><a className={m.cta} href="/control/merchant" data-testid="start-demo">Open the daily report</a></p>
         )}

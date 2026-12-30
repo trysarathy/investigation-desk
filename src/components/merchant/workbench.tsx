@@ -6,7 +6,7 @@ import { shortenMiddle } from "@/components/ui/logic";
 import { fmtToken } from "@/lib/clearline/merchant/amounts";
 import { localDay } from "@/lib/clearline/merchant/reports-view";
 import { localDayText, localMinuteText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
-import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, compareSelection, suggestionTypeLabel, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, soleOpenInvoice, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
+import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, compareSelection, invoiceSuggestions, suggestionTypeLabel, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, soleOpenInvoice, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
 import s from "@/components/control/control.module.css";
 import { ChainBadge, networkName } from "./chain-token";
 import { FiatAmount } from "./FiatAmount";
@@ -44,6 +44,8 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   const one1 = soleOpenInvoice(picked);
   const cmp = compareSelection(p, picked, pol, entities.find((e) => e.id === p?.entityId)?.currency ?? null);
   const suggested = pay ? suggestions.find((x) => x.key === pay) : undefined;
+  // B287: every open invoice a suggestion names shows its confidence, as in mockup 04, not only the picked payment's
+  const forInvoice = useMemo(() => invoiceSuggestions(suggestions, pay), [suggestions, pay]);
   const offset = (id: string | null) => entities.find((e) => e.id === id)?.utcOffsetMinutes ?? 0;
   const chains = [...new Set(payments.map((x) => x.network))].sort();
   const whoOptions = counterpartyOptions(payments), customers = customerOptions(invoices), hasDue = invoices.some((x) => x.dueOn);
@@ -67,7 +69,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
     { id: "time", header: timeHeader(shownPay.map((x) => offset(x.entityId))), headerText: "Time", sortValue: (x) => x.at,
       cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.at} title={timeTitle(x.at, offset(x.entityId))}>{localMinuteText(x.at, offset(x.entityId))}</time> },
     { id: "chain", header: "Chain", sortValue: (x) => x.network, cell: (x) => <ChainBadge network={x.network} /> },
-    { id: "from", header: "Counterparty", rowHeader: true, sortValue: (x) => senderText(x), filterValue: (x) => `${x.counterparty ?? ""} ${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
+    { id: "from", header: "Counterparty", rowHeader: true, className: w.fill, sortValue: (x) => senderText(x), filterValue: (x) => `${x.counterparty ?? ""} ${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
     { id: "amount", header: "Amount", numeric: true, sortValue: (x) => Number(x.baseUnits) / 10 ** x.decimals, filterValue: amount,
       // the number and the token stay whole but may sit on two lines, so a long token name ("Unlisted token") never
       // pushes the column out of the card, whatever monospace font the reader's computer has (B204)
@@ -80,23 +82,29 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
       cell: (x) => <input type="checkbox" className={w.box} checked={inv.includes(x.orderId)} onChange={() => toggle(x.orderId)} aria-label={`Pick invoice ${x.orderId}${x.customer ? ` for ${x.customer}` : ""}`} /> },
     { id: "invoice", header: "Invoice", rowHeader: true, sortValue: (x) => x.orderId, cell: (x) => <a className={s.mono} href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a> },
     // Customer and Due as in mockup 04 (B205), from the same sources as the Invoices screen; Issued stays one click away
-    { id: "customer", header: "Customer", sortValue: (x) => x.customer, filterValue: (x) => `${x.orderId} ${x.customer ?? ""}`, cell: (x) => (x.customer ? <span className={w.customer}>{x.customer}</span> : <span className={s.muted}>–</span>) },
+    { id: "customer", header: "Customer", className: w.fill, sortValue: (x) => x.customer, filterValue: (x) => `${x.orderId} ${x.customer ?? ""}`, cell: (x) => (x.customer ? <span className={w.customer} title={x.customer}>{x.customer}</span> : <span className={s.muted}>–</span>) },
     { id: "open", header: "Open amount", numeric: true, sortValue: (x) => (x.openMinor ? Number(x.openMinor) : null), cell: (x) => (x.openMinor ? <FiatAmount minor={x.openMinor} currency={x.currency} /> : <span className={s.muted}>Priced in a token</span>) },
     { id: "due", header: "Due", sortValue: (x) => x.dueOn,
       cell: (x) => (x.dueOn ? <time className={`${s.mono} ${s.muted}`} dateTime={x.dueOn} title={x.dueOn}>{localDayText(`${x.dueOn}T00:00:00Z`, 0)}</time> : <span className={s.muted}>–</span>) },
     { id: "issued", header: "Issued", defaultHidden: true, sortValue: (x) => x.issuedAt, cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.issuedAt} title={timeTitle(x.issuedAt, offset(x.entityId)).slice(0, 10)}>{localDayText(x.issuedAt, offset(x.entityId))}</time> },
     { id: "entity", header: "Entity", defaultHidden: true, sortValue: (x) => x.entityId, cell: (x) => x.entityId },
-    { id: "suggested", header: "Suggested", sortValue: (x) => (suggested?.orderId === x.orderId ? 0 : 1), cell: (x) => (suggested?.orderId === x.orderId ? <Band band={suggested.band} /> : null) },
+    { id: "suggested", header: "Suggested", sortValue: (x) => { const y = forInvoice.get(x.orderId); return y ? ({ High: 0, Medium: 1, Low: 2 })[y.band] + (y.closeCall ? 3 : 0) : null; },
+      cell: (x) => { const y = forInvoice.get(x.orderId); if (!y) return null; const from = byPay.get(y.key); const label = y.closeCall ? "Too close to call" : y.band;
+        // a button that fills the selection bar with that payment and this invoice, as "Compare" below does; it saves nothing
+        return <button type="button" className={w.bandButton} onClick={() => compare(y)} data-testid="wb-invoice-suggested" title={from ? `Suggested: ${senderText(from)} · ${amount(from)}` : undefined}
+          aria-label={`${label} suggestion for ${x.orderId}${from ? `: payment ${amount(from)} from ${senderText(from)}` : ""}. Compare them`}><Band band={label} /></button>; } },
   ];
   const compare = (x: WbSuggestion) => { setPay(x.key); setInv([x.orderId]); requestAnimationFrame(() => { bar.current?.scrollIntoView({ block: "nearest" }); bar.current?.focus({ preventScroll: true }); }); };
   const sugCols: Column<WbSuggestion>[] = [
     { id: "payment", header: "Payment", hideable: false, rowHeader: true, sortValue: (x) => byPay.get(x.key)!.at, filterValue: (x) => `${byPay.get(x.key)!.counterparty ?? ""} ${byPay.get(x.key)!.from} ${amount(byPay.get(x.key)!)}`,
-      cell: (x) => { const y = byPay.get(x.key)!; return <>{sender(y)} · <span className={s.mono}>{amount(y)}</span></>; } },
+      cell: (x) => { const y = byPay.get(x.key)!; return <span className={w.sugPay} data-testid="wb-suggestion-payment"><span className={w.sugWho}>{sender(y)} ·</span> <span className={`${s.mono} ${w.sugAmount}`}>{amount(y)}</span></span>; } },
     { id: "invoice", header: "Invoice", sortValue: (x) => x.orderId, cell: (x) => <span className={s.mono}>{x.orderId}</span> },
     { id: "type", header: "Type", sortValue: (x) => suggestionTypeLabel(x), cell: (x) => <span className={w.tag} data-tone={x.type === "one_to_one" ? "plain" : "review"}>{suggestionTypeLabel(x)}</span> },
     { id: "difference", header: "Difference", numeric: true, sortValue: (x) => Number(x.differenceMinor), cell: (x) => <FiatAmount minor={x.differenceMinor} currency={x.currency} tone={x.type !== "one_to_one"} /> },
     { id: "confidence", header: "Confidence", sortValue: (x) => ({ High: 0, Medium: 1, Low: 2 })[x.band], cell: (x) => <Band band={x.closeCall ? "Too close to call" : x.band} /> },
-    { id: "reason", header: "Reason", filterValue: (x) => x.reason, cell: (x) => <span className={w.reason}>{x.reason}</span> },
+    // B305 (mockup 04): a few words in the cell; the full sentence on hover and for screen readers, and in the CSV
+    { id: "reason", header: "Reason", filterValue: (x) => `${x.short} ${x.reason}`,
+      cell: (x) => (x.short ? <span className={w.reason} title={x.reason} data-testid="wb-suggestion-reason"><span aria-hidden="true">{x.short}</span><span className="sr-only">{x.reason}</span></span> : <span className={w.reason}>{x.reason}</span>) },
     // B210: "Compare" when a rule settles it within tolerance, "Review" for the rest (mockup 04's Accept/Review); both only
     // fill the selection bar, and a second person still approves the proposal
     { id: "act", header: <span className="sr-only">Compare</span>, headerText: "Compare", hideable: false, cell: (x) => { const verb = x.rule === "review" ? "Review" : "Compare"; return <button type="button" className={w.link} onClick={() => compare(x)} aria-label={`${verb} the payment with ${x.orderId}`} data-rule={x.rule}>{verb}</button>; } },

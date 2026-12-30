@@ -48,18 +48,20 @@ const COLUMNS: Column<QueueRow>[] = [
     cell: (r) => <a href={exceptionHref(r.id)} data-exception-id={r.id} className={q.id} title={r.id}>{r.id}</a> },
   { id: "type", header: "Type", sortValue: (r) => r.typeLabel, cell: (r) => <span className={`${q.pill} ${r.tone === "review" ? q.review : q.exception}`} title={r.reason} data-testid="exception-type"><span className={q.dot} aria-hidden="true" />{r.typeLabel}</span> },
   { id: "payment", header: "Payment / invoice", sortValue: (r) => r.orderId ?? r.subject?.text ?? "", filterValue: (r) => [r.customer, r.orderId ?? r.subject?.text, r.subject?.title].filter(Boolean).join(" "),
-    cell: (r) => (r.orderId ? <>{r.customer ? <span data-testid="exception-customer">{r.customer} · </span> : null}<a href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`} className={s.mono}>{r.orderId}</a></> : r.subject ? <span className={r.subject.address ? s.mono : undefined} title={r.subject.title} data-testid="exception-sender">{r.subject.text}</span> : <span className={s.muted}>No invoice</span>) },
+    // B304 (mockup 05): "Customer · INV-…" on one line, as the mockup; the column takes the width it needs
+    cell: (r) => (r.orderId ? <span className={m.oneLine} data-testid="exception-payment">{r.customer ? <span data-testid="exception-customer">{r.customer} · </span> : null}<a href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`} className={s.mono}>{r.orderId}</a></span> : r.subject ? <span className={`${m.oneLine} ${r.subject.address ? s.mono : ""}`} title={r.subject.title} data-testid="exception-sender">{r.subject.text}</span> : <span className={s.muted}>No invoice</span>) },
   { id: "amount", header: "Amount", numeric: true, sortValue: (r) => (r.amount && r.amount !== "needs_rate" ? r.amount.sort : null), filterValue: (r) => (r.amount && r.amount !== "needs_rate" ? `${r.amount.text} ${r.amount.unit}` : ""),
     cell: (r) => <span className={q.amount} data-testid="exception-amount">{r.amount === "needs_rate" ? <span className={s.muted}>needs a rate</span> : r.amount ? <>{r.amount.text} <span className={q.unit}>{r.amount.unit}</span></> : <span className={s.muted}>—</span>}</span> },
   { id: "owner", header: "Owner", sortValue: (r) => r.ownerName ?? "", filterValue: (r) => r.ownerName ?? "Unassigned",
     cell: (r) => (r.ownerName ? <span title={r.ownerName}><span className={q.avatar} aria-hidden="true">{initials(r.ownerName)}</span><span className={m.srOnly}>{r.ownerName}</span></span> : <span className={s.muted}>Unassigned</span>) },
   { id: "status", header: "Status", sortValue: (r) => QUEUE_STATUS_WORD[r.queueStatus],
     cell: (r) => <><span className={`${q.pill} ${STATUS_CLASS[r.queueStatus]}`} data-testid="exception-queue-status">{QUEUE_STATUS_WORD[r.queueStatus]}</span>{r.pendingResolutionVersion ? <span className={q.sub}>v{r.pendingResolutionVersion} awaits approval</span> : null}</> },
-  // oldest first when sorted ascending: the opening instant; the age target is written out, never colour alone
+  // oldest first when sorted ascending: the opening instant; the age target is written out, never colour alone.
+  // B313 (mockup 05 "3 d", one line): a late age says "late" on the same line; the target is in its title and for screen readers
   { id: "age", header: "Age", sortValue: (r) => r.openedAt, filterValue: () => "",
-    cell: (r) => (r.age ? <span className={r.late ? q.late : q.age} title={`Opened ${r.openedAt}. Target: ${r.slaDays} days.`} data-testid={r.late ? "exception-late" : undefined}>{r.age}{r.late ? <span className={q.sub}>over {r.slaDays} d target</span> : null}</span> : <span className={s.muted}>—</span>) },
-  { id: "suggestion", header: "Suggested resolution", sortValue: (r) => r.suggestion?.label ?? "",
-    cell: (r) => (r.suggestion ? <span className={q.suggestion} title={`${r.suggestion.label}. ${r.suggestion.sentence}`}>{r.suggestion.label}</span> : <span className={s.muted}>—</span>) },
+    cell: (r) => (r.age ? <span className={r.late ? q.late : q.age} title={`Opened ${r.openedAt}. Target: ${r.slaDays} days.`} data-testid={r.late ? "exception-late" : undefined}>{r.age}{r.late ? <span className={q.lateWord} data-testid="exception-late-word"> late<span className={m.srOnly}>, over the {r.slaDays} day target</span></span> : null}</span> : <span className={s.muted}>—</span>) },
+  { id: "suggestion", header: "Suggested resolution", className: `${m.fitCell} ${q.suggestCell}`, sortValue: (r) => r.suggestion?.label ?? "",
+    cell: (r) => (r.suggestion ? <span className={q.suggestion} title={`${r.suggestion.label}. ${r.suggestion.sentence}`} data-testid="exception-suggestion">{r.suggestion.label}</span> : <span className={s.muted}>—</span>) },
   { id: "team", header: "Team", defaultHidden: true, sortValue: (r) => r.ownerRole, cell: (r) => r.ownerRole },
   { id: "rail", header: "Clear line", defaultHidden: true, sortValue: (r) => railSort(r.rail), cell: (r) => railCell(r.rail) },
   { id: "reason", header: "Reason", defaultHidden: true, sortValue: (r) => r.reason, className: m.wrapCell, cell: (r) => <span className={m.clamp2} title={r.reason}>{r.reason}</span> },
@@ -67,7 +69,7 @@ const COLUMNS: Column<QueueRow>[] = [
   { id: "evidence", header: "Evidence and notes", defaultHidden: true, numeric: true, sortValue: (r) => r.evidenceCount + r.noteCount, cell: (r) => `${r.evidenceCount} / ${r.noteCount}` },
 ];
 
-export function ExceptionsQueue({ rows, label, owners, columnsKey }: { rows: QueueRow[]; label: string; owners?: { userId: string; name: string; role: string }[]; columnsKey?: string }) {
+export function ExceptionsQueue({ rows, label, owners, columnsKey, columnsSlotId }: { rows: QueueRow[]; label: string; owners?: { userId: string; name: string; role: string }[]; columnsKey?: string; columnsSlotId?: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   const bulk = !!owners;
   const columns = useMemo<Column<QueueRow>[]>(() => (bulk ? [{
@@ -90,8 +92,11 @@ export function ExceptionsQueue({ rows, label, owners, columnsKey }: { rows: Que
       {bulk ? <FlashMessage flashKey={COMMENT_FLASH} /> : null}
       {bulk ? <BulkAssign rows={rows.map((r) => ({ id: r.id, ownerUserId: r.ownerUserId, ownerName: r.ownerName }))} selected={selected} owners={owners} onClear={() => setSelected([])}
         extra={<BulkComment selected={selected} onSelect={setSelected} />} /> : null}
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} label={label} onOpen={(r) => open(r.id)} filterLabel="Search exceptions"
-        pageSize={50} columnsKey={columnsKey} rowTestId={() => "exception-row"} />
+      {/* B326: the narrower cell padding lets every column fit 1440 px on every tab (mockup 05) */}
+      <div className={q.queueTable}>
+        <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} label={label} onOpen={(r) => open(r.id)} filterLabel="Search exceptions"
+          pageSize={50} columnsKey={columnsKey} columnsSlotId={columnsSlotId} rowTestId={() => "exception-row"} />
+      </div>
       <p id="queue-keys" className={q.keys}>Keys: <kbd>j</kbd> / <kbd>k</kbd> move, <kbd>Enter</kbd> opens, <kbd>a</kbd> assigns, <kbd>e</kbd> adds evidence{bulk ? <>, <kbd>x</kbd> selects for a bulk re-assign, <kbd>⌘/Ctrl+Z</kbd> undoes the last one</> : null}.</p>
     </div>
   );

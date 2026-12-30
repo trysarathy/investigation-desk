@@ -28,7 +28,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     <>
       <p className={o.crumb} data-testid="crumb">Workspace / Reconciliation</p>
       <div className={m.titleRow}>
-        <h1 className={s.title}>Reconciliation workbench <span className={w.count} data-testid="workbench-count">{n(payments.length, "unmatched payment")} · {n(invoices.length, "open invoice")}</span></h1>
+        <h1 className={s.title}><span className={w.titleText}>Reconciliation workbench</span> <span className={w.count} data-testid="workbench-count"><span className={w.phrase}>{n(payments.length, "unmatched payment")}</span> · <span className={w.phrase}>{n(invoices.length, "open invoice")}</span></span></h1>
         <div className={w.headActions}>
           {tolerance ? <a className={`${s.button} ${s.buttonSecondary}`} href="/control/merchant/settings?tab=rules#policy" data-testid="workbench-tolerance" title="The matching policy in Settings">Tolerance: {tolerance}</a> : null}
           {can(ctx.role, "merchant_export") && payments.length + invoices.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href={`/api/control/merchant/exports/reconciliation${entity ? `?entity=${encodeURIComponent(entity)}` : ""}`} download data-testid="export-reconciliation-csv">Export CSV</a> : null}

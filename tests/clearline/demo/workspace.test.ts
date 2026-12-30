@@ -2,8 +2,11 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { WORKSPACE_DAYS, workspaceData } from "@/lib/clearline/demo/workspace";
 import { reconcile } from "@/lib/clearline/merchant";
-import { ALLOWED_REAL_CONTRACTS, USDC_BASE_CONTRACT, USDC_SOLANA_CONTRACT, computeTruth, eip55Valid, monthWorld, scoreRun, solanaAddressValid, tronChecksumValid } from "@/lib/clearline/synthetic";
+import { ALLOWED_REAL_CONTRACTS, USDC_BASE_CONTRACT, USDC_SOLANA_CONTRACT, computeTruth, eip55Valid, monthWorld, scoreRun, solanaAddressValid, transferKey, tronChecksumValid } from "@/lib/clearline/synthetic";
 import { isDuplicatePayment } from "@/lib/clearline/merchant/duplicate-payment";
+import { looksAlike } from "@/lib/clearline/merchant/poisoning";
+import { mimickedSender, safetyAlertFromMatch } from "@/lib/clearline/merchant/safety-alert";
+import { safetyAlertModel } from "@/components/ui/safety";
 import { plainJson } from "./plain";
 
 /** v4 M4: the sales demo workspace's data. Sample data, fictional company. */
@@ -64,6 +67,32 @@ describe("the matching engine on it", () => {
       expect(transfers).toHaveLength(2);
       // one copy alone pays the invoice to the cent, so it holds even with no tolerance at all
       expect(isDuplicatePayment({ ruleId: r.explanation.ruleId, ledger: r.ledger as never, transfers, records: recs }, 0n), r.orderId).toBe(true);
+    }
+  });
+  it("shows a dust transfer from a look-alike of the customer's wallet as address poisoning (B270)", () => {
+    const poisoned = d.world.transferMeta.filter((m) => m.extra === "poisoned_deposit");
+    expect(poisoned.length).toBeGreaterThanOrEqual(1);
+    const findings = runs.flatMap((r) => r.transferFindings);
+    for (const m of poisoned) {
+      const t = d.world.transfers.find((x) => transferKey(x) === m.key)!;
+      const order = d.world.orders.find((o) => o.orderId === m.coincidesWithOrderId)!;
+      const real = d.world.transfers.find((x) => transferKey(x) === order.design.transferKeys[0])!;
+      // to the invoice's own deposit address, from an address that matches the payer only at both ends, moving dust only
+      expect(t.to).toBe(real.to);
+      expect(t.from).not.toBe(real.from);
+      expect(looksAlike(t.network, t.from, real.from)).toBe(true);
+      expect(t.amountBaseUnits > 0n && t.amountBaseUnits <= 10_000n).toBe(true);
+      const f = findings.find((x) => x.transfer.txHash === t.txHash)!;
+      expect(f).toMatchObject({ ruleId: "M1.identity.address_poisoning", kind: "exception" });
+      expect(safetyAlertFromMatch(f.ruleId, { network: t.network, symbol: "USDT", tokenContract: t.tokenContract, txHash: t.txHash, from: t.from, to: t.to })?.kind).toBe("address_poisoning");
+      // B271: the alert names the real payer it imitates, found from the workspace's own transfers alone
+      const known = mimickedSender(t, d.world.transfers, d.inputs[0].policy.senderFeeBoundBaseUnits);
+      expect(known).toBe(real.from);
+      const alert = safetyAlertModel(safetyAlertFromMatch(f.ruleId, { network: t.network, symbol: "USDT", tokenContract: t.tokenContract, txHash: t.txHash, from: t.from, to: t.to }, null, { lookalike: t.from, known: known! })!);
+      expect(alert.evidence.slice(0, 2)).toEqual([{ label: "Look-alike address", value: t.from }, { label: "Known address", value: real.from }]);
+      expect(alert.sentence).toContain("your known address");
+      // the real payment still pays its invoice
+      expect(records.find((r) => r.orderId === order.orderId)!.explanation.decision.startsWith("matched")).toBe(true);
     }
   });
   it("does not call a two-minute-old Base payment final", () => {

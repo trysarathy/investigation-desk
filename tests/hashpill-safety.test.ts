@@ -79,6 +79,16 @@ describe("safetyAlertModel", () => {
     expect(m.evidence.map((e) => e.label)).toEqual(["Look-alike address", "Known address"]);
   });
 
+  it("look-alike address without the known address never names one it does not have (B270 follow-up)", () => {
+    const none = safetyAlertModel({ kind: "address_poisoning", network: "base", evidence: [] });
+    expect(none.sentence).toBe("An address in this transfer starts and ends like an address you already know, but the middle is different.");
+    const onlyLook = safetyAlertModel({ kind: "address_poisoning", network: "tron", lookalike: "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE", evidence: [] });
+    expect(onlyLook.sentence).toBe("TQn9Y2…bLSE starts and ends like an address you already know, but the middle is different.");
+    const both = safetyAlertModel({ kind: "address_poisoning", network: "tron", lookalike: "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE", known: "TQn9Y2khEsLabcdefghijkMeRDow5KcbLSE", evidence: [] });
+    expect(both.sentence).toMatch(/^TQn9Y2…bLSE starts and ends like your known address TQn9Y2…bLSE, but the middle is different\.$/);
+    for (const m of [none, onlyLook, both]) expect(m.sentence).not.toMatch(/known address an? |a known address/);
+  });
+
   it("wrong network names both networks; frozen states its coverage honestly", () => {
     expect(safetyAlertModel({ kind: "wrong_network", network: "ethereum", expectedNetwork: "tron", evidence: [] }).sentence)
       .toBe("The invoice asked for Tron, but the payment arrived on Ethereum.");

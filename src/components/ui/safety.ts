@@ -48,7 +48,9 @@ export function hashPillModel(i: HashPillInput): HashPillModel {
   return { badge: parts.length ? parts.join(" · ") : null, warnings, tone };
 }
 
-export const SAFETY_KINDS = ["counterfeit_token", "address_poisoning", "wrong_network", "frozen_address"] as const;
+// freeze_unchecked (B274): the issuer freeze read was attempted and failed. A review, not an exception: it is shown in
+// amber and never reads as "not frozen".
+export const SAFETY_KINDS = ["counterfeit_token", "address_poisoning", "wrong_network", "frozen_address", "freeze_unchecked"] as const;
 export type SafetyKind = (typeof SAFETY_KINDS)[number];
 export interface Evidence { label: string; value: string }
 export interface SafetyAlertInput {
@@ -61,6 +63,8 @@ export interface SafetyAlertInput {
   known?: string;
   /** frozen_address: the frozen address. */
   address?: string;
+  /** freeze_unchecked (B275): the addresses whose freeze read failed, when the engine recorded them. */
+  unchecked?: readonly string[];
   evidence: readonly Evidence[];
 }
 export interface SafetyAlertModel { title: string; sentence: string; nextStep: string; note: string | null; evidence: Evidence[]; autoResolved: false }
@@ -68,6 +72,8 @@ export interface SafetyAlertModel { title: string; sentence: string; nextStep: s
 export function safetyAlertModel(i: SafetyAlertInput): SafetyAlertModel {
   const net = networkName(i.network);
   const token = i.token ?? "the token";
+  // never "the the token issuer" when the token is not known
+  const issuer = i.token ? `the ${i.token} issuer` : "the token issuer";
   const evidence = [...i.evidence];
   switch (i.kind) {
     case "counterfeit_token":
@@ -78,13 +84,15 @@ export function safetyAlertModel(i: SafetyAlertInput): SafetyAlertModel {
         note: null, evidence, autoResolved: false,
       };
     case "address_poisoning": {
-      const a = i.lookalike ? shortenMiddle(i.lookalike) : "an address";
-      const b = i.known ? shortenMiddle(i.known) : "a known address";
+      // B270 follow-up: say only what is known. Without the known address the sentence never names one
+      // (it used to read "like your known address a known address").
+      const a = i.lookalike ? shortenMiddle(i.lookalike) : "An address in this transfer";
+      const b = i.known ? `your known address ${shortenMiddle(i.known)}` : "an address you already know";
       if (i.lookalike) evidence.unshift({ label: "Look-alike address", value: i.lookalike });
       if (i.known) evidence.splice(i.lookalike ? 1 : 0, 0, { label: "Known address", value: i.known });
       return {
         title: "Look-alike address",
-        sentence: `${a} starts and ends like your known address ${b}, but the middle is different.`,
+        sentence: `${a} starts and ends like ${b}, but the middle is different.`,
         nextStep: "Do not copy this address. Compare it character by character with your own records before using it.",
         note: null, evidence, autoResolved: false,
       };
@@ -100,10 +108,23 @@ export function safetyAlertModel(i: SafetyAlertInput): SafetyAlertModel {
       if (i.address) evidence.unshift({ label: "Frozen address", value: i.address });
       return {
         title: "Frozen address",
-        sentence: `The ${token} issuer has frozen ${i.address ? shortenMiddle(i.address) : "an address"} in this payment on ${net}.`,
+        sentence: `${issuer[0].toUpperCase()}${issuer.slice(1)} has frozen ${i.address ? shortenMiddle(i.address) : "an address"} in this payment on ${net}.`,
         nextStep: "Hold this payment and ask your compliance lead before treating it as received.",
         note: "Freeze checks cover USDT and USDC issuer freeze events only; coverage is partial.",
         evidence, autoResolved: false,
       };
+    case "freeze_unchecked": {
+      // B275: name the address (or both) when the engine recorded which read failed; otherwise "an address"
+      const u = i.unchecked ?? [];
+      u.forEach((a, n) => evidence.splice(n, 0, { label: "Not checked", value: a }));
+      const which = u.length === 0 ? "an address in this payment is" : u.length === 1 ? `${shortenMiddle(u[0])} is` : `${u.map((a) => shortenMiddle(a)).join(" or ")} are`;
+      return {
+        title: "Freeze check could not be read",
+        sentence: `Clearline asked ${issuer}'s contract on ${net} whether ${which} frozen, and got no answer. That is not the same as not frozen.`,
+        nextStep: "Re-run the chain check, or check the address with the issuer, before treating this payment as received.",
+        note: "Freeze checks cover USDT and USDC issuer freeze events only; coverage is partial.",
+        evidence, autoResolved: false,
+      };
+    }
   }
 }

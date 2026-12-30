@@ -27,6 +27,10 @@
 .mono { font-family: var(--cl-font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .hash { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; vertical-align: middle; }
 .hashText { font-family: var(--cl-font-mono); font-size: 12.5px; white-space: nowrap; }
+/* v4 mockup 02 (.lnk / .ext): the hash itself is the explorer link in the accent colour, a small muted arrow after it */
+.hashLinkText { color: var(--cl-accent) !important; text-decoration: none !important; }
+.hashLinkText:hover, .hashLinkText:focus-visible { text-decoration: underline !important; }
+.hashExt { font-size: 10px; color: var(--cl-muted); }
 .iconButton {
   display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; padding: 2px; border: 1px solid transparent; border-radius: 4px;
   background: transparent; color: var(--cl-muted); cursor: pointer; font: inherit; line-height: 1;
@@ -78,7 +82,8 @@
 .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; color: var(--cl-text); }
 .table caption { text-align: left; padding: 8px 10px; color: var(--cl-muted); font-size: 12px; caption-side: top; }
 .table th, .table td { text-align: left; vertical-align: middle; padding: 0 10px; height: var(--cl-row-h); border-bottom: 1px solid var(--cl-border); white-space: nowrap; }
-.table thead th { position: sticky; top: 0; z-index: 2; background: var(--cl-sunk); color: var(--cl-muted); font-size: 11.5px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+/* B331: as the approved mockups (clearline-design-source th: 11.5px, weight 500, sentence case, no letter-spacing) */
+.table thead th { position: sticky; top: 0; z-index: 2; background: var(--cl-sunk); color: var(--cl-muted); font-size: 11.5px; font-weight: 500; }
 .table .right { text-align: right; font-variant-numeric: tabular-nums; }
 .sortButton { all: unset; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; border-radius: 3px; min-height: 24px; }
 .sortButton:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }

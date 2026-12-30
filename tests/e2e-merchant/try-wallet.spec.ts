@@ -27,6 +27,7 @@ test("Try a real wallet: from Wallets, a plain refusal, then the transfers ready
   await settled(page);
   await page.getByTestId("try-wallet-link").click();
   await expect(page.getByRole("heading", { level: 1, name: "Try a real wallet" })).toBeVisible();
+  await expect(page.getByTestId("try-off-notice")).toContainText("not switched on here yet"); // B277: live reads are off in this suite
   await expectNoAxeViolations(page, where("try wallet, empty"));
   await expectNoOverflow(page, where("try wallet, empty"));
 

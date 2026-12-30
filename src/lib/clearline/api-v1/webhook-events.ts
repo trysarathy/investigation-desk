@@ -27,6 +27,23 @@ export function shortEndpoint(url: string): string {
   return `${cut(u.hostname.split(".")[0], 12)}…${last ? `/${cut(last, 12)}` : ""}`;
 }
 
+/**
+ * B306 (mockup 07-developers, Recent deliveries: "10:14:31" on one line under "last 1 hour"): when every try listed
+ * happened on the same UTC day, that day is said once in the card head and each row shows only its time; when the
+ * tries span days, each row keeps its day, on the same line as its time. Returns that one day (YYYY-MM-DD) or null.
+ */
+export function deliveriesDay(tries: readonly { at: string }[]): string | null {
+  const days = new Set(tries.map((t) => t.at.slice(0, 10)));
+  return days.size === 1 ? [...days][0] : null;
+}
+
+/** The card head's words for the tries listed: "latest 50 · 19 Dec 2026, UTC" when they share a day, else "latest 50 · UTC". */
+export function deliveriesHead(tries: readonly { at: string }[], waiting = 0): string {
+  const one = deliveriesDay(tries);
+  const day = one ? `${new Date(`${one}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}, UTC` : "UTC";
+  return `${waiting ? `${waiting} waiting · ` : ""}latest 50 · ${day}`;
+}
+
 /** One try of the retry log, as the server reads it for the file (src/server/webhooks.ts). */
 export interface WebhookTryEntry { at: string; event: string; endpointId: string; url: string; deliveryId: string; attempt: number; status: number | null; error: string | null; ms: number; state: string; nextAt: string | null }
 export const WEBHOOK_TRIES_CSV_HEADER = ["time_utc", "event", "endpoint", "endpoint_id", "delivery_id", "attempt", "http_status", "result", "duration_ms", "delivery_state", "next_try_utc"] as const;

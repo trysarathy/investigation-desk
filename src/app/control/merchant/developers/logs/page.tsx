@@ -11,6 +11,9 @@ import d from "@/components/merchant/developers.module.css";
 import { DeveloperTabs } from "@/components/merchant/developer-tabs";
 import { Mono } from "@/components/ui";
 import { StaticTable } from "@/components/merchant/StaticTable";
+import { DataChip } from "@/components/merchant/ui";
+import { dataAsOf } from "@/server/merchant-ui";
+import { sampleDevelopers } from "@/lib/clearline/sample-developers";
 
 export const metadata: Metadata = { title: "API logs" };
 
@@ -20,10 +23,13 @@ export const metadata: Metadata = { title: "API logs" };
  * working key belongs to no organisation, so it is not here. Same reader as the key list: an Admin with every entity.
  */
 export default async function ApiLogsPage() {
-  const { ctx } = await merchantMember();
+  const { ctx, shell } = await merchantMember();
   const manage = managesApiKeys(ctx);
-  const [rows, keys, hooks] = manage ? await Promise.all([listApiRequests(ctx), listApiKeys(ctx), webhooksView(ctx)]) : [[], [], null];
-  const working = keys.filter((k) => k.status === "active" || k.status === "stopping").length;
+  // B286: a Viewer of the sample company (every public-demo visitor) sees the fixed example, as on the API keys tab
+  const sample = !manage && shell.dataMode === "sample_company" ? sampleDevelopers(Date.parse(dataAsOf(shell.entities) ?? "") || Date.now()) : null;
+  const [rows, keys, hooks] = manage ? await Promise.all([listApiRequests(ctx), listApiKeys(ctx), webhooksView(ctx)])
+    : sample ? [sample.requests, sample.keys, { endpoints: sample.endpoints }] : [[], [], null];
+  const working = sample ? sample.keys.length : keys.filter((k) => "status" in k && (k.status === "active" || k.status === "stopping")).length;
   const refused = rows.filter((r) => !apiLogResult(r.status).ok).length;
   return (
     <>
@@ -33,9 +39,10 @@ export default async function ApiLogsPage() {
         {/* B141: every request the log keeps (30 days), not only the newest shown here; same reader, Admin only */}
         {manage && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href="/api/control/merchant/exports/api-requests" download data-testid="export-api-logs-csv">Export CSV</a> : null}
       </div>
-      {!manage ? <p className={s.small} data-testid="api-logs-note">An Admin with access to every entity sees the API request log.</p> : (
+      {!manage && !sample ? <p className={s.small} data-testid="api-logs-note">An Admin with access to every entity sees the API request log.</p> : (
         <>
           <DeveloperTabs current="logs" keys={working} hooks={hooks?.endpoints.length ?? 0} />
+          {sample ? <p className={s.row} data-testid="developers-sample-label"><DataChip label={shell.label} /><span className={s.small}>Example requests of the fictional sample company. They are not real: no key here can read data.</span></p> : null}
           <section className={`${o.card} ${d.keys} ${d.logs}`} aria-labelledby="logs-h" data-testid="api-logs">
             <h2 className={o.hd} id="logs-h">API requests <span className={o.r}>{rows.length ? `${refused} refused · ` : ""}latest {API_LOG_LIMIT} · last 30 days · UTC</span></h2>
             {rows.length === 0 ? <p className={o.empty} data-testid="api-logs-empty">No request yet. Each call made with one of your API keys is listed here, with its answer and how long it took.</p> : (

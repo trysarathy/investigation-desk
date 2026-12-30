@@ -46,6 +46,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "0.132.0",
     "@better-auth/passkey": "1.7.18",
+    "@fontsource/instrument-serif": "6.0.0",
     "@fontsource/inter": "5.2.8",
     "@fontsource/jetbrains-mono": "5.2.8",
     "@noble/hashes": "1.8.0",
@@ -79,6 +80,7 @@
   "overrides": {
     "postcss": "8.5.23",
     "vite": "8.3.8",
-    "unzipper": "0.12.5"
+    "unzipper": "0.12.5",
+    "ws": "8.23.4"
   }
 }

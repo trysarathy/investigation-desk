@@ -163,6 +163,24 @@ const dec = (m: bigint, d: number): string => {
   return `${s.slice(0, -d)}.${s.slice(-d)}`;
 };
 
+/**
+ * B293 (mockup 05 "Hold 40.00 as customer credit", "Write off 9.91 ..."): the queue's Suggested resolution names the
+ * amount the fix is about, when it is known. `amount` is already formatted ("1,056.17 SGD") from the same exact minor
+ * units the fix would book (`fixAmountMinor`); null (needs a rate, nothing left, a safety or data case) keeps the plain label.
+ * Only these wordings carry an amount; every other fix, and "Ask the customer" for anything but the short amount, stays as is.
+ */
+export function suggestionLabel(o: Pick<FixOption, "id" | "label" | "available" | "ask">, amount: string | null): string {
+  if (!amount || !o.available) return o.label;
+  switch (o.id) {
+    case "record_shortfall": return `Record ${amount} as a payment shortfall`;
+    case "write_off": return `Write off ${amount}`;
+    case "hold_credit": return `Hold ${amount} as customer credit`;
+    case "refund_outside": return o.label === "Refund the second payment" ? `Refund the second payment of ${amount}` : `Refund ${amount} outside Clearline`;
+    case "ask_customer": return o.ask === "short_amount" ? `Ask the customer for ${amount}` : o.label;
+    default: return o.label;
+  }
+}
+
 /** The resolution note a chosen fix pre-fills (the person edits it before sending it for approval). */
 export function resolutionNote(o: FixOption, currency: string, decimals: number, accountName: (a: FixOption["lines"][number]["account"]) => string): string {
   const head = `${o.label}: ${o.sentence}`;

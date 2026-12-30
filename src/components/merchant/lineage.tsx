@@ -29,12 +29,18 @@ export function TxLineage({ steps }: { steps: LineageStep[] }) {
   );
 }
 
-/** B230 (mockup 03 "RAW EVENT"): the stored Transfer event under the lineage, in full, in a box that wraps rather than scrolls sideways. */
+/**
+ * B230 (mockup 03 "RAW EVENT"): the stored Transfer event under the lineage, in full, in a box that wraps rather than scrolls sideways.
+ * B311: one block per JSON line with a hanging indent, so a long hash or address starts beside its key and wraps under
+ * it, never back at the box's left edge. The text (and a copy of it) is still exactly the JSON.
+ */
 export function TxRawEvent({ transfer }: { transfer: RawEventTransfer }) {
   return (
     <section aria-labelledby="tx-raw-event-h" data-testid="tx-raw-event">
       <h3 className={m.rawEventH} id="tx-raw-event-h">Raw event</h3>
-      <pre className={m.rawEvent} data-testid="tx-raw-event-json">{rawEventJson(transfer)}</pre>
+      <pre className={m.rawEvent} data-testid="tx-raw-event-json">
+        {rawEventJson(transfer).split("\n").map((line, i, all) => <span key={i} className={m.rawLine}>{line}{i < all.length - 1 ? "\n" : ""}</span>)}
+      </pre>
     </section>
   );
 }

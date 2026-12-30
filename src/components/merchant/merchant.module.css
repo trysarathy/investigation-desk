@@ -176,6 +176,12 @@
 .flowCount { font-weight: 700; font-variant-numeric: tabular-nums; }
 .decisions { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .journey { padding-left: 20px; line-height: 1.8; }
+/* B273: the guided tour of the sample company; same cards as the five records, three across on a wide screen */
+.tour { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.tourStop { background: var(--panel); border: 1px solid var(--hairline); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.tourStop p { margin: 4px 0; }
+.tourNum { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--cl-strong); color: var(--cl-on-strong); font-weight: 700; font-size: 14px; margin: 0; }
+.tourJump { margin: 0 0 12px; font-size: 14px; }
 .cta { display: inline-block; font-weight: 600; font-size: 15px; color: var(--cl-on-strong) !important; background: var(--cl-strong); border: 1px solid var(--cl-strong); border-radius: 4px; padding: 10px 18px; text-decoration: none !important; min-height: 24px; }
 .cta:hover { background: var(--cl-accent-hover); border-color: var(--cl-accent-hover); }
 
@@ -251,6 +257,8 @@
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 860px) { .three { grid-template-columns: minmax(0, 1fr); } }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+/* B322: a table cell's badges on one line (Batches' Bank column) */
+.badgesOneLine { display: flex; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
 
 /* Data freshness strip: one quiet line per source, wrapping on a phone. */
 .freshness { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin: 8px 0 16px; padding: 8px 12px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius, 6px); background: var(--cl-surface); font-size: 13px; }
@@ -288,10 +296,37 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .markRow { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* one mark under the other when a payment used several chains or tokens, as the amounts are */
 .markStack { flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 0; }
-/* the ten columns fit a 1440 px screen: slightly tighter cells, and a long status wraps inside its chip */
-.txTable table th, .txTable table td { padding-left: 8px; padding-right: 8px; }
-.txStatus { display: inline-block; max-width: 132px; }
-.txStatus > .chip { white-space: normal; line-height: 16px; border-radius: 10px; }
+/* the ten columns fit a 1440 px screen: slightly tighter cells (B309: 4 px a side, so every row is one line with room to spare) */
+.txTable table th, .txTable table td { padding-left: 4px; padding-right: 4px; }
+/* B314: the eleven Invoices columns fit a 1440 px screen with a customer and the next step on one line: 5 px a side */
+.invTable table th, .invTable table td { padding-left: 5px; padding-right: 5px; }
+/* B309 (mockup 02: one line a row): the status chip stays on one line ("Matched with difference"); B278 below still
+   keeps every word whole if a narrower screen ever wraps it */
+.txStatus { display: inline-block; white-space: nowrap; }
+/* B278: the app root lets text break anywhere (overflow-wrap: anywhere, inherited), which let the Status column shrink
+   to one letter at 1440 px ("Matche / d"). A status chip may wrap between words, never inside one. */
+.txStatus, .txStatus > .chip { overflow-wrap: normal; word-break: normal; }
+/* B285: a name or a short sentence in a list (From, To, Customer, Payment / invoice, Suggested resolution, Next) may
+   wrap between words, never inside one, so Transactions, Exceptions and Invoices fit a 1440 px screen with no column cut
+   off at the card's edge (mockups 02 and 05 show every column whole) */
+:is(td, th).fitCell.fitCell { white-space: normal; overflow-wrap: normal; word-break: normal; max-width: 9.5rem; line-height: 1.3; padding-top: 4px; padding-bottom: 4px; }
+:is(td, th).fitCell.fitCell * { white-space: normal; overflow-wrap: normal; word-break: normal; }
+/* B324 (Approvals > Decided and superseded, mockup 02 list style): a long cell such as a decision's reason and approval
+   statement wraps between words like fitCell, in a wider column, so the table fits the 1440 px card */
+:is(td, th).fitCell.fitCell.wideCell { max-width: 32rem; }
+/* B290: a shortened address ("TYW97o…GwxU") wraps as a whole, never at its ellipsis; stronger than the rule above */
+:is(td, th).fitCell.fitCell .oneLine, :is(td, th).fitCell.fitCell .oneLine *, .oneLine { white-space: nowrap; }
+/* B309 (mockup 02: "Lumen Retail", "Collections – Base", one line a row): a customer or wallet name in Transactions stays
+   on one line; a longer one ends in "…" and its title has the full name and address */
+:is(td, th).fitCell.fitCell:has(.txName), :is(td, th).fitCell.fitCell:has(.txName) * { white-space: nowrap; }
+:is(td, th).fitCell.fitCell .txName { display: inline-block; max-width: 6.5rem; vertical-align: bottom; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* B314 (Invoices) and B328 (Transactions, mockup 02: "INV-20481" plain monospace in the table's ink): the Control layout's
+   `.root a` (accent, underlined) outranks one class, so the element is named too; still underlined on hover and focus.
+   The number is alone in its cell, so axe's link-in-text-block rule does not apply. */
+:is(td, th) a.inkId { color: var(--cl-text); text-decoration: none; }
+:is(td, th) a.inkId:hover, :is(td, th) a.inkId:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+/* B321 (Trade cases at 1440 px, mockup 02 shows every column whole): a long case title ends in "…"; the whole title is in its title */
+.caseTitle { display: block; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mark { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; line-height: 1; background: var(--cl-border); color: var(--cl-text); flex: none; }
 .markStrong { background: var(--cl-accent); color: var(--cl-bg); }
 
@@ -364,6 +399,8 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 /* B230 (mockup 03 "RAW EVENT"): a small caps section title and a quiet mono box under the lineage; long hashes wrap, never scroll sideways */
 .rawEventH { margin: 4px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cl-muted); }
 .rawEvent { margin: 0; padding: 10px 12px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); background: var(--cl-bg); color: var(--cl-muted); font-family: var(--mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* B311: each JSON line is its own block; a value too long for the line breaks inside itself (it starts beside its key) and its continuation hangs 4 ch in, past the key's own indent */
+.rawLine { display: block; padding-left: 4ch; text-indent: -4ch; word-break: break-all; }
 
 /* v4 M3b (mockup 03-transaction-detail): the detail panel, 460 px beside the list. In the page flow, never an overlay: below 1100 px it takes the list's place (the page title stays, so the page keeps its h1) until it is closed */
 .mmain:has(.txSplit) { max-width: none; }

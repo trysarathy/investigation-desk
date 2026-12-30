@@ -57,4 +57,17 @@ describe("issuer freeze rule", () => {
     // no second exception item for the same order
     expect(r.exceptions.filter((e) => e.orderId === ex!.orderId)).toHaveLength(baseline.exceptions.filter((e) => e.orderId === ex!.orderId).length);
   });
+
+  it("names the address whose freeze read failed, in the reason and the history (B275)", () => {
+    const dep = recOf(run([fact(t.to, "unknown")]));
+    expect(dep.attention?.reason).toBe(`The issuer freeze check could not be read for the deposit address ${t.to}. That is not the same as 'not frozen'.`);
+    expect(dep.explanation.history.at(-1)).toMatchObject({ ruleId: "M1.identity.issuer_freeze_unknown", freezeUnread: [t.to] });
+    const both = recOf(run([fact(t.to, "unknown"), fact(t.from, "unknown")]));
+    expect(both.attention?.reason).toBe(`The issuer freeze check could not be read for the deposit address ${t.to} and the sending address ${t.from}. That is not the same as 'not frozen'.`);
+    expect(both.explanation.history.at(-1)?.freezeUnread).toEqual([t.to, t.from]);
+    // a frozen sender is the more specific finding and wins over an unknown deposit read
+    expect(recOf(run([fact(t.to, "unknown"), fact(t.from, "frozen")])).explanation.ruleId).toBe("M1.identity.issuer_frozen_sender");
+    // other rules' history entries carry no freezeUnread
+    expect(recOf(run([fact(t.from, "frozen")])).explanation.history.at(-1)).not.toHaveProperty("freezeUnread");
+  });
 });

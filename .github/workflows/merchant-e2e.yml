@@ -22,7 +22,10 @@ jobs:
   merchant-e2e:
     name: merchant-e2e
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # B292: the merchant (134) and onboarding (20) browser suites take ~30 min on a normal runner; on a slow one
+    # (browser install 4 min, merchant suite 31 min, both seen 29 Dec on #638) the job passed every test it ran and
+    # was still cut at 40 min inside the onboarding suite. 55 min leaves room without hiding a hang (each test has its own timeout).
+    timeout-minutes: 55
     services:
       postgres:
         image: postgres:16

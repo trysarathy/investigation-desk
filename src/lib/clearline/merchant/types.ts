@@ -333,7 +333,11 @@ export interface Difference {
   token?: { network: NetworkId; contract: string; symbol: string; decimals: number; baseUnits: bigint };
 }
 
-export interface HistoryEntry { step: Step; ruleId: string; outcome: "pass" | "fail" | "note"; detail: string }
+export interface HistoryEntry {
+  step: Step; ruleId: string; outcome: "pass" | "fail" | "note"; detail: string;
+  /** B275: M1.identity.issuer_freeze_unknown only: the addresses whose issuer freeze read failed, as the chain wrote them. */
+  freezeUnread?: string[];
+}
 
 export interface Explanation { decision: Decision; decidingStep: Step; ruleId: string; differences: Difference[]; history: HistoryEntry[] }
 

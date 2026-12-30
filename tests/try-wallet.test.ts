@@ -5,7 +5,7 @@ import type { ChainTransferFact, IncomingOutcome } from "@/lib/clearline/merchan
 import { USDC_ETHEREUM } from "@/lib/clearline/merchant/config";
 import { TRY_MAX_ROWS, TRY_NO_SOLANA, tryPlaceholder, tryWalletCsv, tryWalletResult, unreadableMessage, type TryWalletResult } from "@/lib/clearline/onboarding/try-wallet";
 import { USDC_SOLANA_MINT } from "@/lib/clearline/merchant/chain/networks";
-import { networksToRead, solanaTryOn, TRY_NOT_CONFIGURED, TRY_TOO_MANY, tryWalletClientFromEnv, tryWalletResponse } from "@/server/try-wallet";
+import { networksToRead, solanaTryOn, TRY_NOT_CONFIGURED, TRY_OFF_NOTICE, TRY_OFF_TOUR, tryWalletOn, TRY_TOO_MANY, tryWalletClientFromEnv, tryWalletResponse } from "@/server/try-wallet";
 
 // v4 M4 "Try with a real wallet". Fictional addresses and hashes; no network.
 const ETH = "0x" + "ab12cd34ef".repeat(4), NOW = Date.parse("2026-12-21T00:00:00Z"), yes = async () => true;
@@ -36,6 +36,15 @@ describe("tryWalletResponse", () => {
     const res = await run({ address: ETH, days: 7 }, null);
     expect([res.status, (await res.json()).error.message]).toEqual([503, TRY_NOT_CONFIGURED]);
     expect(tryWalletClientFromEnv({ CLEARLINE_CHAIN_RECORDING: "x.json" } as unknown as NodeJS.ProcessEnv)).toBeNull();
+  });
+  it("B277: the page and the tour know live reads are off before an address is pasted, on the same switch as the read", () => {
+    const env = (e: Record<string, string>) => e as unknown as NodeJS.ProcessEnv;
+    expect(tryWalletOn(env({}))).toBe(false);
+    expect(tryWalletOn(env({ CLEARLINE_CHAIN_LIVE: "0" }))).toBe(false);
+    expect(tryWalletOn(env({ CLEARLINE_CHAIN_RECORDING: "x.json" }))).toBe(false); // a recording is never a real wallet
+    expect(tryWalletOn(env({ CLEARLINE_CHAIN_LIVE: "1" }))).toBe(true);
+    expect(tryWalletClientFromEnv(env({}))).toBeNull(); // off for the page means refused by the route too
+    for (const words of [TRY_OFF_NOTICE, TRY_OFF_TOUR]) { expect(words).toMatch(/not switched on here yet/i); expect(words).not.toMatch(/CLEARLINE_|env|Vercel/); }
   });
   it("checks the hourly limit before the first chain read", async () => {
     const read = vi.fn(), res = await run({ address: ETH, days: 7 }, { mode: "live", incoming: read, transfer: read } as unknown as VerifyChainClient, async () => false);

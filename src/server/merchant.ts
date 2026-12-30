@@ -14,7 +14,7 @@ import { stableJson } from "@/lib/clearline/merchant/adapters";
 import { differenceIdsFor, splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { exceptionRate, exceptionRateCounts } from "@/lib/clearline/merchant/exception-rate";
 import { NEEDS_RATE_STATUS, minorOrNull, unknownFiat } from "@/lib/clearline/merchant/fiat-value";
-import { closeCockpit, exceptionType, exceptionTypeLabel } from "@/lib/clearline/merchant/close-cockpit";
+import { closeCockpit, exceptionType, exceptionTypeLabel, queueRule } from "@/lib/clearline/merchant/close-cockpit";
 import { duplicateOrders } from "./duplicate-payments";
 import { signedResidual, type AttentionItem } from "@/lib/clearline/merchant/needs-attention";
 import type { StatementLineInput } from "@/lib/clearline";
@@ -48,7 +48,7 @@ import { countPaymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 import { receivedBySymbol, usdValueOf } from "@/lib/clearline/merchant/received-amount";
 import { walletLabeller } from "@/lib/clearline/merchant/wallet-labels";
 import { ISO_DAY, inDayRange, walletMatches } from "@/lib/clearline/merchant/tx-wallet-period";
-import { earliestTime } from "@/lib/clearline/merchant/tx-time";
+import { earliestTime, newestFirst } from "@/lib/clearline/merchant/tx-time";
 import type { FxRate } from "@/lib/clearline/merchant/types";
 
 /**
@@ -736,8 +736,8 @@ export async function listMerchantPayments(ctx: TenantContext, filters: z.input<
 }
 
 /**
- * One page of the payments list, computed for that page only: the same rows, values, order and counts as
- * listMerchantPayments (then the `orders` restriction, then the page slice), but the full stored records, deposit
+ * One page of the payments list, computed for that page only: the same rows, values and counts as
+ * listMerchantPayments, newest first by the Time column (B288; the API and CSV keep invoice order), (then the `orders` restriction, then the page slice), but the full stored records, deposit
  * addresses and record summaries are read only for the rows shown. The filters run on a light projection of every
  * record (decision, difference types, networks, tokens, batches, hashes, age); deposit addresses are read for every
  * order only when a search needs them.
@@ -788,7 +788,8 @@ export async function merchantPaymentsPage(ctx: TenantContext, filters: z.input<
       pendingTransfers: Number(r.pendingTransfers ?? 0),
       receivers: r.receivers ?? [], transferTimes: r.times ?? [], utcOffsetMinutes: (r.entityId && offsets.get(r.entityId)) || 0,
     });
-    const filtered = light.filter((r) => keep(asFilterable(r))).map((r) => r.orderId);
+    // B288: newest first by the Time column (the earliest transfer's block time), as mockup 02
+    const filtered = newestFirst(light.filter((r) => keep(asFilterable(r))), (r) => earliestTime(r.times ?? []), (r) => r.orderId).map((r) => r.orderId);
     // v4 M3b: the status tabs' counts, over every filter except the status itself (result / pending)
     const keepOthers = paymentFilter({ ...f, result: undefined, pending: undefined });
     const tabCounts = countPaymentTabs(light.map(asFilterable).filter(keepOthers).map((r) => ({ decision: r.decision, pendingTransfers: r.pendingTransfers ?? 0 })));
@@ -915,13 +916,16 @@ export async function closeCockpitView(ctx: TenantContext, entityId: string, mon
       .filter((e) => (e.orderId ? orders.has(e.orderId) : e.entityId === entityId));
     const ruleOf = new Map(recs.map((r) => [r.row.orderId, r.row.ruleId]));
     const dup = await duplicateOrders(tx, ctx.orgId, recs.map((r) => r.row));
-    const exType = (e: { id: string; orderId: string | null; ownerRole: string }) =>
-      exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) });
+    // B279: the same rule as the queue (queueRule), so a transfer no invoice claims (a look-alike address) is named by
+    // its own stored rule here too, not "Not classified"
+    const ruleFor = (e: { status: string; orderId: string | null; exceptionRuleId: string | null }) => queueRule(e, e.orderId ? ruleOf.get(e.orderId) ?? null : null);
+    const exType = (e: { id: string; status: string; orderId: string | null; exceptionRuleId: string | null; ownerRole: string }) =>
+      exceptionType({ id: e.id, orderId: e.orderId, ruleId: ruleFor(e), ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) });
     const model = closeCockpit(
       recs.map((r) => ({ orderId: r.row.orderId, decision: r.rec.decision, ruleId: r.row.ruleId, closedByPerson: byPerson.has(r.row.orderId),
         openBalanceMinor: unknownFiat(r.rec.ledger).open ? null : amountToExplain(r.rec.ledger),
         creditedMinor: unknownFiat(r.rec.ledger).invoice ? null : String(r.rec.ledger.creditedMinor ?? 0) })),
-      ex.map((e) => ({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) })),
+      ex.map((e) => ({ id: e.id, orderId: e.orderId, ruleId: ruleFor(e), ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) })),
     );
     const lastRunAt = recs.map((r) => r.row.computedAt.toISOString()).sort().at(-1) ?? null;
     // v3 D3: the oldest open exception per type, for the age on the "Blockers to close" card

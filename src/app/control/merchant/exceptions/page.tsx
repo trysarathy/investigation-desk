@@ -16,6 +16,7 @@ import { ageTargetsLine, receiptSubject, filterQueue, inTab, isClosed, openValue
 
 export const metadata: Metadata = { title: "Exceptions" };
 const PATH = "/control/merchant/exceptions";
+const COLUMNS_SLOT = "exceptions-columns-slot";
 
 function shownAmount(a: QueueAmount): QueueRow["amount"] {
   if (!a) return null;
@@ -61,10 +62,11 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
           {tabs.map((t) => <li key={t.id}><a href={href(t.id)} aria-current={t.current ? "page" : undefined} data-testid={`exception-tab-${t.id}`}>{t.label} <span className={m.statusTabCount}>{t.count.toLocaleString("en-US")}</span></a></li>)}
         </ul>
       </nav>
-      <SavedViews path={PATH} storageKey={`clearline:exceptions:views:${ctx.orgId}:${ctx.userId}`}
-        query={new URLSearchParams({ status: tab, ...Object.fromEntries(Object.entries(f).filter((e): e is [string, string] => !!e[1])) }).toString()} />
+      {/* B333 (mockup 05: "Type ▾ · Owner ▾ · SLA ▾ … View: My queue ▾ · Columns"): one row, the filters at the left and
+          "View" and the table's Columns menu at the right, as Transactions (B227); wraps on a phone */}
+      <div className={m.txToolbarRow} data-testid="exceptions-toolbar-row">
       {/* a plain GET form, so it works without JavaScript; the tabs keep these filters */}
-      <form className={m.txToolbar} method="get" action={PATH} role="search" aria-label="Filter exceptions" data-testid="type-filter">
+      <form className={`${m.txToolbar} ${x.filterRow}`} method="get" action={PATH} role="search" aria-label="Filter exceptions" data-testid="type-filter">
         <div className={m.txChip}><label htmlFor="f-type">Type</label>
           <select id="f-type" name="type" defaultValue={f.type ?? ""}><option value="">Any</option>
             {types.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
@@ -80,12 +82,21 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
         <button type="submit" className={`${s.button} ${m.txApply}`}>Apply filters</button>
         {active ? <a href={tab === "open" ? PATH : `${PATH}?status=${tab}`} className={s.small}>Clear all</a> : null}
       </form>
+      <div className={m.txViewCols} data-testid="exceptions-view-columns">
+        {/* outside the filter form because it holds its own small form */}
+        <SavedViews path={PATH} storageKey={`clearline:exceptions:views:${ctx.orgId}:${ctx.userId}`}
+          query={new URLSearchParams({ status: tab, ...Object.fromEntries(Object.entries(f).filter((e): e is [string, string] => !!e[1])) }).toString()} />
+        {/* the queue's Columns menu is placed here (B333); empty while no table is shown */}
+        <div id={COLUMNS_SLOT} className={m.txColumnsSlot} />
+      </div>
+      </div>
       {shown.length === 0 ? <Empty>{active ? "No exception matches these filters." : tab === "open" ? `No open exceptions${shell.entities.length ? "" : " (no entities yet)"}.` : "Nothing here yet."}</Empty> : (
-        <ExceptionsQueue columnsKey={`clearline:exceptions:columns:${ctx.orgId}:${ctx.userId}`} label={tab === "all" ? "All exceptions" : `${tabs.find((t) => t.current)!.label} exceptions`} rows={shown.map((e) => ({
+        <ExceptionsQueue columnsSlotId={COLUMNS_SLOT} columnsKey={`clearline:exceptions:columns:${ctx.orgId}:${ctx.userId}`} label={tab === "all" ? "All exceptions" : `${tabs.find((t) => t.current)!.label} exceptions`} rows={shown.map((e) => ({
           id: e.id, orderId: e.orderId, customer: e.customer, ownerRole: e.ownerRole, ownerName: e.ownerName, ownerUserId: e.ownerUserId, openedAt: e.openedAt, reason: e.reason, nextStep: e.nextStep,
           evidenceCount: e.evidenceCount, noteCount: e.noteCount, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type), tone: typeTone(e.type), queueStatus: e.queueStatus,
-          subject: e.receipt ? receiptSubject(e.receipt, e.sender, networkLabel(e.receipt.network), e.senderCustomer) : null,
-          age: isClosed(e.queueStatus) ? null : age(e.openedAt, now), late: overSla(e, now), slaDays: e.targetDays, amount: shownAmount(e.amount), rail: e.rail,
+          subject: e.receipt ? receiptSubject(e.receipt, e.sender, networkLabel(e.receipt.network), e.senderCustomer)
+            : e.seen ? receiptSubject(e.seen, e.sender, networkLabel(e.seen.network), e.senderCustomer) : null, // B292
+          age: isClosed(e.queueStatus) ? null : age(e.openedAt, now), late: overSla(e, now), slaDays: e.targetDays, amount: shownAmount(e.amount ?? e.seen?.amount ?? null), rail: e.rail,
           suggestion: isClosed(e.queueStatus) ? { label: `Closed${e.closedAt ? ` ${e.closedAt.slice(0, 10)}` : ""}`, sentence: e.queueStatus === "written_off" ? "A second person approved the write-off." : "Nothing left to do." } : e.suggestion,
         }))} owners={mayAssign && (tab === "open" || tab === "investigating") ? v.owners : undefined} />
       )}

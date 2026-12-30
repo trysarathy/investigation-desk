@@ -28,7 +28,7 @@ const href = (r: PaymentsTableRow) => r.panelHref ?? `/control/merchant/payments
 const COLUMNS: Column<PaymentsTableRow>[] = [
   { id: "order", header: "Invoice", hideable: false, rowHeader: true, sortValue: (r) => r.orderId, filterValue: (r) => `${r.orderId} ${r.txHashes.join(" ")}`,
     // a plain link: opening a payment is a full page load (the payment page renders on the server)
-    cell: (r) => <a href={href(r)} id={txRowAnchor(r.orderId)} aria-current={r.isOpen ? "true" : undefined} className={s.mono} data-testid="payment-open">{r.orderId}</a> },
+    cell: (r) => <a href={href(r)} id={txRowAnchor(r.orderId)} aria-current={r.isOpen ? "true" : undefined} className={`${s.mono} ${m.inkId}`} data-testid="payment-open">{r.orderId}</a> },
   // v4 M3b (mockup 02-transactions): when the payment was received (earliest transfer), in the entity's local time
   { id: "time", header: "Time", sortValue: (r) => r.receivedAt, filterValue: (r) => (r.receivedAt ? localTimeText(r.receivedAt, r.utcOffsetMinutes ?? 0) : ""),
     cell: (r) => (r.receivedAt ? <time className={s.mono} dateTime={r.receivedAt} title={timeTitle(r.receivedAt, r.utcOffsetMinutes ?? 0)} data-testid="payment-time">{localTimeText(r.receivedAt, r.utcOffsetMinutes ?? 0)}</time> : <span className={s.muted}>—</span>) },
@@ -37,19 +37,20 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
     cell: (r) => (r.networks.length ? <span className={`${m.markRow} ${m.markStack}`}>{r.networks.map((n) => <ChainBadge key={n} network={n} />)}</span> : <span className={s.muted}>—</span>) },
   { id: "token", header: "Token", sortValue: (r) => [...new Set(r.transfers.map((x) => x.symbol))].join(", ") || null, filterValue: (r) => r.transfers.map((x) => x.symbol).join(" "),
     cell: (r) => { const syms = [...new Set(r.transfers.map((x) => x.symbol))]; return syms.length ? <span className={`${m.markRow} ${m.markStack}`}>{syms.map((x) => <TokenBadge key={x} symbol={x} />)}</span> : <span className={s.muted}>—</span>; } },
-  // v4 (mockup 02-transactions): the on-chain transaction, truncated, with copy and a block-explorer link; "+N" when a
+  // v4 (mockup 02-transactions): the on-chain transaction, truncated, the hash itself the block-explorer link (accent, "↗", B329), with copy; "+N" when a
   // payment arrived in several transfers (all of them are on the payment's page)
   { id: "tx", header: "Tx hash", sortValue: (r) => r.transfers[0]?.txHash ?? null, filterValue: (r) => r.transfers.map((x) => `${x.network} ${x.txHash}`).join(" "),
-    cell: (r) => (r.transfers.length ? <span data-testid="payment-tx"><HashLink value={r.transfers[0].txHash} network={r.transfers[0].network} />{r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null}</span> : <span className={s.muted}>No transfer</span>) },
+    cell: (r) => (r.transfers.length ? <span data-testid="payment-tx"><HashLink value={r.transfers[0].txHash} network={r.transfers[0].network} linkText />{r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null}</span> : <span className={s.muted}>No transfer</span>) },
   // v4 (mockup 02-transactions): who sent it (the sender address, or the customer: B224) and where it arrived (the name
   // the entity gave that receiving wallet, else its address); "+N" when the payment arrived in several transfers. Copy and explorer links are in the detail panel, so the status fits on screen
+  // B309 (mockup 02, "Lumen Retail" on one line a row): a name stays on one line; a long one ends in "…", the full name on hover
   // B224: a matched payment whose invoice names its customer reads the customer, the address on hover and for screen readers
-  { id: "from", header: "From", sortValue: (r) => r.payer ?? r.transfers[0]?.from ?? null, filterValue: (r) => `${r.payer ?? ""} ${r.transfers.map((x) => x.from ?? "").join(" ")}`,
+  { id: "from", header: "From", className: m.fitCell, sortValue: (r) => r.payer ?? r.transfers[0]?.from ?? null, filterValue: (r) => `${r.payer ?? ""} ${r.transfers.map((x) => x.from ?? "").join(" ")}`,
     cell: (r) => { const from = r.transfers[0]?.from; if (!from) return <span className={s.muted}>—</span>;
-      return <span data-testid="payment-from">{r.payer ? <span title={from} data-testid="payment-from-payer">{r.payer}<span className="sr-only"> ({from})</span></span> : <Address value={from} />}{more(r)}</span>; } },
-  { id: "to", header: "To", sortValue: (r) => (r.transfers[0] ? r.transfers[0].toLabel ?? r.transfers[0].to : null), filterValue: (r) => r.transfers.map((x) => `${x.toLabel ?? ""} ${x.to}`).join(" "),
+      return <span data-testid="payment-from">{r.payer ? <span className={m.txName} title={`${r.payer} · ${from}`} data-testid="payment-from-payer">{r.payer}<span className="sr-only"> ({from})</span></span> : <Address value={from} />}{more(r)}</span>; } },
+  { id: "to", header: "To", className: m.fitCell, sortValue: (r) => (r.transfers[0] ? r.transfers[0].toLabel ?? r.transfers[0].to : null), filterValue: (r) => r.transfers.map((x) => `${x.toLabel ?? ""} ${x.to}`).join(" "),
     cell: (r) => { const x = r.transfers[0]; if (!x) return <span className={s.muted}>—</span>;
-      return <span data-testid="payment-to">{x.toLabel ? <span title={x.to}>{x.toLabel}<span className="sr-only"> ({x.to})</span></span> : <Address value={x.to} />}{more(r)}</span>; } },
+      return <span data-testid="payment-to">{x.toLabel ? <span className={m.txName} title={`${x.toLabel} · ${x.to}`} data-testid="payment-to-label">{x.toLabel}<span className="sr-only"> ({x.to})</span></span> : <Address value={x.to} />}{more(r)}</span>; } },
   // v4 (mockup 02-transactions): the amount received on chain in token units (exact, from base units), and under it the
   // USD equivalent only from a recorded <TOKEN>/USD rate (its rate and source on hover); never an assumed 1:1 peg
   { id: "amount", header: "Amount", numeric: true, sortValue: (r) => (r.received.length === 1 ? scaled(r.received[0]) : null), filterValue: (r) => r.received.map((x) => x.text).join(" "),
@@ -81,7 +82,8 @@ const COLUMNS: Column<PaymentsTableRow>[] = [
 ];
 
 /** A short address; the full one on hover and for a screen reader. */
-const Address = ({ value }: { value: string }) => <span className={s.mono} title={value}><span aria-hidden="true">{shortenMiddle(value)}</span><span className="sr-only">{value}</span></span>;
+// B290: a shortened address stays on one line ("TYW97o… / GwxU" broke at the ellipsis in the To column at 1440 px)
+const Address = ({ value }: { value: string }) => <span className={s.mono} title={value}><span aria-hidden="true" className={m.oneLine}>{shortenMiddle(value)}</span><span className="sr-only">{value}</span></span>;
 
 const more = (r: PaymentsTableRow) => (r.transfers.length > 1 ? <span className={s.muted}> +{r.transfers.length - 1}</span> : null);
 
@@ -104,7 +106,7 @@ function Received({ r }: { r: PaymentsTableRow }) {
           <span className={s.mono}>{x.text}</span>
           {x.usd.usdMinor !== null
             ? <span className={m.receivedUsd} title={x.usd.note} data-testid="payment-usd">≈ <FiatAmount minor={x.usd.usdMinor} currency="USD" /><span className="sr-only">. {x.usd.note}</span></span>
-            : <span className={m.receivedUsd} title={x.usd.note} data-testid="payment-usd-none">USD: no recorded rate<span className="sr-only">. {x.usd.note}</span></span>}
+            : <span className={m.receivedUsd} title={x.usd.note} data-testid="payment-usd-none">No USD rate<span className="sr-only">. {x.usd.note}</span></span>}
         </span>
       ))}
     </span>

@@ -109,7 +109,7 @@ export async function TxPanel({ ctx, orderId, tab, query, entities }: {
 
         {tab === "match" ? (
           <>
-            <p data-testid="match-reason"><strong>{bandOf(d.decision)} confidence.</strong> {why ?? BAND_RULE[bandOf(d.decision)]}</p>
+            <p data-testid="match-reason"><strong>{bandOf(d.decision)} confidence.</strong> {why ?? ex.attention?.reason ?? BAND_RULE[bandOf(d.decision)]}</p>
             <p>Decided at step {d.decidingStep} ({STEP_NAMES[d.decidingStep] ?? "?"}) by rule <span className={s.mono}>{d.ruleId}</span>.</p>
             <ul className={m.txSteps}>{matchSteps(ex.history ?? []).map((x, i) => <li key={i} data-sign={x.word}><span aria-hidden="true">{x.sign}</span><span><span className={m.srOnly}>{x.word}: </span>{x.text}</span></li>)}</ul>
             <h3 className={m.txPanelH}>Differences</h3>

@@ -1,15 +1,16 @@
 import "server-only";
 import { railFromMatch, railInputOfParts } from "@/lib/clearline/merchant/rail";
-import { exceptionType } from "@/lib/clearline/merchant/close-cockpit";
+import { exceptionType, queueRule } from "@/lib/clearline/merchant/close-cockpit";
 import { duplicateOrders } from "./duplicate-payments";
 import { allocationRequestEntities, decideAllocation } from "./allocations";
 import { isFormulaLike } from "@/lib/csv/cell";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { BANK_EVIDENCE_LABEL, BANK_EVIDENCE_SHORT, MERCHANT_ACCOUNTS, fmtFiat, localDate, reconcile, type BankEvidenceLevel, type FiatCurrency } from "@/lib/clearline/merchant";
 import { safeTheme, type SafeTheme } from "@/lib/clearline/merchant/theme";
 import { tokenKey } from "@/lib/clearline/merchant/config";
+import { mimickedSender, transferOfExceptionId, type PoisoningParties } from "@/lib/clearline/merchant/safety-alert";
 import { splitDifferences } from "@/lib/clearline/merchant/difference-rows";
 import { NEEDS_A_RATE, NEEDS_RATE_STATUS, differenceNeedsRate, ledgerWire, minorOrNull } from "@/lib/clearline/merchant/fiat-value";
 import type { Tx } from "./db/client";
@@ -103,7 +104,7 @@ export interface StoredLedger {
   fiatValue?: { status: "rated"; amountMinor: string; pair: string; rate: string; source: string; at: string } | { status: "needs_rate"; pair: string; reason: string };
 }
 export interface StoredDifference { id: string; persistedId?: string; type: string; amountMinor: string; currency: string; reason: string; ruleId: string }
-export interface StoredExplanation { decision: string; decidingStep: number; ruleId: string; differences: StoredDifference[]; history: { step: number; ruleId: string; outcome: string; detail: string }[]; attention: { owner: string; reason: string; nextStep: string } | null }
+export interface StoredExplanation { decision: string; decidingStep: number; ruleId: string; differences: StoredDifference[]; history: { step: number; ruleId: string; outcome: string; detail: string; freezeUnread?: string[] }[]; attention: { owner: string; reason: string; nextStep: string } | null }
 
 export function partsOf(m: typeof t.matchRecords.$inferSelect) {
   return {
@@ -371,7 +372,7 @@ export async function exceptionsView(ctx: TenantContext) {
       exceptions: ex.map((e) => ({
         id: e.id, orderId: e.orderId, entityId: inv.find((i) => i.orderId === e.orderId)?.entityId ?? e.entityId, ownerRole: e.ownerRole,
         // v3 Step 8: the same type names as the Close cockpit (close-cockpit.ts), so its rows link straight here
-        type: exceptionType({ id: e.id, orderId: e.orderId, ruleId: e.orderId ? ruleOf.get(e.orderId) ?? null : null, ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) }),
+        type: exceptionType({ id: e.id, orderId: e.orderId, ruleId: queueRule(e, e.orderId ? ruleOf.get(e.orderId) ?? null : null), ownerRole: e.ownerRole, duplicate: !!e.orderId && dup.has(e.orderId) }),
         ownerUserId: e.ownerUserId, ownerName: e.ownerUserId ? names.get(e.ownerUserId) ?? "A former member" : null, reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(),
         evidenceCount: notes.filter((n) => n.exceptionId === e.id && n.kind === "evidence").length, noteCount: notes.filter((n) => n.exceptionId === e.id && n.kind === "note").length,
         pendingResolutionVersion: pending.find((p) => p.subjectId === e.id)?.version ?? null,
@@ -390,6 +391,26 @@ async function ownerChoices(tx: Tx, orgId: string) {
   return ms.filter((x) => x.role === "payment_ops" || x.role === "finance").map((x) => ({ userId: x.userId, name: x.name, role: x.role }));
 }
 
+/** How far back a dust transfer's real sender is looked for (the demo's dust follows the real payment within an hour). */
+const POISONING_LOOKBACK_MS = 7 * 24 * 3600_000;
+
+/**
+ * v4 M4 (B271): for a dust transfer the engine flagged as address poisoning, the real sender it imitates, read from the
+ * same organisation's transfers to the same address in the week before it (addresses are sealed, so they are compared
+ * after opening, never in SQL). Null when there is no single such sender.
+ */
+async function poisoningParties(tx: Tx, orgId: string, entityId: string | null, xf: { network: string; fromAddress: string; toAddress: string; amountBaseUnits: string; blockTime: Date }): Promise<PoisoningParties | null> {
+  const [pol] = entityId ? await tx.select({ bound: t.merchantPolicy.senderFeeBoundBaseUnits }).from(t.merchantPolicy).where(and(eq(t.merchantPolicy.orgId, orgId), eq(t.merchantPolicy.entityId, entityId))) : [];
+  if (!pol) return null;
+  const bound = BigInt(pol.bound);
+  if (BigInt(xf.amountBaseUnits) > bound) return null;
+  const rows = await openRows(tx, orgId, "chain_transfers", await tx.select().from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, orgId), eq(t.chainTransfers.network, xf.network),
+    gt(t.chainTransfers.amountBaseUnits, pol.bound), gte(t.chainTransfers.blockTime, new Date(xf.blockTime.getTime() - POISONING_LOOKBACK_MS)), lte(t.chainTransfers.blockTime, xf.blockTime))).limit(5000));
+  const known = mimickedSender({ network: xf.network, from: xf.fromAddress, to: xf.toAddress, amountBaseUnits: BigInt(xf.amountBaseUnits) },
+    rows.map((r) => ({ network: r.network, from: r.fromAddress, to: r.toAddress, amountBaseUnits: BigInt(r.amountBaseUnits) })), bound);
+  return known ? { lookalike: xf.fromAddress, known } : null;
+}
+
 export async function exceptionDetail(ctx: TenantContext, exceptionId: string) {
   require(ctx, "read");
   return tenantRead(ctx, async (tx) => {
@@ -404,9 +425,19 @@ export async function exceptionDetail(ctx: TenantContext, exceptionId: string) {
       .where(and(eq(t.organizationMemberships.orgId, ctx.orgId), isNull(t.organizationMemberships.revokedAt))).orderBy(asc(t.users.name));
     const names = new Map(members.map((x) => [x.userId, x.name]));
     const who = (id: string | null) => (id ? names.get(id) ?? "A former member" : null);
+    // v4 M4 (B270): a transfer no invoice claims carries its own transfer, so a safety alert can show the chain's fields
+    const at = !e.orderId ? transferOfExceptionId(e.id) : null;
+    const [xf] = at ? await openRows(tx, ctx.orgId, "chain_transfers", await tx.select().from(t.chainTransfers)
+      .where(and(eq(t.chainTransfers.orgId, ctx.orgId), eq(t.chainTransfers.txHash, at.txHash), eq(t.chainTransfers.logIndex, at.logIndex)))
+      .orderBy(sql`(${t.chainTransfers.source} = 'chain_client') desc`).limit(1)) : [];
+    const sym = xf ? (await tx.select({ symbol: t.tokenConfig.symbol, contract: t.tokenConfig.contract }).from(t.tokenConfig).where(eq(t.tokenConfig.network, xf.network)))
+      .find((k) => tokenKey(xf.network, k.contract) === tokenKey(xf.network, xf.tokenContract))?.symbol : undefined;
+    const poisoning = xf && e.exceptionRuleId === "M1.identity.address_poisoning" ? await poisoningParties(tx, ctx.orgId, e.entityId, xf) : null;
     return {
-      label: await orgLabel(tx, ctx.orgId), exception: { id: e.id, orderId: e.orderId, ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: who(e.ownerUserId), reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(), closedAt: e.closedAt?.toISOString() ?? null },
-      match: m ? { decision: m.decision, decidingStep: m.decidingStep, ruleId: m.ruleId, differences: (m.explanation as StoredExplanation).differences, ledger: m.ledger as StoredLedger } : null,
+      poisoning,
+      transfer: xf ? { network: xf.network, symbol: sym ?? "not a configured token", tokenContract: xf.tokenContract, txHash: xf.txHash, from: xf.fromAddress, to: xf.toAddress } : null,
+      label: await orgLabel(tx, ctx.orgId), exception: { id: e.id, orderId: e.orderId, ruleId: e.exceptionRuleId, ownerRole: e.ownerRole, ownerUserId: e.ownerUserId, ownerName: who(e.ownerUserId), reason: e.reason, nextStep: e.nextStep, status: e.status, openedAt: e.openedAt.toISOString(), closedAt: e.closedAt?.toISOString() ?? null },
+      match: m ? { decision: m.decision, decidingStep: m.decidingStep, ruleId: m.ruleId, differences: (m.explanation as StoredExplanation).differences, history: (m.explanation as StoredExplanation).history ?? [], ledger: m.ledger as StoredLedger } : null,
       notes: notes.map((n) => ({ id: n.id, kind: n.kind, body: n.body, reference: n.reference, author: who(n.authorUserId), createdAt: n.createdAt.toISOString() })),
       requests: reqs.map((r) => ({
         id: r.id, version: r.version, status: r.status, requestedBy: r.requestedBy, requestedByName: who(r.requestedBy), payloadSha256: r.payloadSha256, payload: r.payload, createdAt: r.createdAt.toISOString(),

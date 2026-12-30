@@ -8,7 +8,7 @@ export function SafetyAlert(props: SafetyAlertInput) {
   const id = useId();
   return (
     <section className={styles.alert} data-kind={props.kind} aria-labelledby={id}>
-      <h4 id={id} className={styles.title}><span aria-hidden="true" className={styles.icon}>!</span> {m.title}</h4>
+      <h2 id={id} className={styles.title}><span aria-hidden="true" className={styles.icon}>!</span> {m.title}</h2>
       <p className={styles.sentence}>{m.sentence}</p>
       {m.evidence.length ? (
         <dl className={styles.evidence}>

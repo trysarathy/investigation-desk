@@ -143,7 +143,9 @@ export default async function ApprovalsPage() {
                 { id: "request", header: "Request", sortable: true, hideable: false, rowHeader: true },
                 { id: "status", header: "Status", sortable: true },
                 { id: "by", header: "Prepared by", sortable: true },
-                { id: "decision", header: "Decision" },
+                // B324 (mockup 02: every column whole at 1440 px): a decision's reason and its approval statement wrap
+                // between words inside a bounded Decision column, so the table fits the card with no column cut at its edge
+                { id: "decision", header: "Decision", className: `${m.fitCell} ${m.wideCell}` },
                 { id: "sha", header: "SHA-256" },
               ]}
               rows={closed.map((r) => ({

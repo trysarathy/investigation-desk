@@ -10,6 +10,7 @@ Ideas outside the wedge (stablecoin receipts → reconciled → evidence for the
 | ERP connectors (NetSuite, SAP) | Out of the wedge. Xero first, then QuickBooks Online. |
 | More chains (Base, Arbitrum, Polygon, BSC) for merchant receipts | Only after the replay benchmark covers the current three. Each chain needs its own finality and fixtures. |
 | Probability-style confidence (%) | Not until it is calibrated on labelled real data (`docs/MATCHING_EVALS.md`). High / Medium / Low with reasons until then. |
+| Error tracker drops Node's "transformAlgorithm is not a function" when the browser left mid-load (B289) | Harmless to the visitor and only noise in the server log; dropping it needs a reliable "request aborted" signal in `onRequestError`, otherwise a real streaming fault could be hidden. Revisit if it shows up often on the live app |
 | Automatic tolerance tuning | Matching stays deterministic and rule-based (D4) |
 | ⌘/Ctrl+Z undo on a single exception page (spec §3 WOW 4) | Its actions (note, evidence, resolution proposal) are append-only audit records; undoing them would mean deleting history. Undo is built for the inbox bulk re-assign (B23). A proposal can already be superseded by a new version. |
 | Optional wallet ownership verification on Connect (spec §10 screen 7) | Needs a signed-message check per network; Clearline reads addresses only today (B29). |

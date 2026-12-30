@@ -227,6 +227,23 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // v4: the transaction column: a truncated hash with its copy button (the full hash is the accessible name)
     const tx = page.getByTestId("payment-tx").first();
     await expect(tx.getByRole("button", { name: /^Copy transaction hash / })).toBeVisible();
+    // B329 (mockup 02: "9f3a…c21e ↗"): a hash a block explorer can open is itself the link, in the accent colour with
+    // "↗" (the format check is in tests/hashlink-text.test.ts); this suite's fictional hashes have no explorer page,
+    // so they stay ink text with no "↗" and no link
+    const txLink = tx.getByRole("link", { name: /, transaction hash .+, open in the .+ block explorer \(new tab\)$/ });
+    if (await txLink.count()) {
+      await expect(txLink).toContainText("↗");
+      const txColours = await txLink.evaluate((a) => {
+        const probe = a.parentElement!.appendChild(document.createElement("span"));
+        probe.style.color = "var(--cl-accent)";
+        const accent = getComputedStyle(probe).color; probe.remove();
+        return { link: getComputedStyle(a).color, accent };
+      });
+      expect(txColours.link, "hash link in the accent colour").toBe(txColours.accent);
+    } else {
+      await expect(tx).not.toContainText("↗");
+      await expect(tx.getByRole("link")).toHaveCount(0);
+    }
     // v4: status tabs with counts (All = the list without a status) and a finality cell on every row with a transfer
     // v4 M3b: the page is called Transactions, with the count of payments beside it (mockup 02)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Transactions \d[\d,]*$/);
@@ -258,7 +275,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       const matchedRow = page.getByRole("row").filter({ has: page.getByTestId("payment-open").filter({ hasText: "BK-24817" }) });
       // the sender address stays in the accessible name (screen readers) and on hover
       await expect(matchedRow.getByTestId("payment-from-payer")).toHaveText(/^Harbor Goods \(fictional\) \(\S{6,}\)$/);
-      await expect(matchedRow.getByTestId("payment-from-payer")).toHaveAttribute("title", /^\S{6,}$/);
+      await expect(matchedRow.getByTestId("payment-from-payer")).toHaveAttribute("title", /^Harbor Goods \(fictional\) · \S{6,}$/);
       await page.goto("/control/merchant/payments?search=BK-24823");
       const exceptionRow = page.getByRole("row").filter({ has: page.getByTestId("payment-open").filter({ hasText: "BK-24823" }) });
       await expect(exceptionRow.getByTestId("payment-from")).toBeVisible();
@@ -399,7 +416,8 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // the clear line is one of the hidden columns: the Columns menu shows it, on screen even when the button wraps (320 px)
     const size = page.viewportSize()!;
     if (info.project.name === "mobile") await page.setViewportSize({ width: 320, height: size.height });
-    const queue = page.getByRole("region", { name: "Open exceptions table" });
+    // B333 (mockup 05): the queue's Columns menu sits at the right of the filter row, beside "View"
+    const queue = page.getByTestId("exceptions-view-columns");
     await queue.getByRole("button", { name: "Columns" }).click();
     await queue.getByRole("checkbox", { name: "Clear line" }).check({ timeout: 15_000 });
     await page.setViewportSize(size);

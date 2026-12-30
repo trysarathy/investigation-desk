@@ -111,6 +111,15 @@ export function receiptSubject(receipt: { network: string; txHash: string }, sen
   return { text: `${s ? short(s) : "Sender not on file"} · ${network}`, title: `${s ? `Sender ${s}` : "Sender not on file"}. Transaction ${receipt.txHash}.`, address: !!s };
 }
 
+/**
+ * B294: the transfer a transfer-level exception names (match.ts writes its id as EX-txHash-logIndex, with no invoice).
+ * Only a guess at the key: the caller must find exactly one stored transfer with it, and an invoice's exception is never read this way.
+ */
+export function transferOf(id: string): { txHash: string; logIndex: number } | null {
+  const x = /^EX-(?!UR-)(.+)-(\d+)$/.exec(id);
+  return x ? { txHash: x[1], logIndex: Number(x[2]) } : null;
+}
+
 export function receiptOf(id: string): { network: string; txHash: string; logIndex: number } | null {
   const x = /^EX-UR-([a-z0-9_]+)-(.+)-(\d+)$/.exec(id);
   return x ? { network: x[1], txHash: x[2], logIndex: Number(x[3]) } : null;

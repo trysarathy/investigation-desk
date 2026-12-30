@@ -24,6 +24,12 @@
   --cl-on-brand: #ffffff;
   --cl-on-brand-muted: #afc0e0;
   --cl-brand-accent: #3d8bff;
+  /* website v3 (clearlineconnect.org): the black panel of the signed-out screens only, the same in both themes */
+  --cl-site-black: #060709;
+  --cl-site-white: #f4f1ea;
+  --cl-site-muted: #8b9099;
+  --cl-site-line: #262a31;
+  --cl-site-amber: #ffb020;
   --cl-notice-fg: #0756d1;
   --cl-notice-bg: #eef5ff;
   --cl-qr-bg: #ffffff;
@@ -72,6 +78,12 @@
   --cl-on-brand: #ffffff;
   --cl-on-brand-muted: #afc0e0;
   --cl-brand-accent: #3d8bff;
+  /* website v3 (clearlineconnect.org): the black panel of the signed-out screens only, the same in both themes */
+  --cl-site-black: #060709;
+  --cl-site-white: #f4f1ea;
+  --cl-site-muted: #8b9099;
+  --cl-site-line: #262a31;
+  --cl-site-amber: #ffb020;
   --cl-notice-fg: #9cc3ff;
   --cl-notice-bg: #12305f;
   --cl-qr-bg: #ffffff;
@@ -121,6 +133,12 @@
     --cl-on-brand: #ffffff;
     --cl-on-brand-muted: #afc0e0;
     --cl-brand-accent: #3d8bff;
+    /* website v3 (clearlineconnect.org): the black panel of the signed-out screens only, the same in both themes */
+    --cl-site-black: #060709;
+    --cl-site-white: #f4f1ea;
+    --cl-site-muted: #8b9099;
+    --cl-site-line: #262a31;
+    --cl-site-amber: #ffb020;
     --cl-notice-fg: #9cc3ff;
     --cl-notice-bg: #12305f;
     --cl-qr-bg: #ffffff;
@@ -154,6 +172,8 @@
 :root {
   --cl-font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --cl-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* website v3 display face, used only for the headings of the signed-out screens */
+  --cl-font-serif: "Instrument Serif", Georgia, serif;
   --cl-dur: 150ms;
   --cl-dur-fast: 100ms;
   --cl-dur-slow: 200ms;

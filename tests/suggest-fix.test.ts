@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { EXCEPTION_TYPES } from "../src/lib/clearline/merchant/close-cockpit";
-import { SAFETY_TYPES, fixBalances, suggestFix } from "../src/lib/clearline/merchant/suggest-fix";
+import { SAFETY_TYPES, fixBalances, suggestFix, suggestionLabel } from "../src/lib/clearline/merchant/suggest-fix";
 
 const AMOUNTS = [1n, 1_240n, 32_400n, 999_999_999_999n, null];
 
@@ -110,5 +110,23 @@ describe("resolutionNote", () => {
     const hold = suggestFix({ type: "M4.tolerance.overpayment", amountMinor: 100n, currency: "USD" }).options[0];
     expect(resolutionNote(hold, "USD", 2, name)).not.toContain("Journal");
     expect(resolutionNote(hold, "USD", 2, name).length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("suggestionLabel (B293, mockup 05)", () => {
+  const rec = (type: string, a: bigint | null) => suggestFix({ type, amountMinor: a, currency: "SGD" }).options.find((o) => o.recommended)!;
+  it("names the amount the recommended fix is about", () => {
+    expect(suggestionLabel(rec("M4.tolerance.overpayment_beyond_band", 105_617n), "1,056.17 SGD")).toBe("Hold 1,056.17 SGD as customer credit");
+    expect(suggestionLabel(rec("M4.tolerance.underpayment_beyond_band", 8_354n), "83.54 SGD")).toBe("Ask the customer for 83.54 SGD");
+    expect(suggestionLabel(rec("M4.tolerance.underpayment", 991n), "9.91 SGD")).toBe("Record 9.91 SGD as a payment shortfall");
+    expect(suggestionLabel(rec("M4.tolerance.overpayment.duplicate", 140_670n), "1,406.70 SGD")).toBe("Refund the second payment of 1,406.70 SGD");
+  });
+  it("keeps the plain label with no amount, an unavailable fix, a safety case or another question", () => {
+    expect(suggestionLabel(rec("M4.tolerance.overpayment_beyond_band", null), null)).toBe("Hold as customer credit");
+    const blocked = suggestFix({ type: "M4.tolerance.underpayment_beyond_band", amountMinor: null, currency: "SGD" }).options.find((o) => o.id === "write_off")!;
+    expect(suggestionLabel(blocked, "1.00 SGD")).toBe("Write off");
+    expect(suggestionLabel(rec("M1.identity.address_poisoning", 100n), "1.00 SGD")).toBe("Investigate");
+    expect(suggestionLabel(rec("M4.partial.balance_link_open", 100n), "1.00 SGD")).toBe("Ask the customer");
+    expect(suggestionLabel(rec("M2.reference.unidentified_receipt", 100n), "1.00 SGD")).toBe("Assign to an invoice");
   });
 });

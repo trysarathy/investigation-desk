@@ -82,36 +82,46 @@
 /* The Control root becomes a column here only, so the frame fills the height left under the notice. */
 div:has(> .auth) { display: flex; flex-direction: column; }
 .auth { flex: 1 0 auto; display: grid; grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr); }
-.authPanel { box-sizing: border-box; padding: 48px 56px; background: var(--cl-brand); color: var(--cl-on-brand); border-right: 1px solid var(--cl-border); display: flex; flex-direction: column; gap: 48px; --cl-focus: var(--cl-on-brand); }
+/* website v3: the website black, warm white text and the amber accent; the focus ring turns amber on it */
+.authPanel { box-sizing: border-box; padding: 48px 56px; background: var(--cl-site-black); color: var(--cl-site-white); border-right: 1px solid var(--cl-site-line); display: flex; flex-direction: column; gap: 48px; --cl-focus: var(--cl-site-amber); }
+.authTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+/* .authPanel prefix: beats the Control root's ".root a" (blue, underlined) */
+.authPanel .authBack { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; font-size: 13px; color: var(--cl-site-muted); text-decoration: none; }
+.authPanel .authBack:hover { color: var(--cl-site-amber); text-decoration: underline; text-underline-offset: 3px; }
 .product { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; letter-spacing: -0.005em; margin: 0; }
 .authPanel .product { font-size: 19px; gap: 10px; }
 .mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--cl-strong); color: var(--cl-on-strong); }
-.authPanel .mark, .bar .mark, .appHeader .mark { background: var(--cl-brand-accent); color: var(--cl-on-brand); }
+.bar .mark, .appHeader .mark { background: var(--cl-brand-accent); color: var(--cl-on-brand); }
+.authPanel .mark { background: var(--cl-site-amber); color: var(--cl-site-black); }
 .authPitch { margin-top: auto; position: sticky; bottom: 48px; }
-.authHeadline { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; max-width: 440px; margin: 0; }
-.authSub { margin: 14px 0 0; font-size: 14px; line-height: 1.6; max-width: 430px; color: var(--cl-on-brand-muted); }
-.authFacts { list-style: none; margin: 28px 0 0; padding: 18px 0 0; border-top: 1px solid color-mix(in srgb, var(--cl-on-brand-muted) 28%, transparent); display: grid; gap: 10px; font-size: 13px; color: var(--cl-on-brand-muted); }
+.authHeadline { font-family: var(--cl-font-serif); font-size: 40px; font-weight: 400; letter-spacing: -0.01em; line-height: 1.1; max-width: 440px; margin: 0; }
+.authHeadline em { font-style: italic; color: var(--cl-site-amber); }
+.authSub { margin: 16px 0 0; font-size: 14px; line-height: 1.6; max-width: 430px; color: var(--cl-site-muted); }
+.authFacts { list-style: none; margin: 28px 0 0; padding: 18px 0 0; border-top: 1px solid var(--cl-site-line); display: grid; gap: 10px; font-size: 13px; color: var(--cl-site-muted); }
 .authFacts li { display: flex; gap: 10px; align-items: flex-start; }
-.authFacts svg { flex: none; margin-top: 2px; color: var(--cl-brand-accent); }
+.authFacts svg { flex: none; margin-top: 2px; color: var(--cl-site-amber); }
 .authMain { position: relative; box-sizing: border-box; min-width: 0; display: grid; place-items: center; padding: 64px 24px; background: var(--cl-surface); }
 .authTheme { position: absolute; top: 16px; right: 20px; }
 .authForm { width: 100%; max-width: 380px; min-width: 0; }
-.authForm h1 { font-family: var(--cl-font-ui); font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 6px; }
+.authForm h1 { font-family: var(--cl-font-serif); font-size: 32px; line-height: 1.15; font-weight: 400; letter-spacing: -0.01em; margin: 0 0 8px; }
 .authLede { color: var(--cl-muted); font-size: 13px; margin: 0 0 24px; }
 .authBody form { margin-top: 0; }
 .authBody input:not([type="checkbox"], [type="radio"]), .authBody select { min-height: 40px; border-radius: 6px; }
-.authBody button[type="submit"] { width: 100%; min-height: 40px; border-radius: 6px; margin-top: 6px; }
+/* website v3: the primary action is the website's amber button (black label 11:1); its edge is the text colour, 3:1 on the panel */
+.authBody button[type="submit"] { width: 100%; min-height: 40px; border-radius: 6px; margin-top: 6px; background: var(--cl-site-amber); color: var(--cl-site-black); border: 1px solid var(--cl-text); font-weight: 600; }
+.authBody button[type="submit"]:hover:not(:disabled) { background: color-mix(in srgb, var(--cl-site-amber) 86%, var(--cl-site-black)); color: var(--cl-site-black); border-color: var(--cl-text); }
 .authDemo { margin: 24px 0 0; padding: 14px 16px; border: 1px solid var(--cl-border); border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .authDemo h2 { margin: 0; font-family: var(--cl-font-ui); font-size: 13px; font-weight: 600; letter-spacing: 0; }
 .authDemo p { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--cl-muted); }
-.authDemoOpen { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--cl-border); border-radius: 6px; color: var(--cl-ink); font-size: 13px; font-weight: 500; text-decoration: none; }
-.authDemoOpen:hover { background: var(--cl-tint); }
+/* B299: `.root a` (the Control layout's underlined accent links) outranks one class, so the selector names the card too */
+.authDemo a.authDemoOpen { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--cl-border); border-radius: 6px; color: var(--cl-ink); font-size: 13px; font-weight: 500; text-decoration: none; }
+.authDemo a.authDemoOpen:hover { background: var(--cl-tint); }
 .authFoot { margin: 18px 0 0; font-size: 12px; color: var(--cl-muted); display: grid; gap: 6px; }
 .authFoot p { margin: 0; }
 @media (max-width: 860px) {
   .auth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .authPanel { padding: 16px; border-right: 0; border-bottom: 1px solid var(--cl-border); gap: 8px; }
-  .authHeadline { font-size: 15px; letter-spacing: 0; }
+  .authPanel { padding: 16px; border-right: 0; border-bottom: 1px solid var(--cl-site-line); gap: 8px; }
+  .authHeadline { font-size: 22px; }
   .authPitch { position: static; }
   .authSub, .authFacts { display: none; }
   .authMain { padding: 56px 16px 32px; place-items: start center; }

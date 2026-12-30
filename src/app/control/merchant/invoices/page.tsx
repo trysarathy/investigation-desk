@@ -24,7 +24,7 @@ const PATH = "/control/merchant/invoices";
 
 const COLUMNS: StaticColumn[] = [
   { id: "invoice", header: "Invoice", sortable: true, hideable: false, rowHeader: true },
-  { id: "customer", header: "Customer", sortable: true },
+  { id: "customer", header: "Customer", sortable: true, className: m.fitCell },
   { id: "entity", header: "Entity", sortable: true },
   { id: "issued", header: "Issued", sortable: true },
   { id: "due", header: "Due", sortable: true },
@@ -33,7 +33,7 @@ const COLUMNS: StaticColumn[] = [
   { id: "open", header: "Still open", numeric: true, sortable: true },
   { id: "status", header: "Status", sortable: true },
   { id: "age", header: "Age", sortable: true },
-  { id: "next", header: "Next", hideable: false },
+  { id: "next", header: "Next", hideable: false, className: m.fitCell },
 ];
 const settled = (r: InvoiceRow) => inInvoiceTab("paid", r.state) || r.state === "void";
 const none = <span className={s.muted}>–</span>;
@@ -46,14 +46,17 @@ function row(r: InvoiceRow, now: number, offsetMinutes: number): StaticRow {
   const id = encodeURIComponent(r.orderId), sr = <span className={o.sr}> {r.orderId}</span>;
   const localDay = (ms: number) => new Date(ms + offsetMinutes * 60_000).toISOString().slice(0, 10);
   const due = dueState(r.dueOn, r.state, localDay(now));
-  const next: ReactNode = r.exceptionId && !settled(r) ? <a href={`/control/merchant/exceptions/${encodeURIComponent(r.exceptionId)}`}>Open exception{sr}</a>
-    : r.state === "review" ? <a href={`/control/merchant/payments/${id}`}>Review{sr}</a>
-      : r.state === "open" || r.state === "part_paid" ? <Link href="/control/merchant/reconciliation">Find payment{sr}</Link> : none;
+  // B314 (02-transactions-dark list style, one line a row): the next step ("Open exception") stays on one line
+  const next: ReactNode = r.exceptionId && !settled(r) ? <a className={m.oneLine} href={`/control/merchant/exceptions/${encodeURIComponent(r.exceptionId)}`}>Open exception{sr}</a>
+    : r.state === "review" ? <a className={m.oneLine} href={`/control/merchant/payments/${id}`}>Review{sr}</a>
+      : r.state === "open" || r.state === "part_paid" ? <Link className={m.oneLine} href="/control/merchant/reconciliation">Find payment{sr}</Link> : none;
   return {
     key: r.orderId, testId: "invoice-row",
     cells: {
-      invoice: r.hasPayment ? <a className={s.mono} href={`/control/merchant/payments/${id}`}>{r.orderId}</a> : <span className={s.mono}>{r.orderId}</span>,
-      customer: r.customer ?? none,
+      // B314 (mockup 02: "INV-20481" in plain monospace ink): the invoice number is the row's link without the accent and underline
+      invoice: r.hasPayment ? <a className={`${s.mono} ${m.inkId}`} href={`/control/merchant/payments/${id}`}>{r.orderId}</a> : <span className={s.mono}>{r.orderId}</span>,
+      // B314 (mockup 02: "Lumen Retail" on one line): a customer stays on one line; a longer name ends in "…", whole on hover
+      customer: r.customer ? <span className={m.txName} title={r.customer} data-testid="invoice-customer">{r.customer}</span> : none,
       entity: r.entityId,
       issued: <span className={`${s.mono} ${s.muted}`}>{localDay(Date.parse(r.issuedAt))}</span>,
       due: r.dueOn ? <span data-testid="invoice-due"><span className={`${s.mono} ${s.muted}`}>{r.dueOn}</span>{due ? <span className={`${x.sub} ${due.overdue ? x.late : ""}`}>{dueWords(due)}</span> : null}</span> : none,
@@ -110,8 +113,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       {rows.length === 0 ? <Empty>{all.length === 0 ? <>No invoices yet. {can(ctx.role, "merchant_upload") ? <Link href="/control/merchant/uploads">Upload an invoice file</Link> : "They appear once an invoice file is uploaded."}</> : active ? "No invoice matches these filters." : "Nothing here."}</Empty> : (
         <>
         {rows.some((r) => r.customer || r.dueOn) ? null : <p className={s.small} data-testid="invoices-due-note">Customer and due date come from your accounting system: they appear once its invoices are read in (Getting started, or Uploads).</p>}
+        <div className={m.invTable}>
         <StaticTable columns={COLUMNS} rows={rows.map((r) => row(r, now, offset.get(r.entityId) ?? 0))} label="Invoices" filterLabel="Search invoices" pageSize={50}
           columnsKey={`clearline:invoices:columns:${ctx.orgId}:${ctx.userId}`} />
+        </div>
         </>
       )}
       <p className={x.foot} data-testid="invoices-open-total">

@@ -13,6 +13,8 @@ export const ONBOARDING_E2E = {
   /** Test-only Better Auth secret (40 characters). Never use it outside this suite. */
   authSecret: "test-only-e2e-secret-not-for-deploy-0001",
   password: "fictional-e2e-pass-01",
+  /** B272: every error the server catches while rendering, one scrubbed JSON line each (src/server/ops/errors.ts). */
+  serverErrorFile: process.env.CLEARLINE_ONBOARDING_E2E_ERROR_FILE ?? `test-results/onboarding-server-errors-${PORT}.jsonl`,
 } as const;
 
 export function onboardingServerEnv(): Record<string, string> {
@@ -30,5 +32,8 @@ export function onboardingServerEnv(): Record<string, string> {
     CLEARLINE_UPLOAD_STORE: "postgres",
     CLEARLINE_UPLOAD_KEY: Buffer.from("test-only-e2e-upload-key-0000001", "utf8").toString("base64"),
     NEXT_TELEMETRY_DISABLED: "1",
+    // B272: a page that answers 200 but threw while rendering part of itself is written here, so a spec can fail on it
+    CLEARLINE_ERROR_TRACKER: "file",
+    CLEARLINE_ERROR_LOG_FILE: ONBOARDING_E2E.serverErrorFile,
   };
 }

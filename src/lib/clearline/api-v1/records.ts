@@ -62,14 +62,18 @@ export interface ExceptionSource {
   ownerRole: string; ownerUserId: string | null; reason: string; nextStep: string; openedAt: string; closedAt: string | null; suggestion: { sentence: string } | null;
   /** The entity's own age target for this type (B108); the default targets when absent. */
   targetDays?: number;
+  /** B294/B297: the stored transfer a transfer-level exception (no invoice, no receipt) is about; null or absent otherwise. */
+  seen?: { network: string; txHash: string; logIndex: number; amount: QueueAmount } | null;
 }
 export function apiException(e: ExceptionSource) {
-  const a = e.amount;
+  // B297: a transfer-level exception (a look-alike sender's dust, a look-alike token) has no amount or receipt of its
+  // own; it names the transfer it was raised on, as the screen (B294) and the CSV (B296) do
+  const a = e.amount ?? e.seen?.amount ?? null, t = e.receipt ?? e.seen ?? null;
   return {
     id: e.id, invoice_id: e.orderId, entity_id: e.entityId, type: e.type, type_label: exceptionTypeLabel(e.type), status: e.queueStatus,
     /** Signed: negative = short of the invoice, positive = over it (or a receipt no invoice claims). */
     amount: a === null || a.kind === "needs_rate" ? null : a.kind === "fiat" ? { value: decimalMinor(a.minor, a.currency), currency: a.currency } : { value: trimUnits(formatUnits(BigInt(a.base), a.decimals)), currency: a.symbol },
-    transfer_id: e.receipt ? `${e.receipt.network}:${e.receipt.txHash}:${e.receipt.logIndex}` : null,
+    transfer_id: t ? `${t.network}:${t.txHash}:${t.logIndex}` : null,
     owner_role: e.ownerRole, assigned: e.ownerUserId !== null, reason: e.reason, next_step: e.nextStep, suggested_resolution: e.suggestion?.sentence ?? null,
     opened_at: e.openedAt, due_at: new Date(Date.parse(e.openedAt) + (e.targetDays ?? slaDays(e.type)) * 86_400_000).toISOString(), closed_at: e.closedAt,
   };

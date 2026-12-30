@@ -104,10 +104,11 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
                   const href = `/control/merchant/exceptions?entity=${encodeURIComponent(entity.id)}&type=${encodeURIComponent(x.type)}`;
                   return (
                     <tr key={x.type}>
-                      <th scope="row"><a href={href}>{x.label}</a></th>
+                      {/* B318 (list style of mockup 01 "Exceptions by type"): the type in the table's ink, underlined on hover and focus */}
+                      <th scope="row" className={k.typeCell}><a href={href}>{x.label}</a></th>
                       <td className={k.barCell}><span className={k.bar} aria-hidden="true"><span style={{ width: `${Math.round((bars[x.type] ?? 0) * 100)}%` }} /></span></td>
                       <td className={g.num}>{x.count.toLocaleString("en-US")}</td>
-                      <td className={g.num}><FiatAmount minor={x.valueMinor} currency={cc.currency} />{x.valueUnknown ? <span className={s.small}> + {x.valueUnknown} without a known value</span> : null}</td>
+                      <td className={g.num}><FiatAmount minor={x.valueMinor} currency={cc.currency} />{x.valueUnknown ? <span className={`${s.small} ${k.note}`}> + {x.valueUnknown} without a known value</span> : null}</td>
                       <td>{x.owners.join(", ")}</td>
                     </tr>
                   );

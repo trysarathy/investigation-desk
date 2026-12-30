@@ -7,7 +7,8 @@
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .head > h1 { margin-bottom: 0; }
 .head > a.export { display: inline-flex; align-items: center; text-decoration: none; }
-.try { margin-left: auto; font-size: 13px; color: var(--cl-accent); }
+/* B300 (mockup 06): "Try a real wallet" is a bordered button at the head's right, like "Import CSV", not an underlined link */
+.head > a.try { margin-left: auto; display: inline-flex; align-items: center; text-decoration: none; }
 .add { margin-left: 0; }
 .add[open] { flex-basis: 100%; margin-left: 0; }
 .add[open] > summary { margin-left: auto; }
@@ -17,9 +18,16 @@
 .remove > summary { display: inline-flex; align-items: center; min-height: 24px; color: var(--cl-accent); cursor: pointer; }
 .remove p { max-width: 240px; margin: 4px 0 8px; font-size: 12px; white-space: normal; color: var(--cl-muted); }
 .depth th, .depth td { white-space: nowrap; }
+/* B284: "Final at" is a sentence; it wraps so the card fits its half of Wallets at 1440 px without scrolling sideways */
+/* B301: "Final at" holds short words (wallets-view FINAL_WORDS) and stays on one line, as mockup 06 */
 .depth tbody th.duty { height: 40px; background: transparent; color: var(--cl-text); font-size: 13px; }
 .depth tr:last-child th.duty { border-bottom: 0; }
 /* Settings on a phone: seven tabs wrap, so the current one is always on screen, and the duty column leaves room for the answers */
 @media (max-width: 600px) { .wrapTabs.wrapTabs { flex-wrap: wrap; } .depth tbody th.duty { min-width: 132px; max-width: 132px; padding: 8px 12px; white-space: normal; } }
 .depthExport { padding: 12px 14px 0; }
 .depthExport > a { display: inline-flex; align-items: center; text-decoration: none; }
+/* B330 (mockup 06 "0x7a41…e09b ⧉ Basescan ↗"): the explorer named in words beside the address, accent, not underlined, one line */
+.address { gap: 4px; white-space: nowrap; }
+a.explorerName { font-size: 12.5px; color: var(--cl-accent); text-decoration: none; white-space: nowrap; }
+a.explorerName:hover, a.explorerName:focus-visible { text-decoration: underline; }
+.explorerExt { font-size: 10px; }
