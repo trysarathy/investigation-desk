@@ -416,7 +416,8 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     // the clear line is one of the hidden columns: the Columns menu shows it, on screen even when the button wraps (320 px)
     const size = page.viewportSize()!;
     if (info.project.name === "mobile") await page.setViewportSize({ width: 320, height: size.height });
-    const queue = page.getByRole("region", { name: "Open exceptions table" });
+    // B333 (mockup 05): the queue's Columns menu sits at the right of the filter row, beside "View"
+    const queue = page.getByTestId("exceptions-view-columns");
     await queue.getByRole("button", { name: "Columns" }).click();
     await queue.getByRole("checkbox", { name: "Clear line" }).check({ timeout: 15_000 });
     await page.setViewportSize(size);
