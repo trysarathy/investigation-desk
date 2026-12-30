@@ -167,6 +167,12 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     const notTied = typeCells.find((c) => c.text === "Batch not tied");
     if (notTied) expect(notTied.title).toBe("Batch does not tie to the bank");
     expect(await ebt.evaluate((el) => el.scrollWidth - (el.parentElement?.clientWidth ?? 0)), "the Exceptions by type table fits its card").toBeLessThanOrEqual(0);
+    // B310 (mockup 01): "Reconciliation report" at the head's right is a bordered button in the page's ink, not an
+    // underlined accent link
+    const report = page.getByTestId("overview-report");
+    const reportLook = await report.evaluate((a) => ({ line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, border: getComputedStyle(a).borderTopStyle }));
+    const pageInk = await page.getByRole("heading", { level: 1 }).evaluate((h) => getComputedStyle(h).color);
+    expect(reportLook, "Reconciliation report looks like a button").toEqual({ line: "none", color: pageInk, border: "solid" });
   }
 
   // the one form a visitor may send; live chain reads are off in this suite, and the page says so
