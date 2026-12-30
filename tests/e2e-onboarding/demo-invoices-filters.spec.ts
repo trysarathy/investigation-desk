@@ -1,0 +1,53 @@
+import { expect, test } from "@playwright/test";
+import { expectNoAxeViolations, expectNoOverflow } from "../e2e-merchant/helpers";
+import { ensureSampleCompany } from "./sample-company";
+import { serverErrorsSince, serverErrorMark } from "./server-errors";
+
+/*
+ * B334 (mockup 02-transactions-dark: the filter pills at the left and "Columns" at the right of one row, all one height):
+ * in the demo workspace at 1440 px the Invoices "Columns" button sits on the same row as the Entity / Currency pills and
+ * "Apply filters", at the right edge, as tall as the pills. Before B334 it sat on a second row with the table's search box.
+ * Phone (390 px): the row wraps and starts at the left, nothing overflows. DEMO_SCREENSHOT_DIR=<dir> saves screenshots.
+ */
+const dir = process.env.DEMO_SCREENSHOT_DIR;
+test.beforeAll(ensureSampleCompany);
+let mark = 0;
+test.beforeEach(async () => { mark = await serverErrorMark(); });
+test.afterEach(async () => { expect(await serverErrorsSince(mark), "the server threw no error while the demo was read").toEqual([]); });
+
+test("demo Invoices: the filters and Columns are one row, as mockup 02", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const size = info.project.name === "mobile" ? 390 : 1440;
+  await page.goto("/control/sign-in");
+  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
+  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await page.waitForLoadState("load");
+  await page.goto("/control/merchant/invoices");
+  const row = page.getByTestId("invoices-toolbar-row");
+  const columns = row.getByTestId("invoices-view-columns").getByRole("button", { name: "Columns" });
+  await expect(columns, "the table's Columns menu is in the filter row").toBeVisible();
+  await page.waitForLoadState("load");
+  expect(await page.getByRole("button", { name: "Columns" }).count(), "one Columns button on the page").toBe(1);
+  const entity = (await row.getByLabel("Entity").locator("xpath=..").boundingBox())!;
+  const apply = (await row.getByRole("button", { name: "Apply filters" }).boundingBox())!;
+  const cols = (await columns.boundingBox())!;
+  const bar = (await row.boundingBox())!;
+  expect(Math.abs(cols.height - entity.height), "Columns is as tall as the Entity pill").toBeLessThanOrEqual(1);
+  if (size === 1440) {
+    expect(Math.abs(cols.y - entity.y), "Columns is on the same row as the pills at 1440 px").toBeLessThanOrEqual(1);
+    expect(Math.abs(apply.y - entity.y), "Apply filters is on the same row as the pills").toBeLessThanOrEqual(1);
+    expect(Math.abs(cols.x + cols.width - (bar.x + bar.width)), "Columns sits at the right end of the row").toBeLessThanOrEqual(1);
+  } else {
+    expect(cols.x, "on a phone the wrapped Columns starts at the left").toBeLessThanOrEqual(entity.x + 1);
+  }
+  // the menu still works from its new place
+  await columns.click();
+  await expect(page.getByRole("checkbox", { name: "Customer" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+    await expectNoAxeViolations(page, `demo invoices filters, ${theme}`);
+    await expectNoOverflow(page, `demo invoices filters, ${theme}`);
+    if (dir) await page.screenshot({ path: `${dir}/${size}-demo-invoices-filters-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: size !== 1440 });
+  }
+});
