@@ -8,6 +8,12 @@
 .neutral { color: var(--cl-st-awaiting-fg); background: var(--cl-st-awaiting-bg); }
 /* an unidentified receipt's id carries its whole transaction hash: cut on screen, whole in the title and for search */
 .id { display: inline-block; max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-family: var(--mono); font-size: 12.5px; }
+/* B312 (mockup 05-exceptions-dark: "EX-1042" is plain monospace in the table's ink): the Control layout's `.root a`
+   (accent, underlined) outranked the one class, so every ID was an underlined blue link. Naming the element too keeps the
+   ID in ink; it is still the row's link (underlined on hover and keyboard focus). The ID is alone in its cell, so axe's
+   link-in-text-block rule does not apply; the invoice link beside a customer name keeps its underline for that reason. */
+:is(td, th) a.id { color: var(--cl-text); text-decoration: none; }
+:is(td, th) a.id:hover, :is(td, th) a.id:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .amount { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .unit { color: var(--cl-muted); font-size: 12px; }
 .avatar { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 10.5px; font-weight: 700; color: var(--cl-st-approved-fg); background: var(--cl-st-approved-bg); }
