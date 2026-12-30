@@ -87,7 +87,9 @@ function Aging({ rows, now, entities, columnsKey }: { rows: InvoiceRow[]; now: n
       <StaticTable columns={AGED} label="Open invoices by days past due" filterLabel="Search open invoices" columnsKey={columnsKey} initialSort={{ id: "days", dir: "desc" }} pageSize={50} rows={aged.map(({ row: r, days, from }) => ({
         key: r.orderId, testId: "aged-invoice",
         cells: {
-          invoice: r.hasPayment ? <a className={s.mono} href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`}>{r.orderId}</a> : <span className={s.mono}>{r.orderId}</span>,
+          // B316 (list style of mockup 02: "INV-20481" in plain monospace ink): an invoice with a payment links to it
+          // without the accent and underline, so linked and unlinked numbers look the same (B312's `a.id` rule)
+          invoice: r.hasPayment ? <a className={`${s.mono} ${x.id}`} href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`}>{r.orderId}</a> : <span className={`${s.mono} ${x.id}`}>{r.orderId}</span>,
           entity: r.entityId, issued: <span className={`${s.mono} ${s.muted}`}>{localDay(r.issuedAt, offset.get(r.entityId) ?? 0)}</span>,
           due: from === "due" ? <span className={s.mono}>{r.dueOn}</span> : <span className={s.muted}>No due date</span>,
           days: days > 0 ? <span className={x.late}>{days}</span> : <span className={s.muted}>Not yet due</span>,

@@ -231,6 +231,22 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     const reportLook = await report.evaluate((a) => ({ line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, border: getComputedStyle(a).borderTopStyle }));
     const pageInk = await page.getByRole("heading", { level: 1 }).evaluate((h) => getComputedStyle(h).color);
     expect(reportLook, "Reconciliation report looks like a button").toEqual({ line: "none", color: pageInk, border: "solid" });
+    // B316 (Reports > Aging in the list style of mockup 02: "INV-20481" plain monospace ink): an open invoice's number is
+    // not an underlined accent link (it was, beside plain numbers of invoices with no payment), and both look the same
+    await page.goto("/control/merchant/reports?tab=aging");
+    const agedIds = page.getByTestId("aged-invoice").locator("td:first-child a, th:first-child a, td:first-child span, th:first-child span");
+    await expect(agedIds.first()).toBeVisible();
+    const agedLook = await agedIds.evaluateAll((els) => els.map((el) => ({ link: el.tagName === "A", line: getComputedStyle(el).textDecorationLine, color: getComputedStyle(el).color, ink: getComputedStyle(el.closest("td, th")!).color, size: getComputedStyle(el).fontSize })));
+    expect(agedLook.some((l) => l.link), "the demo has an open invoice with a payment").toBe(true);
+    for (const l of agedLook) expect({ line: l.line, color: l.color }, "an open invoice number is plain ink").toEqual({ line: "none", color: l.ink });
+    expect(new Set(agedLook.map((l) => l.size)).size, "linked and unlinked invoice numbers are the same size").toBe(1);
+    const agedLink = page.getByTestId("aged-invoice").locator("a[href^='/control/merchant/payments/']").first();
+    await agedLink.focus();
+    await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+    expect(await page.locator("[data-testid='aged-invoice'] a:focus").evaluate((a) => getComputedStyle(a).textDecorationLine), "a focused invoice number is underlined").toBe("underline");
+    await expectNoAxeViolations(page, "aging invoice numbers in ink (1440)");
+    await expectNoOverflow(page, "aging invoice numbers in ink (1440)");
+    await shoot("demo-aging-ink");
   }
 
   // the one form a visitor may send; live chain reads are off in this suite, and the page says so
