@@ -9,6 +9,7 @@ import { MinutesForm, ReviewButtons } from "@/components/merchant/forms";
 import { Chip, DecisionChip, Empty } from "@/components/merchant/ui";
 import { StaticTable } from "@/components/merchant/StaticTable";
 import g2 from "@/components/merchant/screens-g2.module.css";
+import xq from "@/components/merchant/exceptions-queue.module.css";
 import { DECISION_WORDS } from "@/lib/clearline/merchant/pilot-sample-csv";
 import { EXCEPTION_RATE_DEFINITION, rateText } from "@/lib/clearline/merchant/exception-rate";
 
@@ -62,7 +63,8 @@ export default async function MerchantPilotPage() {
                   key: x.orderId, testId: "pilot-sample-row",
                   sort: { payment: x.orderId, explanation: DECISION_WORDS[x.decision] ?? x.decision, reviews: reviews || "Not reviewed" },
                   cells: {
-                    payment: <a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a>,
+                    // B319 (list style of mockup 02: IDs in plain monospace ink): the payment is the row's link without the accent (B312's `a.id` rule; underlined on hover and keyboard focus)
+                    payment: <a href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`} className={`${s.mono} ${xq.id}`}>{x.orderId}</a>,
                     explanation: <DecisionChip decision={x.decision} />,
                     reviews: x.reviews.length ? x.reviews.map((r, i) => <span key={i}>{i ? " · " : ""}<Chip tone={r.verdict === "correct" ? "ok" : "warn"}>{r.verdict}</Chip> {r.name}</span>) : <span className={s.muted}>Not reviewed</span>,
                     ...(mayReview ? { mine: <ReviewButtons orderId={x.orderId} current={(mine?.verdict as "correct" | "wrong" | undefined) ?? null} /> } : {}),
