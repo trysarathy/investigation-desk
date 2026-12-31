@@ -169,8 +169,10 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
             </div>
           </details>
         ) : null}
+        {/* B358 (mockup 06-wallets: the tabs start right under the title row): who adds wallets is said at the title
+            row's right, where "+ Add wallet" sits for those who may add, not on a line of its own above the tabs */}
+        {!custodian && admin !== "open" ? <p className={`${s.small} ${w.adminNote}`} data-testid="wallets-admin-note">{ADMIN_NOTE[admin]}</p> : null}
       </div>
-      {!custodian && admin !== "open" ? <p className={s.small} data-testid="wallets-admin-note">{ADMIN_NOTE[admin]}</p> : null}
       {(custodian ? can(ctx.role, "merchant_upload") : admin === "open") && !shell.entities.length ? <NoEntity role={ctx.role} /> : null}
       <nav aria-label="Wallets by kind" data-testid="wallet-tabs">
         <ul className={m.statusTabs}>
