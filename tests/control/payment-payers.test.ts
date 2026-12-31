@@ -9,7 +9,7 @@ import { closeOwner, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import { closeDatabase } from "../../src/server/db/client";
 import { resolveTenant, type TenantContext } from "../../src/server/tenant";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
-import { runReconciliation } from "../../src/server/merchant";
+import { listMerchantPayments, merchantPaymentsPage, runReconciliation } from "../../src/server/merchant";
 import { createUser, grantMembership } from "../../src/server/admin";
 import { invoiceCustomers } from "../../src/server/payment-payers";
 
@@ -61,5 +61,47 @@ describe("B224 invoiceCustomers", () => {
     const m = await invoiceCustomers(await ctx("finance@dunehaven-demo.example", AE), [a.orderId, b.orderId]);
     expect([...m.values()]).not.toContain("Lumen Retail (fictional)");
     expect([...m.values()]).not.toContain("Kite Studio (fictional)");
+  });
+});
+
+describe("B350 the Transactions search finds a payment by the customer its From column names", () => {
+  // one engine-matched payment and one exception, both given a customer sharing the word "Quillmere"
+  let hit: { orderId: string; entityId: string }, miss: { orderId: string; entityId: string };
+  beforeAll(async () => {
+    const pick = async (decisions: string[]) => {
+      const r = (await rows(sql`select m.order_id, i.entity_id from match_records m join invoices i on i.org_id = m.org_id and i.order_id = m.order_id
+        where m.org_id = ${seed.orgs.sg} and m.decision in (${sql.join(decisions.map((d) => sql`${d}`), sql`, `)}) and m.order_id not in (${a.orderId}, ${b.orderId}) order by m.order_id limit 1`))[0];
+      return { orderId: String(r.order_id), entityId: String(r.entity_id) };
+    };
+    hit = await pick(["matched", "matched_with_difference"]);
+    miss = await pick(["exception"]);
+    await ownerDb().execute(sql`alter table ledger_invoices disable trigger user`);
+    try {
+      for (const [x, name, row] of [[hit, "Quillmere Trading (fictional)", 2], [miss, "Quillmere Holdings (fictional)", 3]] as const)
+        await ownerDb().execute(sql`insert into ledger_invoices (org_id, entity_id, invoice_number, order_ref, contact, currency, total_minor, status, issued_on, due_on, upload_id, source_row, uploaded_by)
+          values (${seed.orgs.sg}, ${x.entityId}, ${x.orderId}, null, ${name}, 'SGD', 100, 'open', '2026-11-01', '2026-11-30', ${UP}, ${row}, ${seed.users["finance@straits-demo.example"]})`);
+    } finally { await ownerDb().execute(sql`alter table ledger_invoices enable trigger user`); }
+  });
+
+  it("the page and the CSV's list find the matched payment by its customer, any case, and never the exception", async () => {
+    const fin = await ctx("finance@straits-demo.example", SG);
+    for (const search of ["Quillmere", "quillmere trading"]) {
+      const pg = await merchantPaymentsPage(fin, { search }, { page: 1, pageSize: 50 });
+      expect(pg.rows.map((r) => r.orderId), search).toEqual([hit.orderId]);
+      expect((await listMerchantPayments(fin, { search })).map((r) => r.orderId), search).toEqual([hit.orderId]);
+    }
+    // the exception's customer is not named in its From column, so searching it finds nothing
+    expect((await merchantPaymentsPage(fin, { search: "Quillmere Holdings" }, { page: 1, pageSize: 50 })).total).toBe(0);
+    // the other searches still work as before
+    expect((await merchantPaymentsPage(fin, { search: hit.orderId }, { page: 1, pageSize: 50 })).rows.map((r) => r.orderId)).toContain(hit.orderId);
+  });
+
+  it("keeps entity scope and the organisation: no one outside them finds the payment by its customer", async () => {
+    const scopedEntity = a.entityId === hit.entityId ? b.entityId : a.entityId;
+    const scoped: TenantContext = { ...(await ctx("finance@straits-demo.example", SG)), entityScope: [scopedEntity] };
+    expect((await merchantPaymentsPage(scoped, { search: "Quillmere" }, { page: 1, pageSize: 50 })).total).toBe(0);
+    expect((await listMerchantPayments(scoped, { search: "Quillmere" })).length).toBe(0);
+    const other = await ctx("finance@dunehaven-demo.example", AE);
+    expect((await merchantPaymentsPage(other, { search: "Quillmere" }, { page: 1, pageSize: 50 })).total).toBe(0);
   });
 });
