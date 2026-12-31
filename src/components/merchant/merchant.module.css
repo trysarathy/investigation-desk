@@ -395,6 +395,9 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
 @media (max-width: 600px) { .txSearch { max-width: none; flex-basis: 100%; } .txMore[open] { flex-basis: 100%; } .txMorePanel { position: static; width: auto; margin-top: 8px; box-shadow: none; } }
 /* v4 M3b date pill: a solid pill like Chain / Token (mockup 02), its panel anchored under the toolbar */
 .txDates > summary { border-style: solid; color: var(--cl-text); font-variant-numeric: tabular-nums; }
+/* B345 (mockup 01-overview-dark): the Overview's month and entity as pills in the title row, beside "Reconciliation report" */
+.emPills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.emPills select { max-width: 260px; text-overflow: ellipsis; }
 
 /* v4 M3b (mockup 03-transaction-detail): the lineage stepper. Done = blue filled dot, waiting = amber ring, not started = blue-grey ring; dashed rail after a step that is not done */
 .lineage { list-style: none; margin: 8px 0 0; padding: 0; }
@@ -446,6 +449,15 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
 /* the generic link colour would paint a filled button's words in its own fill */
 .txPanel .txPanelActions > a.txPanelPrimary { color: var(--cl-on-strong); }
 .txList .statusTabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+/* B344 (mockup 03-transaction-detail: the filter row stays short while a payment is open): beside the panel the list is
+   about 680 px wide, so the filters took two lines and "View" and "Columns" a third. There the filter form's pills and
+   View / Columns share one wrapping row (two lines, not three); the form stays a real form (the browser still sends it)
+   and the "+ Filter" and date panels open under the whole row */
+@media (min-width: 1100px) {
+  .txList .txToolbarRow { position: relative; gap: 8px; }
+  .txList .txToolbarRow > .txToolbar { display: contents; }
+  .txList .txViewCols { margin-left: 0; }
+}
 @media (max-width: 1099px) { .txSplit { grid-template-columns: minmax(0, 1fr); } .txSplit { gap: 12px; } .txSplit > .txList > *:not(.titleRow) { display: none; } .txSplit > .txList .exportLink { display: none; } .txPanel { position: static; height: auto; margin: 0; padding: 0; background: transparent; border-left: 0; } .txPanel:focus-visible { box-shadow: none; } }
 /* B155: an eight-column table next to no-wrap number columns must not squeeze its text columns to one letter a line on a phone; its region scrolls instead */
 .wideTable { min-width: 1120px; }

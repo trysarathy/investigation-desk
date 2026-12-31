@@ -10,7 +10,11 @@
 .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0 -12px 8px; padding: 10px 14px; border-bottom: 1px solid var(--cl-border); }
 .head h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .head span { font-size: 12px; color: var(--cl-muted); }
-.tools { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 6px; font-size: 13px; }
+/* B341 (mockup 04: "Chain: Any ▾ · Counterparty ▾", "Customer ▾ · Due ▾"): each filter is the bordered pill Transactions
+   uses (`.txChip`, B332), as wide as the choice it shows (field-sizing, at most 16rem where a browser cannot size it),
+   in place of a label beside a wide select */
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; font-size: 13px; }
+.tools select { field-sizing: content; max-width: 16rem; text-overflow: ellipsis; }
 /* a blue-grey box in both themes (the browser's own dark checkbox is a warm grey) */
 .root input.box { appearance: none; display: inline-grid; place-items: center; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; background: var(--cl-surface); border: 1.5px solid var(--cl-border-strong); border-radius: 4px; cursor: pointer; vertical-align: middle; }
 .root input.box:checked { background: var(--cl-accent); border-color: var(--cl-accent); }
@@ -53,6 +57,10 @@
    sender on one line and may wrap only before its amount, never "Unknown ·" / address / "· 140.75 USDC" on three lines */
 .sugPay { white-space: normal; }
 .sugWho, .sugWho .sender, .sugAmount { white-space: nowrap; }
+/* B339 (mockup 04 Suggested matches: "Juniper Labs · 2,500.00 USDC" on one line a row): from 1200 px, where the
+   suggestions table has room, a payment stays on one line and the Reason column gives way instead; below that B303's
+   single wrap point before the amount still applies */
+@media (min-width: 1200px) { .sugPay { white-space: nowrap; } }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; background: var(--cl-st-awaiting-bg); color: var(--cl-st-awaiting-fg); }
 .tag[data-tone="good"] { background: var(--cl-st-matched-bg); color: var(--cl-st-matched-fg); }
 .tag[data-tone="review"] { background: var(--cl-st-review-bg); color: var(--cl-st-review-fg); }

@@ -195,9 +195,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
   return (
     <div className={[u.dt, className ?? ""].filter(Boolean).join(" ")} data-testid={props["data-testid"]} onKeyDown={onKeyDown}>
       {toolsRow ? (
-        <div className={u.dtTools}>
+        <div className={u.dtTools} data-dt-tools="">
           {filterable && searchHome === "table" ? search : <span />}
-          <span className={u.dtCount} aria-live="polite">{countText}</span>
+          <span className={u.dtCount} aria-live="polite" data-dt-count="">{countText}</span>
           {hideable.length > 0 && home === "table" ? columnsMenu : null}
         </div>
       ) : null}

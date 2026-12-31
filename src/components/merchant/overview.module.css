@@ -6,7 +6,9 @@
 .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .c { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--cl-muted); }
-.headRight { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.headRight { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* B345: "Reconciliation report" as tall as the month and entity pills beside it (mockup 01) */
+.headRight > a.btn { height: 36px; }
 .btn { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--cl-border-strong); background: var(--cl-surface); color: var(--cl-text); font-weight: 500; font-size: 13px; text-decoration: none; }
 .btn:hover { background: var(--cl-tint); }
 /* B310 (mockup 01): the Control layout's `.root a` (accent, underlined) outranked the one class; naming the head too keeps
@@ -82,6 +84,13 @@ a.stOk, a.stBreak { gap: 5px; height: 26px; text-decoration: none; }
 /* a table that scrolls sideways keeps whole words: the page's "break anywhere" rule would squeeze a column to one letter */
 .scroll .table { overflow-wrap: break-word; }
 .card > .scroll { border-radius: 0 0 7px 7px; }
+/* B346 (mockup 07-developers-dark: a card's contents keep the card's 14px inset): a table's search box and Columns
+   inside a card sat flush against the card's border, and its row count floated in the middle; now they keep the inset
+   and the count sits beside Columns at the right */
+.card :global([data-dt-tools]) { padding: 10px 14px 0; }
+.card :global([data-dt-tools]) > :global([data-dt-count]) { margin-left: auto; }
+/* on a phone the search box takes its own line, so the count and Columns share the next one */
+@media (max-width: 600px) { .card :global([data-dt-tools]) > input { flex: 1 1 100%; } }
 /* B325 (mockup 06: an action such as "Import CSV" is a bordered button in the page's ink; no underlined accent links): Integrations > Change a connection "Open Wallets", "Open Uploads"; naming the cell outranks the layout's `.root a` */
 td > a.rowBtn { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--cl-border-strong); background: var(--cl-surface); color: var(--cl-text); font-weight: 500; font-size: 13px; text-decoration: none; white-space: nowrap; }
 td > a.rowBtn:hover { background: var(--cl-tint); }
