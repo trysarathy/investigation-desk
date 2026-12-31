@@ -21,6 +21,7 @@ import { Empty, age, fiat, one, q, token } from "@/components/merchant/ui";
 
 export const metadata: Metadata = { title: "Invoices" };
 const PATH = "/control/merchant/invoices";
+const COLUMNS_SLOT = "invoices-columns-slot";
 
 const COLUMNS: StaticColumn[] = [
   { id: "invoice", header: "Invoice", sortable: true, hideable: false, rowHeader: true },
@@ -101,8 +102,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           {invoiceTabs(filtered, tab).map((t) => <li key={t.id}><a href={`${PATH}${q({ status: t.id === "all" ? null : t.id, ...f })}`} aria-current={t.current ? "page" : undefined} data-testid={`invoice-tab-${t.id}`}>{t.label} <span className={m.statusTabCount}>{t.count.toLocaleString("en-US")}</span></a></li>)}
         </ul>
       </nav>
+      {/* B334 (mockup 02: the filters at the left and "Columns" at the right of one row): the same layout as Transactions
+          (B227) and Exceptions (B333); wraps on a phone */}
+      <div className={m.txToolbarRow} data-testid="invoices-toolbar-row">
       {/* a plain GET form, so it works without JavaScript; the tabs keep these filters */}
-      <form className={m.txToolbar} method="get" action={PATH} role="search" aria-label="Filter invoices">
+      <form className={m.txToolbar} method="get" action={PATH} role="search" aria-label="Filter invoices" data-testid="invoices-filters">
         <div className={m.txChip}><label htmlFor="f-entity">Entity</label>
           <select id="f-entity" name="entity" defaultValue={f.entity ?? ""}><option value="">All</option>{shell.entities.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}</select></div>
         <div className={m.txChip}><label htmlFor="f-currency">Currency</label>
@@ -111,12 +115,17 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <button type="submit" className={`${s.button} ${m.txApply}`}>Apply filters</button>
         {active ? <a href={`${PATH}${q({ status })}`} className={s.small}>Clear all</a> : null}
       </form>
+      <div className={m.txViewCols} data-testid="invoices-view-columns">
+        {/* the table's Columns menu is placed here (B334); empty while no table is shown */}
+        <div id={COLUMNS_SLOT} className={m.txColumnsSlot} />
+      </div>
+      </div>
       {rows.length === 0 ? <Empty>{all.length === 0 ? <>No invoices yet. {can(ctx.role, "merchant_upload") ? <Link href="/control/merchant/uploads">Upload an invoice file</Link> : "They appear once an invoice file is uploaded."}</> : active ? "No invoice matches these filters." : "Nothing here."}</Empty> : (
         <>
         {rows.some((r) => r.customer || r.dueOn) ? null : <p className={s.small} data-testid="invoices-due-note">Customer and due date come from your accounting system: they appear once its invoices are read in (Getting started, or Uploads).</p>}
         <div className={m.invTable}>
         <StaticTable columns={COLUMNS} rows={rows.map((r) => row(r, now, offset.get(r.entityId) ?? 0))} label="Invoices" filterLabel="Search invoices" pageSize={50}
-          columnsKey={`clearline:invoices:columns:${ctx.orgId}:${ctx.userId}`} />
+          columnsSlotId={COLUMNS_SLOT} columnsKey={`clearline:invoices:columns:${ctx.orgId}:${ctx.userId}`} />
         </div>
         </>
       )}
