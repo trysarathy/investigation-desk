@@ -129,7 +129,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           filters as removable chips; plain GET form, so it works without JavaScript */}
       <form className={m.txToolbar} method="get" action="/control/merchant/payments" role="search" aria-label="Filter payments" data-testid="tx-toolbar">
         <div className={m.txSearch}><label className={m.srOnly} htmlFor="f-search">Search order, tx hash or deposit address</label>
-          <input className={s.input} id="f-search" name="search" type="search" maxLength={200} placeholder="Hash, address, order or invoice" defaultValue={one(sp.search) ?? ""} /></div>
+          <input className={s.input} id="f-search" name="search" type="search" maxLength={200} placeholder="Hash, address or invoice" defaultValue={one(sp.search) ?? ""} /></div>
         <div className={m.txChip}><label htmlFor="f-network">Chain</label>
           <select id="f-network" name="network" defaultValue={one(sp.network) ?? ""}><option value="">Any</option>{CHAIN_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
         <div className={m.txChip}><label htmlFor="f-token">Token</label>
