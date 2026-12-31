@@ -69,6 +69,10 @@
 .dt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .dtTools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .input { font: inherit; font-size: 13px; color: var(--cl-text); background: var(--cl-surface); border: 1px solid var(--cl-border-strong); border-radius: 6px; padding: 4px 8px; min-height: 28px; min-width: 0; max-width: 100%; }
+/* B336 (mockup 02: the search box is as tall as the filter pills beside it, 36 px): a list's own search box and its
+   Columns button are 36 px, the height of the filter pills (`.txChip`) and of the Columns button in a filter row */
+.dtTools > .input { height: 36px; min-height: 36px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.dtTools > .menuWrap > .button, .dtTools > .button { min-height: 36px; }
 .dtCount { font-size: 12px; color: var(--cl-muted); font-variant-numeric: tabular-nums; }
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .pager .button:disabled { cursor: default; color: var(--cl-muted); background: transparent; border-color: var(--cl-border); }
