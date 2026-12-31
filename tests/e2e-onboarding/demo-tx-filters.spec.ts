@@ -26,6 +26,28 @@ test("demo Transactions: the filters are one row of one height, as mockup 02", a
   await page.goto("/control/merchant/payments");
   const bar = page.getByTestId("tx-toolbar");
   const apply = bar.getByRole("button", { name: "Apply filters" });
+  const toggle = page.getByTestId("phone-filters-toggle");
+  if (size === 390) {
+    // B364 (as B363 for Exceptions): on a phone the pills fold behind one "Filters" button, the search box stays first
+    await expect(bar.getByRole("searchbox")).toBeVisible();
+    await expect(bar.getByLabel("Chain")).toBeHidden();
+    await expect(apply).toBeHidden();
+    await expect(toggle).toHaveText("Filters");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const sb = (await bar.getByRole("searchbox").boundingBox())!, tb = (await toggle.boundingBox())!;
+    expect(sb.y, "the search box sits above the Filters button").toBeLessThan(tb.y);
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      await expectNoAxeViolations(page, `demo transactions filters folded, ${theme}`);
+      await expectNoOverflow(page, `demo transactions filters folded, ${theme}`);
+      if (dir) await page.screenshot({ path: `${dir}/${size}-demo-tx-filters-folded-${theme}.jpg`, type: "jpeg", quality: 80 });
+    }
+    await toggle.click();
+    await expect(toggle).toHaveText("Hide filters");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  } else {
+    await expect(toggle).toBeHidden();
+  }
   await expect(apply).toBeVisible();
   await page.waitForLoadState("load");
   const search = (await bar.getByRole("searchbox").boundingBox())!;
@@ -54,4 +76,6 @@ test("demo Transactions: the filters are one row of one height, as mockup 02", a
   await bar.getByLabel("Chain").selectOption({ index: 1 });
   await apply.click();
   await expect(page.getByTestId("tx-filter-chips")).toBeVisible();
+  // the button says how many filters are on; the search box is not one of them, it is never folded
+  if (size === 390) await expect(toggle).toHaveText("Filters · 1 on");
 });

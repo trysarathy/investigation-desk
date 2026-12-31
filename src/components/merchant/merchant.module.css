@@ -493,6 +493,12 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
   .phoneFold > .txViewCols { flex: 1 1 auto; position: relative; }
   .phoneFold > .txViewCols > details { position: static; }
   .phoneFold > .txViewCols > details > div, .phoneFold > .txViewCols [role="group"] { left: auto; right: 0; }
+  /* B364 (Transactions): the search box is the form's own first field, so the form opens up into the row: the search
+     box first, then "Filters", View and Columns, then (when shown) the pills and "Apply filters" under them */
+  .txToolbarRow[data-fold-pills] > form, .txToolbarRow[data-fold-pills][data-folded] > form { display: contents; }
+  .txToolbarRow[data-fold-pills] > form > .txSearch { order: -1; }
+  .txToolbarRow[data-fold-pills][data-folded] > form > :not(.txSearch) { display: none; }
+  .txToolbarRow[data-fold-pills]:not([data-folded]) > form > :not(.txSearch) { order: 1; }
 }
 .phoneFold { position: relative; }
 .phoneFiltersCount { color: var(--cl-muted); font-weight: 400; }
