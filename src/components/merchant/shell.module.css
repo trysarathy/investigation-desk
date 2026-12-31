@@ -22,6 +22,14 @@
 .logoChip { width: 28px; height: 28px; border-radius: 6px; border: 2px solid var(--on-brand); color: var(--on-brand); display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
 .nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .section { display: flex; flex-direction: column; }
+/* B359: the "More" group's title is its button: the section title's look, a chevron, a 32 px target */
+.sectionTitle.moreSummary { display: flex; align-items: center; gap: 6px; min-height: 32px; margin: 8px 0 2px; padding: 0 10px; border-radius: 6px; cursor: pointer; list-style: none; }
+.moreSummary::-webkit-details-marker { display: none; }
+.moreSummary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 120ms; }
+details[open] > .moreSummary::after { transform: rotate(45deg); }
+.moreSummary:hover { color: var(--on-brand); }
+.moreSummary:focus-visible { outline: 2px solid var(--on-brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .moreSummary::after { transition: none; } }
 .sectionTitle { margin: 12px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--side-muted, var(--cl-on-brand-muted)); }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .sidebar a.item { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 10px; border-radius: 6px; color: var(--side-muted, var(--cl-on-brand-muted)) !important; text-decoration: none; font-size: 13.5px; }
