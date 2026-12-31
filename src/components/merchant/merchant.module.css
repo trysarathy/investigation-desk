@@ -345,8 +345,9 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 
 /* v4 M3b (mockup 02-transactions): compact toolbar row, "+ Filter" disclosure, active-filter chips */
 .txToolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 8px; }
-.txSearch { flex: 1 1 260px; max-width: 380px; }
-.txSearch input { width: 100%; min-height: 36px; }
+.txSearch { flex: 1 1 200px; max-width: 380px; }
+/* B332 (mockup 02): the search box is as tall as the Chain / Token pills beside it */
+.txSearch input { width: 100%; height: 36px; min-height: 36px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; font-size: 13px; }
 .txChip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px 0 10px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); background: var(--cl-surface); color: var(--cl-text); }
 .txChip label { color: var(--cl-muted); font-size: 13px; }
 .txChip select { border: 0; background: transparent; color: var(--cl-text); font: inherit; font-size: 13px; min-height: 34px; padding: 0 4px; cursor: pointer; }
@@ -356,7 +357,11 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .txMore > summary::-webkit-details-marker { display: none; }
 .txMore[open] > summary { color: var(--cl-text); background: var(--cl-tint); border-style: solid; }
 .txMorePanel { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: min(640px, 100%); display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); background: var(--cl-surface); box-shadow: var(--cl-shadow); }
-.txApply { min-height: 36px; }
+/* B332 (mockup 02 has no big blue button in the filter row): "Apply filters" is a quiet bordered pill at the end of
+   the same row, as tall as the pills; still a real submit button, so the filters work without JavaScript and a
+   choice in a menu never reloads the page by itself (WCAG 3.2.2) */
+button.txApply { min-height: 36px; padding: 0 12px; border: 1px solid var(--cl-border-strong); background: var(--cl-surface); color: var(--cl-text); font-size: 13px; font-weight: 500; }
+button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent); color: var(--cl-text); }
 /* B227 (mockup 02): the filters at the left, "View: Default" and "Columns" at the right of the same row; on a narrow
    screen the right group wraps under the filters and starts at the left */
 .txToolbarRow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; margin: 12px 0 8px; }

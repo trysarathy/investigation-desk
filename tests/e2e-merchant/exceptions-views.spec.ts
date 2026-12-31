@@ -20,6 +20,9 @@ test("Exceptions: built-in views, save one, open it, remove it", async ({ page }
   for (const theme of ["dark", "light"] as const) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))); // colour transitions done, so axe reads the final colours
+    // axe reads the page from its top: saving the view scrolls the page, and how far depends on the fonts, so the
+    // sticky top bar could half-cover the title row's Refresh button in one environment and not another (target-size)
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page, where(`saved views, ${theme}`));
     if (dir) await page.screenshot({ path: `${dir}/${width}-views-${theme}.jpg`, type: "jpeg", quality: 80 });
   }
