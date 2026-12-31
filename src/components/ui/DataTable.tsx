@@ -186,9 +186,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
   return (
     <div className={[u.dt, className ?? ""].filter(Boolean).join(" ")} data-testid={props["data-testid"]} onKeyDown={onKeyDown}>
       {(filterable || hideable.length > 0) ? (
-        <div className={u.dtTools}>
+        <div className={u.dtTools} data-dt-tools="">
           {filterable ? <input className={u.input} type="search" aria-label={filterLabel} placeholder={`${filterLabel}…`} value={query} onChange={(e) => setQuery(e.target.value)} /> : <span />}
-          <span className={u.dtCount} aria-live="polite">{query ? `${all.length} of ${rowCount(rows.length)}` : rowCount(rows.length)}</span>
+          <span className={u.dtCount} aria-live="polite" data-dt-count="">{query ? `${all.length} of ${rowCount(rows.length)}` : rowCount(rows.length)}</span>
           {hideable.length > 0 && home === "table" ? columnsMenu : null}
         </div>
       ) : null}
