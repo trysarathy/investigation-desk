@@ -12,7 +12,7 @@ export function EntityMonthForm({ action, entities, entity, month, label, hidden
     <form className={m.emPills} method="get" action={action} aria-label={label} data-testid="entity-month-pills">
       {Object.entries(hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <div className={m.txChip}><label htmlFor="em-month">Month</label>
-        <select id="em-month" name="month" defaultValue={month}>{monthList.map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
+        <select id="em-month" name="month" defaultValue={month}>{monthList.map((x) => <option key={x} value={x}>{monthRangeLabel(x)}</option>)}</select></div>
       <div className={m.txChip}><label htmlFor="em-entity">Entity</label>
         <select id="em-entity" name="entity" defaultValue={entity.id}>{entities.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.id}, {e.currency})</option>)}</select></div>
       <button type="submit" className={`${s.button} ${m.txApply}`}>Show</button>
@@ -32,6 +32,22 @@ export function EntityMonthForm({ action, entities, entity, month, label, hidden
       <div><button type="submit" className={s.button}>Show</button></div>
     </form>
   );
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * B351 (mockup 01-overview-dark: "1 Nov – 30 Nov 2026 ▾"): a month written YYYY-MM as the date range it covers,
+ * first to last calendar day ("2026-02" → "1 Feb – 28 Feb 2026", leap years counted). The form still sends YYYY-MM,
+ * so links and bookmarks keep working. Anything not YYYY-MM is shown as it is.
+ */
+export function monthRangeLabel(month: string): string {
+  const mm = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!mm) return month;
+  const year = Number(mm[1]), index = Number(mm[2]) - 1;
+  if (index < 0 || index > 11) return month;
+  const last = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
+  return `1 ${MONTHS[index]} – ${last} ${MONTHS[index]} ${year}`;
 }
 
 /** The selected entity and month from the query, defaulting to the first entity and its latest month with data. */
