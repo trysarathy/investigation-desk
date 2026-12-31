@@ -10,7 +10,6 @@ import x from "@/components/merchant/exceptions-queue.module.css";
 import { Empty, age, fiat, networkLabel, one, token } from "@/components/merchant/ui";
 import { ExceptionsQueue, ReviewQueue, type QueueRow } from "@/components/merchant/exceptions-queue";
 import { SavedViews } from "@/components/merchant/saved-views";
-import { LiveRefresh } from "@/components/ui";
 import { exceptionTypeLabel, typeFilter } from "@/lib/clearline/merchant/close-cockpit";
 import { ageTargetsLine, receiptSubject, filterQueue, inTab, isClosed, openValue, overSla, queueTab, queueTabs, typeTone, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
 
@@ -55,7 +54,8 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
       <p className={o.crumb} data-testid="crumb">Workspace / Exceptions</p>
       <div className={m.titleRow}>
         <h1 className={s.title}>Exceptions <span className={m.titleCount} data-testid="exceptions-count">{open.length} open{value.totals.map((t) => ` · ${fiat(t.minor, t.currency)}`).join("")}</span></h1>
-        <LiveRefresh />
+        {/* B361 (mockup 05-exceptions-dark: "Exceptions 14 open · …" then only Export CSV on the title row): the top bar
+            already says "Updated just now" and refreshes the page; a second copy here showed it twice and ran a second timer */}
         {can(ctx.role, "merchant_export") && shown.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={csvHref} download data-testid="export-exceptions-csv">Export CSV</a> : null}
       </div>
       <nav aria-label="Exceptions by status" data-testid="exception-tabs">
