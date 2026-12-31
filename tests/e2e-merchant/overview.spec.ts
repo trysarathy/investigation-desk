@@ -54,6 +54,15 @@ test("the v4 overview: five KPI cells, received by chain, exceptions by type, li
   await expect(page.getByTestId("wallet-tab-deposit")).toHaveAttribute("aria-current", "page");
   await page.goto("/control/merchant/overview");
   await settled(page);
+  // B347 (mockup 01: each card's table starts right under its title row): "Export CSV" sits on that title row, the
+  // heading's name stays the card's title, and the table follows with no row in between (fails on the old build)
+  for (const [heading, title, link, table] of [["#con-h", "Connectors", "export-overview-connectors-csv", "overview-connectors"], ["#ebt-h", "Exceptions by type", "export-overview-exceptions-csv", "overview-exceptions"]] as const) {
+    if (!(await page.getByTestId(link).count())) continue; // no open exception type: no file to link
+    await expect(page.locator(heading)).toHaveText(title);
+    const hb = await page.locator(heading).locator("xpath=..").boundingBox(), ab = await page.getByTestId(link).boundingBox(), tb = await page.getByTestId(table).boundingBox();
+    expect(ab!.y + ab!.height, `${title}: Export CSV is inside the title row`).toBeLessThanOrEqual(hb!.y + hb!.height + 0.5);
+    expect(tb!.y - (hb!.y + hb!.height), `${title}: the table starts right under the title row`).toBeLessThanOrEqual(2);
+  }
   // v4 M3b (B165): the Connectors table's Export CSV gives the table's rows
   const shown = await page.getByTestId("overview-connectors").locator("tbody tr").count();
   const href = await page.getByTestId("export-overview-connectors-csv").getAttribute("href");
