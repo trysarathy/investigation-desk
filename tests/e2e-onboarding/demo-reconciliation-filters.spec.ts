@@ -4,7 +4,7 @@ import { ensureSampleCompany } from "./sample-company";
 import { serverErrorsSince, serverErrorMark } from "./server-errors";
 
 /*
- * B338 (mockup 04-reconciliation-dark: "Chain: Any ▾ · Counterparty ▾" and "Customer ▾ · Due ▾" as small bordered
+ * B341 (mockup 04-reconciliation-dark: "Chain: Any ▾ · Counterparty ▾" and "Customer ▾ · Due ▾" as small bordered
  * pills; "INV-20481" plain monospace in the table's ink): the workbench filters are the Transactions filter pills
  * (B332), each as wide as the choice it shows, and an open invoice's number is the row's link in ink, underlined only on
  * hover or keyboard focus (B328's rule). Both themes, axe and no page overflow. DEMO_SCREENSHOT_DIR=<dir> saves screenshots.

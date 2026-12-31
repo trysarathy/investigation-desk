@@ -10,7 +10,7 @@
 .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0 -12px 8px; padding: 10px 14px; border-bottom: 1px solid var(--cl-border); }
 .head h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .head span { font-size: 12px; color: var(--cl-muted); }
-/* B338 (mockup 04: "Chain: Any ▾ · Counterparty ▾", "Customer ▾ · Due ▾"): each filter is the bordered pill Transactions
+/* B341 (mockup 04: "Chain: Any ▾ · Counterparty ▾", "Customer ▾ · Due ▾"): each filter is the bordered pill Transactions
    uses (`.txChip`, B332), as wide as the choice it shows (field-sizing, at most 16rem where a browser cannot size it),
    in place of a label beside a wide select */
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; font-size: 13px; }
