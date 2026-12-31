@@ -21,6 +21,8 @@ test("demo Exceptions: filters, View and Columns on one row", async ({ page }, i
   await page.goto("/control/sign-in");
   await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
   await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  // B289: let the Overview finish streaming before leaving it, or Node logs "transformAlgorithm is not a function"
+  await page.waitForLoadState("load");
   await page.goto("/control/merchant/exceptions");
   await page.waitForLoadState("load");
   const row = page.getByTestId("exceptions-toolbar-row");
