@@ -33,6 +33,9 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
     } else {
       await expect(menu).toBeVisible();
       await expect(menu.getByRole("link", { name: "Close", exact: true })).toHaveAttribute("aria-current", "page");
+      // B359: the mockups' eleven pages in their sections; Close is under "More", which opens by itself on its page
+      await expect(menu.getByTestId("nav-more")).toHaveAttribute("open", "");
+      for (const label of ["Invoices", "Reports", "Wallets", "Developers"]) await expect(menu.getByRole("link", { name: label, exact: true })).toBeVisible();
       for (const label of ["Overview", "Transactions", "Reconciliation", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report", "Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping", "Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"])
         await expect(menu.getByRole("link", { name: label, exact: true })).toBeVisible();
       await expect(page.getByTestId("nav-badge-exceptions")).toHaveText(/^\d+$/);

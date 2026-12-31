@@ -38,7 +38,8 @@ test("demo Reconciliation: nothing between the title and the lists, as mockup 04
     const top = wb.getBoundingClientRect().top;
     return [...document.querySelectorAll("p")].filter((p) => {
       const r = p.getBoundingClientRect();
-      return r.height > 1 && r.top >= bottom - 1 && r.bottom <= top + 1;
+      // the sidebar is not between them (on a phone it is a closed drawer off the screen, B359)
+      return r.height > 1 && !p.closest("#cl-sidebar") && r.top >= bottom - 1 && r.bottom <= top + 1;
     }).map((p) => p.textContent);
   });
   expect(shown, "no paragraph between the title and the lists").toEqual([]);
