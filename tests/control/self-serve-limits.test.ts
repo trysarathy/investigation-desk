@@ -409,7 +409,9 @@ describe("inactivity: warned at 30 days, deleted at 45, never another kind of or
     expect(await auditCount(idle.orgId, "self_serve_inactivity_cleared")).toBe(1);
     expect(await num(sql`select count(*) as n from self_serve_activity_days where org_id = ${idle.orgId} and day = (now() at time zone 'UTC')::date`)).toBe(1);
     // throttled: a second visit within the hour does not write
-    await ownerDb().execute(sql`update self_serve_orgs set last_active_at = last_active_at - interval '10 minutes' where org_id = ${idle.orgId}`);
+    // B338: 10 minutes back, but never before today's UTC midnight: between 00:00 and 00:10 UTC the old shift moved the visit to
+    // yesterday, so the database (rightly) counted the next touch as a new day and this assertion failed (CI run 31 Dec 00:02 UTC)
+    await ownerDb().execute(sql`update self_serve_orgs set last_active_at = greatest(last_active_at - interval '10 minutes', date_trunc('day', now() at time zone 'UTC') at time zone 'UTC') where org_id = ${idle.orgId}`);
     const before = (await rows(sql`select last_active_at from self_serve_orgs where org_id = ${idle.orgId}`))[0].last_active_at;
     await noteActivity(fin);
     expect((await rows(sql`select last_active_at from self_serve_orgs where org_id = ${idle.orgId}`))[0].last_active_at).toEqual(before);
