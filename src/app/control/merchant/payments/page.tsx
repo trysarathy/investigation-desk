@@ -129,8 +129,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           filters as removable chips; plain GET form, so it works without JavaScript */}
       <form className={m.txToolbar} method="get" action="/control/merchant/payments" role="search" aria-label="Filter payments" data-testid="tx-toolbar">
         <div className={m.txSearch}><label className={m.srOnly} htmlFor="f-search">Search invoice, tx hash, deposit address or customer</label>
-          {/* B350 (mockup 02 "Hash, address, counterparty, invoice", shortened to fit 1440 px): the one search box; it also finds the customer the From column names */}
-          <input className={s.input} id="f-search" name="search" type="search" maxLength={200} placeholder="Hash, invoice or customer" defaultValue={one(sp.search) ?? ""} /></div>
+          {/* B350 (mockup 02): the one search box; it also finds the customer the From column names. B353: the mockup's full hint, now that the pills fit their choice */}
+          <input className={s.input} id="f-search" name="search" type="search" maxLength={200} placeholder="Hash, address, counterparty, invoice" defaultValue={one(sp.search) ?? ""} /></div>
         <div className={m.txChip}><label htmlFor="f-network">Chain</label>
           <select id="f-network" name="network" defaultValue={one(sp.network) ?? ""}><option value="">Any</option>{CHAIN_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
         <div className={m.txChip}><label htmlFor="f-token">Token</label>

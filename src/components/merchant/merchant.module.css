@@ -355,6 +355,9 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 .txChip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px 0 10px; border: 1px solid var(--cl-border); border-radius: var(--cl-radius); background: var(--cl-surface); color: var(--cl-text); }
 .txChip label { color: var(--cl-muted); font-size: 13px; }
 .txChip select { border: 0; background: transparent; color: var(--cl-text); font: inherit; font-size: 13px; min-height: 34px; padding: 0 4px; cursor: pointer; }
+/* B353 (mockup 02 "Chain: Base, Tron… ×", "Token: Any ▾"): a pill is as wide as the choice it shows, not its longest
+   option, so the full search hint fits on the same row; browsers without field-sizing keep the old width */
+.txChip select { field-sizing: content; }
 .txChip:focus-within { outline: 2px solid var(--cl-focus); outline-offset: 1px; }
 .txMore { position: static; }
 .txMore > summary { list-style: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px dashed var(--cl-border-strong); border-radius: var(--cl-radius); color: var(--cl-muted); font-size: 13px; cursor: pointer; }
