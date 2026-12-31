@@ -666,7 +666,13 @@ test("Explore the demo workspace: the guided tour on the Overview leads to a rea
   await page.goto("/control/merchant/overview");
   // B273: seven stops (B276 added the journal), in order, each a filtered page of this workspace
   const tour = page.getByTestId("sample-tour");
-  // a visitor who lands at the top is told the tour is there
+  // a visitor who lands at the top is told the tour is there; B360 (mockup 01): on the crumb line, above the title, so
+  // the cards follow the title with no row between them
+  await expect(page.getByTestId("tour-jump")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Overview/ })).toBeVisible();
+  const jump = (await page.getByTestId("tour-jump").boundingBox())!;
+  const h1 = (await page.getByRole("heading", { level: 1, name: /^Overview/ }).boundingBox())!;
+  expect(jump.y + jump.height, "the tour link sits above the title, on the crumb line").toBeLessThanOrEqual(h1.y + 2);
   await page.getByTestId("tour-jump").click();
   await expect(tour).toBeInViewport({ ratio: 0.1 });
   await expect(page.getByRole("heading", { name: "Guided tour", level: 2 })).toBeVisible();

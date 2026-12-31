@@ -181,7 +181,6 @@
 .tourStop { background: var(--panel); border: 1px solid var(--hairline); border-radius: 8px; padding: 12px 14px; min-width: 0; }
 .tourStop p { margin: 4px 0; }
 .tourNum { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--cl-strong); color: var(--cl-on-strong); font-weight: 700; font-size: 14px; margin: 0; }
-.tourJump { margin: 0 0 12px; font-size: 14px; }
 .cta { display: inline-block; font-weight: 600; font-size: 15px; color: var(--cl-on-strong) !important; background: var(--cl-strong); border: 1px solid var(--cl-strong); border-radius: 4px; padding: 10px 18px; text-decoration: none !important; min-height: 24px; }
 .cta:hover { background: var(--cl-accent-hover); border-color: var(--cl-accent-hover); }
 

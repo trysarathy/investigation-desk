@@ -104,12 +104,14 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const evaluated = Object.values(c.decisions).reduce((a, x) => a + (x ?? 0), 0);
   return (
     <>
-      <p className={o.crumb}>Workspace</p>
+      {/* B360 (mockup 01: the cards start right under the title): the guided-tour link at the right of the crumb line, not on a row of its own */}
+      {tour ? (
+        <div className={o.crumbRow}><p className={o.crumb}>Workspace</p><a href="#start-h" className={o.tourJump} data-testid="tour-jump">New here? Follow the guided tour ({tour.length} stops)</a></div>
+      ) : <p className={o.crumb}>Workspace</p>}
       <div className={o.head}>
         <h1 className={o.h1}>Overview {picked ? <span className={o.c}>{picked.entity.name} · {cur} books</span> : null}</h1>
         <div className={o.headRight}>{audit ? <a href="/control/merchant/evidence" className={audit.tone === "ok" ? o.stOk : o.stBreak} title={audit.detail} data-testid="audit-verified"><span aria-hidden="true">{audit.tone === "ok" ? "✓" : "!"}</span> {audit.text}<span className={o.sr}>: {audit.detail}</span></a> : null}{picked && ov ? <EntityMonthForm compact action="/control/merchant/overview" entities={shell.entities} entity={picked.entity} month={picked.month} label="Entity and month for the overview" /> : null}{picked ? <a className={o.btn} href={`/control/merchant/month-end?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} data-testid="overview-report">Reconciliation report</a> : null}</div>
       </div>
-      {tour ? <p className={m.tourJump}><a href="#start-h" data-testid="tour-jump">New here? Follow the guided tour ({tour.length} stops)</a></p> : null}
       {picked && ov ? (
         <>
           <ul className={o.kpis} aria-label={`Key figures for ${picked.month}`} data-testid="overview-kpis">
