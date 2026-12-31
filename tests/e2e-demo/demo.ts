@@ -54,7 +54,11 @@ export async function switchTo(page: Page, email: string, landing: RegExp = /\/c
 }
 
 export async function nav(page: Page, label: string) {
-  await page.getByRole("navigation", { name: /Merchant reconciliation|Provider console/ }).getByRole("link", { name: label, exact: true }).click();
+  const menu = page.getByRole("navigation", { name: /Merchant reconciliation|Provider console/ });
+  const link = menu.getByRole("link", { name: label, exact: true });
+  // B359: a page the mockups' sidebar does not list sits under the folded "More" group
+  if (!(await link.isVisible()) && (await menu.getByTestId("nav-more").count())) await menu.getByTestId("nav-more").locator("summary").click();
+  await link.click();
   await settled(page);
 }
 

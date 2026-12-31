@@ -54,7 +54,17 @@ export async function nav(page: Page, label: string) {
   // (retried: a click that lands before the page is interactive does nothing)
   // decided by the viewport, not by asking whether the button is visible yet (it may still be streaming in)
   if ((page.viewportSize()?.width ?? 1440) <= 900) await expect(async () => { if ((await drawer.getAttribute("aria-expanded")) !== "true") await drawer.click({ timeout: 2_000 }); await expect(menu).toBeVisible({ timeout: 1_000 }); }).toPass({ timeout: 20_000 });
-  await menu.getByRole("link", { name: label, exact: true }).click();
+  const link = menu.getByRole("link", { name: label, exact: true });
+  // B359: a page the mockups' sidebar does not list sits under the folded "More" group
+  if (!(await link.isVisible()) && (await menu.getByTestId("nav-more").count())) await openNavMore(page);
+  await link.click();
+}
+
+/** B359: opens the sidebar's "More" group (closed unless the current page is in it). */
+export async function openNavMore(page: Page) {
+  const more = page.getByRole("navigation", { name: /Merchant reconciliation|Provider console/ }).getByTestId("nav-more");
+  if ((await more.getAttribute("open")) === null) await more.locator("summary").click();
+  await expect(more).toHaveAttribute("open", "");
 }
 
 /** A same-origin API call with the browser context's cookies (Origin and Idempotency-Key as the UI sends them). */
