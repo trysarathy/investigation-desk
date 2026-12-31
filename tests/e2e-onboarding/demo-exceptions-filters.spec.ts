@@ -66,7 +66,8 @@ test("demo Exceptions: filters, View and Columns on one row", async ({ page }, i
     if (phone) {
       // B363: View sits beside the "Filters" button; the opened filters come under them, from the left edge
       const r = (await row.boundingBox())!;
-      expect(t.x - r.x, `the opened filters start at the left on a phone (${theme})`).toBeLessThan(16);
+      const form = (await row.getByTestId("type-filter").boundingBox())!;
+      expect(form.x - r.x, `the opened filters start at the left on a phone (${theme})`).toBeLessThan(4);
       expect(mid(t), `the opened filters under View on a phone (${theme})`).toBeGreaterThan(mid(v));
     } else {
       expect(Math.abs(mid(v) - mid(t)), `View on the filters' row (${theme})`).toBeLessThan(4);

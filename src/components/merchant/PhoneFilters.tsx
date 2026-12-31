@@ -13,10 +13,10 @@ import m from "./merchant.module.css";
 export function PhoneFilters({ formId, active, testId, children }: { formId: string; active: number; testId?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={m.txToolbarRow} data-folded={open ? undefined : ""} data-testid={testId}>
+    <div className={`${m.txToolbarRow} ${m.phoneFold}`} data-folded={open ? undefined : ""} data-testid={testId}>
       <noscript><style>{`.${m.txToolbarRow}[data-folded] > form { display: flex !important; } .${m.phoneFiltersButton} { display: none !important; }`}</style></noscript>
       <button type="button" className={m.phoneFiltersButton} aria-expanded={open} aria-controls={formId} onClick={() => setOpen((o) => !o)} data-testid="phone-filters-toggle">
-        {open ? "Hide filters" : "Filters"}{active > 0 ? <span className={m.phoneFiltersCount}> · {active} on</span> : null}
+        {open ? "Hide filters" : "Filters"}{active > 0 ? <span className={m.phoneFiltersCount}>{"\u00a0"}· {active} on</span> : null}
       </button>
       {children}
     </div>

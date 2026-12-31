@@ -488,5 +488,11 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
   .txToolbarRow > .txSearchSlot { order: -1; }
   .txToolbarRow[data-folded] > form { display: none; }
   .txToolbarRow:not([data-folded]) > form { flex-basis: 100%; order: 1; }
+  /* View and Columns sit right of "Filters": they fill the rest of the row and open their menus from its right edge,
+     so a menu never runs off the screen */
+  .phoneFold > .txViewCols { flex: 1 1 auto; position: relative; }
+  .phoneFold > .txViewCols > details { position: static; }
+  .phoneFold > .txViewCols > details > div, .phoneFold > .txViewCols [role="group"] { left: auto; right: 0; }
 }
+.phoneFold { position: relative; }
 .phoneFiltersCount { color: var(--cl-muted); font-weight: 400; }
