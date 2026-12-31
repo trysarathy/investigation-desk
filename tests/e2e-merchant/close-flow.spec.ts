@@ -122,6 +122,12 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     const typeLink = page.getByTestId("exceptions-by-type").getByRole("rowheader").getByRole("link").first();
     await typeLink.click();
     await expect(page).toHaveURL(new RegExp(`/control/merchant/exceptions\\?entity=${ENTITY}&type=`));
+    // B363: on a phone the filters fold behind "Filters", which says how many are on
+    if (info.project.name === "mobile") {
+      await expect(page.getByTestId("type-filter")).toBeHidden();
+      await expect(page.getByTestId("phone-filters-toggle")).toHaveText("Filters · 2 on");
+      await page.getByTestId("phone-filters-toggle").click();
+    }
     await expect(page.getByTestId("type-filter")).toBeVisible();
     // B234 (mockup 05 "Owner: Me, Unassigned", "SLA: > 2 days"): the two choices are offered and kept in the address
     await expect(page.locator("#f-owner option[value=mine]")).toHaveText("Me and unassigned");
