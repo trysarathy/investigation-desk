@@ -42,6 +42,9 @@
 .fill .sender { display: flex; gap: 0.3em; }
 .fill .sender > :first-child { min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
 .fill .sender > :last-child { flex: none; }
+/* B343 (mockup 04: "Unknown · 0x5c1d…a903" whole in Unmatched payments at 1440 px): the two side cards' cells are 8 px
+   from each side, not 10, so the Counterparty column gains the 8 px "Unknown ·" lacked beside a long amount */
+.sides table th, .sides table td { padding-left: 8px; padding-right: 8px; }
 /* B303 (mockup 04 Suggested matches "Unknown · 7Hq2…mF4k · 1,260.00"): the full-width suggestions table keeps a payment's
    sender on one line and may wrap only before its amount, never "Unknown ·" / address / "· 140.75 USDC" on three lines */
 .sugPay { white-space: normal; }
