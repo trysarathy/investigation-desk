@@ -22,6 +22,7 @@ import { Empty, age, fiat, one, q, token } from "@/components/merchant/ui";
 export const metadata: Metadata = { title: "Invoices" };
 const PATH = "/control/merchant/invoices";
 const COLUMNS_SLOT = "invoices-columns-slot";
+const SEARCH_SLOT = "invoices-search-slot";
 
 const COLUMNS: StaticColumn[] = [
   { id: "invoice", header: "Invoice", sortable: true, hideable: false, rowHeader: true },
@@ -105,6 +106,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       {/* B334 (mockup 02: the filters at the left and "Columns" at the right of one row): the same layout as Transactions
           (B227) and Exceptions (B333); wraps on a phone */}
       <div className={m.txToolbarRow} data-testid="invoices-toolbar-row">
+      {/* B349 (mockup 02: the search box opens the filter row, as Exceptions B348): the table puts its search box here,
+          outside the GET form so Enter in it never submits the filters; empty while no table is shown */}
+      <div id={SEARCH_SLOT} className={m.txSearchSlot} data-testid="invoices-search-slot" />
       {/* a plain GET form, so it works without JavaScript; the tabs keep these filters */}
       <form className={m.txToolbar} method="get" action={PATH} role="search" aria-label="Filter invoices" data-testid="invoices-filters">
         <div className={m.txChip}><label htmlFor="f-entity">Entity</label>
@@ -125,7 +129,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         {rows.some((r) => r.customer || r.dueOn) ? null : <p className={s.small} data-testid="invoices-due-note">Customer and due date come from your accounting system: they appear once its invoices are read in (Getting started, or Uploads).</p>}
         <div className={m.invTable}>
         <StaticTable columns={COLUMNS} rows={rows.map((r) => row(r, now, offset.get(r.entityId) ?? 0))} label="Invoices" filterLabel="Search invoices" pageSize={50}
-          columnsSlotId={COLUMNS_SLOT} columnsKey={`clearline:invoices:columns:${ctx.orgId}:${ctx.userId}`} />
+          columnsSlotId={COLUMNS_SLOT} searchSlotId={SEARCH_SLOT} columnsKey={`clearline:invoices:columns:${ctx.orgId}:${ctx.userId}`} />
         </div>
         </>
       )}
