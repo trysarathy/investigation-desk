@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { ownerQuery, resetMerchantDatabase } from "./db";
 import { api, download, expectNoAxeViolations, expectNoOverflow, nav, shot, signIn, signOut, submitAndConfirm } from "./helpers";
+import { showFilters } from "../phone-filters";
 /** CLEARLINE_SHELL_SHOTS=<dir> saves the v4 PR screenshots. */
 const shots = process.env.CLEARLINE_SHELL_SHOTS;
 
@@ -631,6 +632,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     for (const l of lines.slice(1)) expect(l).toContain(",Exception,");
     // v4 M3b toolbar: Chain + Token in one row, the rest behind "+ Filter", active filters as removable chips; the tab stays
     await page.goto("/control/merchant/payments?result=exception");
+    await showFilters(page); // B364: on a phone the pills fold behind "Filters"
     const bar = page.getByRole("search", { name: "Filter payments" });
     await bar.getByLabel("Chain", { exact: true }).selectOption("tron");
     await bar.getByRole("button", { name: "Apply filters" }).click();
@@ -646,6 +648,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       for (const theme of ["dark", "light"] as const) {
         await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
         await page.reload();
+        await showFilters(page);
         await page.getByTestId("tx-more-filters").locator("summary").click();
         await page.screenshot({ path: `${shots}/transactions-toolbar-${w}-${theme}.png` });
       }
@@ -674,6 +677,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       await page.context().clearCookies({ name: "clearline_theme" });
     }
     await page.goto("/control/merchant/payments?result=exception");
+    await showFilters(page);
     // v4 M3b Wallet and date pills: a range before any payment leaves nothing; the chip names the range and removes both ends
     await page.getByTestId("tx-dates").locator("summary").click();
     await bar.getByLabel("Received from").fill("2001-01-01");
@@ -681,6 +685,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await bar.getByRole("button", { name: "Apply filters" }).click();
     await expect(page).toHaveURL(/dateFrom=2001-01-01/);
     await expect(page.getByTestId("tx-filter-chips")).toContainText("Dates: 1 Jan – 31 Jan");
+    await showFilters(page);
     await expect(page.getByTestId("tx-dates").locator("summary")).toHaveText("1 Jan – 31 Jan");
     await expect(page.getByTestId("transactions-count")).toHaveText("0");
     if (shots) { // the v4 PR screenshots: the date pill open over its chip, dark (default) and light
@@ -689,6 +694,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
       for (const theme of ["dark", "light"] as const) {
         await page.context().addCookies([{ name: "clearline_theme", value: theme, url: origin }]);
         await page.reload();
+        await showFilters(page);
         await page.getByTestId("tx-dates").locator("summary").click();
         await page.screenshot({ path: `${shots}/transactions-wallet-dates-${w}-${theme}.png` });
       }
@@ -698,6 +704,7 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await page.getByTestId("tx-filter-chips").getByRole("link", { name: "Remove filter Dates: 1 Jan – 31 Jan" }).click();
     await expect(page).not.toHaveURL(/date(From|To)=/);
     await expect(page).toHaveURL(/result=exception/);
+    await showFilters(page);
     const walletOpts = await bar.getByTestId("tx-wallet").locator("option").allTextContents();
     if (walletOpts.length > 1) { // the seed's receiving wallets, by name
       await bar.getByTestId("tx-wallet").selectOption({ index: 1 });
