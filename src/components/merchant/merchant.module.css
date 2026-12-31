@@ -479,3 +479,14 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
 .reasonCol { min-width: 240px; }
 .customerEmail { margin-top: 6px; }
 .customerEmail > summary { cursor: pointer; min-height: 24px; }
+/* B363: on a phone a list's filter pills fold behind one "Filters" button (PhoneFilters); the search box stays first */
+.phoneFiltersButton { display: none; }
+@media (max-width: 600px) {
+  .phoneFiltersButton { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--cl-border-strong); border-radius: var(--cl-radius); background: var(--cl-surface); color: var(--cl-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .phoneFiltersButton:hover { background: var(--cl-tint); border-color: var(--cl-accent); }
+  .phoneFiltersButton:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 1px; }
+  .txToolbarRow > .txSearchSlot { order: -1; }
+  .txToolbarRow[data-folded] > form { display: none; }
+  .txToolbarRow:not([data-folded]) > form { flex-basis: 100%; order: 1; }
+}
+.phoneFiltersCount { color: var(--cl-muted); font-weight: 400; }

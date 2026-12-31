@@ -33,6 +33,23 @@ test("demo Exceptions: filters, View and Columns on one row", async ({ page }, i
   const columns = row.getByRole("button", { name: "Columns" });
   const search = row.getByRole("searchbox", { name: "Search exceptions" });
   await expect(search).toBeVisible();
+  if (phone) {
+    // B363: on a phone the filter pills fold behind one "Filters" button, so the table starts near the top
+    const toggle = row.getByTestId("phone-filters-toggle");
+    await expect(type).toBeHidden();
+    await expect(toggle).toHaveText("Filters");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const [sb, tb, vb, firstRow] = await Promise.all([search.boundingBox(), toggle.boundingBox(), view.boundingBox(), page.getByTestId("exception-row").first().boundingBox()]);
+    expect(Math.abs(tb!.y + tb!.height / 2 - (vb!.y + vb!.height / 2)), "Filters on the View row").toBeLessThan(4);
+    expect(tb!.y, "Filters under the search box").toBeGreaterThan(sb!.y + sb!.height - 1);
+    expect(firstRow!.y - (sb!.y + sb!.height), "the table starts within two rows of the search box").toBeLessThan(200);
+    await expectNoAxeViolations(page, "demo exceptions, filters folded");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle).toHaveText("Hide filters");
+  } else {
+    await expect(row.getByTestId("phone-filters-toggle")).toBeHidden();
+  }
   await expect(type).toBeVisible();
   await expect(view).toBeVisible();
   await expect(columns).toBeVisible();
@@ -47,10 +64,10 @@ test("demo Exceptions: filters, View and Columns on one row", async ({ page }, i
     expect(Math.abs(q.height - 36), `the search box is as tall as the pills (${theme})`).toBeLessThan(2);
     const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
     if (phone) {
-      // the right group wraps under the filters and starts at the left edge of the row
+      // B363: View sits beside the "Filters" button; the opened filters come under them, from the left edge
       const r = (await row.boundingBox())!;
-      expect(v.x - r.x, `View starts at the left on a phone (${theme})`).toBeLessThan(4);
-      expect(mid(v), `View under the filters on a phone (${theme})`).toBeGreaterThan(mid(t));
+      expect(t.x - r.x, `the opened filters start at the left on a phone (${theme})`).toBeLessThan(16);
+      expect(mid(t), `the opened filters under View on a phone (${theme})`).toBeGreaterThan(mid(v));
     } else {
       expect(Math.abs(mid(v) - mid(t)), `View on the filters' row (${theme})`).toBeLessThan(4);
       expect(Math.abs(mid(c) - mid(t)), `Columns on the filters' row (${theme})`).toBeLessThan(4);

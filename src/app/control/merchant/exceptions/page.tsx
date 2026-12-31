@@ -10,6 +10,7 @@ import x from "@/components/merchant/exceptions-queue.module.css";
 import { Empty, age, fiat, networkLabel, one, token } from "@/components/merchant/ui";
 import { ExceptionsQueue, ReviewQueue, type QueueRow } from "@/components/merchant/exceptions-queue";
 import { SavedViews } from "@/components/merchant/saved-views";
+import { PhoneFilters } from "@/components/merchant/PhoneFilters";
 import { LiveRefresh } from "@/components/ui";
 import { exceptionTypeLabel, typeFilter } from "@/lib/clearline/merchant/close-cockpit";
 import { ageTargetsLine, receiptSubject, filterQueue, inTab, isClosed, openValue, overSla, queueTab, queueTabs, typeTone, type QueueAmount } from "@/lib/clearline/merchant/exception-queue";
@@ -65,12 +66,13 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
       </nav>
       {/* B333 (mockup 05: "Type ▾ · Owner ▾ · SLA ▾ … View: My queue ▾ · Columns"): one row, the filters at the left and
           "View" and the table's Columns menu at the right, as Transactions (B227); wraps on a phone */}
-      <div className={m.txToolbarRow} data-testid="exceptions-toolbar-row">
+      {/* B363: on a phone the four filter pills fold behind one "Filters" button; search, View and Columns stay */}
+      <PhoneFilters formId="exceptions-filters" active={Object.values(f).filter(Boolean).length} testId="exceptions-toolbar-row">
       {/* B348 (mockup 05: "Search exceptions" first on the filter row): the queue puts its search box here, outside the
           GET form so Enter in it never submits the filters; empty while no table is shown */}
       <div id={SEARCH_SLOT} className={m.txSearchSlot} data-testid="exceptions-search-slot" />
       {/* a plain GET form, so it works without JavaScript; the tabs keep these filters */}
-      <form className={`${m.txToolbar} ${x.filterRow}`} method="get" action={PATH} role="search" aria-label="Filter exceptions" data-testid="type-filter">
+      <form id="exceptions-filters" className={`${m.txToolbar} ${x.filterRow}`} method="get" action={PATH} role="search" aria-label="Filter exceptions" data-testid="type-filter">
         <div className={m.txChip}><label htmlFor="f-type">Type</label>
           <select id="f-type" name="type" defaultValue={f.type ?? ""}><option value="">Any</option>
             {types.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
@@ -93,7 +95,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
         {/* the queue's Columns menu is placed here (B333); empty while no table is shown */}
         <div id={COLUMNS_SLOT} className={m.txColumnsSlot} />
       </div>
-      </div>
+      </PhoneFilters>
       {shown.length === 0 ? <Empty>{active ? "No exception matches these filters." : tab === "open" ? `No open exceptions${shell.entities.length ? "" : " (no entities yet)"}.` : "Nothing here yet."}</Empty> : (
         <ExceptionsQueue columnsSlotId={COLUMNS_SLOT} searchSlotId={SEARCH_SLOT} columnsKey={`clearline:exceptions:columns:${ctx.orgId}:${ctx.userId}`} label={tab === "all" ? "All exceptions" : `${tabs.find((t) => t.current)!.label} exceptions`} rows={shown.map((e) => ({
           id: e.id, orderId: e.orderId, customer: e.customer, ownerRole: e.ownerRole, ownerName: e.ownerName, ownerUserId: e.ownerUserId, openedAt: e.openedAt, reason: e.reason, nextStep: e.nextStep,
