@@ -150,7 +150,10 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
           {cmp.ok && !one1 ? <small>open <FiatAmount minor={cmp.openMinor} currency={cmp.currency} /></small> : null}</div>
         {cmp.ok ? <span className={w.rule} aria-hidden="true" /> : null}
         {cmp.ok ? <div className={w.cell}><span>Difference</span><strong data-testid="difference"><FiatAmount minor={cmp.differenceMinor} currency={cmp.currency} tone={cmp.type !== "one_to_one"} /></strong></div> : null}
-        <p className={w.note} role="status">{cmp.ok ? `${cmp.note} Nothing changes until a second person approves.` : cmp.reason}</p>
+        {/* B342: the short note on screen, the whole sentence (with the journal's lines) on hover and for screen readers */}
+        <p className={w.note} role="status" data-testid="selection-note" title={cmp.ok && cmp.short !== cmp.note ? cmp.note : undefined}>{!cmp.ok ? cmp.reason : cmp.short === cmp.note
+          ? `${cmp.note} Nothing changes until a second person approves.`
+          : <><span aria-hidden="true">{cmp.short} Nothing changes until a second person approves.</span><span className="sr-only">{cmp.note} Nothing changes until a second person approves.</span></>}</p>
         <div className={w.actions}>
           {pay || inv.length ? <button type="button" className="btn btn-sm" onClick={() => { setPay(null); setInv([]); }}>Clear</button> : null}
           {p && !p.paymentId && p.exceptionId ? <a className={`${s.button} ${w.go}`} href={`/control/merchant/exceptions/${encodeURIComponent(p.exceptionId)}`}>Open exception</a> : null}
