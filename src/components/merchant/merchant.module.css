@@ -390,6 +390,9 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
 @media (max-width: 600px) { .txSearch { max-width: none; flex-basis: 100%; } .txMore[open] { flex-basis: 100%; } .txMorePanel { position: static; width: auto; margin-top: 8px; box-shadow: none; } }
 /* v4 M3b date pill: a solid pill like Chain / Token (mockup 02), its panel anchored under the toolbar */
 .txDates > summary { border-style: solid; color: var(--cl-text); font-variant-numeric: tabular-nums; }
+/* B345 (mockup 01-overview-dark): the Overview's month and entity as pills in the title row, beside "Reconciliation report" */
+.emPills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.emPills select { max-width: 260px; text-overflow: ellipsis; }
 
 /* v4 M3b (mockup 03-transaction-detail): the lineage stepper. Done = blue filled dot, waiting = amber ring, not started = blue-grey ring; dashed rail after a step that is not done */
 .lineage { list-style: none; margin: 8px 0 0; padding: 0; }

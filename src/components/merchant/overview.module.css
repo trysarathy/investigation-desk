@@ -6,7 +6,9 @@
 .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .c { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--cl-muted); }
-.headRight { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.headRight { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* B345: "Reconciliation report" as tall as the month and entity pills beside it (mockup 01) */
+.headRight > a.btn { height: 36px; }
 .btn { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--cl-border-strong); background: var(--cl-surface); color: var(--cl-text); font-weight: 500; font-size: 13px; text-decoration: none; }
 .btn:hover { background: var(--cl-tint); }
 /* B310 (mockup 01): the Control layout's `.root a` (accent, underlined) outranked the one class; naming the head too keeps
