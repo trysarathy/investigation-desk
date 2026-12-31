@@ -17,6 +17,7 @@ import { ageTargetsLine, receiptSubject, filterQueue, inTab, isClosed, openValue
 export const metadata: Metadata = { title: "Exceptions" };
 const PATH = "/control/merchant/exceptions";
 const COLUMNS_SLOT = "exceptions-columns-slot";
+const SEARCH_SLOT = "exceptions-search-slot";
 
 function shownAmount(a: QueueAmount): QueueRow["amount"] {
   if (!a) return null;
@@ -65,6 +66,9 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
       {/* B333 (mockup 05: "Type ▾ · Owner ▾ · SLA ▾ … View: My queue ▾ · Columns"): one row, the filters at the left and
           "View" and the table's Columns menu at the right, as Transactions (B227); wraps on a phone */}
       <div className={m.txToolbarRow} data-testid="exceptions-toolbar-row">
+      {/* B348 (mockup 05: "Search exceptions" first on the filter row): the queue puts its search box here, outside the
+          GET form so Enter in it never submits the filters; empty while no table is shown */}
+      <div id={SEARCH_SLOT} className={m.txSearchSlot} data-testid="exceptions-search-slot" />
       {/* a plain GET form, so it works without JavaScript; the tabs keep these filters */}
       <form className={`${m.txToolbar} ${x.filterRow}`} method="get" action={PATH} role="search" aria-label="Filter exceptions" data-testid="type-filter">
         <div className={m.txChip}><label htmlFor="f-type">Type</label>
@@ -91,7 +95,7 @@ export default async function ExceptionsPage({ searchParams }: { searchParams: P
       </div>
       </div>
       {shown.length === 0 ? <Empty>{active ? "No exception matches these filters." : tab === "open" ? `No open exceptions${shell.entities.length ? "" : " (no entities yet)"}.` : "Nothing here yet."}</Empty> : (
-        <ExceptionsQueue columnsSlotId={COLUMNS_SLOT} columnsKey={`clearline:exceptions:columns:${ctx.orgId}:${ctx.userId}`} label={tab === "all" ? "All exceptions" : `${tabs.find((t) => t.current)!.label} exceptions`} rows={shown.map((e) => ({
+        <ExceptionsQueue columnsSlotId={COLUMNS_SLOT} searchSlotId={SEARCH_SLOT} columnsKey={`clearline:exceptions:columns:${ctx.orgId}:${ctx.userId}`} label={tab === "all" ? "All exceptions" : `${tabs.find((t) => t.current)!.label} exceptions`} rows={shown.map((e) => ({
           id: e.id, orderId: e.orderId, customer: e.customer, ownerRole: e.ownerRole, ownerName: e.ownerName, ownerUserId: e.ownerUserId, openedAt: e.openedAt, reason: e.reason, nextStep: e.nextStep,
           evidenceCount: e.evidenceCount, noteCount: e.noteCount, pendingResolutionVersion: e.pendingResolutionVersion, typeLabel: exceptionTypeLabel(e.type), tone: typeTone(e.type), queueStatus: e.queueStatus,
           subject: e.receipt ? receiptSubject(e.receipt, e.sender, networkLabel(e.receipt.network), e.senderCustomer)

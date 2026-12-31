@@ -376,6 +376,11 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
 /* the View menu opens to the left from the right edge, so it never runs off the page */
 .txViewCols > details > div { left: auto; right: 0; }
 .txColumnsSlot { display: contents; }
+/* B348 (mockup 05: the search box opens the filter row, as tall as the pills): empty until the table puts its box here */
+.txSearchSlot { display: flex; align-items: center; flex: 0 1 240px; min-width: 0; }
+.txSearchSlot:empty { display: none; }
+.txSearchSlot > input { width: 100%; height: 36px; min-height: 36px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+@media (max-width: 720px) { .txSearchSlot { flex-basis: 100%; } }
 .txColumnsSlot button { min-height: 36px; }
 @media (max-width: 720px) { .txViewCols { margin-left: 0; } .txViewCols > details > div { left: 0; right: auto; } }
 /* B334: on a phone the wrapped Columns button can start at the left edge (Invoices), so its menu opens to the right

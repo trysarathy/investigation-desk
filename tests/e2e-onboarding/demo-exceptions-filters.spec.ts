@@ -8,6 +8,8 @@ import { serverErrorsSince, serverErrorMark } from "./server-errors";
  * workspace, Exceptions shows the filters at the left and "View" and "Columns" at the right of the same row at 1440 px,
  * in dark and light; on a phone the right group wraps under the filters and starts at the left. There is one Columns
  * button only (none left above the table), axe and no page overflow. DEMO_SCREENSHOT_DIR=<dir> saves screenshots.
+ * B348 (mockup 05: "Search exceptions" first on that row): the queue's search box opens the filter row, left of Type,
+ * as tall as the pills, and still filters the rows; no tools row is left above the table.
  */
 const dir = process.env.DEMO_SCREENSHOT_DIR;
 test.beforeAll(ensureSampleCompany);
@@ -29,6 +31,8 @@ test("demo Exceptions: filters, View and Columns on one row", async ({ page }, i
   const type = row.getByLabel("Type", { exact: true });
   const view = row.getByTestId("exceptions-view-columns").locator("summary").first();
   const columns = row.getByRole("button", { name: "Columns" });
+  const search = row.getByRole("searchbox", { name: "Search exceptions" });
+  await expect(search).toBeVisible();
   await expect(type).toBeVisible();
   await expect(view).toBeVisible();
   await expect(columns).toBeVisible();
@@ -38,8 +42,9 @@ test("demo Exceptions: filters, View and Columns on one row", async ({ page }, i
     await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
     // wait for the theme's colour transitions to end, so axe reads the settled colours (as B328's check does)
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
-    const [t, v, c] = await Promise.all([type, view, columns].map((l) => l.boundingBox()));
-    if (!t || !v || !c) throw new Error("toolbar parts not laid out");
+    const [t, v, c, q] = await Promise.all([type, view, columns, search].map((l) => l.boundingBox()));
+    if (!t || !v || !c || !q) throw new Error("toolbar parts not laid out");
+    expect(Math.abs(q.height - 36), `the search box is as tall as the pills (${theme})`).toBeLessThan(2);
     const mid = (b: { y: number; height: number }) => b.y + b.height / 2;
     if (phone) {
       // the right group wraps under the filters and starts at the left edge of the row
@@ -50,6 +55,8 @@ test("demo Exceptions: filters, View and Columns on one row", async ({ page }, i
       expect(Math.abs(mid(v) - mid(t)), `View on the filters' row (${theme})`).toBeLessThan(4);
       expect(Math.abs(mid(c) - mid(t)), `Columns on the filters' row (${theme})`).toBeLessThan(4);
       expect(c.x, `Columns at the right of View (${theme})`).toBeGreaterThan(v.x);
+      expect(Math.abs(mid(q) - mid(t)), `the search box on the filters' row (${theme})`).toBeLessThan(4);
+      expect(q.x + q.width, `the search box left of Type (${theme})`).toBeLessThanOrEqual(t.x);
       const apply = (await row.getByRole("button", { name: "Apply filters" }).boundingBox())!;
       expect(Math.abs(mid(apply) - mid(t)), `Apply filters on the same row (${theme})`).toBeLessThan(4);
       expect(t.width, `the Type pill is as wide as "Any", not its longest choice (${theme})`).toBeLessThan(120);
@@ -58,6 +65,17 @@ test("demo Exceptions: filters, View and Columns on one row", async ({ page }, i
     await expectNoOverflow(page, `demo exceptions toolbar, ${theme}`);
     if (dir) await page.screenshot({ path: `${dir}/${phone ? 390 : 1440}-demo-exceptions-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: !phone });
   }
+  // the search box still filters the queue from the filter row, and Enter in it does not submit the filters
+  const rows = page.getByTestId("exception-row");
+  const before = await rows.count();
+  const firstId = ((await rows.first().innerText()).match(/EX-[A-Za-z0-9-]+/) ?? [""])[0];
+  expect(firstId, "the first row has an exception id").not.toBe("");
+  await search.fill(firstId);
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/control\/merchant\/exceptions$/);
+  await expect(rows.first()).toContainText(firstId);
+  expect(await rows.count(), "the search narrowed the rows").toBeLessThan(Math.max(before, 2));
+  await search.fill("");
   // the Columns menu still works from its new place, on screen even on a 320 px phone
   if (phone) await page.setViewportSize({ width: 320, height: page.viewportSize()!.height });
   await columns.click();
