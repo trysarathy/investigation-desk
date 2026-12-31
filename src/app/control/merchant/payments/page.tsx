@@ -16,6 +16,7 @@ import { txPanelHref, txTabOf } from "@/lib/clearline/merchant/tx-panel";
 import { paymentChainChecks } from "@/server/chain-checks";
 import { paymentTabs } from "@/lib/clearline/merchant/payment-tabs";
 import { SavedViews } from "@/components/merchant/saved-views";
+import { PhoneFilters } from "@/components/merchant/PhoneFilters";
 import { can } from "@/server/authz";
 import { CHAIN_OPTIONS, TOKEN_OPTIONS, filterChips, moreFiltersActive } from "@/lib/clearline/merchant/tx-toolbar";
 import { periodLabel, sameAddress, walletOptions } from "@/lib/clearline/merchant/tx-wallet-period";
@@ -127,10 +128,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         </ul>
       </nav>
       {/* B227 (mockup 02): one row: the filters at the left, "View: Default" and "Columns" at the right; wraps on a phone */}
-      <div className={m.txToolbarRow} data-testid="tx-toolbar-row">
+      {/* B364 (as B363 for Exceptions): on a phone the pills fold behind one "Filters" button; the search box stays first */}
+      <PhoneFilters formId="tx-filters" active={chips.filter((c) => c.key !== "search").length} testId="tx-toolbar-row" keepSearch>
       {/* v4 M3b (mockup 02-transactions): one compact toolbar row (search, Chain, Token, "+ Filter"), then the active
           filters as removable chips; plain GET form, so it works without JavaScript */}
-      <form className={m.txToolbar} method="get" action="/control/merchant/payments" role="search" aria-label="Filter payments" data-testid="tx-toolbar">
+      <form id="tx-filters" className={m.txToolbar} method="get" action="/control/merchant/payments" role="search" aria-label="Filter payments" data-testid="tx-toolbar">
         <div className={m.txSearch}><label className={m.srOnly} htmlFor="f-search">Search invoice, tx hash, deposit address or customer</label>
           {/* B350 (mockup 02): the one search box; it also finds the customer the From column names. B353: the mockup's full hint, now that the pills fit their choice */}
           <input className={s.input} id="f-search" name="search" type="search" maxLength={200} placeholder="Hash, address, counterparty, invoice" defaultValue={one(sp.search) ?? ""} /></div>
@@ -182,7 +184,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         {/* the table's Columns menu is placed here (B227); empty while no table is shown */}
         <div id={COLUMNS_SLOT} className={m.txColumnsSlot} />
       </div>
-      </div>
+      </PhoneFilters>
       {chips.length ? (
         <ul className={m.txChips} aria-label="Active filters" data-testid="tx-filter-chips">
           {chips.map((c) => <li key={c.key}><span>{c.label}</span><a href={c.removeHref} aria-label={`Remove filter ${c.label}`}>×</a></li>)}

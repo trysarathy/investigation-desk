@@ -60,7 +60,8 @@ test("demo Transactions: one search box, and it finds a payment by its customer,
   expect(before).not.toBeNull();
   const word = payer.split(/\s+/)[0];
   await search.fill(word.toUpperCase());
-  await page.getByRole("button", { name: "Apply filters" }).click();
+  // B364: on a phone "Apply filters" is folded away with the pills; Enter in the search box still sends the form
+  if (phone) await search.press("Enter"); else await page.getByRole("button", { name: "Apply filters" }).click();
   await page.waitForLoadState("load");
   await expect(page).toHaveURL(/[?&]search=/);
   const after = /^(\d+) of (\d+) payments/.exec((await page.getByTestId("payments-count").innerText()) ?? "");
