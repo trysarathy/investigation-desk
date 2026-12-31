@@ -441,6 +441,15 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
 /* the generic link colour would paint a filled button's words in its own fill */
 .txPanel .txPanelActions > a.txPanelPrimary { color: var(--cl-on-strong); }
 .txList .statusTabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: thin; }
+/* B344 (mockup 03-transaction-detail: the filter row stays short while a payment is open): beside the panel the list is
+   about 680 px wide, so the filters took two lines and "View" and "Columns" a third. There the filter form's pills and
+   View / Columns share one wrapping row (two lines, not three); the form stays a real form (the browser still sends it)
+   and the "+ Filter" and date panels open under the whole row */
+@media (min-width: 1100px) {
+  .txList .txToolbarRow { position: relative; gap: 8px; }
+  .txList .txToolbarRow > .txToolbar { display: contents; }
+  .txList .txViewCols { margin-left: 0; }
+}
 @media (max-width: 1099px) { .txSplit { grid-template-columns: minmax(0, 1fr); } .txSplit { gap: 12px; } .txSplit > .txList > *:not(.titleRow) { display: none; } .txSplit > .txList .exportLink { display: none; } .txPanel { position: static; height: auto; margin: 0; padding: 0; background: transparent; border-left: 0; } .txPanel:focus-visible { box-shadow: none; } }
 /* B155: an eight-column table next to no-wrap number columns must not squeeze its text columns to one letter a line on a phone; its region scrolls instead */
 .wideTable { min-width: 1120px; }
