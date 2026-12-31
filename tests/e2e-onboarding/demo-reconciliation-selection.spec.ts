@@ -21,6 +21,8 @@ test("demo reconciliation: the selection bar on one row at 1440 px, as mockup 04
   await page.goto("/control/sign-in");
   await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
   await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  // B289: let the Overview finish streaming before leaving it, or Node logs "transformAlgorithm is not a function"
+  await page.waitForLoadState("load");
   await page.goto("/control/merchant/reconciliation");
   const sug = page.getByTestId("suggested-matches");
   await expect(sug.getByTestId("wb-suggestion").first()).toBeVisible({ timeout: 60_000 });
