@@ -3,8 +3,21 @@ import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
 
 /** A plain GET form choosing an entity and a month (works without JavaScript; full page load). */
-export function EntityMonthForm({ action, entities, entity, month, label, hidden }: { action: string; entities: EntitySummary[]; entity: EntitySummary; month: string; label: string; hidden?: Record<string, string> }) {
+export function EntityMonthForm({ action, entities, entity, month, label, hidden, compact }: { action: string; entities: EntitySummary[]; entity: EntitySummary; month: string; label: string; hidden?: Record<string, string>; compact?: boolean }) {
   const months = [...new Set(entities.flatMap((e) => e.months))].sort();
+  const monthList = months.includes(month) ? months : [...months, month].sort();
+  // B345 (mockup 01-overview-dark: "1 Nov – 30 Nov 2026 ▾ · All entities ▾" as small pills in the title row): the same
+  // plain GET form as pills of one height, its labels visible, and a quiet "Show" pill (B332); still no JavaScript needed
+  if (compact) return (
+    <form className={m.emPills} method="get" action={action} aria-label={label} data-testid="entity-month-pills">
+      {Object.entries(hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      <div className={m.txChip}><label htmlFor="em-month">Month</label>
+        <select id="em-month" name="month" defaultValue={month}>{monthList.map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
+      <div className={m.txChip}><label htmlFor="em-entity">Entity</label>
+        <select id="em-entity" name="entity" defaultValue={entity.id}>{entities.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.id}, {e.currency})</option>)}</select></div>
+      <button type="submit" className={`${s.button} ${m.txApply}`}>Show</button>
+    </form>
+  );
   return (
     <form className={m.filters} method="get" action={action} aria-label={label}>
       {Object.entries(hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
@@ -14,7 +27,7 @@ export function EntityMonthForm({ action, entities, entity, month, label, hidden
       </div>
       <div className={s.field}>
         <label className={s.label} htmlFor="em-month">Month</label>
-        <select className={s.select} id="em-month" name="month" defaultValue={month}>{(months.includes(month) ? months : [...months, month].sort()).map((x) => <option key={x} value={x}>{x}</option>)}</select>
+        <select className={s.select} id="em-month" name="month" defaultValue={month}>{monthList.map((x) => <option key={x} value={x}>{x}</option>)}</select>
       </div>
       <div><button type="submit" className={s.button}>Show</button></div>
     </form>

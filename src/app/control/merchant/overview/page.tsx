@@ -107,12 +107,11 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       <p className={o.crumb}>Workspace</p>
       <div className={o.head}>
         <h1 className={o.h1}>Overview {picked ? <span className={o.c}>{picked.entity.name} · {cur} books</span> : null}</h1>
-        <div className={o.headRight}>{audit ? <a href="/control/merchant/evidence" className={audit.tone === "ok" ? o.stOk : o.stBreak} title={audit.detail} data-testid="audit-verified"><span aria-hidden="true">{audit.tone === "ok" ? "✓" : "!"}</span> {audit.text}<span className={o.sr}>: {audit.detail}</span></a> : null}{picked ? <a className={o.btn} href={`/control/merchant/month-end?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} data-testid="overview-report">Reconciliation report</a> : null}</div>
+        <div className={o.headRight}>{audit ? <a href="/control/merchant/evidence" className={audit.tone === "ok" ? o.stOk : o.stBreak} title={audit.detail} data-testid="audit-verified"><span aria-hidden="true">{audit.tone === "ok" ? "✓" : "!"}</span> {audit.text}<span className={o.sr}>: {audit.detail}</span></a> : null}{picked && ov ? <EntityMonthForm compact action="/control/merchant/overview" entities={shell.entities} entity={picked.entity} month={picked.month} label="Entity and month for the overview" /> : null}{picked ? <a className={o.btn} href={`/control/merchant/month-end?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} data-testid="overview-report">Reconciliation report</a> : null}</div>
       </div>
       {tour ? <p className={m.tourJump}><a href="#start-h" data-testid="tour-jump">New here? Follow the guided tour ({tour.length} stops)</a></p> : null}
       {picked && ov ? (
         <>
-          <EntityMonthForm action="/control/merchant/overview" entities={shell.entities} entity={picked.entity} month={picked.month} label="Entity and month for the overview" />
           <ul className={o.kpis} aria-label={`Key figures for ${picked.month}`} data-testid="overview-kpis">
             {kpis.map((k) => (
               <li key={k.key} className={o.kpi} data-testid={`kpi-${k.key}`}>
