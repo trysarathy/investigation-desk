@@ -107,7 +107,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       <p className={o.crumb} data-testid="crumb">Workspace / Transactions</p>
       <div className={m.titleRow}>
         {/* v4 M3b (mockup 02-transactions): "Transactions" with the number of payments that pass the filters (every tab) */}
-        <h1 className={s.title}>Transactions <span className={m.titleCount} data-testid="transactions-count">{total.toLocaleString("en-US")}</span></h1>
+        <h1 className={s.title} aria-describedby="transactions-about">Transactions <span className={m.titleCount} data-testid="transactions-count">{total.toLocaleString("en-US")}</span></h1>
         {(canExport && shownCount > 0) || runHref ? (
           <div className={m.titleActions}>
             {canExport && shownCount > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={exportHref} download data-testid="transactions-export-csv">Export CSV</a> : null}
@@ -115,7 +115,9 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           </div>
         ) : null}
       </div>
-      <p className={s.lede}>Every payment with its five records kept apart: what the chain shows, what the provider claims, what the bank shows, what the ledger owes, and Clearline&rsquo;s explanation.</p>
+      {/* B356 (mockup 02-transactions: the status tabs sit right under the title, with no paragraph between): the
+          explanation stays for screen readers as the heading's description, out of sight */}
+      <p id="transactions-about" className={m.srOnly} data-testid="transactions-about">Every payment with its five records kept apart: what the chain shows, what the provider claims, what the bank shows, what the ledger owes, and Clearline&rsquo;s explanation.</p>
       <nav aria-label="Payments by status" data-testid="payment-tabs">
         <ul className={m.statusTabs}>
           {tabs.map((t) => (
