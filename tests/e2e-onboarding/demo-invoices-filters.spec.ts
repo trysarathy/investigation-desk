@@ -2,12 +2,14 @@ import { expect, test } from "@playwright/test";
 import { expectNoAxeViolations, expectNoOverflow } from "../e2e-merchant/helpers";
 import { ensureSampleCompany } from "./sample-company";
 import { serverErrorsSince, serverErrorMark } from "./server-errors";
+import { showFilters } from "../phone-filters";
 
 /*
  * B334 (mockup 02-transactions-dark: the filter pills at the left and "Columns" at the right of one row, all one height):
  * in the demo workspace at 1440 px the Invoices "Columns" button sits on the same row as the Entity / Currency pills and
  * "Apply filters", at the right edge, as tall as the pills. Before B334 it sat on a second row with the table's search box.
- * Phone (390 px): the row wraps and starts at the left, nothing overflows. DEMO_SCREENSHOT_DIR=<dir> saves screenshots.
+ * Phone (390 px, B365): the Entity / Currency pills fold behind one "Filters" button on the Columns row, under the search
+ * box; opened, they come under that row from the left edge. Nothing overflows. DEMO_SCREENSHOT_DIR=<dir> saves screenshots.
  */
 const dir = process.env.DEMO_SCREENSHOT_DIR;
 test.beforeAll(ensureSampleCompany);
@@ -28,6 +30,21 @@ test("demo Invoices: the filters and Columns are one row, as mockup 02", async (
   await expect(columns, "the table's Columns menu is in the filter row").toBeVisible();
   await page.waitForLoadState("load");
   expect(await page.getByRole("button", { name: "Columns" }).count(), "one Columns button on the page").toBe(1);
+  const toggle = row.getByTestId("phone-filters-toggle");
+  if (size === 390) {
+    // B365: folded at first, so the table starts near the top; the button sits on the Columns row, under the search box
+    await expect(toggle).toHaveText("Filters");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(row.getByTestId("invoices-filters")).toBeHidden();
+    const [sb, tb, cb] = await Promise.all([page.getByTestId("invoices-search-slot").boundingBox(), toggle.boundingBox(), columns.boundingBox()]);
+    expect(Math.abs(tb!.y + tb!.height / 2 - (cb!.y + cb!.height / 2)), "Filters on the Columns row").toBeLessThan(4);
+    expect(tb!.y, "Filters under the search box").toBeGreaterThan(sb!.y + sb!.height - 1);
+    await expectNoAxeViolations(page, "demo invoices, filters folded");
+    await showFilters(page);
+    await expect(toggle).toHaveText("Hide filters");
+  } else {
+    await expect(toggle, "no Filters button on a wide screen").toBeHidden();
+  }
   const entity = (await row.getByLabel("Entity").locator("xpath=..").boundingBox())!;
   const apply = (await row.getByRole("button", { name: "Apply filters" }).boundingBox())!;
   const cols = (await columns.boundingBox())!;
@@ -41,7 +58,10 @@ test("demo Invoices: the filters and Columns are one row, as mockup 02", async (
     expect(Math.abs(mid(apply) - mid(entity)), "Apply filters is on the same row as the pills").toBeLessThanOrEqual(1);
     expect(Math.abs(cols.x + cols.width - (bar.x + bar.width)), "Columns sits at the right end of the row").toBeLessThanOrEqual(1);
   } else {
-    expect(cols.x, "on a phone the wrapped Columns starts at the left").toBeLessThanOrEqual(entity.x + 1);
+    // B365: the opened filters come under the Filters / Columns row, from the left edge
+    const form = (await row.getByTestId("invoices-filters").boundingBox())!;
+    expect(form.x - bar.x, "the opened filters start at the left on a phone").toBeLessThan(4);
+    expect(form.y, "the opened filters under the Columns row").toBeGreaterThan(cols.y + cols.height - 1);
   }
   // the menu still works from its new place
   await columns.click();

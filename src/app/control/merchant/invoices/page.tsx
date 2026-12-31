@@ -18,6 +18,7 @@ import { ChainBadge, networkName } from "@/components/merchant/chain-token";
 import { INVOICE_TONE } from "@/components/merchant/invoice-tone";
 import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
 import { Empty, age, fiat, one, q, token } from "@/components/merchant/ui";
+import { PhoneFilters } from "@/components/merchant/PhoneFilters";
 
 export const metadata: Metadata = { title: "Invoices" };
 const PATH = "/control/merchant/invoices";
@@ -105,12 +106,14 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       </nav>
       {/* B334 (mockup 02: the filters at the left and "Columns" at the right of one row): the same layout as Transactions
           (B227) and Exceptions (B333); wraps on a phone */}
-      <div className={m.txToolbarRow} data-testid="invoices-toolbar-row">
+      {/* B365: on a phone the Entity and Currency pills fold behind one "Filters" button, as Exceptions (B363); the search
+          box and Columns stay */}
+      <PhoneFilters formId="invoices-filters" active={[f.entity, f.currency].filter(Boolean).length} testId="invoices-toolbar-row">
       {/* B349 (mockup 02: the search box opens the filter row, as Exceptions B348): the table puts its search box here,
           outside the GET form so Enter in it never submits the filters; empty while no table is shown */}
       <div id={SEARCH_SLOT} className={m.txSearchSlot} data-testid="invoices-search-slot" />
       {/* a plain GET form, so it works without JavaScript; the tabs keep these filters */}
-      <form className={m.txToolbar} method="get" action={PATH} role="search" aria-label="Filter invoices" data-testid="invoices-filters">
+      <form id="invoices-filters" className={m.txToolbar} method="get" action={PATH} role="search" aria-label="Filter invoices" data-testid="invoices-filters">
         <div className={m.txChip}><label htmlFor="f-entity">Entity</label>
           <select id="f-entity" name="entity" defaultValue={f.entity ?? ""}><option value="">All</option>{shell.entities.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}</select></div>
         <div className={m.txChip}><label htmlFor="f-currency">Currency</label>
@@ -123,7 +126,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         {/* the table's Columns menu is placed here (B334); empty while no table is shown */}
         <div id={COLUMNS_SLOT} className={m.txColumnsSlot} />
       </div>
-      </div>
+      </PhoneFilters>
       {rows.length === 0 ? <Empty>{all.length === 0 ? <>No invoices yet. {can(ctx.role, "merchant_upload") ? <Link href="/control/merchant/uploads">Upload an invoice file</Link> : "They appear once an invoice file is uploaded."}</> : active ? "No invoice matches these filters." : "Nothing here."}</Empty> : (
         <>
         {rows.some((r) => r.customer || r.dueOn) ? null : <p className={s.small} data-testid="invoices-due-note">Customer and due date come from your accounting system: they appear once its invoices are read in (Getting started, or Uploads).</p>}

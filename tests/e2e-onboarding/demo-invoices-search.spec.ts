@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoAxeViolations, expectNoOverflow } from "../e2e-merchant/helpers";
 import { ensureSampleCompany } from "./sample-company";
 import { serverErrorsSince, serverErrorMark } from "./server-errors";
+import { showFilters } from "../phone-filters";
 
 /*
  * B349 (mockup 02-transactions-dark: the search box opens the filter row, as tall as the pills; Exceptions does the same
@@ -33,6 +34,8 @@ test("demo Invoices: the search box opens the filter row, as mockup 02", async (
   await expect(search, "the table's search box is in the filter row").toBeVisible();
   await expect(columns).toBeVisible();
   expect(await page.getByRole("searchbox", { name: "Search invoices" }).count(), "one search box on the page").toBe(1);
+  // B365: on a phone the Entity / Currency pills fold behind "Filters"; open them to measure the Entity pill
+  await showFilters(page);
   for (const theme of ["dark", "light"]) {
     await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
