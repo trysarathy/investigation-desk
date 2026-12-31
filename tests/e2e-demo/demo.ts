@@ -57,7 +57,11 @@ export async function nav(page: Page, label: string) {
   const menu = page.getByRole("navigation", { name: /Merchant reconciliation|Provider console/ });
   const link = menu.getByRole("link", { name: label, exact: true });
   // B359: a page the mockups' sidebar does not list sits under the folded "More" group
-  if (!(await link.isVisible()) && (await menu.getByTestId("nav-more").count())) await menu.getByTestId("nav-more").locator("summary").click();
+  // retried: a click on "More" before the page is interactive, or a look before the menu has streamed in, does nothing
+  await expect(async () => {
+    if (!(await link.isVisible()) && (await menu.getByTestId("nav-more").count()) && (await menu.getByTestId("nav-more").getAttribute("open")) === null) await menu.getByTestId("nav-more").locator("summary").click({ timeout: 2_000 });
+    await expect(link).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
   await link.click();
   await settled(page);
 }
