@@ -68,6 +68,16 @@ describe("the selection bar", () => {
     expect(note(r("98760"), "SGD")).not.toMatch(/journal/); // outside the tolerance nothing is said about booking
     for (const c of ["99900", "100300", "100000"]) expect(note(r(c), "SGD")).not.toMatch(/write-off|written off/i);
   });
+  it("B342: the bar's short note keeps every amount that decides the match and leaves the journal's lines to the full note", () => {
+    const r = (creditedMinor: string) => pay({ receipt: true, paymentId: "onchain:tron:TX1:0", creditedMinor });
+    const c = compareSelection(r("100300"), [inv()], policies, "SGD");
+    if (!c.ok) throw new Error(c.reason);
+    expect(c.short).toBe("Over SGD 3.00, within your tolerance of SGD 5.00: the invoice counts as paid and SGD 3.00 is owed to the customer. Creates a balanced journal draft.");
+    expect(c.note.startsWith(c.short.replace(/\.$/, ":"))).toBe(true);
+    for (const x of ["98760", "100000"]) { const d = compareSelection(r(x), [inv()], policies, "SGD"); if (!d.ok) throw new Error(d.reason); expect(d.short).toBe(x === "98760" ? d.note : "The amounts are equal. Creates a balanced journal draft."); }
+    const prov = compareSelection(pay({ creditedMinor: "99900" }), [inv()], policies, "SGD");
+    expect(prov).toMatchObject({ ok: true, short: "Short SGD 1.00, within your tolerance of SGD 5.00: the invoice counts as paid." });
+  });
   it("refuses with a reason", () => {
     const no = (p: WbPayment | undefined, i: WbInvoice[]) => { const c = compareSelection(p, i, policies); if (c.ok) throw new Error("expected a refusal"); return c.reason; };
     expect(no(undefined, [])).toMatch(/Pick a payment/);
