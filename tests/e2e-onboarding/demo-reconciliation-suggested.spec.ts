@@ -21,6 +21,8 @@ test("demo reconciliation: a suggestion's payment on one line at 1440 px, as moc
   await page.goto("/control/sign-in");
   await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
   await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  // let Overview finish streaming first: leaving mid-stream makes the server log an aborted render, which afterEach counts
+  await page.waitForLoadState("load");
   await page.goto("/control/merchant/reconciliation");
   const sug = page.getByTestId("suggested-matches");
   await expect(sug.getByTestId("wb-suggestion-payment").first()).toBeVisible({ timeout: 60_000 });
