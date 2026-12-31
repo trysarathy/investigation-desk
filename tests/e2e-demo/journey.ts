@@ -11,6 +11,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { a11y, api, expectDemoLabel, guard, nav, settled, signIn, switchTo } from "./demo";
 import { DEMO_LABEL, DEMO_USERS } from "./env";
 import { liveUpload, status } from "./upload";
+import { showFilters } from "../phone-filters";
 
 export interface JourneyOptions {
   /** Page checks (axe at 1280 and 390 px, overflow, label, console and server errors); default on. */
@@ -69,6 +70,7 @@ export async function runJourney(page: Page, info: TestInfo, o: JourneyOptions =
       // v4 M3b: status is a tab (?result=), Chain/Token/Search sit in the toolbar, the rest behind "+ Filter"
       const { Result: result, ...rest } = f;
       await page.goto(`/control/merchant/payments${result ? `?result=${result}` : ""}`);
+      await showFilters(page); // B364: on a phone the pills fold behind "Filters"
       for (const [label, v] of Object.entries(rest)) {
         const el = page.getByLabel(label, { exact: true });
         if (!(await el.isVisible())) await page.getByTestId("tx-more-filters").locator("summary").click();
