@@ -57,6 +57,8 @@ export interface DataTableProps<T> {
   emptyText?: ReactNode;
   /** Keep the columns a person hides in this browser under this key (per screen, organisation and person). */
   columnsKey?: string;
+  /** B367: what one row is, singular and plural, for the count beside the filter (default "row", "rows"). */
+  countNoun?: readonly [string, string];
   /** Put the Columns menu in the page's element with this id (e.g. the filter row), not the table's tools row (B227). */
   columnsSlotId?: string;
   /** Put the search box at the start of the page's element with this id (e.g. the filter row), as mockup 05 (B348). */
@@ -71,12 +73,12 @@ export interface DataTableProps<T> {
  * filter on the rows already loaded, a column hide menu, hover quick actions, keyboard row navigation (j / k move,
  * Enter opens), and windowing above `virtualizeAbove` rows (fixed row height plus spacer rows) so 10,000 rows scroll.
  */
-/** "1 row", "12 rows": the count beside every table's filter. */
-export const rowCount = (n: number): string => `${n.toLocaleString("en-US")} ${n === 1 ? "row" : "rows"}`;
+/** "1 row", "12 rows": the count beside every table's filter. B367: `noun` names what a row is ("line", "lines"). */
+export const rowCount = (n: number, noun: readonly [string, string] = ["row", "rows"]): string => `${n.toLocaleString("en-US")} ${n === 1 ? noun[0] : noun[1]}`;
 
 export function DataTable<T>(props: DataTableProps<T>) {
   const { rows, columns, rowKey, caption, label, rowHref, onOpen, rowActions, filterable = true, filterLabel = "Filter rows", initialSort,
-    virtualizeAbove = 200, rowHeight = 32, maxHeight = 600, pageSize, emptyText = "No rows.", columnsKey, columnsSlotId, searchSlotId, className, rowTestId } = props;
+    virtualizeAbove = 200, rowHeight = 32, maxHeight = 600, pageSize, emptyText = "No rows.", columnsKey, columnsSlotId, searchSlotId, className, rowTestId, countNoun } = props;
   const router = useRouter();
   const id = useId();
   const [sort, setSort] = useState<{ id: string; dir: SortDir } | null>(initialSort ?? null);
@@ -171,7 +173,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
   const home = columnsMenuHome(columnsSlotId, slot.looked, !!slot.el);
   const searchHome = filterable ? columnsMenuHome(searchSlotId, searchSlot.looked, !!searchSlot.el) : "table";
-  const countText = query ? `${all.length} of ${rowCount(rows.length)}` : rowCount(rows.length);
+  const countText = query ? `${all.length} of ${rowCount(rows.length, countNoun)}` : rowCount(rows.length, countNoun);
   const search = <input className={u.input} type="search" aria-label={filterLabel} placeholder={`${filterLabel}…`} value={query} onChange={(e) => setQuery(e.target.value)} />;
   // the tools row stays unless both its search and its Columns menu went to the page's filter row
   const toolsRow = (filterable && searchHome !== "slot") || (hideable.length > 0 && home === "table");
