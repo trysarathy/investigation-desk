@@ -6,7 +6,6 @@ import { DEMO_LAST_DAY, DEMO_TODAY } from "@/lib/clearline/demo/clock";
 import { merchantMember } from "@/server/merchant-page";
 import { dataAsOf, sourceFreshness } from "@/server/merchant-ui";
 import { FreshnessStrip } from "@/components/merchant/freshness";
-import { LiveRefresh } from "@/components/ui";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import { RunReconciliation } from "@/components/merchant/forms";
@@ -53,7 +52,9 @@ export default async function DailyReportPage({ searchParams }: { searchParams: 
   return (
     <>
       <SampleLandingNote who={ctx} currentSlug={ctx.orgSlug} />
-      <div className={m.titleRow}><h1 className={s.title}>Daily report</h1><LiveRefresh /></div>
+      {/* B362 (as B361 for Exceptions, mockup 05: the sync status lives in the top bar): the top bar already says "Updated
+          just now" and refreshes the page; a second copy on the title row showed it twice and ran a second timer */}
+      <div className={m.titleRow}><h1 className={s.title}>Daily report</h1></div>
       <p className={s.lede}>What happened to {sel ? sel.name : "every entity"} on one day, and what still needs a person.</p>
       {ents.length ? <FreshnessStrip provider={fresh.provider} bank={fresh.bank} chain={dataAsOf(scope)} /> : null}
 
