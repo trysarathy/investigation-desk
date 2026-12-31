@@ -31,6 +31,8 @@ import { queueWebhooks } from "./webhooks";
 import { AccessDenied, inEntityScope, requireEntity, type TenantContext, withTenant } from "./tenant";
 import { RequestRefused } from "./errors";
 import { dataModeOf } from "./mapping-templates";
+import { customersIn } from "./payment-payers";
+import { fromNamesPayer, mayNamePayer } from "@/lib/clearline/merchant/tx-from";
 import type { DataLabel } from "@/lib/clearline/data-mode";
 import { REORG_EXCEPTION_PREFIX, orgDataMode, verifyChainForEntity, verifyClientFromEnv } from "./chain-verify";
 import { usesUploadPipeline, isDataMode } from "@/lib/clearline/data-mode";
@@ -692,14 +694,27 @@ type Filterable = Pick<MerchantPaymentRow, "orderId" | "decision" | "differenceT
   pendingTransfers?: number;
   /** v4 M3b wallet + date pills: each transfer's receiving address and time, and the entity's UTC offset (its local day). */
   receivers?: readonly string[]; transferTimes?: readonly string[]; utcOffsetMinutes?: number;
+  /** B350: the customer the From column names (B224: engine-matched rows only), read only when a search is given. */
+  payer?: string | null;
 };
 function paymentFilter(f: PaymentFilter) {
   const q = f.search?.toLowerCase();
   return (r: Filterable) => (!f.result || r.decision === f.result) && (!f.pending || (r.pendingTransfers ?? 0) > 0) && (!f.differenceType || r.differenceTypes.includes(f.differenceType))
     && (!f.network || r.networks.includes(f.network)) && (!f.token || r.tokens.some((x) => x.toLowerCase() === f.token!.toLowerCase())) && (!f.batchId || r.batchIds.includes(f.batchId))
     && (f.minAgeDays === undefined || r.ageDays >= f.minAgeDays) && (f.maxAgeDays === undefined || r.ageDays <= f.maxAgeDays)
-    && (!q || [r.orderId, ...r.txHashes, ...r.depositAddresses].some((x) => x.toLowerCase().includes(q)))
+    && (!q || [r.orderId, ...r.txHashes, ...r.depositAddresses, ...(r.payer ? [r.payer] : [])].some((x) => x.toLowerCase().includes(q)))
     && walletMatches(f.wallet, r.receivers ?? []) && inDayRange(r.transferTimes ?? [], r.utcOffsetMinutes ?? 0, f.dateFrom, f.dateTo);
+}
+
+/**
+ * B350 (mockup 02-transactions search "Hash, address, counterparty, invoice"): with a search, the customer each
+ * engine-matched payment's From column names (B224, `customersIn`: same entity, entity scope kept, never guessed), so
+ * the search finds a payment by its customer. Without a search nothing is read.
+ */
+async function searchPayers(tx: Tx, ctx: TenantContext, search: string | undefined, rows: readonly { orderId: string; decision: string }[]) {
+  if (!search) return () => null;
+  const names = await customersIn(tx, ctx, rows.filter((r) => mayNamePayer(r.decision)).map((r) => r.orderId));
+  return (orderId: string, decision: string) => fromNamesPayer(names.get(orderId), decision);
 }
 
 /** Deposit addresses by order, from their sealed copies (v1 Phase 5.3), quotes first then links, in stored order. */
@@ -728,9 +743,11 @@ export async function listMerchantPayments(ctx: TenantContext, filters: z.input<
     const labelOf = await walletLabels(tx, ctx.orgId);
     const offsets = await entityOffsets(tx, ctx.orgId);
     const keep = paymentFilter(f);
-    return (await storedRecords(tx, ctx.orgId, f.entityId)).filter(({ inv }) => inEntityScope(ctx, inv.entityId))
+    const stored = (await storedRecords(tx, ctx.orgId, f.entityId)).filter(({ inv }) => inEntityScope(ctx, inv.entityId));
+    const payers = await searchPayers(tx, ctx, f.search, stored.map((r) => ({ orderId: r.rec.orderId, decision: r.rec.decision })));
+    return stored
       .map((r) => ({ tr: r.rec.chain.transfers, row: paymentRow(label, r, deposits.get(r.rec.orderId) ?? [], asOf, rates, labelOf, (e) => offsets.get(e) ?? null) }))
-      .filter(({ tr, row }) => keep({ ...row, receivers: tr.map((x) => x.to), transferTimes: tr.map((x) => x.timestamp), utcOffsetMinutes: offsets.get(row.entityId) ?? 0 }))
+      .filter(({ tr, row }) => keep({ ...row, receivers: tr.map((x) => x.to), transferTimes: tr.map((x) => x.timestamp), utcOffsetMinutes: offsets.get(row.entityId) ?? 0, payer: payers(row.orderId, row.decision) }))
       .map(({ row }) => row);
   });
 }
@@ -781,12 +798,14 @@ export async function merchantPaymentsPage(ctx: TenantContext, filters: z.input<
       : (await tx.select(proj).from(t.matchRecords).where(eq(t.matchRecords.orgId, ctx.orgId)).orderBy(asc(t.matchRecords.orderId))).map((r) => ({ ...r, issuedAt: null }));
     const deposits = f.search ? await depositsByOrder(tx, ctx.orgId) : null;
     const offsets = dated ? await entityOffsets(tx, ctx.orgId) : new Map<string, number>();
+    const payers = await searchPayers(tx, ctx, f.search, light);
     const keep = paymentFilter(f);
     const asFilterable = (r: (typeof light)[number]): Filterable => ({
       orderId: r.orderId, decision: r.decision as MatchDecision, differenceTypes: r.diffs ?? [], networks: r.networks ?? [], tokens: [...(r.symbols ?? []), ...(r.contracts ?? [])],
       batchIds: (r.batches ?? []).filter((x): x is string => !!x), ageDays: r.issuedAt ? Math.floor((asOf - r.issuedAt.getTime()) / 86_400_000) : 0, txHashes: r.hashes ?? [], depositAddresses: deposits?.get(r.orderId) ?? [],
       pendingTransfers: Number(r.pendingTransfers ?? 0),
       receivers: r.receivers ?? [], transferTimes: r.times ?? [], utcOffsetMinutes: (r.entityId && offsets.get(r.entityId)) || 0,
+      payer: payers(r.orderId, r.decision),
     });
     // B288: newest first by the Time column (the earliest transfer's block time), as mockup 02
     const filtered = newestFirst(light.filter((r) => keep(asFilterable(r))), (r) => earliestTime(r.times ?? []), (r) => r.orderId).map((r) => r.orderId);

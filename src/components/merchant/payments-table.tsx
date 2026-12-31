@@ -15,7 +15,7 @@ import { txRowAnchor } from "@/lib/clearline/merchant/tx-panel";
 import { useMemo } from "react";
 import { BankChip, ChainChip, Chip, DecisionChip, FiatAmount, LedgerChip, ProviderChip, decisionLabel, differenceLabel } from "./ui";
 
-/** One page of payments (server paging and filters), with client sort, filter and column hiding on the rows shown. */
+/** One page of payments (server paging, filters and search, B350), with client sort and column hiding on the rows shown. */
 /** feat/chain-live: `chainCheck` is the payment's latest chain-check job: "checking" while it is queued or running. */
 /** B224: `payer` is the invoice's customer, set only when the list may name who paid (`fromNamesPayer`). */
 export type PaymentsTableRow = MerchantPaymentRow & { parts: PartsSummary | null; chainCheck?: "checking" | "failed" | null; panelHref?: string; isOpen?: boolean; payer?: string | null };
@@ -133,7 +133,7 @@ export function PaymentsTable({ rows: given, openOrder, columnsKey, columnsSlotI
   const columns = useMemo(() => COLUMNS.map((c) => ({ ...c, ...(c.id === "time" ? { header } : {}), defaultHidden: !(TX_DEFAULT_COLUMNS as readonly string[]).includes(c.id) })), [header]);
   return (
     <div role="region" aria-label="Payments table" className={m.txTable}>
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.orderId} label="Payments" onOpen={(r) => window.location.assign(href(r))} filterLabel="Filter the payments shown"
+      <DataTable rows={rows} columns={columns} rowKey={(r) => r.orderId} label="Payments" onOpen={(r) => window.location.assign(href(r))} filterable={false}
         virtualizeAbove={Infinity} columnsKey={columnsKey} columnsSlotId={columnsSlotId} rowTestId={() => "payment-row"} />
     </div>
   );

@@ -87,7 +87,7 @@ export async function runJourney(page: Page, info: TestInfo, o: JourneyOptions =
     }
     expect(await n({ "Settlement batch": "B-1125-SGD" })).toBe(31);
     for (const q of ["BK-24823", "fict_tron_tx_24823", "T_FICTIONAL_DEP_BK-24823"]) {
-      expect(await n({ "Search order, tx hash or deposit address": q }), q).toBe(1);
+      expect(await n({ "Search invoice, tx hash, deposit address or customer": q }), q).toBe(1);
       await expect(page.getByRole("link", { name: "BK-24823", exact: true })).toBeVisible();
     }
     await o.onStep?.(3);
