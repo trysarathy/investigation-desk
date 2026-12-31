@@ -31,10 +31,14 @@
 .grid2 { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; margin-bottom: 24px; }
 .card { background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 8px; min-width: 0; }
 .hd { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--cl-border); font-size: 13.5px; font-weight: 600; }
+.hdT { margin: 0; font: inherit; color: inherit; }
 .r { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--cl-muted); }
 a.r { color: var(--cl-accent); }
 /* B251: a second link after .r in a card header ("Open Ledger connection" · "Export CSV") */
 a.r2 { font-weight: 400; font-size: 12px; color: var(--cl-accent); }
+/* B347: a header whose title is its own h2 keeps its links in the muted .r span; those links stay accent, and wrap under the title on a phone */
+.r a { color: var(--cl-accent); }
+.hd:has(> .hdT) { flex-wrap: wrap; row-gap: 4px; }
 .chart { margin: 0; padding: 14px; }
 .svg { display: block; width: 100%; height: 180px; }
 /* B220 (mockup 01): scale at the right of the bars, every fifth day under them; text kept out of the stretched SVG */
