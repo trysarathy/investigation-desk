@@ -132,8 +132,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
               <ReceivedChart r={ov.received} />
             </section>
             <section className={o.card} aria-labelledby="ebt-h">
-              <h2 className={o.hd} id="ebt-h">Exceptions by type <a className={o.r} href="/control/merchant/exceptions">View queue</a></h2>
-              {can(ctx.role, "merchant_export") && ov.cockpit.exceptionsByType.length > 0 ? <p style={{ margin: 0, padding: "12px 12px 4px" }}><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/close-types?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} download data-testid="export-overview-exceptions-csv">Export CSV</a></p> : null}
+              {/* B347 (mockup 01): the table starts right under the title row; "Export CSV" sits on that row, beside "View queue" */}
+              <div className={o.hd}><h2 className={o.hdT} id="ebt-h">Exceptions by type</h2><span className={o.r}><a href="/control/merchant/exceptions">View queue</a>{can(ctx.role, "merchant_export") && ov.cockpit.exceptionsByType.length > 0 ? <> · <a href={`/api/control/merchant/exports/close-types?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} download data-testid="export-overview-exceptions-csv">Export CSV</a></> : null}</span></div>
               {ov.cockpit.exceptionsByType.length === 0 ? <p className={o.empty} data-testid="overview-no-exceptions">No open exceptions for {picked.month}.</p> : (
                 <table className={o.table} data-testid="overview-exceptions">
                   <thead><tr><th scope="col">Type</th><th scope="col" className={o.num}>Open</th><th scope="col" className={o.num}>Value ({cur})</th><th scope="col" className={o.num}>Oldest</th></tr></thead>
@@ -151,8 +151,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             </section>
           </div>
           <section className={`${o.card} ${o.wide}`} aria-labelledby="con-h">
-            <h2 className={o.hd} id="con-h">Connectors <span className={o.r}>Read-only · Clearline never holds keys or moves funds</span></h2>
-            {can(ctx.role, "merchant_export") && picked && ov.connectors.length > 0 ? <p style={{ margin: 0, padding: "12px 12px 4px" }}><a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/overview-connectors?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} download data-testid="export-overview-connectors-csv">Export CSV</a></p> : null}
+            <div className={o.hd}><h2 className={o.hdT} id="con-h">Connectors</h2><span className={o.r}>Read-only · Clearline never holds keys or moves funds{can(ctx.role, "merchant_export") && picked && ov.connectors.length > 0 ? <> · <a href={`/api/control/merchant/exports/overview-connectors?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} download data-testid="export-overview-connectors-csv">Export CSV</a></> : null}</span></div>
             <div className={o.scroll} tabIndex={0} role="region" aria-label="Connectors table, scrolls sideways">
               <table className={o.table} data-testid="overview-connectors">
                 <thead><tr><th scope="col">Source</th><th scope="col">Type</th><th scope="col" className={o.num}>Wallets</th><th scope="col" className={o.num}>Last block / file</th><th scope="col" className={o.num}>Lag</th><th scope="col">Confirmation depth</th><th scope="col" className={o.num}>Events in {picked.month}</th><th scope="col">Status</th></tr></thead>
