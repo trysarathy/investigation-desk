@@ -244,7 +244,7 @@ export function suggestMatches(payments: readonly WbPayment[], invoices: readonl
 
 export type WbComparison =
   | { ok: false; reason: string; href?: string }
-  | { ok: true; currency: string; paidMinor: string; openMinor: string; differenceMinor: string; type: WbType; note: string; href: string };
+  | { ok: true; currency: string; paidMinor: string; openMinor: string; differenceMinor: string; type: WbType; note: string; short: string; href: string };
 
 const proposalHref = (paymentId: string, picked: readonly WbInvoice[]) =>
   `/control/merchant/allocations/${encodeURIComponent(paymentId)}?${new URLSearchParams(picked.map((i) => ["invoice", i.orderId])).toString()}`;
@@ -295,12 +295,16 @@ export function compareSelection(p: WbPayment | undefined, picked: readonly WbIn
   const diff = paid - open, band = toleranceBand(paid, policy), type = typeOf(diff, band);
   const part = picked.length === 1 ? partOf(picked[0], type) : null;
   const lead = part ? `${partLabel(part)}: ${partWords(picked[0].orderId, part, diff, cur)} ` : "";
-  const note = lead + (diff === 0n ? `The amounts are equal.${journalWords(p, cur, functionalCurrency, paid, 0n)}`
-    : type === "one_to_one" ? withinWords(diff, band, cur) + journalWords(p, cur, functionalCurrency, paid, diff)
+  const journal = diff === 0n || type === "one_to_one" ? journalWords(p, cur, functionalCurrency, paid, diff) : "";
+  const main = lead + (diff === 0n ? "The amounts are equal."
+    : type === "one_to_one" ? withinWords(diff, band, cur)
       : type === "underpaid" ? `Outside your tolerance of ${fmtFiat(band, cur)}: ${fmtFiat(-diff, cur)} stays open.`
         : `Outside your tolerance of ${fmtFiat(band, cur)}: ${fmtFiat(diff, cur)} of the payment is not matched.`);
+  // B342 (mockup 04: "… Creates a balanced journal draft." in two lines): the bar shows `short`, every amount that
+  // decides the match kept; the journal's line amounts are in `note` (hover and screen readers) and on the proposal
+  const note = main + journal, short = main + (journal ? " Creates a balanced journal draft." : "");
   return {
-    ok: true, currency: cur, paidMinor: paid.toString(), openMinor: open.toString(), differenceMinor: diff.toString(), type, note,
+    ok: true, currency: cur, paidMinor: paid.toString(), openMinor: open.toString(), differenceMinor: diff.toString(), type, note, short,
     href,
   };
 }
