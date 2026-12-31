@@ -10,6 +10,8 @@
 /* B300 (mockup 06): "Try a real wallet" is a bordered button at the head's right, like "Import CSV", not an underlined link */
 .head > a.try { margin-left: auto; display: inline-flex; align-items: center; text-decoration: none; }
 .add { margin-left: 0; }
+/* B358: the read-only note sits on the title row (mockup 06 has nothing between the title row and the tabs) */
+.head > p.adminNote { margin: 0; max-width: 340px; color: var(--cl-muted); }
 .add[open] { flex-basis: 100%; margin-left: 0; }
 .add[open] > summary { margin-left: auto; }
 .add > summary { width: fit-content; list-style: none; cursor: pointer; }
