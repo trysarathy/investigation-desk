@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+import { expectNoAxeViolations, expectNoOverflow } from "../e2e-merchant/helpers";
+import { ensureSampleCompany } from "./sample-company";
+import { serverErrorsSince, serverErrorMark } from "./server-errors";
+
+/*
+ * B332 (mockup 02-transactions-dark: one filter row, search and pills of one height, no big blue button): in the demo
+ * workspace at 1440 px "Apply filters" sits on the same row as the search box and the Chain / Token pills, as a bordered
+ * pill of the same height, and the search box is as tall as the pills. Before B332 the button was a solid blue button
+ * on a second line and the search box was 40 px beside 36 px pills. Phone (390 px): the row wraps, nothing overflows.
+ * DEMO_SCREENSHOT_DIR=<dir> saves screenshots.
+ */
+const dir = process.env.DEMO_SCREENSHOT_DIR;
+test.beforeAll(ensureSampleCompany);
+let mark = 0;
+test.beforeEach(async () => { mark = await serverErrorMark(); });
+test.afterEach(async () => { expect(await serverErrorsSince(mark), "the server threw no error while the demo was read").toEqual([]); });
+
+test("demo Transactions: the filters are one row of one height, as mockup 02", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const size = info.project.name === "mobile" ? 390 : 1440;
+  await page.goto("/control/sign-in");
+  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
+  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await page.waitForLoadState("load");
+  await page.goto("/control/merchant/payments");
+  const bar = page.getByTestId("tx-toolbar");
+  const apply = bar.getByRole("button", { name: "Apply filters" });
+  await expect(apply).toBeVisible();
+  await page.waitForLoadState("load");
+  const search = (await bar.getByRole("searchbox").boundingBox())!;
+  const chain = (await bar.getByLabel("Chain").locator("xpath=..").boundingBox())!;
+  const button = (await apply.boundingBox())!;
+  expect(Math.abs(search.height - chain.height), "the search box is as tall as the Chain pill").toBeLessThanOrEqual(1);
+  expect(Math.abs(button.height - chain.height), "Apply filters is as tall as the Chain pill").toBeLessThanOrEqual(1);
+  if (size === 1440) {
+    expect(Math.abs(button.y - chain.y), "Apply filters is on the same row as the pills at 1440 px").toBeLessThanOrEqual(1);
+    expect(Math.abs(search.y - chain.y), "the search box lines up with the pills").toBeLessThanOrEqual(1);
+  }
+  const box = bar.getByRole("searchbox");
+  expect(await box.evaluate((el: HTMLInputElement) => { const c = document.createElement("canvas").getContext("2d")!; const st = getComputedStyle(el);
+    c.font = `${st.fontSize} ${st.fontFamily}`; return c.measureText(el.placeholder).width <= el.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight); }),
+  "the search hint is shown whole").toBe(true);
+  const bg = await apply.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const accent = await page.evaluate(() => { const d = document.createElement("div"); d.style.background = "var(--cl-accent)"; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
+  expect(bg, "Apply filters is not a solid accent button").not.toBe(accent);
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+    await expectNoAxeViolations(page, `demo transactions filters, ${theme}`);
+    await expectNoOverflow(page, `demo transactions filters, ${theme}`);
+    if (dir) await page.screenshot({ path: `${dir}/${size}-demo-tx-filters-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: size !== 1440 });
+  }
+  // still a real submit: a chosen chain applies and shows as a chip
+  await bar.getByLabel("Chain").selectOption({ index: 1 });
+  await apply.click();
+  await expect(page.getByTestId("tx-filter-chips")).toBeVisible();
+});
