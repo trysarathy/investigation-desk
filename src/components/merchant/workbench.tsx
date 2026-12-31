@@ -10,6 +10,7 @@ import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, compareSelection, invoiceSuggest
 import s from "@/components/control/control.module.css";
 import { ChainBadge, networkName } from "./chain-token";
 import { FiatAmount } from "./FiatAmount";
+import m from "./merchant.module.css";
 import w from "./workbench.module.css";
 
 interface Entity { id: string; name: string; utcOffsetMinutes: number; currency?: string }
@@ -80,7 +81,7 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
   const invCols: Column<WbInvoice>[] = [
     { id: "pick", header: <span className="sr-only">Pick</span>, headerText: "Pick", hideable: false,
       cell: (x) => <input type="checkbox" className={w.box} checked={inv.includes(x.orderId)} onChange={() => toggle(x.orderId)} aria-label={`Pick invoice ${x.orderId}${x.customer ? ` for ${x.customer}` : ""}`} /> },
-    { id: "invoice", header: "Invoice", rowHeader: true, sortValue: (x) => x.orderId, cell: (x) => <a className={s.mono} href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a> },
+    { id: "invoice", header: "Invoice", rowHeader: true, sortValue: (x) => x.orderId, cell: (x) => <a className={`${s.mono} ${m.inkId}`} href={`/control/merchant/payments/${encodeURIComponent(x.orderId)}`}>{x.orderId}</a> },
     // Customer and Due as in mockup 04 (B205), from the same sources as the Invoices screen; Issued stays one click away
     { id: "customer", header: "Customer", className: w.fill, sortValue: (x) => x.customer, filterValue: (x) => `${x.orderId} ${x.customer ?? ""}`, cell: (x) => (x.customer ? <span className={w.customer} title={x.customer}>{x.customer}</span> : <span className={s.muted}>–</span>) },
     { id: "open", header: "Open amount", numeric: true, sortValue: (x) => (x.openMinor ? Number(x.openMinor) : null), cell: (x) => (x.openMinor ? <FiatAmount minor={x.openMinor} currency={x.currency} /> : <span className={s.muted}>Priced in a token</span>) },
@@ -118,8 +119,8 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
           {/* B207: Chain and Counterparty as in mockup 04; each shows only when it can narrow the list */}
           {chains.length > 1 || whoOptions.length > 1 ? (
             <p className={w.tools}>
-              {chains.length > 1 ? <label>Chain <select value={chain} onChange={(e) => setChain(e.target.value)} data-testid="wb-chain"><option value="">Any</option>{chains.map((c) => <option key={c} value={c}>{networkName(c)}</option>)}</select></label> : null}
-              {whoOptions.length > 1 ? <label>Counterparty <select value={who} onChange={(e) => setWho(e.target.value)} data-testid="wb-counterparty"><option value="">Any</option>{whoOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label> : null}
+              {chains.length > 1 ? <span className={m.txChip}><label htmlFor="wb-f-chain">Chain</label><select id="wb-f-chain" value={chain} onChange={(e) => setChain(e.target.value)} data-testid="wb-chain"><option value="">Any</option>{chains.map((c) => <option key={c} value={c}>{networkName(c)}</option>)}</select></span> : null}
+              {whoOptions.length > 1 ? <span className={m.txChip}><label htmlFor="wb-f-who">Counterparty</label><select id="wb-f-who" value={who} onChange={(e) => setWho(e.target.value)} data-testid="wb-counterparty"><option value="">Any</option>{whoOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span> : null}
             </p>
           ) : null}
           <DataTable rows={shownPay} columns={payCols} rowKey={(x) => x.key} label="Unmatched payments" filterLabel="Filter payments" {...WINDOW} rowTestId={() => "wb-payment"}
@@ -130,8 +131,8 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
           {/* B207: Customer and Due as in mockup 04; Due only when some invoice has a due date */}
           {customers.length > 1 || hasDue ? (
             <p className={w.tools}>
-              {customers.length > 1 ? <label>Customer <select value={customer} onChange={(e) => setCustomer(e.target.value)} data-testid="wb-customer"><option value="">Any</option>{customers.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label> : null}
-              {hasDue ? <label>Due <select value={due} onChange={(e) => setDue(e.target.value as DueFilter)} data-testid="wb-due"><option value="">Any</option>{DUE_FILTERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label> : null}
+              {customers.length > 1 ? <span className={m.txChip}><label htmlFor="wb-f-customer">Customer</label><select id="wb-f-customer" value={customer} onChange={(e) => setCustomer(e.target.value)} data-testid="wb-customer"><option value="">Any</option>{customers.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span> : null}
+              {hasDue ? <span className={m.txChip}><label htmlFor="wb-f-due">Due</label><select id="wb-f-due" value={due} onChange={(e) => setDue(e.target.value as DueFilter)} data-testid="wb-due"><option value="">Any</option>{DUE_FILTERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span> : null}
             </p>
           ) : null}
           <DataTable rows={shownInv} columns={invCols} rowKey={(x) => x.orderId} label="Open invoices" filterLabel="Filter invoices" {...WINDOW} rowTestId={() => "wb-invoice"}
