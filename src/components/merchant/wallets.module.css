@@ -33,3 +33,20 @@
 a.explorerName { font-size: 12.5px; color: var(--cl-accent); text-decoration: none; white-space: nowrap; }
 a.explorerName:hover, a.explorerName:focus-visible { text-decoration: underline; }
 .explorerExt { font-size: 10px; }
+/* B355 (mockup 06): the tabs, then the table's search box and Columns at the row's right, over one rule under both; the
+   current tab's underline still sits on that rule. On a phone the tabs keep their own rule and the tools go under it. */
+.tabsRow { display: flex; align-items: flex-end; gap: 8px 16px; margin: 12px 0 8px; border-bottom: 1px solid var(--cl-border); }
+.tabsRow > nav { flex: 1 1 auto; min-width: 0; }
+.tabsRow > nav > ul { margin: 0; border-bottom: 0; }
+.tabTools { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; padding-bottom: 6px; }
+.tabTools:not(:has(> :not(:empty))) { display: none; }
+.searchSlot { flex: 0 1 240px; }
+.columnsSlot { display: flex; flex: none; }
+.columnsSlot:empty { display: none; }
+.columnsSlot button { min-height: 36px; white-space: nowrap; }
+@media (max-width: 720px) {
+  .tabsRow { display: block; border-bottom: 0; }
+  .tabsRow > nav > ul { border-bottom: 1px solid var(--cl-border); }
+  .tabTools { padding: 8px 0 0; }
+  .searchSlot { flex: 1 1 auto; }
+}

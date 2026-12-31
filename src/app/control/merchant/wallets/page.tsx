@@ -123,6 +123,9 @@ function staticRow(r: WalletRow, manage: boolean): StaticRow {
     sort: { label: r.label ?? "", chain: networkName(r.network), address: r.address, tokens: r.tokens.join(", "), transfers: r.transfers30d, block: r.lastBlock, lag: r.lag, status: r.status, entity: r.entityId, all: r.transfersAll } };
 }
 
+// B355: where the wallets table puts its search box and Columns (the tabs row, as mockup 06)
+const SEARCH_SLOT = "wallets-search-slot", COLUMNS_SLOT = "wallets-columns-slot";
+
 export default async function WalletsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ctx, shell } = await merchantMember();
   const [v, admin] = await Promise.all([walletsView(ctx, pageNow(shell.dataMode)), walletAdmin(ctx)]);
@@ -174,12 +177,20 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
         {!custodian && admin !== "open" ? <p className={`${s.small} ${w.adminNote}`} data-testid="wallets-admin-note">{ADMIN_NOTE[admin]}</p> : null}
       </div>
       {(custodian ? can(ctx.role, "merchant_upload") : admin === "open") && !shell.entities.length ? <NoEntity role={ctx.role} /> : null}
+      {/* B355 (mockup 06): the table's search box and Columns sit at the right of the tabs row, so the table starts right
+          under the tabs; on a phone they drop under the tabs */}
+      <div className={w.tabsRow} data-testid="wallet-tabs-row">
       <nav aria-label="Wallets by kind" data-testid="wallet-tabs">
         <ul className={m.statusTabs}>
           {WALLET_TABS.map((t) => <li key={t}><a href={t === "listed" ? PATH : `${PATH}?tab=${t}`} aria-current={t === tab && !custodian ? "page" : undefined} data-testid={`wallet-tab-${t}`}>{WALLET_TAB_LABEL[t]} <span className={m.statusTabCount}>{n(v.rows[t].length)}</span></a></li>)}
           {offchainOn ? <li><a href={`${PATH}?tab=custodian`} aria-current={custodian ? "page" : undefined} data-testid="wallet-tab-custodian">{OFFCHAIN_TAB_LABEL} <span className={m.statusTabCount}>{offchain.length >= OFFCHAIN_LIMIT ? `${n(OFFCHAIN_LIMIT)}+` : n(offchain.length)}</span></a></li> : null}
         </ul>
       </nav>
+      <div className={w.tabTools}>
+        <div id={SEARCH_SLOT} className={`${m.txSearchSlot} ${w.searchSlot}`} />
+        <div id={COLUMNS_SLOT} className={w.columnsSlot} />
+      </div>
+      </div>
       {custodian ? (
         offchain.length === 0
           ? <Empty>No custodian or exchange movements yet. {upload ? "Upload an account's transaction history as a CSV with \u201cUpload file\u201d." : "Finance or Payment Operations uploads an account's transaction history as a CSV."} Clearline never connects to the custodian or exchange and never asks for a key.</Empty>
@@ -188,13 +199,13 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
               <p className={s.small} data-testid="offchain-summary">{custodianSummary(offchain)}. Compared with transfers Clearline read on chain (same network, hash and exact amount); a provider file&rsquo;s claim never counts.</p>
               {offchain.length >= OFFCHAIN_LIMIT ? <p className={s.small} data-testid="offchain-limit">Showing the newest {n(OFFCHAIN_LIMIT)} movements.</p> : null}
               <StaticTable columns={offchainColumns} rows={offchain.map(offchainRow)} label={OFFCHAIN_TAB_LABEL} filterLabel="Search movements" pageSize={50}
-                columnsKey={`clearline:wallets:custodian:columns:${ctx.orgId}:${ctx.userId}`} />
+                searchSlotId={SEARCH_SLOT} columnsSlotId={COLUMNS_SLOT} columnsKey={`clearline:wallets:custodian:columns:${ctx.orgId}:${ctx.userId}`} />
             </div>
           )
       ) : rows.length === 0 ? <Empty>{EMPTY[tab]}{tab === "listed" && depositLink ? <> <a href={depositLink.href} data-testid="wallets-empty-deposit-link">{depositLink.text}</a></> : null}</Empty> : (
         <div role="region" aria-label={`${WALLET_TAB_LABEL[tab]} table`}>
           <StaticTable columns={columns(tab, manage)} rows={rows.map((r) => staticRow(r, manage))} label={WALLET_TAB_LABEL[tab]} filterLabel="Search wallets" pageSize={50}
-            columnsKey={`clearline:wallets:${tab}:columns:${ctx.orgId}:${ctx.userId}`} />
+            searchSlotId={SEARCH_SLOT} columnsSlotId={COLUMNS_SLOT} columnsKey={`clearline:wallets:${tab}:columns:${ctx.orgId}:${ctx.userId}`} />
         </div>
       )}
       <div className={w.cards}>
