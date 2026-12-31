@@ -59,6 +59,8 @@ export interface DataTableProps<T> {
   columnsKey?: string;
   /** Put the Columns menu in the page's element with this id (e.g. the filter row), not the table's tools row (B227). */
   columnsSlotId?: string;
+  /** Put the search box at the start of the page's element with this id (e.g. the filter row), as mockup 05 (B348). */
+  searchSlotId?: string;
   className?: string;
   "data-testid"?: string;
   rowTestId?: (row: T) => string | undefined;
@@ -74,7 +76,7 @@ export const rowCount = (n: number): string => `${n.toLocaleString("en-US")} ${n
 
 export function DataTable<T>(props: DataTableProps<T>) {
   const { rows, columns, rowKey, caption, label, rowHref, onOpen, rowActions, filterable = true, filterLabel = "Filter rows", initialSort,
-    virtualizeAbove = 200, rowHeight = 32, maxHeight = 600, pageSize, emptyText = "No rows.", columnsKey, columnsSlotId, className, rowTestId } = props;
+    virtualizeAbove = 200, rowHeight = 32, maxHeight = 600, pageSize, emptyText = "No rows.", columnsKey, columnsSlotId, searchSlotId, className, rowTestId } = props;
   const router = useRouter();
   const id = useId();
   const [sort, setSort] = useState<{ id: string; dir: SortDir } | null>(initialSort ?? null);
@@ -89,6 +91,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState<{ looked: boolean; el: HTMLElement | null }>({ looked: false, el: null });
   useEffect(() => { setSlot({ looked: true, el: columnsSlotId ? document.getElementById(columnsSlotId) : null }); }, [columnsSlotId]);
+  const [searchSlot, setSearchSlot] = useState<{ looked: boolean; el: HTMLElement | null }>({ looked: false, el: null });
+  useEffect(() => { setSearchSlot({ looked: true, el: searchSlotId ? document.getElementById(searchSlotId) : null }); }, [searchSlotId]);
 
   // read after the first render, so the server's HTML and the first client render agree; a blocked store keeps the defaults
   const hideableIds = useMemo(() => columns.filter((c) => c.hideable !== false).map((c) => c.id).join(" "), [columns]);
@@ -166,6 +170,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const name = (c: Column<T>) => c.headerText ?? (typeof c.header === "string" ? c.header : c.id);
 
   const home = columnsMenuHome(columnsSlotId, slot.looked, !!slot.el);
+  const searchHome = filterable ? columnsMenuHome(searchSlotId, searchSlot.looked, !!searchSlot.el) : "table";
+  const countText = query ? `${all.length} of ${rowCount(rows.length)}` : rowCount(rows.length);
+  const search = <input className={u.input} type="search" aria-label={filterLabel} placeholder={`${filterLabel}…`} value={query} onChange={(e) => setQuery(e.target.value)} />;
+  // the tools row stays unless both its search and its Columns menu went to the page's filter row
+  const toolsRow = (filterable && searchHome !== "slot") || (hideable.length > 0 && home === "table");
   const columnsMenu = (
     <div className={u.menuWrap} ref={menuRef}>
       <button type="button" className={u.button} aria-expanded={menuOpen} aria-controls={`${id}-cols`} onClick={() => setMenuOpen((o) => !o)} onKeyDown={(e) => { if (e.key === "Escape") setMenuOpen(false); }}><IconColumns /> Columns</button>
@@ -185,13 +194,15 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
   return (
     <div className={[u.dt, className ?? ""].filter(Boolean).join(" ")} data-testid={props["data-testid"]} onKeyDown={onKeyDown}>
-      {(filterable || hideable.length > 0) ? (
+      {toolsRow ? (
         <div className={u.dtTools}>
-          {filterable ? <input className={u.input} type="search" aria-label={filterLabel} placeholder={`${filterLabel}…`} value={query} onChange={(e) => setQuery(e.target.value)} /> : <span />}
-          <span className={u.dtCount} aria-live="polite">{query ? `${all.length} of ${rowCount(rows.length)}` : rowCount(rows.length)}</span>
+          {filterable && searchHome === "table" ? search : <span />}
+          <span className={u.dtCount} aria-live="polite">{countText}</span>
           {hideable.length > 0 && home === "table" ? columnsMenu : null}
         </div>
       ) : null}
+      {/* B348: in the filter row the box has no visible count beside it (mockup 05); the count is still announced */}
+      {searchHome === "slot" && searchSlot.el ? createPortal(<>{search}<span className={u.srOnly} aria-live="polite">{countText}</span></>, searchSlot.el) : null}
       {hideable.length > 0 && home === "slot" && slot.el ? createPortal(columnsMenu, slot.el) : null}
       <div className={u.scroller} ref={scroller} style={windowed ? { maxHeight, overflowY: "auto" } : undefined} onScroll={windowed ? (e) => setScrollTop(e.currentTarget.scrollTop) : undefined}>
         <table className={u.table} aria-label={caption ? undefined : label} aria-rowcount={windowed ? shown.length + 1 : undefined} data-windowed={windowed ? "true" : undefined}>
