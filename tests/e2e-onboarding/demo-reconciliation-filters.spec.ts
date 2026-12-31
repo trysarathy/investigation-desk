@@ -21,6 +21,8 @@ test("demo reconciliation: filters as pills, invoice numbers in ink, as mockup 0
   await page.goto("/control/sign-in");
   await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
   await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  // let Overview finish streaming first: leaving mid-stream makes the server log an aborted render, which afterEach counts
+  await page.waitForLoadState("load");
   await page.goto("/control/merchant/reconciliation");
   await expect(page.getByTestId("workbench-count")).toBeVisible({ timeout: 60_000 });
   await page.waitForLoadState("load");
