@@ -623,6 +623,8 @@ test("Explore the demo workspace: the first record of each list opens, read only
     }
     for (const id of ["unmatched-payments", "open-invoices"]) {
       const wide = await page.getByTestId(id).evaluate((sec) => [...sec.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" && !e.classList.contains("sr-only")
+        // B354: the table's row count for screen readers (B348) is a 1 px hidden box by design, not a box that scrolls
+        && e.clientWidth > 1
         // B308: a name cut with "…" (full name on hover) is meant to be clipped, not a box that scrolls
         && getComputedStyle(e).textOverflow !== "ellipsis").length);
       expect(wide, `${id} scrolls sideways at 1440 px`).toBe(0);

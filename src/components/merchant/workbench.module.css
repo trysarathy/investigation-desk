@@ -15,6 +15,12 @@
    in place of a label beside a wide select */
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; font-size: 13px; }
 .tools select { field-sizing: content; max-width: 16rem; text-overflow: ellipsis; }
+/* B354 (mockup 04): the search box takes the room the pills leave, Columns sits at the row's right end */
+.tools { align-items: center; }
+.searchSlot { flex: 1 1 120px; }
+.columnsSlot { display: flex; margin-left: auto; }
+.columnsSlot:empty { display: none; }
+.columnsSlot button { min-height: 36px; }
 /* a blue-grey box in both themes (the browser's own dark checkbox is a warm grey) */
 .root input.box { appearance: none; display: inline-grid; place-items: center; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; background: var(--cl-surface); border: 1.5px solid var(--cl-border-strong); border-radius: 4px; cursor: pointer; vertical-align: middle; }
 .root input.box:checked { background: var(--cl-accent); border-color: var(--cl-accent); }
@@ -50,6 +56,9 @@
 .fill .sender { display: flex; gap: 0.3em; }
 .fill .sender > :first-child { min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
 .fill .sender > :last-child { flex: none; }
+/* B354: below the two-column layout (a phone) the table is wider than the card anyway and scrolls sideways, so the name
+   column keeps its own width instead of shrinking to nothing under its neighbours' text */
+@media (max-width: 720px) { .fill { width: auto; max-width: none; } }
 /* B343 (mockup 04: "Unknown · 0x5c1d…a903" whole in Unmatched payments at 1440 px): the two side cards' cells are 8 px
    from each side, not 10, so the Counterparty column gains the 8 px "Unknown ·" lacked beside a long amount */
 .sides table th, .sides table td { padding-left: 8px; padding-right: 8px; }
