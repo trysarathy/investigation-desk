@@ -209,6 +209,11 @@
 .pagerRow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin: 12px 0 0; }
 .pagerRow > p { margin: 0; }
 .pagerRow .pager { margin: 0; gap: 4px 12px; }
+/* B352 mockup 02 footer: "Showing …" first, then the count and what ages are measured from, quieter */
+.txFooterText { display: grid; gap: 2px; min-width: 0; }
+.txFooterText > p { margin: 0; }
+.txCountLine { overflow-wrap: anywhere; }
+.txFooterText .txCountLine { font-size: 12px; }
 .pagerRow .pager a, .pagerCurrent { display: inline-block; min-width: 24px; min-height: 24px; padding: 4px 2px; text-align: center; }
 .pagerCurrent { font-weight: 600; color: var(--ink); }
 

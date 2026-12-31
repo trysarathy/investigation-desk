@@ -101,6 +101,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     return `/control/merchant/payments${qs ? `?${qs}` : ""}`;
   };
 
+  const countLine = <p className={`${s.small} ${m.txCountLine}`} role="status" data-testid="payments-count">{shownCount} of {total} payments{orders.length ? ` (the ${orders.length} payments behind one bridge line)` : ""}. Age is measured from the latest data ({asOf ? asOf.slice(0, 10) : "none"}){shell.dataMode !== "sample" ? "." : ", so illustrative data ages the same way every day."}</p>;
   const list = (
     <>
       <p className={o.crumb} data-testid="crumb">Workspace / Transactions</p>
@@ -187,14 +188,18 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
         </ul>
       ) : null}
       {!f.success ? <p role="alert" className={`${s.result} ${s.resultError}`}>Some filters were not valid and were ignored.</p> : null}
-      <p className={s.small} role="status" data-testid="payments-count">{shownCount} of {total} payments{orders.length ? ` (the ${orders.length} payments behind one bridge line)` : ""}. Age is measured from the latest data ({asOf ? asOf.slice(0, 10) : "none"}){shell.dataMode !== "sample" ? "." : ", so illustrative data ages the same way every day."}</p>
+      {/* B352 mockup 02: nothing sits between the filter row and the table; the count moves to the footer when rows are shown */}
+      {shownCount === 0 ? countLine : null}
       {shownCount === 0 ? <Empty>{total === 0 && !active ? "No payments are reconciled yet. Run reconciliation from the daily report." : "No payment matches these filters."}</Empty> : (
         <PaymentsTable rows={visible.map((r) => ({ ...r, panelHref: txPanelHref(sp, r.orderId) }))} openOrder={openOrder} columnsSlotId={COLUMNS_SLOT} columnsKey={`clearline:transactions:columns:${ctx.orgId}:${ctx.userId}`} />
       )}
       {shownCount > 0 ? (
         <div className={m.pagerRow} data-testid="payments-footer">
           {/* B226 mockup 02 footer: the rows shown, and what the amounts are; the USD figure is only ever from a recorded rate */}
-          <p className={s.small} data-testid="payments-pager">Showing {shownRange(pageNo, PAGE, shownCount)} · amounts in token units · USD equivalent at a recorded rate, where there is one</p>
+          <div className={m.txFooterText}>
+            <p className={s.small} data-testid="payments-pager">Showing {shownRange(pageNo, PAGE, shownCount)} · amounts in token units · USD equivalent at a recorded rate, where there is one</p>
+            {countLine}
+          </div>
           {pages > 1 ? (
             <nav className={m.pager} aria-label="Pages of payments">
               {pageNo > 1 ? <a href={pageHref(pageNo - 1)} rel="prev" aria-label="Previous page">‹ Prev</a> : null}
