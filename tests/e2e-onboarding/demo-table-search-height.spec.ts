@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoAxeViolations, expectNoOverflow } from "../e2e-merchant/helpers";
 import { ensureSampleCompany } from "./sample-company";
 import { serverErrorsSince, serverErrorMark } from "./server-errors";
+import { showFilters } from "../phone-filters";
 
 /*
  * B336 (mockup 02-transactions-dark: the search box is as tall as the filter pills beside it): a list's own search
@@ -31,6 +32,8 @@ test("demo lists: the search box is as tall as the filter pills", async ({ page 
     await page.waitForLoadState("load");
     expect(await height(box), `${name}: the search box is 36 px`).toBe(36);
     if (name === "invoices") {
+      // B365: on a phone the Entity pill is folded behind "Filters"; open it first
+      await showFilters(page);
       const pill = page.locator("form[aria-label='Filter invoices'] select#f-entity").locator("xpath=..");
       expect(await height(box), "invoices: the search box is as tall as the Entity pill").toBe(await height(pill));
     }
