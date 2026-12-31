@@ -91,7 +91,18 @@ export function merchantActionsFor(ctx: Pick<TenantContext, "role">, nav: readon
 }
 
 /** v4 brief (approved design, 21 Dec 2026): the sidebar sections WORKSPACE · ACCOUNTING · SETUP. */
-export interface NavSection { title: string | null; items: NavItem[] }
+export interface NavSection { title: string | null; items: NavItem[]; /** B359: the folded "More" group, closed unless the current page is in it. */ more?: boolean }
+
+/**
+ * B359 (mockups 01–07: the sidebar lists Overview, Transactions, Invoices, Reconciliation, Exceptions · Journal, Reports,
+ * Integrations · Wallets, Developers, Settings). Every other page a role may open stays one click away under "More",
+ * in the order the sections name it, so nothing becomes unreachable and no role sees a page it could not before.
+ */
+export const MOCKUP_SIDEBAR: readonly string[] = [
+  "/control/merchant/overview", "/control/merchant/payments", "/control/merchant/invoices", "/control/merchant/reconciliation", "/control/merchant/exceptions",
+  "/control/merchant/journal", "/control/merchant/reports", "/control/merchant/connect",
+  "/control/merchant/wallets", "/control/merchant/developers", "/control/merchant/settings",
+];
 
 /**
  * The pages each sidebar section lists, in order, with the sidebar's label where it differs from the page's own (B57).
@@ -125,5 +136,10 @@ export function sidebarSections(items: readonly NavItem[], kind: "merchant" | "p
   }));
   const rest = items.filter((i) => !placed.has(i.href));
   sections[2].items.push(...rest);
-  return sections.filter((s) => s.items.length > 0);
+  // B359: the mockups' pages stay in their sections; the rest fold into "More", in the same order
+  const shown = (i: NavItem) => MOCKUP_SIDEBAR.includes(i.href);
+  const more: NavSection = { title: "More", items: sections.flatMap((s) => s.items.filter((i) => !shown(i))), more: true };
+  // a role that sees none of the mockups' pages (an Auditor: only Audit) keeps its pages in plain view
+  if (!sections.some((s) => s.items.some(shown))) return sections.filter((s) => s.items.length > 0);
+  return [...sections.map((s) => ({ ...s, items: s.items.filter(shown) })), more].filter((s) => s.items.length > 0);
 }
