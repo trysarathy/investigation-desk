@@ -28,14 +28,16 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     <>
       <p className={o.crumb} data-testid="crumb">Workspace / Reconciliation</p>
       <div className={m.titleRow}>
-        <h1 className={s.title}><span className={w.titleText}>Reconciliation workbench</span> <span className={w.count} data-testid="workbench-count"><span className={w.phrase}>{n(payments.length, "unmatched payment")}</span> · <span className={w.phrase}>{n(invoices.length, "open invoice")}</span></span></h1>
+        <h1 className={s.title} aria-describedby="workbench-about"><span className={w.titleText}>Reconciliation workbench</span> <span className={w.count} data-testid="workbench-count"><span className={w.phrase}>{n(payments.length, "unmatched payment")}</span> · <span className={w.phrase}>{n(invoices.length, "open invoice")}</span></span></h1>
         <div className={w.headActions}>
           {tolerance ? <a className={`${s.button} ${s.buttonSecondary}`} href="/control/merchant/settings?tab=rules#policy" data-testid="workbench-tolerance" title="The matching policy in Settings">Tolerance: {tolerance}</a> : null}
           {can(ctx.role, "merchant_export") && payments.length + invoices.length > 0 ? <a className={`${s.button} ${s.buttonSecondary}`} href={`/api/control/merchant/exports/reconciliation${entity ? `?entity=${encodeURIComponent(entity)}` : ""}`} download data-testid="export-reconciliation-csv">Export CSV</a> : null}
           <a className={`${s.button} ${s.buttonSecondary}`} href="#suggested" data-testid="workbench-suggestions">Suggested matches ({suggestions.length.toLocaleString("en-US")})</a>
         </div>
       </div>
-      <p className={s.lede}>Pick a payment and the invoice it settles, see the difference, then propose the match. A second person approves it before anything changes.</p>
+      {/* B357 (mockup 04-reconciliation: the two lists start right under the title, with no paragraph between): the
+          explanation stays for screen readers as the heading's description, out of sight */}
+      <p id="workbench-about" className={m.srOnly} data-testid="workbench-about">Pick a payment and the invoice it settles, see the difference, then propose the match. A second person approves it before anything changes.</p>
       {v.entities.length > 1 ? (
         <nav aria-label="Entity">
           <ul className={m.typeChips}>

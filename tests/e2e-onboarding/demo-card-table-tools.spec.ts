@@ -21,6 +21,8 @@ test("demo Developers: a card's table tools keep the card's inset, as mockup 07"
   await page.goto("/control/sign-in");
   await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
   await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  // let the Overview finish streaming first: leaving mid-render aborts its response, which the server logs as an error
+  await page.waitForLoadState("load");
   await page.goto("/control/merchant/developers");
   await expect(page.getByTestId("api-keys-card")).toBeVisible({ timeout: 60_000 });
   await page.waitForLoadState("load");
