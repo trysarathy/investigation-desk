@@ -30,13 +30,15 @@ export interface StaticRow {
   filter?: string;
 }
 
-export function StaticTable({ columns, rows, label, caption, filterable, filterLabel, emptyText, initialSort, pageSize, testId, columnsKey, columnsSlotId }: {
+export function StaticTable({ columns, rows, label, caption, filterable, filterLabel, emptyText, initialSort, pageSize, testId, columnsKey, columnsSlotId, searchSlotId }: {
   columns: StaticColumn[]; rows: StaticRow[]; label?: string; caption?: ReactNode; filterable?: boolean; filterLabel?: string; emptyText?: ReactNode;
   initialSort?: { id: string; dir: "asc" | "desc" }; pageSize?: number; testId?: string;
   /** Keep the columns a person shows or hides in this browser under this key (B137, B185). */
   columnsKey?: string;
   /** B334: put the Columns menu in this element (the page's filter row), as Transactions and Exceptions do. */
   columnsSlotId?: string;
+  /** B349: put the search box at the start of this element (the page's filter row), as Exceptions does (B348). */
+  searchSlotId?: string;
 }) {
   const cols: Column<StaticRow>[] = columns.map((c) => ({
     id: c.id,
@@ -52,6 +54,6 @@ export function StaticTable({ columns, rows, label, caption, filterable, filterL
   }));
   return (
     <DataTable rows={rows} columns={cols} rowKey={(r) => r.key} rowTestId={(r) => r.testId} label={label} caption={caption}
-      filterable={filterable} filterLabel={filterLabel} emptyText={emptyText} initialSort={initialSort} pageSize={pageSize} data-testid={testId} virtualizeAbove={Infinity} columnsKey={columnsKey} columnsSlotId={columnsSlotId} />
+      filterable={filterable} filterLabel={filterLabel} emptyText={emptyText} initialSort={initialSort} pageSize={pageSize} data-testid={testId} virtualizeAbove={Infinity} columnsKey={columnsKey} columnsSlotId={columnsSlotId} searchSlotId={searchSlotId} />
   );
 }
