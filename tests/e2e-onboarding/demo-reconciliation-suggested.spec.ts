@@ -1,0 +1,48 @@
+import { expect, test } from "@playwright/test";
+import { expectNoAxeViolations, expectNoOverflow } from "../e2e-merchant/helpers";
+import { ensureSampleCompany } from "./sample-company";
+import { serverErrorsSince, serverErrorMark } from "./server-errors";
+
+/*
+ * B339 (mockup 04-reconciliation-dark Suggested matches: "Juniper Labs · 2,500.00 USDC" on one line a row): at
+ * 1440 px every suggestion's payment (sender and amount) is on one line, the reason still fits two lines (B305) and the
+ * table needs no sideways scroll. On a phone B303's one wrap point before the amount still applies. Both themes, axe and
+ * no page overflow. DEMO_SCREENSHOT_DIR=<dir> saves screenshots.
+ */
+const dir = process.env.DEMO_SCREENSHOT_DIR;
+test.beforeAll(ensureSampleCompany);
+let mark = 0;
+test.beforeEach(async () => { mark = await serverErrorMark(); });
+test.afterEach(async () => { expect(await serverErrorsSince(mark), "the server threw no error while the demo was read").toEqual([]); });
+
+test("demo reconciliation: a suggestion's payment on one line at 1440 px, as mockup 04", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const size = info.project.name === "mobile" ? 390 : 1440;
+  await page.goto("/control/sign-in");
+  await page.getByTestId("demo-card").getByRole("link", { name: "Open demo" }).click();
+  await expect(page).toHaveURL(/\/control\/merchant(\/overview)?$/);
+  await page.goto("/control/merchant/reconciliation");
+  const sug = page.getByTestId("suggested-matches");
+  await expect(sug.getByTestId("wb-suggestion-payment").first()).toBeVisible({ timeout: 60_000 });
+  await page.waitForLoadState("load");
+  const cells = sug.getByTestId("wb-suggestion-payment");
+  expect(await cells.count()).toBeGreaterThan(0);
+  const tops = await cells.evaluateAll((cs) => cs.map((c) => new Set([...c.querySelectorAll("*")].flatMap((e) => [...e.getClientRects()].map((r) => Math.round(r.top)))).size));
+  if (size === 1440) {
+    expect(tops.filter((n) => n !== 1), "every suggestion's payment on one line at 1440 px").toEqual([]);
+    const scroller = sug.locator("table").first().locator("xpath=ancestor::div[contains(@class,'scroller')][1]");
+    expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth), "the suggestions table needs no sideways scroll").toBeLessThanOrEqual(0);
+  }
+  const lines = await sug.getByTestId("wb-suggestion-reason").evaluateAll((cs) => cs.map((c) => {
+    const words = c.querySelector('[aria-hidden="true"]') as HTMLElement, h = parseFloat(getComputedStyle(words).lineHeight);
+    return Math.round(words.getBoundingClientRect().height / h);
+  }));
+  expect(lines.filter((n) => n > 2), "every short reason on at most two lines").toEqual([]);
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, `demo reconciliation suggestions, ${theme}`);
+    await expectNoOverflow(page, `demo reconciliation suggestions, ${theme}`);
+    if (dir) { await sug.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${dir}/${size}-demo-reconciliation-suggested-${theme}.png` }); }
+  }
+});
