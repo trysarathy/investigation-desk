@@ -37,7 +37,8 @@ test("demo Wallets: the tabs right under the title row, as mockup 06", async ({ 
     const row = h1.parentElement!;
     const between = [...document.querySelectorAll("p")].filter((x) => {
       const r = x.getBoundingClientRect();
-      return r.height > 1 && !row.contains(x) && r.top >= row.getBoundingClientRect().bottom - 1 && r.bottom <= tabs.getBoundingClientRect().top + 1;
+      // the sidebar is not between them (on a phone it is a closed drawer off the screen, B359)
+      return r.height > 1 && !row.contains(x) && !x.closest("#cl-sidebar") && r.top >= row.getBoundingClientRect().bottom - 1 && r.bottom <= tabs.getBoundingClientRect().top + 1;
     }).map((x) => x.textContent);
     return { inRow: row.contains(p), between };
   });

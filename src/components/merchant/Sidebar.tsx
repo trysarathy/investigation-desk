@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { NavItem } from "./Nav";
 import sh from "./shell.module.css";
 
-export interface NavSection { title: string | null; items: NavItem[] }
+export interface NavSection { title: string | null; items: NavItem[]; more?: boolean }
 
 const KEY = "cl-sidebar-collapsed";
 const TOGGLE = "cl-sidebar-toggle";
@@ -103,6 +103,10 @@ export function Sidebar({ sections, label, badges, counts }: {
   const path = usePathname() ?? "";
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
+  // B359: "More" opened before the page was interactive (the browser toggles <details> by itself) is kept as opened
+  const moreRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { if (moreRef.current?.open) setMoreOpen(true); }, []);
   useEffect(() => { try { setCollapsed(window.localStorage.getItem(KEY) === "1"); } catch { /* storage unavailable: start expanded */ } }, []);
   useEffect(() => {
     if (!open) return;
@@ -128,10 +132,9 @@ export function Sidebar({ sections, label, badges, counts }: {
       <aside id="cl-sidebar" className={sh.sidebar} data-open={open ? "true" : "false"} data-collapsed={collapsed ? "true" : "false"}>
         <div className={sh.brandRow}><button type="button" className={sh.drawerClose} onClick={() => setOpen(false)} aria-label="Close the menu"><span aria-hidden="true">×</span></button></div>
         <nav className={sh.nav} aria-label={label}>
-          {sections.map((s, n) => (
-            <div key={s.title ?? `s${n}`} className={sh.section}>
-              {s.title ? <p className={sh.sectionTitle} id={`nav-${s.title.toLowerCase()}`}>{s.title}</p> : null}
-              <ul className={sh.list} aria-labelledby={s.title ? `nav-${s.title.toLowerCase()}` : undefined}>
+          {sections.filter((s) => s.items.length > 0).map((s, n) => {
+            const list = (
+              <ul className={sh.list} aria-labelledby={s.title && !s.more ? `nav-${s.title.toLowerCase()}` : undefined}>
                 {s.items.map((i) => {
                   const badge = badges?.[i.href], count = badge ? undefined : counts?.[i.href];
                   return (
@@ -148,8 +151,24 @@ export function Sidebar({ sections, label, badges, counts }: {
                   );
                 })}
               </ul>
-            </div>
-          ))}
+            );
+            // B359: "More" folds the pages the mockups do not list; open when the current page is one of them, and
+            // always shown when the sidebar is collapsed to icons (a closed group would hide them there)
+            if (s.more && !collapsed) {
+              return (
+                <details key="more" ref={moreRef} className={sh.section} open={moreOpen ?? s.items.some((i) => current(i.href))} onToggle={(e) => setMoreOpen(e.currentTarget.open)} data-testid="nav-more">
+                  <summary className={`${sh.sectionTitle} ${sh.moreSummary}`}>{s.title}<span className={sh.srOnly}>, {s.items.length} more pages</span></summary>
+                  {list}
+                </details>
+              );
+            }
+            return (
+              <div key={s.title ?? `s${n}`} className={sh.section}>
+                {s.title ? <p className={sh.sectionTitle} id={`nav-${s.title.toLowerCase()}`}>{s.title}</p> : null}
+                {list}
+              </div>
+            );
+          })}
         </nav>
         <p className={sh.sideFoot}><svg className={sh.footIcon} viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d={ICON_PATHS.lock} /></svg><span>Read-only. Clearline never holds keys or moves funds.</span></p>
         <button type="button" className={sh.collapse} onClick={toggle} aria-pressed={collapsed} aria-label={collapsed ? "Expand the menu" : "Collapse the menu"}>
