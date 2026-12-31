@@ -16,6 +16,9 @@ import w from "./workbench.module.css";
 interface Entity { id: string; name: string; utcOffsetMinutes: number; currency?: string }
 /** Past this many rows a list scrolls inside its card (the shared table's windowing), so sort and filter cover every row. */
 const WINDOW = { virtualizeAbove: 12, maxHeight: 420 } as const;
+// B354: where each list's table puts its search box and Columns (on the filter row, as mockup 04)
+const PAY_SEARCH_SLOT = "wb-pay-search-slot", PAY_COLUMNS_SLOT = "wb-pay-columns-slot";
+const INV_SEARCH_SLOT = "wb-inv-search-slot", INV_COLUMNS_SLOT = "wb-inv-columns-slot";
 
 /**
  * v4 M3b (mockup 04-reconciliation-dark): the two lists, the selection bar and the suggested matches. Picking rows only
@@ -116,26 +119,27 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
       <div className={w.sides}>
         <section className={w.card} aria-labelledby="wb-pay" data-testid="unmatched-payments">
           <header className={w.head}><h2 id="wb-pay">Unmatched payments</h2><span>newest first</span></header>
-          {/* B207: Chain and Counterparty as in mockup 04; each shows only when it can narrow the list */}
-          {chains.length > 1 || whoOptions.length > 1 ? (
-            <p className={w.tools}>
-              {chains.length > 1 ? <span className={m.txChip}><label htmlFor="wb-f-chain">Chain</label><select id="wb-f-chain" value={chain} onChange={(e) => setChain(e.target.value)} data-testid="wb-chain"><option value="">Any</option>{chains.map((c) => <option key={c} value={c}>{networkName(c)}</option>)}</select></span> : null}
-              {whoOptions.length > 1 ? <span className={m.txChip}><label htmlFor="wb-f-who">Counterparty</label><select id="wb-f-who" value={who} onChange={(e) => setWho(e.target.value)} data-testid="wb-counterparty"><option value="">Any</option>{whoOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span> : null}
-            </p>
-          ) : null}
-          <DataTable rows={shownPay} columns={payCols} rowKey={(x) => x.key} label="Unmatched payments" filterLabel="Filter payments" {...WINDOW} rowTestId={() => "wb-payment"}
+          {/* B207: Chain and Counterparty as in mockup 04; each shows only when it can narrow the list. B354: the table's
+              search box and Columns join this row (B348's slots), so the table starts right under the filters, as mockup 04 */}
+          <div className={w.tools} data-testid="wb-pay-tools">
+            {chains.length > 1 ? <span className={m.txChip}><label htmlFor="wb-f-chain">Chain</label><select id="wb-f-chain" value={chain} onChange={(e) => setChain(e.target.value)} data-testid="wb-chain"><option value="">Any</option>{chains.map((c) => <option key={c} value={c}>{networkName(c)}</option>)}</select></span> : null}
+            {whoOptions.length > 1 ? <span className={m.txChip}><label htmlFor="wb-f-who">Counterparty</label><select id="wb-f-who" value={who} onChange={(e) => setWho(e.target.value)} data-testid="wb-counterparty"><option value="">Any</option>{whoOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span> : null}
+            <div id={PAY_SEARCH_SLOT} className={`${m.txSearchSlot} ${w.searchSlot}`} />
+            <div id={PAY_COLUMNS_SLOT} className={w.columnsSlot} />
+          </div>
+          <DataTable rows={shownPay} columns={payCols} rowKey={(x) => x.key} label="Unmatched payments" filterLabel="Filter payments" {...WINDOW} searchSlotId={PAY_SEARCH_SLOT} columnsSlotId={PAY_COLUMNS_SLOT} rowTestId={() => "wb-payment"}
             emptyText={payments.length ? "No payment fits this filter." : "No payment is waiting for a match."} />
         </section>
         <section className={w.card} aria-labelledby="wb-inv" data-testid="open-invoices">
           <header className={w.head}><h2 id="wb-inv">Open invoices</h2><span data-testid="wb-invoice-source">{sourceNote ? `${sourceNote} · ` : ""}{suggested ? "suggested first" : "oldest first"}</span></header>
-          {/* B207: Customer and Due as in mockup 04; Due only when some invoice has a due date */}
-          {customers.length > 1 || hasDue ? (
-            <p className={w.tools}>
-              {customers.length > 1 ? <span className={m.txChip}><label htmlFor="wb-f-customer">Customer</label><select id="wb-f-customer" value={customer} onChange={(e) => setCustomer(e.target.value)} data-testid="wb-customer"><option value="">Any</option>{customers.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span> : null}
-              {hasDue ? <span className={m.txChip}><label htmlFor="wb-f-due">Due</label><select id="wb-f-due" value={due} onChange={(e) => setDue(e.target.value as DueFilter)} data-testid="wb-due"><option value="">Any</option>{DUE_FILTERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span> : null}
-            </p>
-          ) : null}
-          <DataTable rows={shownInv} columns={invCols} rowKey={(x) => x.orderId} label="Open invoices" filterLabel="Filter invoices" {...WINDOW} rowTestId={() => "wb-invoice"}
+          {/* B207: Customer and Due as in mockup 04; Due only when some invoice has a due date. B354: search and Columns here too */}
+          <div className={w.tools} data-testid="wb-inv-tools">
+            {customers.length > 1 ? <span className={m.txChip}><label htmlFor="wb-f-customer">Customer</label><select id="wb-f-customer" value={customer} onChange={(e) => setCustomer(e.target.value)} data-testid="wb-customer"><option value="">Any</option>{customers.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span> : null}
+            {hasDue ? <span className={m.txChip}><label htmlFor="wb-f-due">Due</label><select id="wb-f-due" value={due} onChange={(e) => setDue(e.target.value as DueFilter)} data-testid="wb-due"><option value="">Any</option>{DUE_FILTERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span> : null}
+            <div id={INV_SEARCH_SLOT} className={`${m.txSearchSlot} ${w.searchSlot}`} />
+            <div id={INV_COLUMNS_SLOT} className={w.columnsSlot} />
+          </div>
+          <DataTable rows={shownInv} columns={invCols} rowKey={(x) => x.orderId} label="Open invoices" filterLabel="Filter invoices" {...WINDOW} searchSlotId={INV_SEARCH_SLOT} columnsSlotId={INV_COLUMNS_SLOT} rowTestId={() => "wb-invoice"}
             emptyText={invoices.length ? "No invoice fits this filter." : "No open invoices."} />
         </section>
       </div>
