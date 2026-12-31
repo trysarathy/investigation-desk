@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { download, expectNoAxeViolations, expectNoOverflow, nav, signIn } from "./helpers";
 import { reconciledDemo } from "./setup";
+import { showFilters } from "../phone-filters";
 
 /*
  * v4 M3b: the Invoices screen (in the style of mockup 02-transactions-dark): tabs, filters, status, what is still open,
@@ -35,6 +36,7 @@ test("Invoices: status tabs, filters, links and CSV", async ({ page }, info) => 
     await page.getByTestId("invoice-tab-paid").click();
     await expect(page.getByTestId("invoice-tab-paid")).toHaveAttribute("aria-current", "page");
     for (const t of await page.getByTestId("invoice-status").allTextContents()) expect(t).toMatch(/^(Paid|Paid with difference|Overpaid)$/);
+    await showFilters(page);
     await page.getByLabel("Entity", { exact: true }).selectOption("ENT-SG-02");
     await page.getByRole("button", { name: "Apply filters" }).click();
     await expect(page).toHaveURL(/entity=ENT-SG-02/);
