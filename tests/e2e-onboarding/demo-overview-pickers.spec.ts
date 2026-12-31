@@ -50,10 +50,12 @@ test("demo Overview: month and entity are pills on the title row, as mockup 01",
     if (dir) await page.screenshot({ path: `${dir}/${size}-demo-overview-pickers-${theme}.png` });
   }
   // still a plain GET form: another month applies
-  const options = await pills.getByLabel("Month").locator("option").allTextContents();
+  // B351: each month reads as mockup 01's date range ("1 Nov – 30 Nov 2026"); the value sent stays YYYY-MM
+  const options = await pills.getByLabel("Month").locator("option").evaluateAll((els) => els.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent ?? "" })));
+  for (const o of options) expect(o.text, `month ${o.value} reads as a date range`).toMatch(/^1 [A-Z][a-z]{2} – \d{2} [A-Z][a-z]{2} \d{4}$/);
   if (options.length > 1) {
-    const other = options.at(-2)!;
-    await pills.getByLabel("Month").selectOption(other);
+    const other = options.at(-2)!.value;
+    await pills.getByLabel("Month").selectOption({ value: other });
     await show.click();
     await expect(page).toHaveURL(new RegExp(`month=${other}`));
     await expect(page.getByTestId("overview-kpis")).toHaveAttribute("aria-label", `Key figures for ${other}`);
