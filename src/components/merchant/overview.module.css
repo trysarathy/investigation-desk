@@ -3,6 +3,10 @@
  * tokens only (--cl-* surfaces and text, --az-viz-* blue chart shades). Numbers use tabular figures.
  */
 .crumb { margin: 0 0 4px; font-size: 12px; color: var(--cl-muted); }
+/* B360: the crumb line carries the guided-tour link at its right (mockup 01 has no row between the title and the cards) */
+.crumbRow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin: 0 0 4px; }
+.crumbRow > .crumb { margin: 0; }
+.tourJump { display: inline-flex; align-items: center; min-height: 24px; font-size: 13px; }
 .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .c { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--cl-muted); }
