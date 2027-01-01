@@ -19,7 +19,7 @@ import * as t from "../../src/server/db/schema";
 import type { TenantContext } from "../../src/server/tenant";
 import { chooseLedgerTenant, completeLedgerConnect, draftJournalToLedger, sendOnce, setLedgerAccountMap, startLedgerConnect } from "../../src/server/ledger-connect";
 import { RequestRefused } from "../../src/server/errors";
-import { ledgerPostingsFor, listLedgerPostings, postJournalToXero, xeroChartOfAccounts, xeroPostingEnabled } from "../../src/server/ledger-posting";
+import { countLedgerPostings, ledgerPostingsFor, listLedgerPostings, postJournalToXero, xeroChartOfAccounts, xeroPostingEnabled } from "../../src/server/ledger-posting";
 import { journalDraftFile, ledgerPostingsCsv } from "../../src/server/exports";
 import { GET as exportPostings } from "../../src/app/api/control/merchant/exports/ledger-postings/route";
 import { POSTINGS_CSV_HEADER } from "../../src/lib/clearline/merchant/ledger-postings-view";
@@ -502,6 +502,18 @@ describe("Ledger > Posting log Export CSV (B145)", () => {
     const [rec] = (await ownerDb().execute(sql`select actor_user_id, details from audit_events where org_id = ${live.fin.orgId} and action = 'merchant_results_exported' order by seq desc limit 1`)).rows as { actor_user_id: string; details: unknown }[];
     expect(rec.actor_user_id).toBe(live.fin.userId);
     expect(rec.details).toMatchObject({ format: "csv", scope: "ledger_postings", counts: { rows: shown.length }, sha256: r.sha256 });
+  });
+  it("B384: holds every posting in the log, not only the newest the screen lists", async () => {
+    const [{ n }] = (await ownerDb().execute(sql`select count(*)::int as n from ledger_postings where org_id = ${live.fin.orgId}`)).rows as { n: number }[];
+    expect(n).toBeGreaterThan(1);
+    expect(await countLedgerPostings(live.fin)).toBe(n);
+    // a log cut to its newest row (the real cap is POSTING_LOG_LIMIT, 200) lists one; the file still has every posting
+    expect(await listLedgerPostings(live.fin, 1)).toHaveLength(1);
+    const all = await listLedgerPostings(live.fin, null);
+    expect(all).toHaveLength(n);
+    const r = await ledgerPostingsCsv(live.fin);
+    expect(r.rows).toBe(n);
+    expect(r.body.trimEnd().split("\r\n").slice(1).map((l) => l.split(",").at(-1))).toEqual(all.map((x) => x.id));
   });
   it("a member scoped to another entity gets the header only", async () => {
     expect((await ledgerPostingsCsv({ ...live.fin, entityScope: ["ENT-NONE"] })).body).toBe(`${POSTINGS_CSV_HEADER.join(",")}\r\n`);
