@@ -24,8 +24,7 @@ import { WorkspaceNotices } from "@/components/self-serve/Workspace";
 import { supportContact, workspaceNotice } from "@/server/self-serve/workspace";
 import m from "@/components/merchant/merchant.module.css";
 import sh from "@/components/merchant/shell.module.css";
-
-const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+import { initialsOf } from "@/lib/format";
 
 /** "Data as of" in the first entity's own time zone (the newest stored chain transfer: merchantShell's dataAsOf). */
 function asOfLabel(iso: string, timeZone: string | undefined): string {

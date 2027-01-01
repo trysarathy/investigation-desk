@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { DataTable, MiniRail, isTypingTarget, type Column } from "@/components/ui";
 import type { RailInput } from "@/components/ui/rail";
+import { initialsOf } from "@/lib/format";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
 import { QUEUE_STATUS_WORD, type QueueStatus } from "@/lib/clearline/merchant/exception-queue";
@@ -40,7 +41,6 @@ const railSort = (rail: RailInput | null | undefined) => (rail ? rail.filter((n)
 export const exceptionHref = (id: string, part?: "assign" | "evidence") => `/control/merchant/exceptions/${encodeURIComponent(id)}${part ? `#${part}` : ""}`;
 const open = (id: string, part?: "assign" | "evidence") => window.location.assign(exceptionHref(id, part));
 
-const initials = (name: string) => name.replace(/\(.*\)/, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
 const STATUS_CLASS: Record<QueueStatus, string> = { open: q.neutral, investigating: q.review, resolved: q.matched, written_off: q.neutral };
 
 const COLUMNS: Column<QueueRow>[] = [
@@ -53,7 +53,7 @@ const COLUMNS: Column<QueueRow>[] = [
   { id: "amount", header: "Amount", numeric: true, sortValue: (r) => (r.amount && r.amount !== "needs_rate" ? r.amount.sort : null), filterValue: (r) => (r.amount && r.amount !== "needs_rate" ? `${r.amount.text} ${r.amount.unit}` : ""),
     cell: (r) => <span className={q.amount} data-testid="exception-amount">{r.amount === "needs_rate" ? <span className={s.muted}>needs a rate</span> : r.amount ? <>{r.amount.text} <span className={q.unit}>{r.amount.unit}</span></> : <span className={s.muted}>—</span>}</span> },
   { id: "owner", header: "Owner", sortValue: (r) => r.ownerName ?? "", filterValue: (r) => r.ownerName ?? "Unassigned",
-    cell: (r) => (r.ownerName ? <span title={r.ownerName}><span className={q.avatar} aria-hidden="true">{initials(r.ownerName)}</span><span className={m.srOnly}>{r.ownerName}</span></span> : <span className={s.muted}>Unassigned</span>) },
+    cell: (r) => (r.ownerName ? <span title={r.ownerName}><span className={q.avatar} aria-hidden="true">{initialsOf(r.ownerName)}</span><span className={m.srOnly}>{r.ownerName}</span></span> : <span className={s.muted}>Unassigned</span>) },
   { id: "status", header: "Status", sortValue: (r) => QUEUE_STATUS_WORD[r.queueStatus],
     cell: (r) => <><span className={`${q.pill} ${STATUS_CLASS[r.queueStatus]}`} data-testid="exception-queue-status">{QUEUE_STATUS_WORD[r.queueStatus]}</span>{r.pendingResolutionVersion ? <span className={q.sub}>v{r.pendingResolutionVersion} awaits approval</span> : null}</> },
   // oldest first when sorted ascending: the opening instant; the age target is written out, never colour alone.
