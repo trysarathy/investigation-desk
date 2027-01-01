@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { findInvoicesByNumber, readPostingSettings, readXeroAccounts, type LedgerSession, type XeroInvoiceRef, type XeroPostingSettings } from "@/lib/accounting/connect/api";
 import { LedgerCallFailed } from "@/lib/accounting/connect/providers";
@@ -292,10 +292,26 @@ function view(r: typeof t.ledgerPostings.$inferSelect, replayed: boolean) {
 export const postingView = (r: typeof t.ledgerPostings.$inferSelect) => view(r, false);
 export type LedgerPostingView = ReturnType<typeof view>;
 
+/** The most postings Ledger > Posting log lists (and its Export CSV holds, B145); the screen says so when it is reached (B376). */
+export const POSTING_LOG_LIMIT = 200;
+
 /** The posting log: newest first, for the entities this member may see (entity scope applies in the database). */
-export async function listLedgerPostings(ctx: TenantContext, limit = 200): Promise<LedgerPostingView[]> {
+export async function listLedgerPostings(ctx: TenantContext, limit = POSTING_LOG_LIMIT): Promise<LedgerPostingView[]> {
   if (!can(ctx.role, "read")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   const rows = await tenantRead(ctx, (tx) => tx.select().from(t.ledgerPostings).where(eq(t.ledgerPostings.orgId, ctx.orgId)).orderBy(desc(t.ledgerPostings.updatedAt)).limit(limit));
+  return rows.map((r) => view(r, false));
+}
+
+/**
+ * B376: the postings of these journal proposals on one connection, however old. "Post to Xero" asks this for the
+ * journals it lists, so a journal posted before the newest POSTING_LOG_LIMIT still shows its status instead of a
+ * "Post to Xero" button. Entity scope applies in the database, as for the log.
+ */
+export async function ledgerPostingsFor(ctx: TenantContext, connectionId: string, proposalIds: string[]): Promise<LedgerPostingView[]> {
+  if (!can(ctx.role, "read")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
+  if (proposalIds.length === 0) return [];
+  const P = t.ledgerPostings;
+  const rows = await tenantRead(ctx, (tx) => tx.select().from(P).where(and(eq(P.orgId, ctx.orgId), eq(P.connectionId, connectionId), inArray(P.proposalId, proposalIds))));
   return rows.map((r) => view(r, false));
 }
 

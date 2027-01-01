@@ -19,7 +19,7 @@ import type { TenantContext } from "../../src/server/tenant";
 import { chooseLedgerTenant, completeLedgerConnect, setLedgerAccountMap, startLedgerConnect } from "../../src/server/ledger-connect";
 import { RequestRefused } from "../../src/server/errors";
 import { postJournalToXero } from "../../src/server/ledger-posting";
-import { decideLedgerReversal, requestLedgerReversal, runLedgerReversal } from "../../src/server/ledger-reversal";
+import { decideLedgerReversal, requestLedgerReversal, reversalStates, runLedgerReversal } from "../../src/server/ledger-reversal";
 import { journalDraftFile } from "../../src/server/exports";
 import { runReconciliation, updateMerchantPolicy } from "../../src/server/merchant";
 import { decideMerchantApproval, listMerchantApprovals, merchantShell } from "../../src/server/merchant-ui";
@@ -190,11 +190,16 @@ describe("reversing a Xero posting (v4 M6, B115)", () => {
     const req = (await requestLedgerReversal(live.fin, { postingId: p.id, reason: "Not sure" }, key(), deps())).body;
     // it waits on the Approvals screen, and that screen's one decision endpoint decides it
     expect((await listMerchantApprovals(live.approver)).requests.find((r) => r.id === req.requestId)).toMatchObject({ kind: "ledger_reversal", status: "pending", payload: { proposalId: p.proposalId } });
+    // B376: the Ledger page asks for the listed postings' own requests, however many other reversals there are
+    expect((await reversalStates(live.fin, [p.id])).get(p.id)).toBe("pending");
+    expect((await reversalStates(live.fin, ["00000000-0000-4000-8000-000000000000"])).size).toBe(0);
+    expect((await reversalStates(live.fin, [])).size).toBe(0);
     const d = await decideMerchantApproval(live.approver, req.requestId, { decision: "reject", reason: "It is right", payloadSha256: req.payloadSha256 }, key());
     expect(d.body).toMatchObject({ status: "rejected" });
     expect(xero.sent("POST")).toHaveLength(0);
     const [row] = await ownerDb().select().from(t.ledgerPostings).where(and(eq(t.ledgerPostings.orgId, live.fin.orgId), eq(t.ledgerPostings.id, p.id)));
     expect(row.status).toBe("posted");
+    expect((await reversalStates(live.fin, [p.id])).has(p.id)).toBe(false); // rejected: "Reverse in Xero" is offered again
   });
 
   it("a journal a person posted in Xero is voided; an outage is kept with its reason and Retry sends it once more with the same key", async () => {
