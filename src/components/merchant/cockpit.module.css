@@ -19,6 +19,12 @@
 .barCell { width: 16%; min-width: 56px; }
 /* B375: on a phone the bar (decorative; the amount column says the same) gives its room to Owner, which was off screen */
 @media (max-width: 600px) { .barCell { display: none; } }
+/* B375: without the bar the four columns were still 8 px wider than the box at 390 px: on a phone the cells keep 6 px
+   of side padding (10 px on a desktop; `table.` outranks `.dense`) and the headings may wrap ("Amount to explain" on two lines), so Owner is in view */
+@media (max-width: 600px) {
+  table.typesTable th, table.typesTable td { padding-left: 6px; padding-right: 6px; }
+  table.typesTable thead th { white-space: normal; }
+}
 .bar { display: block; height: 8px; border-radius: 999px; background: var(--cl-sunk); overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--cl-st-exception-fg); border-radius: 999px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; margin: 0 0 16px; align-items: start; }

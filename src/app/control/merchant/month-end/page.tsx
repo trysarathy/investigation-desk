@@ -97,7 +97,7 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
             {/* B159: the same rows for this entity and month; Finance, an Approver or an Admin */}
             {can(ctx.role, "merchant_export") ? <p className={s.row}><a className={`${s.button} ${s.buttonSecondary}`} href={`/api/control/merchant/exports/close-types?entity=${encodeURIComponent(entity.id)}&month=${month}`} download data-testid="export-close-types-csv">Export CSV</a></p> : null}
             <div className={g.wrap} role="region" aria-label="Open exceptions by type" tabIndex={0}>
-              <table className={g.dense} data-testid="exceptions-by-type">
+              <table className={`${g.dense} ${k.typesTable}`} data-testid="exceptions-by-type">
                 <caption>Open exceptions by type (each opens the inbox filtered to it): what blocks the close, the amount still to explain (open balance, or what was paid over) and who owns it</caption>
                 <thead><tr><th scope="col">Type</th><th scope="col" className={k.barCell}><span className={s.small}>Share of value</span></th><th scope="col" className={g.num}>Open</th><th scope="col" className={g.num}>Amount to explain</th><th scope="col">Owner</th></tr></thead>
                 <tbody>{cc.exceptionsByType.map((x) => {
