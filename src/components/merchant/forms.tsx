@@ -439,11 +439,11 @@ export function MinutesForm({ today }: { today: string }) {
 }
 
 /** rc7 phase 3b: mark the listed notifications read for the signed-in member. */
-export function MarkNotificationsRead({ ids }: { ids: string[] }) {
+export function MarkNotificationsRead({ ids, label }: { ids: string[]; label?: string }) {
   const x = useMutation("notifications:read");
   return (
     <form autoComplete="off" onSubmit={(ev) => { ev.preventDefault(); void x.run("POST", `${API}/notifications/read`, { ids }, (d) => `Marked ${String(d?.marked ?? 0)} notification(s) read.`); }}>
-      <Submit busy={x.busy} variant="secondary">Mark all as read</Submit>
+      <Submit busy={x.busy} variant="secondary">{label ?? "Mark all as read"}</Submit>
       <Result outcome={x.outcome} />
     </form>
   );

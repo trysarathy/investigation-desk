@@ -146,3 +146,24 @@ describe("rule-change notices: acknowledged by an Approver who did not prepare t
       .rejects.toThrow();
   });
 });
+
+describe("B368: paging through more than one page", () => {
+  it("total counts every notification the member sees; pages follow each other without gaps or repeats", async () => {
+    const before = await listNotifications(live.fin, { limit: 500 });
+    await ownerDb().insert(t.notifications).values(Array.from({ length: 120 }, (_, i) => ({
+      orgId: live.fin.orgId, kind: "run_failed" as const, audienceRole: "finance", subjectType: "run", subjectId: `page-${i}`,
+      title: `Fictional run ${i} failed`, dedupeKey: `b368-page-${i}`, createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)) })));
+    const all = await listNotifications(live.fin, { limit: 500 });
+    expect(all.total).toBe(before.total + 120);
+    expect(all.notifications.length).toBe(all.total);
+    const p1 = await listNotifications(live.fin, { limit: 50 });
+    const p2 = await listNotifications(live.fin, { limit: 50, offset: 50 });
+    expect(p1.total).toBe(all.total);
+    expect([...p1.notifications, ...p2.notifications].map((n) => n.id)).toEqual(all.notifications.slice(0, 100).map((n) => n.id));
+    const last = await listNotifications(live.fin, { limit: 50, offset: Math.floor((all.total - 1) / 50) * 50 });
+    expect(last.notifications.at(-1)?.id).toBe(all.notifications.at(-1)?.id);
+    expect((await listNotifications(live.fin, { limit: 50, offset: all.total })).notifications).toEqual([]);
+    // another organisation's count is its own
+    expect((await listNotifications(finB, { limit: 500 })).total).toBe((await listNotifications(finB, { limit: 500 })).notifications.length);
+  });
+});
