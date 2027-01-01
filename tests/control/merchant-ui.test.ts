@@ -376,3 +376,38 @@ describe("Settlement batches Export CSV (B148)", () => {
     expect([401, 403]).toContain(res.status);
   });
 });
+
+describe("Approvals lists every waiting request, however old (B369)", () => {
+  it("an old waiting request stays in the list after more than 200 newer decided ones; the history is cut and says so", async () => {
+    const fin = await ctx("finance@straits-demo.example", "sg");
+    const ops = await ctx("ops@straits-demo.example", "sg");
+    const sha = "a".repeat(64);
+    const payload = (i: number) => JSON.stringify({ entityId: "ENT-SG-01", pair: "USDC/SGD", rate: "1.35", observedAt: "2026-01-01T00:00:00Z", source: `fictional test source ${i}` });
+    // one waiting rate request from long ago, then 201 newer ones that were superseded (requests are created pending
+    // by the signed-in user and only then closed: the database's own rules)
+    await ownerDb().transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${ops.userId}, true)`);
+      await tx.execute(sql`insert into approval_requests (org_id, subject_kind, subject_id, version, payload, payload_sha256, requested_by, created_at)
+        values (${fin.orgId}, 'merchant_rate', 'b369-old-waiting', 1, ${payload(0)}::jsonb, ${sha}, ${ops.userId}, '2020-01-01T00:00:00Z')`);
+      await tx.execute(sql`insert into approval_requests (org_id, subject_kind, subject_id, version, payload, payload_sha256, requested_by, created_at)
+        select ${fin.orgId}, 'merchant_rate', 'b369-closed-' || g, 1, ${payload(1)}::jsonb, ${sha}, ${ops.userId}, now() - make_interval(secs => g)
+        from generate_series(1, 201) g`);
+      await tx.execute(sql`update approval_requests set status = 'superseded', closed_at = now() where org_id = ${fin.orgId} and subject_id like 'b369-closed-%'`);
+    });
+    const list = await listMerchantApprovals(fin);
+    const waiting = list.requests.filter((r) => r.status === "pending");
+    expect(waiting.map((r) => r.subjectId)).toContain("b369-old-waiting");
+    const closed = list.requests.filter((r) => r.status !== "pending");
+    expect(closed).toHaveLength(200);
+    expect(list.closedCapped).toBe(true);
+    // newest first: the oldest of the 201 is the one left out
+    expect(closed.map((r) => r.subjectId)).not.toContain("b369-closed-201");
+    expect(closed.map((r) => r.subjectId)).toContain("b369-closed-1");
+    // the waiting file holds it too
+    expect((await approvalsCsv(fin, "waiting")).body).toContain(waiting.find((r) => r.subjectId === "b369-old-waiting")!.id);
+    // another merchant sees none of it and is not cut
+    const ae = await listMerchantApprovals(await ctx("finance@dunehaven-demo.example", "ae"));
+    expect(ae.requests.map((r) => r.subjectId)).not.toContain("b369-old-waiting");
+    expect(ae.closedCapped).toBe(false);
+  });
+});
