@@ -19,7 +19,7 @@ import * as t from "../../src/server/db/schema";
 import type { TenantContext } from "../../src/server/tenant";
 import { chooseLedgerTenant, completeLedgerConnect, draftJournalToLedger, sendOnce, setLedgerAccountMap, startLedgerConnect } from "../../src/server/ledger-connect";
 import { RequestRefused } from "../../src/server/errors";
-import { listLedgerPostings, postJournalToXero, xeroChartOfAccounts, xeroPostingEnabled } from "../../src/server/ledger-posting";
+import { ledgerPostingsFor, listLedgerPostings, postJournalToXero, xeroChartOfAccounts, xeroPostingEnabled } from "../../src/server/ledger-posting";
 import { journalDraftFile, ledgerPostingsCsv } from "../../src/server/exports";
 import { GET as exportPostings } from "../../src/app/api/control/merchant/exports/ledger-postings/route";
 import { POSTINGS_CSV_HEADER } from "../../src/lib/clearline/merchant/ledger-postings-view";
@@ -414,6 +414,19 @@ describe("Post to Xero (mocked Xero)", () => {
     const chart = await xeroChartOfAccounts(live.fin, connId, deps());
     expect(chart).toEqual([{ code: "090", name: "Stablecoin Clearing (fictional)", type: "BANK", enablePayments: true }, { code: "404", name: "Bank fees", type: "EXPENSE", enablePayments: false }]);
     expect(await xeroChartOfAccounts(live.viewer, connId, deps())).toBeNull();
+  });
+
+  it("B376: \"Post to Xero\" finds a journal's posting however old, past the log's newest-first cap", async () => {
+    const all = await listLedgerPostings(live.fin);
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    const oldest = all[all.length - 1];
+    // a log cut to its newest row leaves the oldest posting out (the real cap is POSTING_LOG_LIMIT, 200)...
+    expect((await listLedgerPostings(live.fin, 1)).map((x) => x.id)).not.toContain(oldest.id);
+    // ...but the journal's own posting is still found, so the screen shows its status, not a "Post to Xero" button
+    expect((await ledgerPostingsFor(live.fin, oldest.connectionId, [oldest.proposalId])).map((x) => x.id)).toEqual([oldest.id]);
+    expect(await ledgerPostingsFor(live.viewer, oldest.connectionId, [oldest.proposalId])).toHaveLength(1);
+    expect(await ledgerPostingsFor(live.fin, oldest.connectionId, [])).toEqual([]);
+    expect(await ledgerPostingsFor(live.fin, oldest.connectionId, ["no-such-journal"])).toEqual([]);
   });
 });
 
