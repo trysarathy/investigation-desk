@@ -191,6 +191,22 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     }
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await shoot("demo-exceptions-all-fits");
+    // B388 (mockup 05-exceptions-dark: "Lumen Retail · INV-20481" in the table's ink): the queue's invoice number is the
+    // link to its payment but not an underlined accent link, in dark and light; underlined on keyboard focus
+    const exId = page.getByTestId("exception-invoice-link").first();
+    await expect(exId).toBeVisible();
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+      const exLook = await exId.evaluate((a) => ({ line: getComputedStyle(a).textDecorationLine, color: getComputedStyle(a).color, ink: getComputedStyle(a.closest("td, th")!).color }));
+      expect(exLook.line, `exception invoice number not underlined (${theme})`).toBe("none");
+      expect(exLook.color, `exception invoice number in the table's ink (${theme})`).toBe(exLook.ink);
+      await expectNoAxeViolations(page, `exceptions invoice numbers in ink (${theme})`);
+    }
+    await exId.focus();
+    await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+    expect(await exId.evaluate((a) => getComputedStyle(a).textDecorationLine), "exception invoice number underlined on keyboard focus").toBe("underline");
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     // B328 (mockup 02-transactions-dark: "INV-20481" plain monospace in the table's ink): on Transactions the invoice
     // number is the row's link but not an underlined accent link, in dark and light; underlined on keyboard focus
     await page.goto("/control/merchant/payments");
