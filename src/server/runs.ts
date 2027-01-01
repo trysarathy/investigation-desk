@@ -93,6 +93,9 @@ const tenantRead = <T>(ctx: TenantContext, fn: (tx: Tx) => Promise<T>) => withTe
 
 export const DEFAULT_LOCAL_TIME = "02:00";
 
+/** B370: how many rule-change notices Runs lists, newest first. */
+export const RULE_NOTICES_SHOWN = 100;
+
 export async function listRuns(ctx: TenantContext, opts: { entityId?: string; limit?: number } = {}) {
   require(ctx, "read");
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
@@ -103,8 +106,11 @@ export async function listRuns(ctx: TenantContext, opts: { entityId?: string; li
       .orderBy(desc(t.reconciliationRuns.startedAt), desc(t.reconciliationRuns.finishedAt)).limit(limit);
     const schedules = await tx.select({ s: t.reconciliationSchedules, name: t.users.name }).from(t.reconciliationSchedules)
       .leftJoin(t.users, eq(t.users.id, t.reconciliationSchedules.runAs)).where(eq(t.reconciliationSchedules.orgId, ctx.orgId)).orderBy(asc(t.reconciliationSchedules.entityId));
-    const notices = await tx.select().from(t.ruleChangeNotices).where(eq(t.ruleChangeNotices.orgId, ctx.orgId)).orderBy(desc(t.ruleChangeNotices.createdAt), asc(t.ruleChangeNotices.orderId)).limit(100);
+    const notices = await tx.select().from(t.ruleChangeNotices).where(eq(t.ruleChangeNotices.orgId, ctx.orgId)).orderBy(desc(t.ruleChangeNotices.createdAt), asc(t.ruleChangeNotices.orderId)).limit(RULE_NOTICES_SHOWN + 1);
+    // B370: the list is the newest RULE_NOTICES_SHOWN; one more is read only to know, and say, that older ones exist
+    const noticesCapped = notices.length > RULE_NOTICES_SHOWN;
     return {
+      noticesCapped,
       ruleSetVersion: RULE_SET_VERSION,
       runs: runs.filter((r) => inEntityScope(ctx, r.entityId)).map((r) => ({
         id: r.id, entityId: r.entityId, trigger: r.trigger, status: r.status, ruleSetVersion: r.ruleSetVersion, policyRevision: r.policyRevision,
@@ -112,7 +118,7 @@ export async function listRuns(ctx: TenantContext, opts: { entityId?: string; li
         counts: { matched: r.matched, withDifference: r.withDifference, review: r.review, exceptions: r.exceptions, unpaid: r.unpaid, kept: r.kept, notices: r.notices },
       })),
       schedules: schedules.filter(({ s }) => inEntityScope(ctx, s.entityId)).map(({ s, name }) => ({ entityId: s.entityId, localTime: s.localTime, enabled: s.enabled, runAsName: name ?? null })),
-      notices: notices.filter((n) => inEntityScope(ctx, n.entityId)).map((n) => ({ id: n.id, entityId: n.entityId, orderId: n.orderId, runId: n.runId, storedDecision: n.storedDecision, storedRuleId: n.storedRuleId, newDecision: n.newDecision, newRuleId: n.newRuleId, ruleSetVersion: n.ruleSetVersion, policyRevision: n.policyRevision, at: n.createdAt.toISOString() })),
+      notices: notices.slice(0, RULE_NOTICES_SHOWN).filter((n) => inEntityScope(ctx, n.entityId)).map((n) => ({ id: n.id, entityId: n.entityId, orderId: n.orderId, runId: n.runId, storedDecision: n.storedDecision, storedRuleId: n.storedRuleId, newDecision: n.newDecision, newRuleId: n.newRuleId, ruleSetVersion: n.ruleSetVersion, policyRevision: n.policyRevision, at: n.createdAt.toISOString() })),
     };
   });
 }
