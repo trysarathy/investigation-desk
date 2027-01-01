@@ -11,7 +11,7 @@ import { RequestRefused } from "../../src/server/errors";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { writeIngested } from "../../src/server/merchant-store";
 import { decideMerchantApproval, listMerchantApprovals } from "../../src/server/merchant-ui";
-import { proposeRate, ratesView } from "../../src/server/rates";
+import { RATES_SHOWN, proposeRate, ratesView } from "../../src/server/rates";
 import { reconciliationWorkbench } from "../../src/server/workbench";
 import { USDT, transfer, walletAddress } from "../../src/lib/clearline/merchant/fixtures/common";
 
@@ -75,5 +75,25 @@ describe("recording an exchange rate", () => {
     expect(await sees()).toBe(0);
     await own(sql`insert into membership_entity_scopes (org_id, user_id, entity_id) values (${seed.orgs.sg}, ${approver.userId}, ${ENT})`);
     expect(await sees()).toBe(1);
+  });
+});
+
+describe("recorded rates list (B378)", () => {
+  it("lists the newest 500, says how many there are in all, and gives every one to Export CSV", async () => {
+    await own(sql`insert into fx_rates (org_id, entity_id, pair, rate, source, observed_at)
+      select ${seed.orgs.sg}, ${ENT}, 'USDC/SGD', 1.3, 'Fictional cap test', timestamptz '2026-12-01T00:00:00Z' + make_interval(mins => g) from generate_series(1, 501) g`);
+    try {
+      const all = (await own(sql`select count(*)::int n from fx_rates where org_id = ${seed.orgs.sg}`)).rows[0].n as number;
+      const v = await ratesView(ops);
+      expect([v.recorded.length, v.limit, v.total]).toEqual([RATES_SHOWN, RATES_SHOWN, all]);
+      expect(v.recorded[0]).toMatchObject({ pair: "USDC/SGD", observedAt: "2026-12-01T08:21:00.000Z" }); // the newest first
+      expect((await ratesView(ops, { all: true })).recorded).toHaveLength(all);
+      // a member limited to another entity sees none of these, in the query as in the database
+      const other = await ratesView({ ...ops, entityScope: ["ENT-SG-02"] });
+      expect(other.recorded.filter((r) => r.entityId === ENT)).toEqual([]);
+      expect(other.total).toBe(other.recorded.length);
+    } finally {
+      await own(sql`delete from fx_rates where org_id = ${seed.orgs.sg} and source = 'Fictional cap test'`);
+    }
   });
 });
