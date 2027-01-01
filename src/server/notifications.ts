@@ -30,11 +30,15 @@ const hrefOf = (n: { subjectType: string; subjectId: string; entityId: string | 
   }
 };
 
-export async function listNotifications(ctx: TenantContext, opts: { limit?: number } = {}): Promise<{ unread: number; notifications: NotificationView[] }> {
+/** B368: `offset` pages through older ones; `total` counts every notification the member can see, so a page can say how
+ *  many there are and offer the older ones (the list used to stop at 100 without saying so). */
+export async function listNotifications(ctx: TenantContext, opts: { limit?: number; offset?: number } = {}): Promise<{ unread: number; total: number; notifications: NotificationView[] }> {
   if (!can(ctx.role, "read")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
+  const offset = Math.min(Math.max(Math.trunc(opts.offset ?? 0), 0), 1_000_000);
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
-    const rows = await tx.select().from(t.notifications).where(eq(t.notifications.orgId, ctx.orgId)).orderBy(desc(t.notifications.createdAt), desc(t.notifications.id)).limit(limit);
+    const rows = await tx.select().from(t.notifications).where(eq(t.notifications.orgId, ctx.orgId)).orderBy(desc(t.notifications.createdAt), desc(t.notifications.id)).limit(limit).offset(offset);
+    const [{ total }] = await tx.select({ total: sql<number>`count(*)::int` }).from(t.notifications).where(eq(t.notifications.orgId, ctx.orgId));
     const reads = rows.length ? new Set((await tx.select({ id: t.notificationReads.notificationId }).from(t.notificationReads)
       .where(and(eq(t.notificationReads.orgId, ctx.orgId), eq(t.notificationReads.userId, ctx.userId), inArray(t.notificationReads.notificationId, rows.map((r) => r.id))))).map((r) => r.id)) : new Set<string>();
     const noticeIds = rows.filter((r) => r.subjectType === "rule_change_notice").map((r) => r.subjectId);
@@ -46,6 +50,7 @@ export async function listNotifications(ctx: TenantContext, opts: { limit?: numb
       sql`not exists (select 1 from notification_reads r where r.org_id = ${t.notifications.orgId} and r.notification_id = ${t.notifications.id} and r.user_id = ${ctx.userId})`));
     return {
       unread,
+      total,
       // v1 phase 1.3: an entity's notification only within the member's scope (the database's entity_scope agrees;
       // organisation-level ones are filtered there by their subject)
       notifications: rows.filter((r) => r.entityId === null || inEntityScope(ctx, r.entityId)).map((r) => {
