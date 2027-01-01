@@ -167,10 +167,12 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
         {periods.corrections.length ? (
           <>
             <div className={m.titleRow}>
-              <h3 className={s.h3} id="corrections">Corrections of locked months ({periods.corrections.length})</h3>
+              <h3 className={s.h3} id="corrections">Corrections of locked months ({periods.correctionsTotal})</h3>
               {/* B257: the same rows for this entity; Finance, an Approver or an Admin */}
               {can(ctx.role, "merchant_export") ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/corrections?entity=${encodeURIComponent(entity.id)}`} download data-testid="export-corrections-csv">Export CSV</a> : null}
             </div>
+            {/* B373: the newest 200 only; say so rather than cut the list quietly (Export CSV has every one) */}
+            {periods.correctionsTotal > periods.corrections.length ? <p className={s.small} data-testid="corrections-capped">Showing the newest {periods.corrections.length} of {periods.correctionsTotal} corrections.{can(ctx.role, "merchant_export") ? " Export CSV has all of them." : ""}</p> : null}
             <div role="region" aria-label="Corrections of locked months" tabIndex={0} className={g.region}>
               <StaticTable label="Corrections of locked months" filterLabel="Filter corrections" filterable testId="corrections-table" columnsKey={`clearline:corrections:columns:${ctx.orgId}:${ctx.userId}`}
                 columns={[
