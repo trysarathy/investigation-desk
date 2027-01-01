@@ -37,11 +37,14 @@ export function deliveriesDay(tries: readonly { at: string }[]): string | null {
   return days.size === 1 ? [...days][0] : null;
 }
 
-/** The card head's words for the tries listed: "latest 50 · 19 Dec 2026, UTC" when they share a day, else "latest 50 · UTC". */
-export function deliveriesHead(tries: readonly { at: string }[], waiting = 0): string {
+/**
+ * The card head's words: how many tries the retry log holds (B381: all of them, not only the newest listed; `total`
+ * defaults to the list), "3 tries · 19 Dec 2026, UTC" when the listed ones share a day, else "3 tries · UTC".
+ */
+export function deliveriesHead(tries: readonly { at: string }[], waiting = 0, total = tries.length): string {
   const one = deliveriesDay(tries);
   const day = one ? `${new Date(`${one}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}, UTC` : "UTC";
-  return `${waiting ? `${waiting} waiting · ` : ""}latest 50 · ${day}`;
+  return `${waiting ? `${waiting} waiting · ` : ""}${total ? `${total.toLocaleString("en-GB")} ${total === 1 ? "try" : "tries"} · ` : ""}${day}`;
 }
 
 /** One try of the retry log, as the server reads it for the file (src/server/webhooks.ts). */
