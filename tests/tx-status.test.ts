@@ -49,3 +49,18 @@ describe("v4 M3b: the Transactions status column", () => {
     expect(html(row({}))).not.toContain("payment-cause");
   });
 });
+
+describe("B387: Transactions Time column with entities in several time zones", () => {
+  const two = () => renderToStaticMarkup(createElement(PaymentsTable, { rows: [row({ orderId: "INV-1" }), row({ orderId: "INV-2", entityId: "AE", utcOffsetMinutes: 240 })] }));
+  it("names each row's zone in its cell when the header cannot name one", () => {
+    const h = two();
+    expect(h).toContain("1 Dec 10:14:22 <span");
+    expect(h).toMatch(/payment-time-zone">GMT\+8</);
+    expect(h).toMatch(/payment-time-zone">GMT\+4</);
+  });
+  it("keeps the zone in the header alone when every row shares one", () => {
+    const h = html(row({}));
+    expect(h).toContain("Time (GMT+8)");
+    expect(h).not.toContain("payment-time-zone");
+  });
+});
