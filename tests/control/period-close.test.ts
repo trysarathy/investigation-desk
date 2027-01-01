@@ -142,3 +142,28 @@ describe("a locked month never changes; corrections go to the next open month", 
     void RequestRefused;
   });
 });
+
+describe("B373: the Close screen lists the newest 200 corrections and says how many there are; Export CSV has all", () => {
+  it("201 corrections: the screen gets the newest 200 and the total 201, the CSV all 201", async () => {
+    const { correctionsCsv } = await import("../../src/server/corrections-csv");
+    const { CORRECTIONS_SHOWN } = await import("../../src/server/period-close");
+    const fin = await ctx("finance@straits-demo.example");
+    const have = Number((await rows(sql`select count(*)::int as n from period_corrections where org_id = ${seed.orgs.sg} and entity_id = 'ENT-SG-01'`))[0].n);
+    expect(have).toBeGreaterThan(0);
+    // copies of the real correction (same payment and months, a fingerprint of their own), older than it, up to 201
+    await ownerDb().execute(sql`insert into period_corrections (org_id, entity_id, order_id, corrects_period, correction_period, run_id, stored_decision, stored_rule_id, new_decision, new_rule_id, fingerprint, created_at)
+      select c.org_id, c.entity_id, c.order_id, c.corrects_period, c.correction_period, c.run_id, c.stored_decision, c.stored_rule_id, c.new_decision, c.new_rule_id, c.fingerprint || ':b373:' || g, c.created_at - g * interval '1 minute'
+      from (select * from period_corrections where org_id = ${seed.orgs.sg} and entity_id = 'ENT-SG-01' order by created_at desc limit 1) c, generate_series(1, ${CORRECTIONS_SHOWN + 1 - have}) g`);
+    const v = await listPeriods(fin, "ENT-SG-01");
+    expect(v.corrections).toHaveLength(CORRECTIONS_SHOWN);
+    expect(v.correctionsTotal).toBe(CORRECTIONS_SHOWN + 1);
+    // newest first: the one left out is the oldest
+    const oldest = (await rows(sql`select id from period_corrections where org_id = ${seed.orgs.sg} and entity_id = 'ENT-SG-01' order by created_at asc limit 1`))[0].id;
+    expect(v.corrections.some((c) => c.id === oldest)).toBe(false);
+    const csv = await correctionsCsv(fin, "ENT-SG-01");
+    expect(csv.rows).toBe(CORRECTIONS_SHOWN + 1);
+    expect(csv.body.trimEnd().split("\r\n")).toHaveLength(CORRECTIONS_SHOWN + 2); // header + every correction
+    // under the cap the total is the list's own length (no second count needed)
+    expect((await listPeriods(fin, "ENT-SG-02")).correctionsTotal).toBe((await listPeriods(fin, "ENT-SG-02")).corrections.length);
+  });
+});
