@@ -44,3 +44,13 @@ export function formatSpan(minutes: number): string {
   if (m < 24 * 60) return `${Math.floor(m / 60)} h ${m % 60} min`;
   return `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`;
 }
+
+/**
+ * A person's initials for an avatar: the first letter or digit of each of the first two words, with anything in
+ * brackets left out ("Finance (demo)" → "F", not "F("; "Ana-María Ortiz" → "AO"). "?" when nothing is left.
+ */
+export function initialsOf(name: string): string {
+  return name.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").split(/\s+/)
+    .map((w) => w.match(/[\p{L}\p{N}]/u)?.[0])
+    .filter((c): c is string => Boolean(c)).slice(0, 2).map((c) => c.toLocaleUpperCase()).join("") || "?";
+}
