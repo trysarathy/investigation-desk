@@ -226,6 +226,14 @@ describe("pull → records → reconciliation (local end to end)", () => {
     expect(await uploads()).toBe(before);
     const failed = (await listProviderPulls(finB, connectionId)).pulls.filter((p) => p.status === "failed").map((p) => p.errorCode);
     expect(failed).toEqual(["http_address_refused", "key_unavailable", "unauthorised"]);
+    // B377: the list says how many pulls there are in all; a cap below that is said, never silent
+    const all = await listProviderPulls(finB, connectionId);
+    expect(all.total).toBe(all.pulls.length);
+    expect(all.shown).toBe(all.pulls.length);
+    expect(all).not.toHaveProperty("note");
+    const capped = await listProviderPulls(finB, connectionId, 2);
+    expect(capped.pulls.map((p) => p.id)).toEqual(all.pulls.slice(0, 2).map((p) => p.id));
+    expect(capped).toMatchObject({ shown: 2, total: all.total, note: `Showing the newest 2 of ${all.total} pulls.` });
     // a finished pull never changes
     await dbRefuses(withTenant({ userId: finB.userId, orgId: s.orgs.b }, (tx) => tx.update(t.providerPulls).set({ status: "succeeded", errorCode: null }).where(eq(t.providerPulls.errorCode, "unauthorised"))), /finishes once/);
   });

@@ -293,16 +293,28 @@ export async function pullProviderConnection(ctx: TenantContext, connectionId: s
   }
 }
 
-/** The pulls of one connection, newest first. */
-export async function listProviderPulls(ctx: TenantContext, connectionId: string) {
+/** B377: how many of a connection's pulls the list returns, newest first. */
+export const PULLS_SHOWN = 200;
+
+/**
+ * The pulls of one connection, newest first: the newest `limit` (PULLS_SHOWN), with `total` counting all of them and
+ * `shown` saying how many are in this answer, so a caller can tell when older pulls were left out instead of the list
+ * stopping quietly at 200 (B377).
+ */
+export async function listProviderPulls(ctx: TenantContext, connectionId: string, limit = PULLS_SHOWN) {
   require(ctx, "read");
   if (!ConnectionId.safeParse(connectionId).success) throw new AccessDenied(404, "Not found.");
   return tenantRead(ctx, async (tx) => {
     const [c] = await tx.select({ entityId: t.providerApiConnections.entityId }).from(t.providerApiConnections).where(and(eq(t.providerApiConnections.orgId, ctx.orgId), eq(t.providerApiConnections.id, connectionId)));
     if (!c) throw new AccessDenied(404, "Not found.");
     requireEntity(ctx, c.entityId);
-    const rows = await tx.select().from(t.providerPulls).where(and(eq(t.providerPulls.orgId, ctx.orgId), eq(t.providerPulls.connectionId, connectionId))).orderBy(desc(t.providerPulls.startedAt)).limit(200);
-    return { pulls: rows.map(pullView) };
+    const mine = and(eq(t.providerPulls.orgId, ctx.orgId), eq(t.providerPulls.connectionId, connectionId));
+    const rows = await tx.select().from(t.providerPulls).where(mine).orderBy(desc(t.providerPulls.startedAt), desc(t.providerPulls.id)).limit(limit);
+    const total = rows.length < limit ? rows.length : Number((await tx.select({ n: sql<number>`count(*)::int` }).from(t.providerPulls).where(mine))[0].n);
+    return {
+      pulls: rows.map(pullView), shown: rows.length, total,
+      ...(total > rows.length ? { note: `Showing the newest ${rows.length} of ${total} pulls.` } : {}),
+    };
   });
 }
 
