@@ -29,4 +29,10 @@ describe("Developers > Logs table (B197)", () => {
   it("never shows the query string or the full key (only the masked key the server gives)", () => {
     expect(src).not.toMatch(/r\.query|r\.secret|r\.fullKey/);
   });
+  it("B381: the header counts every kept request, and says when only the newest are listed", () => {
+    expect(src).toContain("apiRequestTotals(ctx)");
+    expect(src).not.toContain("latest {API_LOG_LIMIT}");
+    expect(src).toContain('"api-logs-capped"');
+    expect(src).toContain("Showing the newest {rows.length} of {total} requests. Export CSV has all of them.");
+  });
 });

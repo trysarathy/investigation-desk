@@ -119,6 +119,23 @@ export async function listApiRequests(ctx: TenantContext, limit = API_LOG_LIMIT)
   }, { read: true });
 }
 
+/**
+ * B381: how many requests the log keeps for this organisation (30 days, drizzle/0133) and how many of them were refused
+ * (any answer outside 2xx, as `apiLogResult`), so the Logs tab counts all of them rather than only the newest
+ * API_LOG_LIMIT it lists. Same reader and same rule as the list: an Admin with every entity.
+ */
+export async function apiRequestTotals(ctx: TenantContext): Promise<{ total: number; refused: number }> {
+  requireAdmin(ctx);
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const l = t.apiRequestLog, k = t.apiKeys;
+    const [r] = await tx.select({
+      total: sql<number>`count(*)::int`,
+      refused: sql<number>`(count(*) filter (where ${l.status} not between 200 and 299))::int`,
+    }).from(l).innerJoin(k, and(eq(k.orgId, l.orgId), eq(k.id, l.keyId))).where(eq(l.orgId, ctx.orgId));
+    return { total: r?.total ?? 0, refused: r?.refused ?? 0 };
+  }, { read: true });
+}
+
 const API_LOG_CSV_BATCH = 1000;
 /**
  * The Logs tab's "Export CSV" (B141): every request the log still keeps (30 days, drizzle/0133), not only the 200 the
