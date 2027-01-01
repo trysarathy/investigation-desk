@@ -12,6 +12,9 @@ import { Empty, fiat, one, q } from "@/components/merchant/ui";
 
 export const metadata: Metadata = { title: "Journal" };
 const PATH = "/control/merchant/journal";
+// B367: the table shows one row per debit or credit line, so its count says "lines", not "rows": the title counts
+// entries ("362 entries"), and "859 rows" under it read as if the two disagreed
+const JOURNAL_LINE = ["line", "lines"] as const;
 const TONE: Record<JournalStatus, string> = { proposed: x.neutral, approved: x.matched, exported: x.matched, rejected: x.exception };
 
 const COLUMNS: StaticColumn[] = [
@@ -78,7 +81,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
         {active ? <a href={`${PATH}${q({ status })}`} className={s.small}>Clear all</a> : null}
       </form>
       {shown.length === 0 ? <Empty>{all.length === 0 ? "No entries yet. They are proposed when payments are reconciled." : active ? "No entry matches these filters." : "Nothing here."}</Empty> : <>
-        <StaticTable columns={COLUMNS} rows={shown.flatMap(lineRows)} label="Journal lines" filterLabel="Search the journal" pageSize={50}
+        <StaticTable columns={COLUMNS} rows={shown.flatMap(lineRows)} label="Journal lines" filterLabel="Search the journal" pageSize={50} countNoun={JOURNAL_LINE}
           columnsKey={`clearline:journal:columns:${ctx.orgId}:${ctx.userId}`} />
         <p className={x.foot} data-testid="journal-balance">
           <span>{unbalanced.length ? <strong role="alert">{unbalanced.length} {unbalanced.length === 1 ? "entry does" : "entries do"} not balance: {unbalanced.slice(0, 5).join(", ")}{unbalanced.length > 5 ? "…" : ""}.</strong> : "Every entry balances."} {totals.map((t) => `Debits ${fiat(t.debit, t.currency)}, credits ${fiat(t.credit, t.currency)}`).join(" · ")}.</span>
