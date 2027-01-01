@@ -70,17 +70,24 @@ export async function decidePeriodLock(ctx: TenantContext, entityId: string, per
   }));
 }
 
-export async function listPeriods(ctx: TenantContext, entityId: string) {
+/** B373: how many corrections of locked months the Close screen lists, newest first. */
+export const CORRECTIONS_SHOWN = 200;
+
+export async function listPeriods(ctx: TenantContext, entityId: string, opts: { all?: boolean } = {}) {
   if (!can(ctx.role, "read")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   requireEntity(ctx, entityId);
   return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
     const [ent] = await tx.select({ id: t.merchantEntities.id }).from(t.merchantEntities).where(and(eq(t.merchantEntities.orgId, ctx.orgId), eq(t.merchantEntities.id, entityId)));
     if (!ent) throw new AccessDenied(404, "Not found.");
     const locks = await tx.select().from(t.periodLocks).where(and(eq(t.periodLocks.orgId, ctx.orgId), eq(t.periodLocks.entityId, entityId))).orderBy(desc(t.periodLocks.period));
-    const corrections = await tx.select().from(t.periodCorrections).where(and(eq(t.periodCorrections.orgId, ctx.orgId), eq(t.periodCorrections.entityId, entityId)))
-      .orderBy(desc(t.periodCorrections.createdAt), asc(t.periodCorrections.orderId)).limit(200);
+    const mine = and(eq(t.periodCorrections.orgId, ctx.orgId), eq(t.periodCorrections.entityId, entityId));
+    // B373: the screen lists the newest CORRECTIONS_SHOWN and says how many there are in all; Export CSV asks for every one
+    const q = tx.select().from(t.periodCorrections).where(mine).orderBy(desc(t.periodCorrections.createdAt), asc(t.periodCorrections.orderId));
+    const corrections = opts.all ? await q : await q.limit(CORRECTIONS_SHOWN);
+    const correctionsTotal = opts.all || corrections.length < CORRECTIONS_SHOWN ? corrections.length
+      : Number((await tx.select({ n: sql<number>`count(*)::int` }).from(t.periodCorrections).where(mine))[0].n);
     return {
-      entityId,
+      entityId, correctionsTotal,
       periods: locks.map((l) => ({ period: l.period, status: l.status, requestedBy: l.requestedBy, requestedAt: l.requestedAt.toISOString(), reason: l.reason, decidedBy: l.decidedBy, decidedAt: l.decidedAt?.toISOString() ?? null, mine: l.requestedBy === ctx.userId })),
       corrections: corrections.map((c) => ({ id: c.id, orderId: c.orderId, correctsPeriod: c.correctsPeriod, correctionPeriod: c.correctionPeriod, runId: c.runId, storedDecision: c.storedDecision, storedRuleId: c.storedRuleId, newDecision: c.newDecision, newRuleId: c.newRuleId, at: c.createdAt.toISOString() })),
     };
