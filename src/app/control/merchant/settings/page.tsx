@@ -235,7 +235,7 @@ async function Rates({ ctx, shell }: Member) {
             sort: { from: r.observedAt, rate: `${r.pair} ${r.rate}`, source: r.source, entity: ent(r.entityId)?.name ?? "" },
           }))} />
         )}
-        {v.recorded.length >= v.limit ? <p className={x.note}>The newest {v.limit} are shown.</p> : null}
+        {v.total > v.recorded.length ? <p className={x.note} data-testid="rates-capped">Showing the newest {v.recorded.length} of {v.total} rates. Export CSV has every one.</p> : null}
       </section>
       <section className={x.section} aria-labelledby="rate-new">
         <div className={x.sectionHead}><h2 id="rate-new">Record a rate</h2><p>You propose it with its source; a different person approves it. A recorded rate is not changed later.</p></div>
