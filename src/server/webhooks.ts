@@ -63,20 +63,26 @@ export async function removeWebhook(ctx: TenantContext, input: unknown, idempote
 export interface WebhookEndpointRow { id: string; url: string; events: string[]; createdAt: string; createdBy: string; tries24h: number; ok24h: number }
 export interface WebhookTryRow { id: string; at: string; event: string; url: string; status: number | null; error: string | null; ms: number; attempt: number; state: string; nextAt: string | null }
 
+/** The screen lists the newest WEBHOOK_TRIES_SHOWN tries; B381: `triesTotal` counts every try the retry log holds. */
+export const WEBHOOK_TRIES_SHOWN = 50;
 /** The endpoints in use with their last 24 hours, and the 50 newest tries (a removed endpoint's tries stay in the log). */
-export async function webhooksView(ctx: TenantContext, now = Date.now()): Promise<{ endpoints: WebhookEndpointRow[]; tries: WebhookTryRow[]; waiting: number }> {
+export async function webhooksView(ctx: TenantContext, now = Date.now()): Promise<{ endpoints: WebhookEndpointRow[]; tries: WebhookTryRow[]; triesTotal: number; waiting: number }> {
   requireAdmin(ctx);
   return inOrg(ctx, async (tx) => {
     const e = t.webhookEndpoints, d = t.webhookDeliveries, a = t.webhookAttempts, ofDelivery = and(eq(d.orgId, a.orgId), eq(d.id, a.deliveryId));
     const list = await tx.select({ e, by: t.users.name }).from(e).innerJoin(t.users, eq(t.users.id, e.createdBy)).where(and(eq(e.orgId, ctx.orgId), isNull(e.removedAt))).orderBy(e.createdAt);
     const stats = new Map((await tx.select({ id: d.endpointId, n: sql<number>`count(*)::int`, ok: sql<number>`(count(*) filter (where ${a.httpStatus} between 200 and 299))::int` }).from(a).innerJoin(d, ofDelivery)
       .where(and(eq(a.orgId, ctx.orgId), gte(a.at, new Date(now - 86_400_000)))).groupBy(d.endpointId)).map((s) => [s.id, s]));
-    const tries = await tx.select({ a, d, url: e.url }).from(a).innerJoin(d, ofDelivery).innerJoin(e, and(eq(e.orgId, d.orgId), eq(e.id, d.endpointId))).where(eq(a.orgId, ctx.orgId)).orderBy(desc(a.at), desc(a.attempt), desc(a.deliveryId)).limit(50);
+    const tries = await tx.select({ a, d, url: e.url }).from(a).innerJoin(d, ofDelivery).innerJoin(e, and(eq(e.orgId, d.orgId), eq(e.id, d.endpointId))).where(eq(a.orgId, ctx.orgId)).orderBy(desc(a.at), desc(a.attempt), desc(a.deliveryId)).limit(WEBHOOK_TRIES_SHOWN);
+    // B381: the full count is read only when the list is full (same join, so a try is counted as it would be listed)
+    const triesTotal = tries.length < WEBHOOK_TRIES_SHOWN ? tries.length
+      : (await tx.select({ n: sql<number>`count(*)::int` }).from(a).innerJoin(d, ofDelivery).innerJoin(e, and(eq(e.orgId, d.orgId), eq(e.id, d.endpointId))).where(eq(a.orgId, ctx.orgId)))[0].n;
     const [w] = await tx.select({ n: sql<number>`count(*)::int` }).from(d).where(and(eq(d.orgId, ctx.orgId), eq(d.state, "waiting")));
     return {
       endpoints: list.map(({ e: x, by }) => ({ id: x.id, url: x.url, events: x.events, createdAt: x.createdAt.toISOString(), createdBy: by, tries24h: stats.get(x.id)?.n ?? 0, ok24h: stats.get(x.id)?.ok ?? 0 })),
       tries: tries.map((x) => ({ id: `${x.a.deliveryId}:${x.a.attempt}`, at: x.a.at.toISOString(), event: x.d.eventType, url: x.url, status: x.a.httpStatus, error: x.a.error, ms: x.a.durationMs, attempt: x.a.attempt,
         state: x.d.state, nextAt: x.a.attempt === x.d.attempts ? x.d.nextAttemptAt?.toISOString() ?? null : null })),
+      triesTotal,
       waiting: w.n,
     };
   }, true);
