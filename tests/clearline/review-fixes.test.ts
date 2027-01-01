@@ -475,18 +475,7 @@ describe("QA re-check residuals (R1, R3)", () => {
     expect(rep.value.text).not.toMatch(/[\r\u2028\u0007]/);
   });
   it("R1: in the customer preview the root 404 is neutral; the legacy 404 is unchanged otherwise", async () => {
-    // tsconfig keeps JSX as-is, so compile src/app/not-found.tsx with TypeScript into a git-ignored cache file.
-    const ts = (await import("typescript")).default;
-    const fs = await import("node:fs");
-    const path = await import("node:path");
-    const { pathToFileURL } = await import("node:url");
-    const src = fs.readFileSync(path.resolve("src/app/not-found.tsx"), "utf8");
-    const out = ts.transpileModule(src, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace(/from "next\/link"/g, "from \"next/link.js\"");
-    const dir = path.resolve("node_modules/.cache/clearline-tests");
-    fs.mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, "not-found.mjs");
-    fs.writeFileSync(file, out);
-    const { default: NotFound } = await import(/* @vite-ignore */ pathToFileURL(file).href);
+    const { default: NotFound } = await import("@/app/not-found");
     const { renderToStaticMarkup } = await import("react-dom/server");
     process.env.CLEARLINE_CUSTOMER_PREVIEW = "1";
     try {
@@ -498,5 +487,18 @@ describe("QA re-check residuals (R1, R3)", () => {
       delete process.env.CLEARLINE_CUSTOMER_PREVIEW;
     }
     expect(renderToStaticMarkup(NotFound())).toContain("Case not found");
+  });
+  it("B371: on the pilot (the live app) the root 404 is Control's plain Not found, never the legacy case page", async () => {
+    const { default: NotFound } = await import("@/app/not-found");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    process.env.CLEARLINE_CONTROL_PILOT = "1";
+    try {
+      const html = renderToStaticMarkup(NotFound());
+      expect(html).toContain(">Not found</h1>");
+      expect(html).toContain('href="/control"');
+      expect(html).not.toMatch(/Case not found|queue/);
+    } finally {
+      delete process.env.CLEARLINE_CONTROL_PILOT;
+    }
   });
 });
