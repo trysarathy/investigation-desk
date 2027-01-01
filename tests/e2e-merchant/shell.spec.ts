@@ -39,6 +39,10 @@ test("the §9 sidebar and top bar: sections, badge, collapse, drawer, light and 
       for (const label of ["Overview", "Transactions", "Reconciliation", "Exceptions", "Close", "Batches", "Approvals", "Runs", "Daily report", "Journal", "Posting rules", "Evidence", "Accounting export", "Pilot metrics", "Integrations", "Uploads & mapping", "Settings", "Roles & access", "Access review", "Security", "Notifications", "Get started"])
         await expect(menu.getByRole("link", { name: label, exact: true })).toBeVisible();
       await expect(page.getByTestId("nav-badge-exceptions")).toHaveText(/^\d+$/);
+      // B389 (mockup 05-exceptions-dark): the open-exceptions count is quiet text like the other counts, not a red pill
+      const exBadge = page.getByTestId("nav-badge-exceptions");
+      expect(await exBadge.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+      expect(await exBadge.evaluate((e) => getComputedStyle(e).color)).toBe(await page.getByTestId("nav-count-transactions").evaluate((e) => getComputedStyle(e).color));
       // B237 (mockup 02 sidebar): each list's size beside its name, hidden from the link's name
       for (const item of ["transactions", "invoices", "wallets"]) await expect(page.getByTestId(`nav-count-${item}`)).toHaveText(/^\d{1,3}(,\d{3})*$/);
       await expect(page.getByText("Read-only. Clearline never holds keys or moves funds.")).toBeVisible();
