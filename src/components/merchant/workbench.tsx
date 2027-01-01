@@ -5,7 +5,7 @@ import { DataTable, type Column } from "@/components/ui";
 import { shortenMiddle } from "@/components/ui/logic";
 import { fmtToken } from "@/lib/clearline/merchant/amounts";
 import { localDay } from "@/lib/clearline/merchant/reports-view";
-import { localDayText, localMinuteText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
+import { localDayText, localMinuteText, mixedOffsets, offsetLabel, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
 import { DUE_FILTERS, WB_SUGGESTION_ORDER_TEXT, compareSelection, invoiceSuggestions, suggestionTypeLabel, counterpartyOptions, customerOptions, fitsCounterparty, fitsCustomer, fitsDue, type DueFilter, policiesFromWire, soleOpenInvoice, type WbInvoice, type WbPayment, type WbPolicyWire, type WbSuggestion } from "@/lib/clearline/merchant/workbench";
 import s from "@/components/control/control.module.css";
 import { ChainBadge, networkName } from "./chain-token";
@@ -67,12 +67,14 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
     : <span className={w.sender} title={x.from}><span className={s.muted}>Unknown ·</span> <span className={s.mono}>{short(x)}</span></span>);
   const senderText = (x: WbPayment) => x.counterparty ?? `Unknown ${short(x)}`;
 
+  const payZones = mixedOffsets(shownPay.map((x) => offset(x.entityId)));
   const payCols: Column<WbPayment>[] = [
     { id: "pick", header: <span className="sr-only">Pick</span>, headerText: "Pick", hideable: false,
       cell: (x) => <input type="checkbox" className={w.box} checked={pay === x.key} onChange={() => setPay(pay === x.key ? null : x.key)} aria-label={`Pick payment ${amount(x)} from ${senderText(x)}`} /> },
     // "1 Dec 10:14" as in mockup 04 (B204): the year and seconds are in the title, so the Amount column fits at 1440 px
     { id: "time", header: timeHeader(shownPay.map((x) => offset(x.entityId))), headerText: "Time", sortValue: (x) => x.at,
-      cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.at} title={timeTitle(x.at, offset(x.entityId))}>{localMinuteText(x.at, offset(x.entityId))}</time> },
+      // B387: payments in several time zones: each cell names its own, as the header cannot
+      cell: (x) => <time className={`${s.mono} ${s.muted}`} dateTime={x.at} title={timeTitle(x.at, offset(x.entityId))}>{localMinuteText(x.at, offset(x.entityId))}{payZones ? ` ${offsetLabel(offset(x.entityId))}` : ""}</time> },
     { id: "chain", header: "Chain", sortValue: (x) => x.network, cell: (x) => <ChainBadge network={x.network} /> },
     { id: "from", header: "Counterparty", rowHeader: true, className: w.fill, sortValue: (x) => senderText(x), filterValue: (x) => `${x.counterparty ?? ""} ${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
     { id: "amount", header: "Amount", numeric: true, sortValue: (x) => Number(x.baseUnits) / 10 ** x.decimals, filterValue: amount,
