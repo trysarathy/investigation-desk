@@ -96,20 +96,31 @@ export const DEFAULT_LOCAL_TIME = "02:00";
 /** B370: how many rule-change notices Runs lists, newest first. */
 export const RULE_NOTICES_SHOWN = 100;
 
-export async function listRuns(ctx: TenantContext, opts: { entityId?: string; limit?: number } = {}) {
+/** B379: how many runs the Runs screen lists, newest first (Export CSV has every one). */
+export const RUNS_SHOWN = 50;
+
+export async function listRuns(ctx: TenantContext, opts: { entityId?: string; limit?: number; all?: boolean } = {}) {
   require(ctx, "read");
-  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
+  const limit = Math.min(Math.max(opts.limit ?? RUNS_SHOWN, 1), 200);
   if (opts.entityId !== undefined) requireEntity(ctx, opts.entityId);
   return tenantRead(ctx, async (tx) => {
-    const runs = await tx.select().from(t.reconciliationRuns)
-      .where(and(eq(t.reconciliationRuns.orgId, ctx.orgId), ...(opts.entityId ? [eq(t.reconciliationRuns.entityId, opts.entityId)] : [])))
-      .orderBy(desc(t.reconciliationRuns.startedAt), desc(t.reconciliationRuns.finishedAt)).limit(limit);
+    const R = t.reconciliationRuns;
+    // B379: the member's entity scope is applied in the query, before the limit (it used to be applied after, so a member
+    // of one entity could see fewer runs than that entity has); inEntityScope below still filters again
+    const where = and(eq(R.orgId, ctx.orgId), ...(opts.entityId ? [eq(R.entityId, opts.entityId)] : []), ...(ctx.entityScope !== null ? [anyOf(R.entityId, ctx.entityScope)] : []));
+    const q = tx.select().from(R).where(where).orderBy(desc(R.startedAt), desc(R.finishedAt), desc(R.id));
+    const read = opts.all ? await q : await q.limit(limit + 1);
+    // one more run is read only to know that older ones exist; only then are they counted, to say "newest 50 of N"
+    const runsCapped = !opts.all && read.length > limit;
+    const runs = runsCapped ? read.slice(0, limit) : read;
+    const runsTotal = runsCapped ? (await tx.select({ n: sql<number>`count(*)::int` }).from(R).where(where))[0].n : runs.length;
     const schedules = await tx.select({ s: t.reconciliationSchedules, name: t.users.name }).from(t.reconciliationSchedules)
       .leftJoin(t.users, eq(t.users.id, t.reconciliationSchedules.runAs)).where(eq(t.reconciliationSchedules.orgId, ctx.orgId)).orderBy(asc(t.reconciliationSchedules.entityId));
     const notices = await tx.select().from(t.ruleChangeNotices).where(eq(t.ruleChangeNotices.orgId, ctx.orgId)).orderBy(desc(t.ruleChangeNotices.createdAt), asc(t.ruleChangeNotices.orderId)).limit(RULE_NOTICES_SHOWN + 1);
     // B370: the list is the newest RULE_NOTICES_SHOWN; one more is read only to know, and say, that older ones exist
     const noticesCapped = notices.length > RULE_NOTICES_SHOWN;
     return {
+      runsTotal,
       noticesCapped,
       ruleSetVersion: RULE_SET_VERSION,
       runs: runs.filter((r) => inEntityScope(ctx, r.entityId)).map((r) => ({
