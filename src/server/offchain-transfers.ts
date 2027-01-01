@@ -87,13 +87,30 @@ const toRow = (r: typeof t.offchainTransfers.$inferSelect): OffchainRow => ({ en
  * newest first (at most `limit`). The database scopes the rows too (row-level security, drizzle/0147); an Auditor reads
  * none yet (B239), so the tab is not offered to one.
  */
-export async function offchainTransfersInScope(ctx: TenantContext, limit = 500): Promise<OffchainRow[]> {
+export async function offchainTransfersInScope(ctx: TenantContext, limit: number | "all" = 500): Promise<OffchainRow[]> {
+  const where = offchainScope(ctx);
+  if (!where) return [];
+  const O = t.offchainTransfers;
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => {
+    const q = tx.select().from(O).where(where).orderBy(desc(O.occurredAt), O.externalId);
+    // B380: "all" for the tab's Export CSV, which holds every movement (it stopped at the screen's 500 without saying so)
+    return (limit === "all" ? await q : await q.limit(Math.min(Math.max(limit, 1), 1001))).map(toRow);
+  }, { read: true });
+}
+
+/** Who may read the Custodian tab, and the rows of their entity scope (null: none). */
+function offchainScope(ctx: TenantContext) {
   if (!can(ctx.role, "read") || ctx.role === "auditor") throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
   const O = t.offchainTransfers;
-  if (ctx.entityScope && !ctx.entityScope.length) return [];
-  const where = ctx.entityScope ? and(eq(O.orgId, ctx.orgId), inArray(O.entityId, [...ctx.entityScope])) : eq(O.orgId, ctx.orgId);
-  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => (await tx.select().from(O).where(where)
-    .orderBy(desc(O.occurredAt), O.externalId).limit(Math.min(Math.max(limit, 1), 1000))).map(toRow), { read: true });
+  if (ctx.entityScope && !ctx.entityScope.length) return null;
+  return ctx.entityScope ? and(eq(O.orgId, ctx.orgId), inArray(O.entityId, [...ctx.entityScope])) : eq(O.orgId, ctx.orgId);
+}
+
+/** B380: how many movements the member may read, for "Showing the newest 500 of N" (read only when there are more). */
+export async function offchainCountInScope(ctx: TenantContext): Promise<number> {
+  const where = offchainScope(ctx);
+  if (!where) return 0;
+  return withTenant({ userId: ctx.userId, orgId: ctx.orgId }, async (tx) => (await tx.select({ n: sql<number>`count(*)::int` }).from(t.offchainTransfers).where(where))[0].n, { read: true });
 }
 
 /**
@@ -140,7 +157,10 @@ export async function offchainLinesOfMonth(tx: Tx, orgId: string, entityId: stri
 }
 
 /** B241: the Custodian tab's lines (and its CSV), each with what the chain shows for it. */
-export async function offchainLinesInScope(ctx: TenantContext, limit = 500): Promise<OffchainLine[]> {
+export async function offchainLinesInScope(ctx: TenantContext, limit: number | "all" = 500): Promise<OffchainLine[]> {
   const rows = await offchainTransfersInScope(ctx, limit);
-  return offchainLines(rows, await chainFactsForOffchain(ctx, rows));
+  // the chain facts in slices of 500 movements, so the whole history (the CSV) never builds one huge query
+  const facts: ChainFactSeen[] = [];
+  for (let i = 0; i < rows.length; i += 500) facts.push(...await chainFactsForOffchain(ctx, rows.slice(i, i + 500)));
+  return offchainLines(rows, facts);
 }
