@@ -5,7 +5,7 @@ import { duplicateOrders } from "./duplicate-payments";
 import { allocationRequestEntities, decideAllocation } from "./allocations";
 import { isFormulaLike } from "@/lib/csv/cell";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { BANK_EVIDENCE_LABEL, BANK_EVIDENCE_SHORT, MERCHANT_ACCOUNTS, fmtFiat, localDate, reconcile, type BankEvidenceLevel, type FiatCurrency } from "@/lib/clearline/merchant";
 import { safeTheme, type SafeTheme } from "@/lib/clearline/merchant/theme";
@@ -608,10 +608,20 @@ async function subjectEntities(tx: Tx, ctx: TenantContext, reqs: { subjectKind: 
   return out;
 }
 
+/** B369: how many decided and superseded requests Approvals lists (newest first); every waiting request is always listed. */
+export const APPROVALS_CLOSED_SHOWN = 200;
+
 export async function listMerchantApprovals(ctx: TenantContext) {
   require(ctx, "read");
   return tenantRead(ctx, async (tx) => {
-    const all = await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), inArray(t.approvalRequests.subjectKind, ["merchant_writeoff", "merchant_resolution", "merchant_allocation", "merchant_rate", "ledger_reversal"]))).orderBy(desc(t.approvalRequests.createdAt)).limit(200);
+    // B369: every request still awaiting a decision is listed, however old (at most one per subject, the database's
+    // approval_requests_one_pending_uq); only the decided and superseded history is cut to the newest
+    // APPROVALS_CLOSED_SHOWN, and the screen says so. Before, one cap of 200 over both could hide an open request.
+    const kinds = inArray(t.approvalRequests.subjectKind, ["merchant_writeoff", "merchant_resolution", "merchant_allocation", "merchant_rate", "ledger_reversal"]);
+    const open = await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), kinds, eq(t.approvalRequests.status, "pending"))).orderBy(desc(t.approvalRequests.createdAt), asc(t.approvalRequests.id));
+    const closedRows = await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), kinds, ne(t.approvalRequests.status, "pending"))).orderBy(desc(t.approvalRequests.createdAt), asc(t.approvalRequests.id)).limit(APPROVALS_CLOSED_SHOWN + 1);
+    const closedCapped = closedRows.length > APPROVALS_CLOSED_SHOWN;
+    const all = [...open, ...closedRows.slice(0, APPROVALS_CLOSED_SHOWN)];
     // v1 phase 1.3: a scoped member sees only requests about their entities (the database's entity_scope agrees)
     const subjectEntity = await subjectEntities(tx, ctx, all);
     const reqs = all.filter((r) => inEntityScope(ctx, subjectEntity.get(`${r.subjectKind}|${r.subjectId}`)));
@@ -625,6 +635,7 @@ export async function listMerchantApprovals(ctx: TenantContext) {
     const statements = await approvalStatementsFor(tx, ctx.orgId, reqs.map((r) => r.id));
     return {
       label: await orgLabel(tx, ctx.orgId),
+      closedCapped,
       requests: reqs.map((r) => {
         const st = statements.get(r.id);
         const pl = r.payload as { orderId?: string; exception?: { orderId: string | null }; amountMinor?: string; currency?: string };
