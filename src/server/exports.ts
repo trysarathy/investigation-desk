@@ -409,7 +409,7 @@ export async function reportCsv(ctx: TenantContext, r: { report: "aging"; entity
 
 /**
  * v4 M3b Approvals "Export CSV" (B146; brief: every table exports, and the audit trail records who, what and when): the
- * decided and superseded requests the screen lists, newest first (listMerchantApprovals: up to 200, entity scope
+ * decided and superseded requests the screen lists, newest first (listMerchantApprovals: the newest 200 of those, every waiting one, entity scope
  * applied), with the maker, the checker, the reason and the SHA-256 of the version decided. Finance, an Approver or an
  * Admin (merchant_export). Audited with the row count and SHA-256 only.
  */
