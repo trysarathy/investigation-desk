@@ -51,6 +51,15 @@ export function timeHeader(offsets: readonly (number | null)[]): string {
 }
 
 /**
+ * B387: true when the rows shown are in more than one UTC offset (entities in different time zones). The header then
+ * cannot name one zone, so each cell names its own ("8 Dec 05:57:39 GMT+4"); otherwise a list that is newest first
+ * by the instant reads out of order in local times, with nothing on screen saying why.
+ */
+export function mixedOffsets(offsets: readonly (number | null)[]): boolean {
+  return new Set(offsets.filter((o): o is number => o !== null)).size > 1;
+}
+
+/**
  * B288 (mockup 02-transactions-dark lists "1 Dec 10:14:22" first, then earlier): the Transactions list is newest first
  * by the time its Time column shows (the earliest transfer's block time). A payment with no final transfer yet has no
  * time and goes last; equal times keep a stable order, the higher invoice number first. Returns a new array.
