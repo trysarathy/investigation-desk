@@ -427,6 +427,14 @@ test("Explore the demo workspace: the first record of each list opens, read only
       return tops.size > 1 ? [`${(el.textContent ?? "").trim()}: ${tops.size}`] : [];
     }));
     expect(await lines("main [class*='txStatus'] > *:not(.sr-only)"), "status chips on more than one line at 1440 px").toEqual([]);
+    // B395 (mockup 02, design source `.st` / `.sd`): a Status chip is a tinted tag with 4 px corners and no outline,
+    // its words after a 6 px dot in the text colour
+    const chipLook = await page.locator("main [class*='txStatus'] > [class*='chip']").evaluateAll((els) => els.map((el) => {
+      const c = getComputedStyle(el), d = getComputedStyle(el, "::before");
+      return { radius: c.borderTopLeftRadius, outline: c.borderTopColor === "rgba(0, 0, 0, 0)", dot: d.content !== "none" && d.width === "6px" && d.backgroundColor === c.color, tinted: c.backgroundColor !== "rgba(0, 0, 0, 0)" };
+    }));
+    expect(chipLook.length, "status chips shown").toBeGreaterThan(0);
+    for (const l of chipLook) expect(l, "status chip as mockup 02").toEqual({ radius: "4px", outline: true, dot: true, tinted: true });
     for (const id of ["payment-from-payer", "payment-to-label"]) {
       const names = page.getByTestId(id);
       // the demo names its customers; it keeps no wallet names (B202), so To shows addresses there
