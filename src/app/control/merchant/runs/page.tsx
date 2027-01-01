@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { can } from "@/server/authz";
 import { merchantMember } from "@/server/merchant-page";
-import { DEFAULT_LOCAL_TIME, listRuns } from "@/server/runs";
+import { DEFAULT_LOCAL_TIME, RULE_NOTICES_SHOWN, listRuns } from "@/server/runs";
 import { RUN_STAGES } from "@/server/merchant";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
@@ -131,6 +131,8 @@ export default async function RunsPage() {
           {can(ctx.role, "merchant_export") && v.notices.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/rule-notices" download data-testid="export-rule-notices-csv">Export CSV</a> : null}
         </div>
         <p className={s.small}>A payment a person closed keeps its decision. When newer rules or policy would decide it differently, it is listed here for a person to look at; nothing was changed.</p>
+        {/* B370: the newest 100 only; say so rather than cut the list quietly */}
+        {v.noticesCapped ? <p className={s.small} data-testid="rule-notices-capped">Showing the newest {RULE_NOTICES_SHOWN} notices.</p> : null}
         {v.notices.length === 0 ? <Empty>No closed payment would be decided differently.</Empty> : (
           <div className={g.region} role="region" aria-label="Rule-change notices" tabIndex={0}>
             <StaticTable label="Rule-change notices" filterLabel="Filter notices" filterable testId="rule-notices-table" columnsKey={`clearline:rule-notices:columns:${ctx.orgId}:${ctx.userId}`}
