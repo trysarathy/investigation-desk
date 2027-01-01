@@ -718,7 +718,7 @@ test("Explore the demo workspace: Developers shows the read-only example of mock
   await expect(page.getByTestId("webhook-row")).toHaveCount(2);
   await expect(page.getByTestId("webhook-try")).toHaveCount(5);
   // B306 (mockup 07: "10:14:31" on one line): each try's time is one line; the shared day, if any, is in the card head
-  await expect(page.getByTestId("webhook-tries-head")).toHaveText(/^latest 50 · (\d{1,2} [A-Z][a-z]{2} \d{4}, )?UTC$/);
+  await expect(page.getByTestId("webhook-tries-head")).toHaveText(/^\d+ tr(y|ies) · (\d{1,2} [A-Z][a-z]{2} \d{4}, )?UTC$/);
   const timeLines = await page.getByTestId("webhook-try-time").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || "18"))));
   expect(timeLines, "each delivery time on one line").toEqual([1, 1, 1, 1, 1]);
   const lastPad = await page.getByTestId("webhook-try").first().locator("td").last().evaluate((td) => getComputedStyle(td).paddingRight);
