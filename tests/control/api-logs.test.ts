@@ -8,7 +8,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { closeOwner, ownerDb, PASSWORD, resetAndSeed } from "./harness";
 import { closeDatabase, database } from "../../src/server/db/client";
 import * as t from "../../src/server/db/schema";
-import { apiLogCsv, createApiKey, listApiRequests } from "../../src/server/api-keys";
+import { API_LOG_LIMIT, apiLogCsv, apiRequestTotals, createApiKey, listApiRequests } from "../../src/server/api-keys";
 import { GET as exportLogs } from "../../src/app/api/control/merchant/exports/api-requests/route";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { AccessDenied, resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
@@ -97,6 +97,23 @@ describe("API request log", () => {
     const res = await exportLogs(new Request("http://127.0.0.1/api/control/merchant/exports/api-requests"));
     expect([401, 403]).toContain(res.status);
     expect(await res.text()).not.toContain("/v1/");
+  });
+
+  it("B381: the Logs tab counts every kept request and every refusal, not only the newest it lists", async () => {
+    const k = await make(["transfers:read"]);
+    // written as the owner: API_LOG_LIMIT + 5 requests, 7 of them refused (outside 2xx), the refused ones the oldest
+    await rows(sql`insert into api_request_log (org_id, key_id, at, method, path, status, duration_ms)
+      select ${admin.orgId}::uuid, ${k.id}::uuid, now() - (g || ' seconds')::interval, 'GET', '/v1/transfers',
+        case when g > ${API_LOG_LIMIT - 2} then 401 else 200 end, 3
+      from generate_series(1, ${API_LOG_LIMIT + 5}) g`);
+    const all = (await rows(sql`select count(*)::int as c, (count(*) filter (where status not between 200 and 299))::int as r from api_request_log where org_id = ${admin.orgId}::uuid`))[0];
+    const shown = await listApiRequests(admin);
+    expect(shown).toHaveLength(API_LOG_LIMIT);
+    expect(await apiRequestTotals(admin)).toEqual({ total: all.c, refused: all.r });
+    expect(all.c).toBeGreaterThan(API_LOG_LIMIT);
+    // the oldest refusals are past the list: counting only the list (the old header) undercounts them
+    expect(shown.filter((r) => r.status < 200 || r.status > 299).length).toBeLessThan(all.r as number);
+    await expect(apiRequestTotals(finance)).rejects.toBeInstanceOf(AccessDenied);
   });
 
   it("the app login cannot write the table directly, and the log keeps 30 days", async () => {
