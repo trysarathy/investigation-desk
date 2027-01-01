@@ -67,7 +67,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const accounts = Object.entries(LEDGER_ACCOUNTS).map(([key, label]) => ({ key, label: LABEL[key] ?? label, hint: HINT[key] }));
   const chart = xero && mayPrepare ? await xeroChartOfAccounts(ctx, xero.id) : null;
   const postings = await listLedgerPostings(ctx);
-  const reversals = await reversalStates(ctx);
+  const reversals = await reversalStates(ctx, postings.map((x) => x.id));
   // B376: the listed journals' own postings, however old (the log above stops at the newest POSTING_LOG_LIMIT)
   const listed = xero && mayPrepare ? await ledgerPostingsFor(ctx, xero.id, proposals.map((j) => j.id)) : [];
   const postingOf = (id: string) => listed.find((x) => x.proposalId === id);
