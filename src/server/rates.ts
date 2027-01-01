@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { FIAT_DECIMALS } from "@/lib/clearline/merchant/config";
 import { rateText, readRate, type RateToRecord } from "@/lib/clearline/merchant/daily-rate";
@@ -81,15 +81,25 @@ export async function decideRate(ctx: TenantContext, requestId: string, input: z
   }));
 }
 
+/** B378: how many recorded rates Settings > Exchange rates lists, newest first. */
+export const RATES_SHOWN = 500;
+
 /** Settings, "Exchange rates": what is recorded (newest first), what waits for approval, and what the form may offer. */
-export async function ratesView(ctx: TenantContext) {
+export async function ratesView(ctx: TenantContext, opts: { all?: boolean } = {}) {
   need(ctx, "read");
   return inTx(ctx, async (tx) => {
-    const rows = (await tx.select().from(t.fxRates).where(eq(t.fxRates.orgId, ctx.orgId)).orderBy(desc(t.fxRates.observedAt), t.fxRates.pair).limit(500)).filter((r) => r.entityId === null || inEntityScope(ctx, r.entityId));
+    // B378: the entity scope is in the query as well as in row-level security (0053), so the newest RATES_SHOWN are
+    // always the newest this member may see; `total` counts them all and Export CSV asks for every one
+    const scope = ctx.entityScope;
+    const visible = and(eq(t.fxRates.orgId, ctx.orgId), scope === null ? undefined
+      : scope.length ? or(isNull(t.fxRates.entityId), inArray(t.fxRates.entityId, [...scope])) : isNull(t.fxRates.entityId));
+    const q = tx.select().from(t.fxRates).where(visible).orderBy(desc(t.fxRates.observedAt), t.fxRates.pair, t.fxRates.source);
+    const rows = opts.all ? await q : await q.limit(RATES_SHOWN);
+    const total = opts.all || rows.length < RATES_SHOWN ? rows.length : Number((await tx.select({ n: sql<number>`count(*)::int` }).from(t.fxRates).where(visible))[0].n);
     const waiting = (await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.subjectKind, KIND), eq(t.approvalRequests.status, "pending"))).orderBy(desc(t.approvalRequests.createdAt)))
       .map((r) => ({ id: r.id, ...(r.payload as RateToRecord) })).filter((r) => inEntityScope(ctx, r.entityId));
     return {
-      recorded: rows.map((r) => ({ pair: r.pair, rate: normRate(r.rate), source: r.source, observedAt: r.observedAt.toISOString(), entityId: r.entityId })), limit: 500,
+      recorded: rows.map((r) => ({ pair: r.pair, rate: normRate(r.rate), source: r.source, observedAt: r.observedAt.toISOString(), entityId: r.entityId })), limit: RATES_SHOWN, total,
       waiting, symbols: await symbolsOf(tx), currencies: Object.keys(FIAT_DECIMALS), canPropose: can(ctx.role, "merchant_investigate"),
     };
   }, true);
