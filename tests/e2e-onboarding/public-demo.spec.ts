@@ -715,6 +715,9 @@ test("Explore the demo workspace: Developers shows the read-only example of mock
   await expect(page.getByTestId("public-demo-notice")).toBeVisible();
   await expect(page.getByTestId("developers-sample-label")).toContainText("not real");
   await expect(page.getByTestId("api-key-row")).toHaveCount(3);
+  // B390 (mockup 07): Name, Key, Scopes, Created, Last used, Expires; no Status column (every example key works)
+  const keyHeads = await page.getByRole("region", { name: "API keys table" }).locator("thead th").allInnerTexts();
+  expect(keyHeads.map((h) => h.trim()), "API keys columns as mockup 07").toEqual(["Name", "Key", "Scopes", "Created", "Last used", "Expires"]);
   await expect(page.getByTestId("webhook-row")).toHaveCount(2);
   await expect(page.getByTestId("webhook-try")).toHaveCount(5);
   // B306 (mockup 07: "10:14:31" on one line): each try's time is one line; the shared day, if any, is in the card head
