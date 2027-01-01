@@ -99,7 +99,7 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
             <div className={g.wrap} role="region" aria-label="Open exceptions by type" tabIndex={0}>
               <table className={`${g.dense} ${k.typesTable}`} data-testid="exceptions-by-type">
                 <caption>Open exceptions by type (each opens the inbox filtered to it): what blocks the close, the amount still to explain (open balance, or what was paid over) and who owns it</caption>
-                <thead><tr><th scope="col">Type</th><th scope="col" className={k.barCell}><span className={s.small}>Share of value</span></th><th scope="col" className={g.num}>Open</th><th scope="col" className={g.num}>Amount to explain</th><th scope="col">Owner</th></tr></thead>
+                <thead><tr><th scope="col">Type</th><th scope="col" className={k.barCell}><span>Share of value</span></th><th scope="col" className={g.num}>Open</th><th scope="col" className={g.num}>Amount to explain</th><th scope="col">Owner</th></tr></thead>
                 <tbody>{cc.exceptionsByType.map((x) => {
                   const href = `/control/merchant/exceptions?entity=${encodeURIComponent(entity.id)}&type=${encodeURIComponent(x.type)}`;
                   return (
