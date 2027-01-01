@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { resetMerchantDatabase } from "./db";
+import { ownerQuery, resetMerchantDatabase } from "./db";
 import { expectNoAxeViolations, expectNoOverflow, nav, settled, signIn, submitAndConfirm } from "./helpers";
 
 /*
@@ -55,6 +55,9 @@ test("Developers: create a key, see it once, rotate it, revoke it", async ({ pag
     await page.getByTestId("dev-tab-logs").click();
     await expect(page.getByTestId("dev-tab-logs")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("api-log-row")).toHaveCount(3); // the session-only call had no key, so it is not listed
+    // B381: the header counts every kept request; nothing is cut, so no "Showing the newest" line
+    await expect(page.getByTestId("api-logs-counts")).toContainText("3 requests · 1 refused · last 30 days");
+    await expect(page.getByTestId("api-logs-capped")).toHaveCount(0);
     await expect(page.getByTestId("api-log-row").first()).toContainText("GET /v1/exceptions");
     await expect(page.getByTestId("api-log-row").first()).toContainText("403 · Scope missing");
     await expect(page.getByTestId("api-log-row").filter({ hasText: "GET /v1/transfers" })).toContainText("200 · OK");
@@ -80,6 +83,24 @@ test("Developers: create a key, see it once, rotate it, revoke it", async ({ pag
       await expectNoAxeViolations(page, where(`api logs, ${theme}`));
       await expectNoOverflow(page, where(`api logs, ${theme}`));
       if (dir) await page.screenshot({ path: `${dir}/${info.project.name === "mobile" ? 390 : 1440}-api-logs-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: true });
+    }
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  });
+
+  await test.step("B381: past the newest 200, the header counts them all and says only the newest are listed", async () => {
+    // fictional older requests written as the owner (the app login cannot write the log): 205 more, 5 of them refused
+    await ownerQuery(`insert into api_request_log (org_id, key_id, at, method, path, status, duration_ms)
+      select l.org_id, l.key_id, now() - (g || ' minutes')::interval, 'GET', '/v1/transfers', case when g > 200 then 429 else 200 end, 4
+      from (select org_id, key_id from api_request_log order by id limit 1) l, generate_series(1, 205) g`);
+    await page.reload();
+    await expect(page.getByTestId("api-logs-counts")).toContainText("208 requests · 6 refused · last 30 days");
+    await expect(page.getByTestId("api-logs-capped")).toHaveText("Showing the newest 200 of 208 requests. Export CSV has all of them.");
+    for (const theme of ["dark", "light"] as const) {
+      await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+      await expectNoAxeViolations(page, where(`api logs capped, ${theme}`));
+      await expectNoOverflow(page, where(`api logs capped, ${theme}`));
+      if (dir) await page.screenshot({ path: `${dir}/${info.project.name === "mobile" ? 390 : 1440}-api-logs-capped-${theme}.jpg`, type: "jpeg", quality: 80 });
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
     await page.getByTestId("dev-tab-keys").click();

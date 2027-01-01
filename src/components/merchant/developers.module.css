@@ -53,3 +53,5 @@
 /* B219: the first control after a card title goes to the right edge, as in mockup 07 */
 .headEnd.headEnd { margin-left: auto; }
 .keys > .cardHead + .scroll table th:first-child, .keys > .cardHead + .scroll table td:first-child { padding-left: 14px; }
+/* B381: "Showing the newest 200 of N requests" under the card title, aligned with the card's 14 px inset */
+.capped { margin: 0; padding: 10px 14px 0; }
