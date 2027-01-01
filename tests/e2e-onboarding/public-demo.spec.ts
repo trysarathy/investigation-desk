@@ -715,6 +715,10 @@ test("Explore the demo workspace: Developers shows the read-only example of mock
   await expect(page.getByTestId("public-demo-notice")).toBeVisible();
   await expect(page.getByTestId("developers-sample-label")).toContainText("not real");
   await expect(page.getByTestId("api-key-row")).toHaveCount(3);
+  // B391 (mockup 07: "12 Nov 2026 · AK"): Created and Last used each on one line, the creator's full name kept for screen readers
+  await expect(page.getByTestId("api-key-created").first()).toHaveText(/^\d{4}-\d{2}-\d{2} · SA\s*Sample admin \(fictional\)$/);
+  const keyLines = await page.locator("[data-testid=api-key-created], [data-testid=api-key-used]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || "18"))));
+  expect(keyLines, "Created and Last used on one line each").toEqual(keyLines.map(() => 1));
   await expect(page.getByTestId("webhook-row")).toHaveCount(2);
   await expect(page.getByTestId("webhook-try")).toHaveCount(5);
   // B306 (mockup 07: "10:14:31" on one line): each try's time is one line; the shared day, if any, is in the card head
