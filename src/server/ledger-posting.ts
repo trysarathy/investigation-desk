@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { findInvoicesByNumber, readPostingSettings, readXeroAccounts, type LedgerSession, type XeroInvoiceRef, type XeroPostingSettings } from "@/lib/accounting/connect/api";
 import { LedgerCallFailed } from "@/lib/accounting/connect/providers";
@@ -292,14 +292,24 @@ function view(r: typeof t.ledgerPostings.$inferSelect, replayed: boolean) {
 export const postingView = (r: typeof t.ledgerPostings.$inferSelect) => view(r, false);
 export type LedgerPostingView = ReturnType<typeof view>;
 
-/** The most postings Ledger > Posting log lists (and its Export CSV holds, B145); the screen says so when it is reached (B376). */
+/** The most postings Ledger > Posting log lists; the screen says so when it is reached (B376) and its Export CSV holds every one (B384). */
 export const POSTING_LOG_LIMIT = 200;
 
-/** The posting log: newest first, for the entities this member may see (entity scope applies in the database). */
-export async function listLedgerPostings(ctx: TenantContext, limit = POSTING_LOG_LIMIT): Promise<LedgerPostingView[]> {
+/** The posting log: newest first, for the entities this member may see (entity scope applies in the database). `null` = every posting (B384, Export CSV). */
+export async function listLedgerPostings(ctx: TenantContext, limit: number | null = POSTING_LOG_LIMIT): Promise<LedgerPostingView[]> {
   if (!can(ctx.role, "read")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
-  const rows = await tenantRead(ctx, (tx) => tx.select().from(t.ledgerPostings).where(eq(t.ledgerPostings.orgId, ctx.orgId)).orderBy(desc(t.ledgerPostings.updatedAt)).limit(limit));
+  const rows = await tenantRead(ctx, async (tx) => {
+    const q = tx.select().from(t.ledgerPostings).where(eq(t.ledgerPostings.orgId, ctx.orgId)).orderBy(desc(t.ledgerPostings.updatedAt), desc(t.ledgerPostings.id));
+    return limit === null ? await q : await q.limit(limit);
+  });
   return rows.map((r) => view(r, false));
+}
+
+/** B384: how many postings the log holds for the entities this member may see, so the screen can say "the newest 200 of N". */
+export async function countLedgerPostings(ctx: TenantContext): Promise<number> {
+  if (!can(ctx.role, "read")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow this.`);
+  const [r] = await tenantRead(ctx, (tx) => tx.select({ n: count() }).from(t.ledgerPostings).where(eq(t.ledgerPostings.orgId, ctx.orgId)));
+  return Number(r?.n ?? 0);
 }
 
 /**
