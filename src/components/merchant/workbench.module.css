@@ -9,7 +9,7 @@
 .card { min-width: 0; background: var(--cl-surface); border: 1px solid var(--cl-border); border-radius: 8px; padding: 0 12px 12px; }
 .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0 -12px 8px; padding: 10px 14px; border-bottom: 1px solid var(--cl-border); }
 .head h2 { margin: 0; font-size: 14px; font-weight: 600; }
-.head span { font-size: 12px; color: var(--cl-muted); }
+.head > span { font-size: 12px; color: var(--cl-muted); }
 /* B341 (mockup 04: "Chain: Any ▾ · Counterparty ▾", "Customer ▾ · Due ▾"): each filter is the bordered pill Transactions
    uses (`.txChip`, B332), as wide as the choice it shows (field-sizing, at most 16rem where a browser cannot size it),
    in place of a label beside a wide select */
@@ -21,6 +21,13 @@
 .columnsSlot { display: flex; margin-left: auto; }
 .columnsSlot:empty { display: none; }
 .columnsSlot button { min-height: 36px; }
+/* B366 (mockup 04): Suggested matches has no tools row; its search box and Columns end the title row */
+.sugHead { align-items: center; }
+.sugOrder { margin-left: auto; }
+.sugTools { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.sugTools .searchSlot { flex: 0 1 200px; }
+.sugTools:has(> :not(:empty)) { min-width: 0; }
+@media (max-width: 720px) { .sugOrder { margin-left: 0; flex-basis: 100%; } .sugTools { flex-basis: 100%; } .sugTools .searchSlot { flex: 1 1 auto; } }
 /* a blue-grey box in both themes (the browser's own dark checkbox is a warm grey) */
 .root input.box { appearance: none; display: inline-grid; place-items: center; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; background: var(--cl-surface); border: 1.5px solid var(--cl-border-strong); border-radius: 4px; cursor: pointer; vertical-align: middle; }
 .root input.box:checked { background: var(--cl-accent); border-color: var(--cl-accent); }
