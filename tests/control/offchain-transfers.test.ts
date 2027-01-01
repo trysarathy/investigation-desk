@@ -11,7 +11,8 @@ import { closeDatabase } from "../../src/server/db/client";
 import { resolveTenant, withTenant, type TenantContext } from "../../src/server/tenant";
 import { MERCHANT_SEED_ORGS, seedMerchantCases } from "../../src/server/merchant-seed";
 import { createUser, grantMembership } from "../../src/server/admin";
-import { importOffchainCsv, offchainLinesInScope, offchainTransfersInScope, offchainTransfersOf } from "../../src/server/offchain-transfers";
+import { importOffchainCsv, offchainCountInScope, offchainLinesInScope, offchainTransfersInScope, offchainTransfersOf } from "../../src/server/offchain-transfers";
+import { offchainListCsv } from "../../src/server/exports";
 import { monthEndPackFile, monthEndPackModel } from "../../src/server/month-end-pack";
 import { overviewView } from "../../src/server/overview";
 
@@ -191,5 +192,28 @@ describe("custodian and exchange files", () => {
     const other = await overviewView(scoped, "ENT-SG-02", "2026-11");
     expect(other.connectors.find((r) => r.key === "custodian")).toBeUndefined();
     expect(other.connectors.find((r) => r.key === "exchange")).toMatchObject({ source: "Exchange file" });
+  });
+});
+
+describe("the Custodian tab past 500 movements (B380)", () => {
+  it("the screen reads the newest 500 and one more, the count says how many, and Export CSV has every one", async () => {
+    // 520 fictional movements of ENT-SG-01, one minute apart
+    const lines = Array.from({ length: 520 }, (_, i) => `b380-${i},Vault 7,in,USDC,1,,,,${new Date(Date.UTC(2026, 9, 1) + i * 60_000).toISOString()}`);
+    await importOffchainCsv(finance, { entityId: "ENT-SG-01", kind: "custodian", source: "Custody vault 7 (fictional)", csv: ["id,vault,direction,asset,amount,network,tx hash,counterparty,time", ...lines].join("\n") }, key());
+    const count = async (entity?: string) => Number((await run(sql`select count(*)::int as n from offchain_transfers where org_id = ${seed.orgs.sg} ${entity ? sql`and entity_id = ${entity}` : sql``}`))[0].n);
+    const all = await count();
+    expect(all).toBeGreaterThan(520);
+    expect(await offchainLinesInScope(finance, 501)).toHaveLength(501);
+    expect(await offchainCountInScope(finance)).toBe(all);
+    // the file has every movement (it used to stop at the screen's 500), newest first
+    const rowsOut = (await offchainListCsv(finance)).body.trimEnd().split("\r\n").slice(1);
+    expect(rowsOut).toHaveLength(all);
+    expect(rowsOut.filter((l) => l.includes("b380-")).map((l) => l.match(/b380-(\d+)/)![1]).slice(0, 3)).toEqual(["519", "518", "517"]);
+    // a member of ENT-SG-02 counts and exports only that entity's movements
+    const sg2 = await count("ENT-SG-02");
+    expect(await offchainCountInScope(scoped)).toBe(sg2);
+    expect((await offchainListCsv(scoped)).body.trimEnd().split("\r\n").slice(1)).toHaveLength(sg2);
+    expect(await offchainCountInScope({ ...finance, entityScope: [] })).toBe(0);
+    await expect(offchainCountInScope({ ...finance, role: "auditor" as const })).rejects.toMatchObject({ status: 403 });
   });
 });
