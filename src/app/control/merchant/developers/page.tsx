@@ -61,7 +61,7 @@ function row(k: ApiKeyRow, readOnly = false): StaticRow {
     sort: { name: k.name, scopes: k.scopes.join(" "), status: k.status, created: k.createdAt, used: k.lastUsedAt, expires: k.expiresAt } };
 }
 
-type Webhooks = Pick<Awaited<ReturnType<typeof webhooksView>>, "waiting"> & { endpoints: Omit<Awaited<ReturnType<typeof webhooksView>>["endpoints"][number], "createdAt" | "createdBy">[]; tries: Omit<Awaited<ReturnType<typeof webhooksView>>["tries"][number], "state">[] };
+type Webhooks = Pick<Awaited<ReturnType<typeof webhooksView>>, "waiting" | "triesTotal"> & { endpoints: Omit<Awaited<ReturnType<typeof webhooksView>>["endpoints"][number], "createdAt" | "createdBy">[]; tries: Omit<Awaited<ReturnType<typeof webhooksView>>["tries"][number], "state">[] };
 const clock = (iso: string) => iso.slice(11, 19);
 
 function Endpoints({ hooks, orgId, userId, readOnly = false }: { hooks: Webhooks; orgId: string; userId: string; readOnly?: boolean }) {
@@ -108,10 +108,12 @@ function Deliveries({ hooks, orgId, userId, readOnly = false }: { hooks: Webhook
     <section className={o.card} aria-labelledby="tries-h" data-testid="webhook-tries">
       <div className={d.cardHead}>
         <h2 className={d.cardTitle} id="tries-h">Recent deliveries</h2>
-        <span className={o.r} data-testid="webhook-tries-head">{deliveriesHead(hooks.tries, hooks.waiting)}</span>
+        <span className={o.r} data-testid="webhook-tries-head">{deliveriesHead(hooks.tries, hooks.waiting, hooks.triesTotal)}</span>
         {/* B143: every try the retry log holds, not only the newest 50 shown; same reader, Admin only */}
         {hooks.tries.length > 0 && !readOnly ? <a className={o.btn} href="/api/control/merchant/exports/webhook-deliveries" download data-testid="export-webhook-deliveries-csv">Export CSV</a> : null}
       </div>
+      {/* B381: the newest 50 only; say so rather than cut the list quietly (Export CSV has every one) */}
+      {hooks.triesTotal > hooks.tries.length ? <p className={`${s.small} ${d.capped}`} data-testid="webhook-tries-capped">Showing the newest {hooks.tries.length} of {hooks.triesTotal.toLocaleString("en-GB")} tries.{readOnly ? "" : " Export CSV has all of them."}</p> : null}
       {hooks.tries.length === 0 ? <p className={o.empty}>{hooks.waiting ? "Nothing sent yet. The first messages go out within a minute or two." : "Nothing sent yet. Each try is listed here with its answer."}</p> : (
         // B192: newest first as the server reads them (no initial sort, so tries in the same second keep that order)
         <div className={`${o.scroll} ${d.tries}`} role="region" aria-label="Recent deliveries table" tabIndex={0}>
@@ -147,7 +149,7 @@ export default async function DevelopersPage() {
   // its times counted back from the sample's own "Data as of" so they agree with the top bar
   const sample = !manage && shell.dataMode === "sample_company" ? sampleDevelopers(Date.parse(dataAsOf(shell.entities) ?? "") || Date.now()) : null;
   const [keys, hooks]: [ApiKeyRow[], Webhooks | null] = manage ? await Promise.all([listApiKeys(ctx), webhooksView(ctx)])
-    : sample ? [sample.keys.map((k) => ({ ...k, replaced: false, status: "active" as const })), { endpoints: sample.endpoints, tries: sample.tries, waiting: 0 }] : [[], null];
+    : sample ? [sample.keys.map((k) => ({ ...k, replaced: false, status: "active" as const })), { endpoints: sample.endpoints, tries: sample.tries, triesTotal: sample.tries.length, waiting: 0 }] : [[], null];
   const working = keys.filter((k) => k.status === "active" || k.status === "stopping").length;
   return (
     <>
