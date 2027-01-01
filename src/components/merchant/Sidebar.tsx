@@ -142,7 +142,7 @@ export function Sidebar({ sections, label, badges, counts }: {
                       <a href={i.href} className={sh.item} aria-current={current(i.href) ? "page" : undefined} title={collapsed ? i.label : undefined}>
                         <NavIcon href={i.href} />
                         <span className={sh.itemLabel}>{i.label}</span>
-                        {badge ? <span className={sh.badge} aria-hidden="true" data-testid={`nav-badge-${i.label.toLowerCase()}`}>{badge}</span> : null}
+                        {badge ? <span className={`${sh.navCount} ${sh.badge}`} aria-hidden="true" data-testid={`nav-badge-${i.label.toLowerCase()}`}>{badge}</span> : null}
                         {count !== undefined ? <span className={sh.navCount} aria-hidden="true" data-testid={`nav-count-${i.label.toLowerCase()}`}>{count.toLocaleString("en-US")}</span> : null}
                       </a>
                       {badge ? <span className={sh.srOnly}>{badge} open</span> : null}
