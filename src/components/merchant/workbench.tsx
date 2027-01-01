@@ -19,6 +19,7 @@ const WINDOW = { virtualizeAbove: 12, maxHeight: 420 } as const;
 // B354: where each list's table puts its search box and Columns (on the filter row, as mockup 04)
 const PAY_SEARCH_SLOT = "wb-pay-search-slot", PAY_COLUMNS_SLOT = "wb-pay-columns-slot";
 const INV_SEARCH_SLOT = "wb-inv-search-slot", INV_COLUMNS_SLOT = "wb-inv-columns-slot";
+const SUG_SEARCH_SLOT = "wb-sug-search-slot", SUG_COLUMNS_SLOT = "wb-sug-columns-slot";
 
 /**
  * v4 M3b (mockup 04-reconciliation-dark): the two lists, the selection bar and the suggested matches. Picking rows only
@@ -168,8 +169,14 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
       </section>
 
       <section className={w.card} id="suggested" tabIndex={-1} aria-labelledby="wb-sug" data-testid="suggested-matches">
-        <header className={w.head}><h2 id="wb-sug">Suggested matches</h2><span data-testid="wb-suggestion-order">{WB_SUGGESTION_ORDER_TEXT}</span></header>
+        {/* B366 (mockup 04: the suggestions table starts right under its title row): the table's search box and Columns
+            sit on the title row, after the order note, instead of a tools row of their own; they wrap under it on a phone */}
+        <header className={`${w.head} ${w.sugHead}`}><h2 id="wb-sug">Suggested matches</h2>
+          <span className={w.sugOrder} data-testid="wb-suggestion-order">{WB_SUGGESTION_ORDER_TEXT}</span>
+          <div className={w.sugTools} data-testid="wb-sug-tools"><div id={SUG_SEARCH_SLOT} className={`${m.txSearchSlot} ${w.searchSlot}`} /><div id={SUG_COLUMNS_SLOT} className={w.columnsSlot} /></div>
+        </header>
         <DataTable rows={suggestions} columns={sugCols} rowKey={(x) => x.key} label="Suggested matches" filterLabel="Filter suggestions" virtualizeAbove={Infinity} rowTestId={() => "wb-suggestion"}
+          searchSlotId={SUG_SEARCH_SLOT} columnsSlotId={SUG_COLUMNS_SLOT}
           emptyText="No suggestion: no payment of known value fits an open invoice. You can still pick both above." />
       </section>
     </div>
