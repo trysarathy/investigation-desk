@@ -10,7 +10,7 @@
 
 /* Badges: colour + icon + word */
 .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; line-height: 18px; padding: 1px 8px 1px 6px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; max-width: 100%; }
-.badgeWrap { white-space: normal; border-radius: 10px; }
+.badgeWrap { white-space: normal; border-radius: 10px; overflow-wrap: break-word; } /* B374: break between words only; the Control root's "anywhere" let a table squeeze "Needs review" to one letter a line on a phone */
 .badge svg { flex: none; }
 .st-matched { color: var(--cl-st-matched-fg); background: var(--cl-st-matched-bg); }
 .st-diff { color: var(--cl-st-diff-fg); background: var(--cl-st-diff-bg); }
