@@ -9,13 +9,13 @@ import { correctionsCsvRows } from "@/lib/clearline/merchant/corrections-csv";
 
 /**
  * v4 M3b Close > "Month-end sign-off" corrections of locked months "Export CSV" (B257). The same rows the Close screen
- * shows for this entity (`listPeriods`: the entity must be in the member's scope and organisation, else Not found).
+ * shows for this entity, all of them where the screen lists the newest 200 (`listPeriods`: the entity must be in the member's scope and organisation, else Not found).
  * Finance, an Approver or an Admin (merchant_export, as every other merchant export). Audited with the row count and
  * SHA-256 only. Read only: nothing about a lock or a correction changes.
  */
 export async function correctionsCsv(ctx: TenantContext, entityId: string) {
   if (!can(ctx.role, "merchant_export")) throw new AccessDenied(403, `Your role (${ctx.role}) does not allow exports.`);
-  const v = await listPeriods(ctx, entityId);
+  const v = await listPeriods(ctx, entityId, { all: true }); // B373: every correction, not only the newest the screen lists
   const body = correctionsCsvRows(entityId, v.corrections).map((r) => r.map(draftCell).join(",")).join("\r\n") + "\r\n";
   const digest = createHash("sha256").update(body).digest("hex");
   const rows = v.corrections.length;
