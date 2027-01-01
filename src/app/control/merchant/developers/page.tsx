@@ -35,6 +35,8 @@ const COLUMNS: StaticColumn[] = [
   { id: "expires", header: "Expires", sortable: true },
   { id: "change", header: "Change", hideable: false },
 ];
+// B390 (mockup 07): the sample's example keys all work and cannot be changed, so its table has no Status and no Change column
+const SAMPLE_COLUMNS = COLUMNS.filter((c) => c.id !== "change" && c.id !== "status");
 const day = (iso: string) => iso.slice(0, 10), minute = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
 
 function row(k: ApiKeyRow, readOnly = false): StaticRow {
@@ -170,7 +172,7 @@ export default async function DevelopersPage() {
       {!manage && !sample ? <p className={s.small} data-testid="api-keys-note">An Admin with access to every entity manages API keys.</p> : (
         <ApiKeysCard working={working} total={keys.length}
           exportCsv={sample ? null : <a className={`${o.btn} ${d.headEnd}`} href="/api/control/merchant/exports/api-keys" download data-testid="export-api-keys-csv">Export CSV</a>} createForm={sample ? null : <CreateApiKeyForm />}
-          table={<StaticTable columns={sample ? COLUMNS.filter((c) => c.id !== "change") : COLUMNS} rows={keys.map((k) => row(k, !!sample))} label="API keys" filterLabel="Search keys" columnsKey={`clearline:developers-keys:columns:${ctx.orgId}:${ctx.userId}`} />} />
+          table={<StaticTable columns={sample ? SAMPLE_COLUMNS : COLUMNS} rows={keys.map((k) => row(k, !!sample))} label="API keys" filterLabel="Search keys" columnsKey={`clearline:developers-keys:columns:${ctx.orgId}:${ctx.userId}`} />} />
       )}
       {hooks ? <div className={d.hooks} id="webhooks"><Endpoints hooks={hooks} orgId={ctx.orgId} userId={ctx.userId} readOnly={!!sample} /><Deliveries hooks={hooks} orgId={ctx.orgId} userId={ctx.userId} readOnly={!!sample} /></div> : null}
       <div className={w.cards}>
