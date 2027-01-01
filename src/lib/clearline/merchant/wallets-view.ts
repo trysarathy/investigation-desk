@@ -34,7 +34,22 @@ export function depositLinkWhenNoneListed(listed: number, deposit: number): { hr
   if (listed > 0 || deposit <= 0) return null;
   return { href: "?tab=deposit", text: `See the ${deposit.toLocaleString("en-US")} deposit address${deposit === 1 ? "" : "es"} payments arrived on.` };
 }
-export const walletTab = (v: string | null | undefined): WalletTab => (WALLET_TABS as readonly string[]).includes(v ?? "") ? (v as WalletTab) : "listed";
+/**
+ * The tab asked for, else the one the page opens on. B372 (mockup 06-wallets-dark opens on the wallets payments
+ * arrive on): with no wallet listed and payments already received on deposit addresses (a company that receives
+ * through its payment provider, as the Kestrelbay sample does), the page opens on Deposit addresses rather than an
+ * empty "Your wallets"; once one wallet is listed it opens on "Your wallets" again. Counts are optional so the
+ * exports route keeps its own default ("Your wallets").
+ */
+export const walletTab = (v: string | null | undefined, counts?: { listed: number; deposit: number }): WalletTab =>
+  (WALLET_TABS as readonly string[]).includes(v ?? "") ? (v as WalletTab) : counts && counts.listed === 0 && counts.deposit > 0 ? "deposit" : "listed";
+
+/** B372: the number beside the title counts the tab the page opens on: the listed wallets, or the deposit addresses when none is listed. */
+export function walletsTitleCount(listed: number, deposit: number): { count: number; noun: string } {
+  const open = walletTab(undefined, { listed, deposit });
+  const count = open === "deposit" ? deposit : listed;
+  return { count, noun: open === "deposit" ? `deposit address${count === 1 ? "" : "es"}` : `wallet${count === 1 ? "" : "s"} listed` };
+}
 
 export interface WalletRow {
   key: string;
