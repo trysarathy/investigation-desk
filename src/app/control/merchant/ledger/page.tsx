@@ -10,7 +10,7 @@ import { Mono } from "@/components/ui";
 import g from "@/components/merchant/screens-g2.module.css";
 import { EntityMonthForm, pickEntityMonth } from "@/components/merchant/EntityMonth";
 import { AccountMapForm, ChooseTenantForm, ConnectButton, DisconnectButton, DraftJournalButton, PostToXeroButton, ReadInvoicesForm, RetryReversalButton, ReverseInXeroForm } from "@/components/merchant/ledger-forms";
-import { ledgerPostingsFor, listLedgerPostings, POSTING_LOG_LIMIT, xeroChartOfAccounts, xeroPostingEnabled } from "@/server/ledger-posting";
+import { countLedgerPostings, ledgerPostingsFor, listLedgerPostings, POSTING_LOG_LIMIT, xeroChartOfAccounts, xeroPostingEnabled } from "@/server/ledger-posting";
 import { reversalStates } from "@/server/ledger-reversal";
 import { MERCHANT_ACCOUNTS } from "@/lib/clearline/merchant";
 import { FiatAmount } from "@/components/merchant/FiatAmount";
@@ -67,6 +67,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const accounts = Object.entries(LEDGER_ACCOUNTS).map(([key, label]) => ({ key, label: LABEL[key] ?? label, hint: HINT[key] }));
   const chart = xero && mayPrepare ? await xeroChartOfAccounts(ctx, xero.id) : null;
   const postings = await listLedgerPostings(ctx);
+  const postingsTotal = postings.length >= POSTING_LOG_LIMIT ? await countLedgerPostings(ctx) : postings.length; // B384
   const reversals = await reversalStates(ctx, postings.map((x) => x.id));
   // B376: the listed journals' own postings, however old (the log above stops at the newest POSTING_LOG_LIMIT)
   const listed = xero && mayPrepare ? await ledgerPostingsFor(ctx, xero.id, proposals.map((j) => j.id)) : [];
@@ -166,7 +167,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
                 },
               }))} />
           </div>)}
-        {postings.length >= POSTING_LOG_LIMIT ? <p className={s.small} data-testid="posting-log-capped">The newest {POSTING_LOG_LIMIT} postings are shown, last change first.</p> : null}
+        {postings.length >= POSTING_LOG_LIMIT ? <p className={s.small} data-testid="posting-log-capped">The newest {POSTING_LOG_LIMIT} of {postingsTotal.toLocaleString("en-US")} postings are shown, last change first. Export CSV has every one.</p> : null}
       </section>
 
       <section className={s.section} aria-labelledby="drafts">
