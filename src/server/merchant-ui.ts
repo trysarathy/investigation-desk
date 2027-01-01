@@ -715,6 +715,11 @@ export function csvCell(v: unknown): string {
 const csv = (rows: unknown[][]) => rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 
 /** v1/email-access: the evidence note of a sample company's packs (fictional data; chain facts from the sample pack). */
+/** B385: how many audit events one evidence pack carries at most (the newest ones). */
+export const PACK_AUDIT_MAX = 2000;
+export const packAuditNote = (shown: number, total: number) =>
+  `The newest ${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} audit events are in this pack. An Admin can export every one from Settings > Audit log.`;
+
 export const SAMPLE_PACK_NOTE = "Sample · fictional data. Read-only evidence of a fictional company: chain facts are sample chain data (fictional), never read from a chain; provider statuses are claims, not proof; nothing moves money.";
 
 export type PackScope = { kind: "payment"; orderId: string } | { kind: "month"; entityId: string; month: string };
@@ -776,7 +781,12 @@ export async function packData(tx: Tx, ctx: TenantContext, scope: PackScope) {
   const subjects = [...exs.map((e) => e.id), ...wos.map((w) => w.id)];
   const reqs = subjects.length ? await tx.select().from(t.approvalRequests).where(and(eq(t.approvalRequests.orgId, ctx.orgId), inArray(t.approvalRequests.subjectKind, ["merchant_writeoff", "merchant_resolution"]), inArray(t.approvalRequests.subjectId, subjects))).orderBy(asc(t.approvalRequests.createdAt)) : [];
   const decisions = reqs.length ? await tx.select().from(t.approvalDecisions).where(and(eq(t.approvalDecisions.orgId, ctx.orgId), inArray(t.approvalDecisions.requestId, reqs.map((r) => r.id)))) : [];
-  const audit = await tx.select().from(t.auditEvents).where(and(eq(t.auditEvents.orgId, ctx.orgId), inArray(t.auditEvents.entityId, [...orderIds, ...subjects, ...reqs.map((r) => r.id), entityId, ...bIds]))).orderBy(asc(t.auditEvents.seq)).limit(2000);
+  // B385: the newest PACK_AUDIT_MAX events (listed oldest first), not the oldest; when there are more the pack says so
+  const auditWhere = and(eq(t.auditEvents.orgId, ctx.orgId), inArray(t.auditEvents.entityId, [...orderIds, ...subjects, ...reqs.map((r) => r.id), entityId, ...bIds]));
+  const auditNewest = await tx.select().from(t.auditEvents).where(auditWhere).orderBy(desc(t.auditEvents.seq)).limit(PACK_AUDIT_MAX + 1);
+  const auditCut = auditNewest.length > PACK_AUDIT_MAX;
+  const audit = auditNewest.slice(0, PACK_AUDIT_MAX).reverse();
+  const auditTotal = auditCut ? Number((await tx.select({ n: sql<number>`count(*)::int` }).from(t.auditEvents).where(auditWhere))[0]?.n ?? 0) : audit.length;
   const names = await memberNames(tx, ctx.orgId);
   const who = (id: string | null) => (id ? names.get(id) ?? "A former member" : "Clearline");
   const label = await orgLabel(tx, ctx.orgId);
@@ -809,6 +819,7 @@ export async function packData(tx: Tx, ctx: TenantContext, scope: PackScope) {
     writeoffs: wos.map((w) => ({ id: w.id, orderId: w.orderId, amountMinor: w.amountMinor.toString(), currency: w.currency, status: w.status })),
     approvals: reqs.map((r) => ({ id: r.id, kind: r.subjectKind, subjectId: r.subjectId, version: r.version, status: r.status, requestedBy: who(r.requestedBy), payloadSha256: r.payloadSha256, createdAt: r.createdAt.toISOString(),
       decisions: decisions.filter((d) => d.requestId === r.id).map((d) => ({ decision: d.decision, by: who(d.decidedBy), reason: d.reason, payloadSha256: d.payloadSha256, at: d.createdAt.toISOString() })) })),
+    ...(auditCut ? { auditTrailTotal: auditTotal, auditTrailNote: packAuditNote(audit.length, auditTotal) } : {}),
     auditTrail: audit.map((a) => ({ seq: a.seq, at: a.at.toISOString(), actor: a.actorUserId ? who(a.actorUserId) : "Clearline", action: a.action, entity: `${a.entityType ?? ""}:${a.entityId ?? ""}`, summary: a.summary })),
   };
 }
@@ -839,6 +850,7 @@ function packCsv(p: Pack): string {
     rows.push(["approval_request", a.id, "", a.kind, a.subjectId, `v${a.version}`, a.status, `requested by ${a.requestedBy}; sha256 ${a.payloadSha256}`, M]);
     for (const d of a.decisions) rows.push(["approval_decision", a.id, "", d.decision, d.by, d.at, d.payloadSha256, d.reason, M]);
   }
+  if (p.auditTrailNote) rows.push(["audit_note", "", "", "", "", "", "", p.auditTrailNote, M]);
   for (const a of p.auditTrail) rows.push(["audit", String(a.seq), "", a.at, a.actor, a.action, a.entity, a.summary, M]);
   return csv(rows);
 }
@@ -905,7 +917,9 @@ async function packPdf(p: Pack): Promise<Uint8Array> {
   for (const e of p.exceptions) { line(`${e.id} (${e.status}, owner ${e.owner}): ${e.reason}`); for (const n of e.notes) line(`  ${n.kind === "evidence" ? "Evidence (attached by a person)" : "Note"} by ${n.by}: ${n.body}${n.reference ? ` [${n.reference}]` : ""}`); }
   head(`Approvals (${p.approvals.length}) — two people, bound by hash`);
   for (const a of p.approvals) { line(`${a.kind === "merchant_writeoff" ? "Write-off" : "Resolution"} ${a.subjectId} v${a.version}: ${a.status}; requested by ${a.requestedBy}; sha256 ${a.payloadSha256}`); for (const d of a.decisions) line(`  ${d.decision} by ${d.by} at ${d.at}: ${d.reason}`); }
-  head(`Audit trail (${p.auditTrail.length})`);
+  head(`Audit trail (${p.auditTrailTotal ?? p.auditTrail.length})`);
+  if (p.auditTrailNote) line(p.auditTrailNote);
+  if (p.auditTrail.length > 80) line(`The newest 80 are listed here; the CSV and JSON files have all ${p.auditTrail.length.toLocaleString("en-US")} in this pack.`);
   for (const a of p.auditTrail.slice(-80)) line(`${a.at} ${a.actor} ${a.action}: ${a.summary}`);
   return doc.save({ useObjectStreams: false });
 }
