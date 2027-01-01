@@ -2,7 +2,7 @@ import { paymentName } from "@/lib/clearline/merchant/receipt";
 import { approvalRequestLabel, approvalTitle } from "@/lib/clearline/merchant/approvals-view";
 import type { Metadata } from "next";
 import { can } from "@/server/authz";
-import { listMerchantApprovals } from "@/server/merchant-ui";
+import { APPROVALS_CLOSED_SHOWN, listMerchantApprovals } from "@/server/merchant-ui";
 import { merchantMember } from "@/server/merchant-page";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
@@ -136,6 +136,8 @@ export default async function ApprovalsPage() {
           {/* B146: every decided and superseded request listed here, entity scope applied; Finance, an Approver or an Admin */}
           {can(ctx.role, "merchant_export") && closed.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/approvals" download data-testid="export-approvals-csv">Export CSV</a> : null}
         </div>
+        {/* B369: the history is cut to the newest 200; every request awaiting a decision is always listed above */}
+        {a.closedCapped ? <p className={s.small} data-testid="approvals-closed-capped">Showing the newest {APPROVALS_CLOSED_SHOWN} decided and superseded requests.</p> : null}
         {closed.length === 0 ? <p>None yet.</p> : (
           <div role="region" aria-label="Decided and superseded requests table" tabIndex={0} className={g.region}>
             <StaticTable label="Decided and superseded requests" filterLabel="Filter decided requests" columnsKey={`clearline:approvals:columns:${ctx.orgId}:${ctx.userId}`}
