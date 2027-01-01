@@ -17,6 +17,8 @@
 /* The share bar is a glance, not a reading: at 30% it pushed the Close page's Owner column out of the half-width card
    at 1440 px, so the table scrolled sideways. 16% (at least 56 px) keeps every column in view. */
 .barCell { width: 16%; min-width: 56px; }
+/* B375: on a phone the bar (decorative; the amount column says the same) gives its room to Owner, which was off screen */
+@media (max-width: 600px) { .barCell { display: none; } }
 .bar { display: block; height: 8px; border-radius: 999px; background: var(--cl-sunk); overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--cl-st-exception-fg); border-radius: 999px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; margin: 0 0 16px; align-items: start; }
