@@ -159,6 +159,7 @@ describe("signed webhooks", () => {
     const v = await webhooksView(admin);
     expect(v.endpoints).toEqual([]);
     expect(v.tries).toHaveLength(Math.min(50, events + 7));
+    expect(v.triesTotal).toBe(Number((await rows(sql`select count(*)::int as c from webhook_attempts where org_id = ${admin.orgId}::uuid`))[0].c));
     await expect(removeWebhook(admin, { endpointId: endpoint }, key())).rejects.toMatchObject({ status: 404 });
   });
 
@@ -167,7 +168,7 @@ describe("signed webhooks", () => {
     const [one] = await rows(sql`select id from webhook_deliveries where org_id = ${admin.orgId}::uuid and record_id = 'BK-RETRY'`);
     await ownerDb().execute(sql`insert into webhook_attempts (org_id, delivery_id, attempt, at, http_status, error, duration_ms)
       select ${admin.orgId}::uuid, ${one.id}::uuid, 100 + g, now() - interval '1 day', 503, null, 9 from generate_series(1, 1100) g`);
-    const shown = (await webhooksView(admin)).tries;
+    const view = await webhooksView(admin), shown = view.tries;
     const r = await webhookTriesCsv(admin);
     const lines = r.body.trimEnd().split("\r\n");
     expect(lines[0]).toBe("time_utc,event,endpoint,endpoint_id,delivery_id,attempt,http_status,result,duration_ms,delivery_state,next_try_utc");
@@ -176,6 +177,9 @@ describe("signed webhooks", () => {
     expect(new Set(lines.slice(1).map((l) => l.split(",").slice(4, 6).join(":"))).size, "no try twice, none skipped").toBe(all);
     expect(r.rows).toBe(all);
     expect(lines.length - 1).toBe(all);
+    // B381: the screen lists 50 and counts every try the file holds
+    expect(shown).toHaveLength(50);
+    expect(view.triesTotal).toBe(all);
     // the screen's 50, in the screen's order: time, event, delivery:attempt
     expect(lines.slice(1, 1 + shown.length).map((l) => { const c = l.split(","); return [c[0], c[1], `${c[4]}:${c[5]}`]; })).toEqual(shown.map((x) => [x.at, x.event, x.id]));
     expect(lines.filter((l) => l.includes(",503,503,")).length).toBe(6 + 1100);
