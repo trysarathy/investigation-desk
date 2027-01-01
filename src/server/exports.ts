@@ -514,10 +514,10 @@ export async function walletsListCsv(ctx: TenantContext, tab: WalletTab) {
   return { body, sha256: digest, fileName: `clearline-wallets-${tab}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
-/** B240: Wallets > Custodian "Export CSV", the movements on screen (newest 500, entity scope), audited with the count and SHA-256 only. */
+/** B240, B380: Wallets > Custodian "Export CSV", every movement of the member's entity scope (the screen lists the newest 500), audited with the count and SHA-256 only. */
 export async function offchainListCsv(ctx: TenantContext) {
   requireExport(ctx);
-  const lines = await offchainLinesInScope(ctx, 500);
+  const lines = await offchainLinesInScope(ctx, "all");
   const body = csv(offchainCsvRows(lines));
   const digest = sha256(body);
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Wallets CSV (custodian): ${lines.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,

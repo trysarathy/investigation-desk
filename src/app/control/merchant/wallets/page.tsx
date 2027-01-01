@@ -24,7 +24,7 @@ import { NoEntity } from "@/components/merchant/no-entity";
 import { HashLink, Mono } from "@/components/ui";
 import { WalletAddress } from "@/components/merchant/wallet-address";
 import { OffchainCsvImport } from "@/components/merchant/OffchainCsvImport";
-import { offchainLinesInScope } from "@/server/offchain-transfers";
+import { offchainCountInScope, offchainLinesInScope } from "@/server/offchain-transfers";
 import { custodianSummary } from "@/lib/clearline/exports/month-end-pack";
 import { ON_CHAIN_HELP, ON_CHAIN_WORDS, OFFCHAIN_TAB_LABEL, offchainTransactionsHref, type OffchainLine } from "@/lib/clearline/merchant/offchain-view";
 
@@ -133,7 +133,10 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
   const tab = walletTab(asked, { listed: v.rows.listed.length, deposit: v.rows.deposit.length });
   // An Auditor reads no uploaded custodian movements yet (B239), so the tab is not offered to one.
   const offchainOn = ctx.role !== "auditor", custodian = offchainOn && asked === "custodian";
-  const offchain = offchainOn ? await offchainLinesInScope(ctx, OFFCHAIN_LIMIT) : [];
+  // B380: one more movement is read only to know that older ones exist; only then are they counted
+  const offchainRead = offchainOn ? await offchainLinesInScope(ctx, OFFCHAIN_LIMIT + 1) : [];
+  const offchainCapped = offchainRead.length > OFFCHAIN_LIMIT, offchain = offchainCapped ? offchainRead.slice(0, OFFCHAIN_LIMIT) : offchainRead;
+  const offchainTotal = offchainCapped ? await offchainCountInScope(ctx) : offchain.length;
   const upload = custodian && can(ctx.role, "merchant_upload") && shell.entities.length > 0;
   const rows = v.rows[tab], manage = !custodian && admin === "open" && tab === "listed";
   const titleCount = walletsTitleCount(v.rows.listed.length, v.rows.deposit.length);
@@ -184,7 +187,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       <nav aria-label="Wallets by kind" data-testid="wallet-tabs">
         <ul className={m.statusTabs}>
           {WALLET_TABS.map((t) => <li key={t}><a href={`${PATH}?tab=${t}`} aria-current={t === tab && !custodian ? "page" : undefined} data-testid={`wallet-tab-${t}`}>{WALLET_TAB_LABEL[t]} <span className={m.statusTabCount}>{n(v.rows[t].length)}</span></a></li>)}
-          {offchainOn ? <li><a href={`${PATH}?tab=custodian`} aria-current={custodian ? "page" : undefined} data-testid="wallet-tab-custodian">{OFFCHAIN_TAB_LABEL} <span className={m.statusTabCount}>{offchain.length >= OFFCHAIN_LIMIT ? `${n(OFFCHAIN_LIMIT)}+` : n(offchain.length)}</span></a></li> : null}
+          {offchainOn ? <li><a href={`${PATH}?tab=custodian`} aria-current={custodian ? "page" : undefined} data-testid="wallet-tab-custodian">{OFFCHAIN_TAB_LABEL} <span className={m.statusTabCount}>{n(offchainTotal)}</span></a></li> : null}
         </ul>
       </nav>
       <div className={w.tabTools}>
@@ -198,7 +201,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
           : (
             <div role="region" aria-label={`${OFFCHAIN_TAB_LABEL} table`}>
               <p className={s.small} data-testid="offchain-summary">{custodianSummary(offchain)}. Compared with transfers Clearline read on chain (same network, hash and exact amount); a provider file&rsquo;s claim never counts.</p>
-              {offchain.length >= OFFCHAIN_LIMIT ? <p className={s.small} data-testid="offchain-limit">Showing the newest {n(OFFCHAIN_LIMIT)} movements.</p> : null}
+              {offchainCapped ? <p className={s.small} data-testid="offchain-limit">Showing the newest {n(OFFCHAIN_LIMIT)} of {n(offchainTotal)} movements.{can(ctx.role, "merchant_export") ? " Export CSV has all of them." : ""}</p> : null}
               <StaticTable columns={offchainColumns} rows={offchain.map(offchainRow)} label={OFFCHAIN_TAB_LABEL} filterLabel="Search movements" pageSize={50}
                 searchSlotId={SEARCH_SLOT} columnsSlotId={COLUMNS_SLOT} columnsKey={`clearline:wallets:custodian:columns:${ctx.orgId}:${ctx.userId}`} />
             </div>
