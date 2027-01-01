@@ -18,6 +18,17 @@ test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", 
   await signIn(page, "admin@straits-demo.example", info);
   await nav(page, "Wallets");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Wallets");
+  // B372: with no wallet listed and payments already received, the page opens on the deposit addresses, and the title
+  // and the sidebar count them
+  await expect(page.getByTestId("wallet-tab-deposit")).toHaveAttribute("aria-current", "page");
+  const deposits = (await page.getByTestId("wallet-tab-deposit").locator("span").textContent())!.trim();
+  expect(Number(deposits.replace(/,/g, "")), "payments arrived on deposit addresses").toBeGreaterThan(0);
+  await expect(page.getByTestId("wallets-count")).toHaveText(deposits);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/deposit address/);
+  if (!phone) await expect(page.getByTestId("nav-count-wallets")).toHaveText(deposits);
+  await expect(page.getByTestId("wallet-row").first()).toBeVisible();
+  await page.getByTestId("wallet-tab-listed").click();
+  await expect(page.getByTestId("wallet-tab-listed")).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("No wallet listed yet.")).toBeVisible();
   // B202: the empty state links the addresses payments already arrived on, so it is not a dead end
   await expect(page.getByTestId("wallets-empty-deposit-link")).toContainText(/^See the \d[\d,]* deposit address(es)? payments arrived on\.$/);
@@ -34,7 +45,7 @@ test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", 
   }
   await page.getByTestId("wallets-empty-deposit-link").click();
   await expect(page.getByTestId("wallet-tab-deposit")).toHaveAttribute("aria-current", "page");
-  await page.goto("/control/merchant/wallets");
+  await page.goto("/control/merchant/wallets?tab=listed");
 
   await test.step("the addresses payments arrived on, and the senders, come from the stored transfers", async () => {
     for (const tab of ["deposit", "counterparty"]) {
