@@ -8,7 +8,7 @@ import { NEEDS_A_RATE } from "@/lib/clearline/merchant/fiat-value";
 import s from "@/components/control/control.module.css";
 import m from "./merchant.module.css";
 import { ChainBadge, TokenBadge, networkName } from "./chain-token";
-import { localTimeText, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
+import { localTimeText, mixedOffsets, offsetLabel, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
 import { shortenMiddle } from "@/components/ui/logic";
 import { TX_DEFAULT_COLUMNS, txCause } from "@/lib/clearline/merchant/tx-status";
 import { txRowAnchor } from "@/lib/clearline/merchant/tx-panel";
@@ -126,11 +126,20 @@ function Finality({ r }: { r: PaymentsTableRow }) {
   );
 }
 
+/** B387: the Time cell with its zone after it ("8 Dec 05:57:39 GMT+4"), used when the rows shown are in several zones. */
+function timeWithZone(r: PaymentsTableRow) {
+  if (!r.receivedAt) return <span className={s.muted}>—</span>;
+  const o = r.utcOffsetMinutes ?? 0;
+  return <time className={s.mono} dateTime={r.receivedAt} title={timeTitle(r.receivedAt, o)} data-testid="payment-time">{localTimeText(r.receivedAt, o)} <span className={s.muted} data-testid="payment-time-zone">{offsetLabel(o)}</span></time>;
+}
+
 export function PaymentsTable({ rows: given, openOrder, columnsKey, columnsSlotId }: { rows: PaymentsTableRow[]; openOrder?: string; columnsKey?: string; columnsSlotId?: string }) {
   const rows = useMemo(() => given.map((r) => (r.orderId === openOrder ? { ...r, isOpen: true } : r)), [given, openOrder]);
   // "Time (GMT+8)" when every row shown shares one offset; otherwise each cell's title names its own
   const header = timeHeader(rows.map((r) => r.utcOffsetMinutes));
-  const columns = useMemo(() => COLUMNS.map((c) => ({ ...c, ...(c.id === "time" ? { header } : {}), defaultHidden: !(TX_DEFAULT_COLUMNS as readonly string[]).includes(c.id) })), [header]);
+  // B387: rows in several time zones: the header says only "Time", so each cell names its own zone
+  const mixed = mixedOffsets(rows.map((r) => r.utcOffsetMinutes));
+  const columns = useMemo(() => COLUMNS.map((c) => ({ ...c, ...(c.id === "time" ? { header, ...(mixed ? { cell: timeWithZone } : {}) } : {}), defaultHidden: !(TX_DEFAULT_COLUMNS as readonly string[]).includes(c.id) })), [header, mixed]);
   return (
     <div role="region" aria-label="Payments table" className={m.txTable}>
       <DataTable rows={rows} columns={columns} rowKey={(r) => r.orderId} label="Payments" onOpen={(r) => window.location.assign(href(r))} filterable={false}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { earliestTime, localDayText, localMinuteText, localTimeText, offsetLabel, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
+import { earliestTime, localDayText, localMinuteText, localTimeText, mixedOffsets, offsetLabel, timeHeader, timeTitle } from "@/lib/clearline/merchant/tx-time";
 
 describe("v4 M3b Transactions Time column", () => {
   it("takes the earliest transfer time and ignores unreadable ones", () => {
@@ -35,3 +35,14 @@ describe("workbench times (B204, mockup 04)", () => {
   });
 });
 
+
+describe("B387: rows in several time zones", () => {
+  it("is mixed only when two or more offsets are shown; rows with no time do not count", () => {
+    expect(mixedOffsets([240, 480])).toBe(true);
+    expect(mixedOffsets([480, 480, null])).toBe(false);
+    expect(mixedOffsets([null, 0])).toBe(false);
+    expect(mixedOffsets([])).toBe(false);
+    // the header and the cells agree: a named header exactly when the cells do not name their zone
+    for (const o of [[240, 480], [480, 480], [0, null], []] as (number | null)[][]) expect(timeHeader(o) === "Time").toBe(mixedOffsets(o) || o.every((x) => x === null));
+  });
+});
