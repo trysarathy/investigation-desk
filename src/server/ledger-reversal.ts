@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { LedgerCallFailed } from "@/lib/accounting/connect/providers";
 import { XeroPoster } from "@/lib/accounting/post/poster";
@@ -141,10 +141,11 @@ export async function runLedgerReversal(ctx: TenantContext, postingId: string, d
 }
 
 /** For the posting log: the reversal request of each posting that has one open or approved. */
-export async function reversalStates(ctx: TenantContext): Promise<Map<string, "pending" | "approved">> {
-  if (!can(ctx.role, "read")) return new Map();
+export async function reversalStates(ctx: TenantContext, postingIds: string[]): Promise<Map<string, "pending" | "approved">> {
+  // B376: only the postings the screen lists, however old (before: the newest 500 reversal requests of the organisation)
+  if (!can(ctx.role, "read") || postingIds.length === 0) return new Map();
   const rows = await inTx(ctx, (tx) => tx.select({ id: t.approvalRequests.subjectId, status: t.approvalRequests.status }).from(t.approvalRequests)
-    .where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.subjectKind, KIND))).orderBy(desc(t.approvalRequests.version)).limit(500), true);
+    .where(and(eq(t.approvalRequests.orgId, ctx.orgId), eq(t.approvalRequests.subjectKind, KIND), inArray(t.approvalRequests.subjectId, postingIds))).orderBy(desc(t.approvalRequests.version)), true);
   const out = new Map<string, "pending" | "approved">();
   for (const r of rows) if (!out.has(r.id) && (r.status === "pending" || r.status === "approved")) out.set(r.id, r.status);
   return out;
