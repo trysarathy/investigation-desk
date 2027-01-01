@@ -76,9 +76,9 @@ export function Workbench({ payments, invoices, suggestions, policies, entities,
     { id: "chain", header: "Chain", sortValue: (x) => x.network, cell: (x) => <ChainBadge network={x.network} /> },
     { id: "from", header: "Counterparty", rowHeader: true, className: w.fill, sortValue: (x) => senderText(x), filterValue: (x) => `${x.counterparty ?? ""} ${x.from} ${x.txHash} ${x.claimOrderId ?? ""}`, cell: sender },
     { id: "amount", header: "Amount", numeric: true, sortValue: (x) => Number(x.baseUnits) / 10 ** x.decimals, filterValue: amount,
-      // the number and the token stay whole but may sit on two lines, so a long token name ("Unlisted token") never
-      // pushes the column out of the card, whatever monospace font the reader's computer has (B204)
-      cell: (x) => <span className={`${s.mono} ${w.amount}`}><span>{fmtToken(BigInt(x.baseUnits), x.decimals, "").trim()}</span> <span>{x.symbol}</span></span> },
+      // the number and the token stay whole but may sit on two lines below 1200 px, so a long token name ("Unlisted token")
+      // never pushes the column out of the card (B204); from 1200 px on one line, as mockup 04 (B394)
+      cell: (x) => <span className={`${s.mono} ${w.amount}`} data-testid="wb-payment-amount"><span>{fmtToken(BigInt(x.baseUnits), x.decimals, "").trim()}</span> <span>{x.symbol}</span></span> },
     { id: "credited", header: "Value", numeric: true, defaultHidden: true, sortValue: (x) => (x.creditedMinor ? Number(x.creditedMinor) : null), cell: (x) => (x.creditedMinor ? <FiatAmount minor={x.creditedMinor} currency={x.currency!} /> : <span className={s.muted}>Not recorded</span>) },
     { id: "tx", header: "Transaction", defaultHidden: true, sortValue: (x) => x.txHash, cell: (x) => <span className={s.mono} title={x.txHash}>{shortenMiddle(x.txHash, 6, 4)}</span> },
   ];

@@ -53,6 +53,10 @@
 /* B204: an amount may wrap between its number and its token, never inside either */
 .amount { white-space: normal; }
 .amount > span { white-space: nowrap; }
+/* B394 (mockup 04 Unmatched payments: "2,487.60 USDT" on one line a row): the Counterparty column's width 100% squeezed
+   Amount to its narrowest, so every amount put its token under the number at 1440 px. From 1200 px, where both lists sit
+   side by side with room, the number and token stay on one line and the Counterparty's "Unknown ·" gives way first */
+@media (min-width: 1200px) { .amount { white-space: nowrap; } }
 /* B308 (mockup 04: "Lumen Retail", "Unknown · 0x5c1d…a903", one line a row; replaces B205/B206's two lines): the
    Counterparty and Customer columns take the room the other columns leave, and a name longer than that ends in "…" with
    the full name on hover, so Amount and Suggested stay in view at 1440 px */

@@ -35,6 +35,17 @@ test("demo reconciliation: a suggestion's payment on one line at 1440 px, as moc
     const scroller = sug.locator("table").first().locator("xpath=ancestor::div[contains(@class,'scroller')][1]");
     expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth), "the suggestions table needs no sideways scroll").toBeLessThanOrEqual(0);
   }
+  if (size === 1440) {
+    // B394 (mockup 04 Unmatched payments "2,487.60 USDT"): every amount's number and token on one line, the long
+    // "Unlisted token" included, and the list still fits its card (B204)
+    const pays = page.getByTestId("unmatched-payments");
+    const amountLines = await pays.getByTestId("wb-payment-amount").evaluateAll((cs) => cs.map((c) => new Set([...c.querySelectorAll("span")].map((e) => Math.round(e.getBoundingClientRect().top))).size));
+    expect(amountLines.length).toBeGreaterThan(0);
+    expect(amountLines.filter((n) => n !== 1), "every unmatched payment's amount on one line at 1440 px").toEqual([]);
+    const side = pays.locator("table").first().locator("xpath=ancestor::div[contains(@class,'scroller')][1]");
+    expect(await side.evaluate((el) => el.scrollWidth - el.clientWidth), "Unmatched payments needs no sideways scroll").toBeLessThanOrEqual(0);
+    if (dir) await pays.screenshot({ path: `${dir}/1440-demo-unmatched-payments-dark.png` });
+  }
   const lines = await sug.getByTestId("wb-suggestion-reason").evaluateAll((cs) => cs.map((c) => {
     const words = c.querySelector('[aria-hidden="true"]') as HTMLElement, h = parseFloat(getComputedStyle(words).lineHeight);
     return Math.round(words.getBoundingClientRect().height / h);
