@@ -482,18 +482,16 @@ export async function invoicesListCsv(ctx: TenantContext, tab: InvoiceTab, f: In
   return { body, sha256: digest, fileName: `clearline-invoices-${tab.replace("_", "-")}-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
-/** The most postings one Ledger > Posting log "Export CSV" holds: the log's own cap (listLedgerPostings, B145). */
-export const POSTINGS_CSV_MAX = 200;
 /**
  * v4 M6 Ledger > Posting log "Export CSV" (B145; brief: every table exports, and the sync is "behind an approval step"
- * with its result kept): every posting the screen lists (up to POSTINGS_CSV_MAX), last change first, with the member's
+ * with its result kept): every posting in the log, not only the newest the screen lists (B384), last change first, with the member's
  * entity scope (the database applies it; filtered here again so the file can never hold more than the screen).
  * Finance, an Approver or an Admin (merchant_export). Audited with the row count and SHA-256 only. Reads only: it never
  * calls Xero.
  */
 export async function ledgerPostingsCsv(ctx: TenantContext) {
   requireExport(ctx);
-  const rows = (await listLedgerPostings(ctx, POSTINGS_CSV_MAX)).filter((x) => inEntityScope(ctx, x.entityId));
+  const rows = (await listLedgerPostings(ctx, null)).filter((x) => inEntityScope(ctx, x.entityId));
   const body = csv(postingsCsvRows(rows));
   const digest = sha256(body);
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Posting log CSV: ${rows.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
