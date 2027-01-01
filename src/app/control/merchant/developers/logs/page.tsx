@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { merchantMember } from "@/server/merchant-page";
-import { API_LOG_LIMIT, listApiKeys, listApiRequests, managesApiKeys } from "@/server/api-keys";
+import { apiRequestTotals, listApiKeys, listApiRequests, managesApiKeys } from "@/server/api-keys";
 import { webhooksView } from "@/server/webhooks";
 import { apiLogResult } from "@/lib/clearline/api-keys";
 import s from "@/components/control/control.module.css";
@@ -27,10 +27,12 @@ export default async function ApiLogsPage() {
   const manage = managesApiKeys(ctx);
   // B286: a Viewer of the sample company (every public-demo visitor) sees the fixed example, as on the API keys tab
   const sample = !manage && shell.dataMode === "sample_company" ? sampleDevelopers(Date.parse(dataAsOf(shell.entities) ?? "") || Date.now()) : null;
-  const [rows, keys, hooks] = manage ? await Promise.all([listApiRequests(ctx), listApiKeys(ctx), webhooksView(ctx)])
-    : sample ? [sample.requests, sample.keys, { endpoints: sample.endpoints }] : [[], [], null];
+  const [rows, keys, hooks, totals] = manage ? await Promise.all([listApiRequests(ctx), listApiKeys(ctx), webhooksView(ctx), apiRequestTotals(ctx)])
+    : sample ? [sample.requests, sample.keys, { endpoints: sample.endpoints }, null] : [[], [], null, null];
   const working = sample ? sample.keys.length : keys.filter((k) => "status" in k && (k.status === "active" || k.status === "stopping")).length;
-  const refused = rows.filter((r) => !apiLogResult(r.status).ok).length;
+  // B381: the counts cover every request the log keeps, not only the newest ones listed (the sample has only its list)
+  const total = totals?.total ?? rows.length;
+  const refused = totals?.refused ?? rows.filter((r) => !apiLogResult(r.status).ok).length;
   return (
     <>
       <p className={o.crumb}>Setup / Developers</p>
@@ -44,7 +46,9 @@ export default async function ApiLogsPage() {
           <DeveloperTabs current="logs" keys={working} hooks={hooks?.endpoints.length ?? 0} />
           {sample ? <p className={s.row} data-testid="developers-sample-label"><DataChip label={shell.label} /><span className={s.small}>Example requests of the fictional sample company. They are not real: no key here can read data.</span></p> : null}
           <section className={`${o.card} ${d.keys} ${d.logs}`} aria-labelledby="logs-h" data-testid="api-logs">
-            <h2 className={o.hd} id="logs-h">API requests <span className={o.r}>{rows.length ? `${refused} refused · ` : ""}latest {API_LOG_LIMIT} · last 30 days · UTC</span></h2>
+            <h2 className={o.hd} id="logs-h">API requests <span className={o.r} data-testid="api-logs-counts">{total ? `${total} ${total === 1 ? "request" : "requests"} · ${refused} refused · ` : ""}last 30 days · UTC</span></h2>
+            {/* B381: the newest ones only; say so rather than cut the list quietly (Export CSV has every one) */}
+            {total > rows.length ? <p className={`${s.small} ${d.capped}`} data-testid="api-logs-capped">Showing the newest {rows.length} of {total} requests. Export CSV has all of them.</p> : null}
             {rows.length === 0 ? <p className={o.empty} data-testid="api-logs-empty">No request yet. Each call made with one of your API keys is listed here, with its answer and how long it took.</p> : (
               // B197: a StaticTable like every other Control list (sort, filter, hide a column kept per person, pages of 50);
               // newest first as the server reads them (no initial sort, so requests in the same second keep that order)
