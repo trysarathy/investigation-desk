@@ -299,3 +299,44 @@ describe("Runs lists the newest 100 rule-change notices and says when there are 
     expect(ae.notices.map((x) => x.orderId)).not.toContain("B370-1");
   });
 });
+
+describe("Runs: the newest 50 listed with the full count, Export CSV with every run, scope before the limit (B379)", () => {
+  it("lists the newest 50 of the member's entities, counts them all, and the CSV has every one", async () => {
+    const ops = seed.users["ops@straits-demo.example"];
+    // fictional runs: 240 older ones of ENT-SG-02, then 60 newer ones of ENT-SG-01
+    await ownerDb().execute(sql`insert into reconciliation_runs (org_id, entity_id, trigger, started_by, rule_set_version, policy_revision, status, input_sha256, started_at, finished_at)
+      select ${seed.orgs.sg}, 'ENT-SG-02', 'manual', ${ops}, 'B379-test', 1, 'no_change', ${"0".repeat(64)}, now() - interval '30 days' - g * interval '1 minute', now() - interval '30 days' - g * interval '1 minute'
+      from generate_series(1, 240) g`);
+    await ownerDb().execute(sql`insert into reconciliation_runs (org_id, entity_id, trigger, started_by, rule_set_version, policy_revision, status, input_sha256, started_at, finished_at)
+      select ${seed.orgs.sg}, 'ENT-SG-01', 'manual', ${ops}, 'B379-test', 1, 'no_change', ${"0".repeat(64)}, now() + g * interval '1 minute', now() + g * interval '1 minute'
+      from generate_series(1, 60) g`);
+    const count = async (entity?: string) => Number((await rows(sql`select count(*)::int as n from reconciliation_runs where org_id = ${seed.orgs.sg} ${entity ? sql`and entity_id = ${entity}` : sql``}`))[0].n);
+    const all = await count(), sg2 = await count("ENT-SG-02");
+    expect(all).toBeGreaterThanOrEqual(300);
+
+    const finance = await ctx("finance@straits-demo.example", "sg");
+    const v = await listRuns(finance);
+    expect(v.runs).toHaveLength(50);
+    expect(v.runsTotal).toBe(all);
+    expect(v.runs.every((r) => r.entityId === "ENT-SG-01")).toBe(true);
+    const started = v.runs.map((r) => r.startedAt);
+    expect(started).toEqual([...started].sort().reverse());
+
+    // the file has every run (it used to stop at 200), newest first, the screen's 50 at its top
+    const csvRows = (await runsCsv(finance)).body.trimEnd().split("\r\n").slice(1);
+    expect(csvRows).toHaveLength(all);
+    expect(csvRows.slice(0, 50).map((l) => l.split(",").at(-1))).toEqual(v.runs.map((r) => r.id));
+
+    // a member of ENT-SG-02 only: the scope is applied before the limit (the old read took the newest 50 of the
+    // organisation, all ENT-SG-01, and then dropped them, leaving this member an empty list)
+    const scoped = await listRuns({ ...finance, entityScope: ["ENT-SG-02"] });
+    expect(scoped.runs).toHaveLength(50);
+    expect(scoped.runs.every((r) => r.entityId === "ENT-SG-02")).toBe(true);
+    expect(scoped.runsTotal).toBe(sg2);
+    expect((await runsCsv({ ...finance, entityScope: ["ENT-SG-02"] })).body.trimEnd().split("\r\n").slice(1)).toHaveLength(sg2);
+
+    // under the cap nothing changes: the total is the list's length
+    const none = await listRuns({ ...finance, entityScope: ["ENT-NONE"] });
+    expect(none).toMatchObject({ runs: [], runsTotal: 0 });
+  });
+});

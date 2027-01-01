@@ -84,9 +84,11 @@ export default async function RunsPage() {
       <section className={s.section} aria-labelledby="runs-h">
         <div className={m.titleRow}>
           <h2 className={s.h2} id="runs-h">Recent runs</h2>
-          {/* B144: the newest runs (up to 200; the table shows 50), entity scope applied; Finance, an Approver or an Admin */}
+          {/* B144, B379: every run the member may see (the table lists the newest 50), entity scope applied; Finance, an Approver or an Admin */}
           {can(ctx.role, "merchant_export") && v.runs.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href="/api/control/merchant/exports/runs" download data-testid="export-runs-csv">Export CSV</a> : null}
         </div>
+        {/* B379: the newest 50 only; say so, with the full count, rather than cut the list quietly */}
+        {v.runsTotal > v.runs.length ? <p className={s.small} data-testid="runs-capped">Showing the newest {v.runs.length} of {v.runsTotal.toLocaleString("en-GB")} runs.{can(ctx.role, "merchant_export") ? " Export CSV has all of them." : ""}</p> : null}
         {v.runs.length === 0 ? <Empty>No runs yet.</Empty> : (
           <div role="region" aria-label="Runs table" tabIndex={0} className={g.region}>
             <StaticTable label="Recent runs" filterLabel="Filter runs" testId="runs-table" columnsKey={`clearline:runs:columns:${ctx.orgId}:${ctx.userId}`}

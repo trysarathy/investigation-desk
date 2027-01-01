@@ -579,16 +579,15 @@ export async function syncLogCsv(ctx: TenantContext) {
   return { body, sha256: digest, rows: rows.length, fileName: `clearline-sync-log-${ctx.orgSlug}-${new Date().toISOString().slice(0, 10)}.csv`, contentType: "text/csv; charset=utf-8" };
 }
 
-/** The most runs one Runs "Export CSV" holds: listRuns' own cap (B144). The screen lists the newest 50. */
-export const RUNS_CSV_MAX = 200;
 /**
- * v4 M3b Runs "Export CSV" (B144; brief: every table exports): the newest runs of the organisation (up to RUNS_CSV_MAX,
- * the screen shows the newest 50 of the same list), newest first, with the member's entity scope (listRuns).
- * Finance, an Approver or an Admin (merchant_export). Audited with the row count and SHA-256 only.
+ * v4 M3b Runs "Export CSV" (B144; brief: every table exports): every run of the organisation the member may see (B379:
+ * before, only the newest 200, without saying so), newest first, with the member's entity scope (listRuns). The screen
+ * lists the newest RUNS_SHOWN of the same list. Finance, an Approver or an Admin (merchant_export). Audited with the row
+ * count and SHA-256 only.
  */
 export async function runsCsv(ctx: TenantContext) {
   requireExport(ctx);
-  const runs = (await listRuns(ctx, { limit: RUNS_CSV_MAX })).runs;
+  const runs = (await listRuns(ctx, { all: true })).runs;
   const body = csv(runsCsvRows(runs));
   const digest = sha256(body);
   await withTenant({ userId: ctx.userId, orgId: ctx.orgId }, (tx) => serverAudit(tx, ctx, "merchant_results_exported", "organization", ctx.orgId, `Runs CSV: ${runs.length} row(s) (sha256 ${digest.slice(0, 12)}…)`,
