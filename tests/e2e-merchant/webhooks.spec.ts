@@ -60,6 +60,9 @@ test("Developers: add a webhook endpoint, see its secret once, read the retry lo
   await expect(page.getByTestId("webhook-try").first()).toContainText("No answer in 5 s");
   await expect(page.getByTestId("webhook-try").first()).toContainText("again");
   await expect(tries).toContainText("1 waiting");
+  // B381: the head counts every try the log holds; nothing is cut, so no "Showing the newest" line
+  await expect(page.getByTestId("webhook-tries-head")).toContainText("1 waiting · 4 tries · ");
+  await expect(page.getByTestId("webhook-tries-capped")).toHaveCount(0);
   // B143: Export CSV holds every try with the short endpoint, never the full address
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-webhook-deliveries-csv").click()]);
   expect(download.suggestedFilename()).toMatch(/^clearline-webhook-deliveries-.+\.csv$/);
@@ -96,4 +99,23 @@ test("Developers: add a webhook endpoint, see its secret once, read the retry lo
   await submitAndConfirm(page, () => page.getByRole("button", { name: "Remove endpoint" }).click(), /the endpoint was removed/);
   await expect(card).toContainText("No endpoint yet.");
   await expect(page.getByTestId("webhook-try")).toHaveCount(4); // the log stays
+
+  // B381: past the newest 50 the head counts them all and a line says only the newest are listed
+  const pool = new Pool({ connectionString: MERCHANT_E2E.ownerUrl });
+  try {
+    await pool.query(`INSERT INTO webhook_attempts (org_id, delivery_id, attempt, at, http_status, error, duration_ms)
+      SELECT d.org_id, d.id, 100 + g, now() - interval '1 day' - (g || ' minutes')::interval, 503, NULL, 9
+      FROM (SELECT org_id, id FROM webhook_deliveries WHERE record_id = 'BK-2' LIMIT 1) d, generate_series(1, 60) g`);
+  } finally { await pool.end(); }
+  await page.reload();
+  await expect(page.getByTestId("webhook-try")).toHaveCount(50);
+  await expect(page.getByTestId("webhook-tries-head")).toContainText("64 tries · UTC");
+  await expect(page.getByTestId("webhook-tries-capped")).toHaveText("Showing the newest 50 of 64 tries. Export CSV has all of them.");
+  for (const theme of ["dark", "light"] as const) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    await expectNoAxeViolations(page, where(`webhooks capped, ${theme}`));
+    await expectNoOverflow(page, where(`webhooks capped, ${theme}`));
+    if (dir) { await tries.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${dir}/${width}-developers-webhooks-capped-${theme}.jpg`, type: "jpeg", quality: 80 }); }
+  }
 });
