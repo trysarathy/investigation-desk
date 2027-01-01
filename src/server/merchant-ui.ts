@@ -1031,7 +1031,8 @@ export async function openExceptionCount(ctx: TenantContext): Promise<number | n
 /**
  * v4 M3a (B237, mockup 02-transactions-dark sidebar "Transactions 1,281 · Invoices 964 · Wallets 6"): how many rows
  * each of those three lists holds with no filter, counted from the same rows the page counts in its title
- * (Transactions: the stored match records; Invoices: the imported invoices; Wallets: the listed wallets not removed),
+ * (Transactions: the stored match records; Invoices: the imported invoices; Wallets: the listed wallets not removed, or
+ * the deposit addresses when none is listed, B372),
  * with the member's entity scope on every row. Group counts only, so the shell stays cheap. Null for a role that may not read.
  */
 export async function sidebarCounts(ctx: TenantContext): Promise<{ transactions: number; invoices: number; wallets: number } | null> {
@@ -1045,7 +1046,17 @@ export async function sidebarCounts(ctx: TenantContext): Promise<{ transactions:
     const invoices = await tx.select({ entityId: t.invoices.entityId, n }).from(t.invoices).where(eq(t.invoices.orgId, ctx.orgId)).groupBy(t.invoices.entityId);
     const wallets = await tx.select({ entityId: t.entityWallets.entityId, n }).from(t.entityWallets)
       .where(and(eq(t.entityWallets.orgId, ctx.orgId), sql`${t.entityWallets.status} <> 'removed'`)).groupBy(t.entityWallets.entityId);
-    return { transactions: sum(transactions), invoices: sum(invoices), wallets: sum(wallets) };
+    // B372: with no wallet listed, Wallets opens on the deposit addresses payments arrived on and its title counts
+    // them, so the sidebar counts them too: distinct receiving addresses of the stored chain facts (provider claims
+    // are not chain facts), compared by their blind index (the same address is always sealed to the same index), in
+    // SQL so the shell never opens every transfer
+    let walletCount = sum(wallets);
+    if (walletCount === 0) {
+      const deposit = await tx.select({ entityId: t.chainTransfers.entityId, n: sql<number>`count(distinct (${t.chainTransfers.network}, coalesce(${t.chainTransfers.toAddressBidx}, ${t.chainTransfers.toAddress})))::int` })
+        .from(t.chainTransfers).where(and(eq(t.chainTransfers.orgId, ctx.orgId), ne(t.chainTransfers.source, "provider_export"))).groupBy(t.chainTransfers.entityId);
+      walletCount = deposit.filter((r) => inEntityScope(ctx, r.entityId)).reduce((a, r) => a + r.n, 0);
+    }
+    return { transactions: sum(transactions), invoices: sum(invoices), wallets: walletCount };
   });
 }
 

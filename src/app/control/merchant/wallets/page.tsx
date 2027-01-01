@@ -7,7 +7,7 @@ import { pageNow } from "@/server/demo-build";
 import { walletAdmin, walletsView, type WalletAdmin } from "@/server/wallets";
 import { solanaWalletsOn } from "@/server/onboarding/wizard";
 import { walletAddressHint } from "@/lib/clearline/onboarding/wallets";
-import { WALLET_TABS, WALLET_TAB_LABEL, depositLinkWhenNoneListed, walletTab, type WalletRow, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
+import { WALLET_TABS, WALLET_TAB_LABEL, depositLinkWhenNoneListed, walletTab, walletsTitleCount, type WalletRow, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
 import { lagWords } from "@/lib/clearline/merchant/sync-view";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
@@ -130,12 +130,13 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
   const { ctx, shell } = await merchantMember();
   const [v, admin] = await Promise.all([walletsView(ctx, pageNow(shell.dataMode)), walletAdmin(ctx)]);
   const asked = one((await searchParams).tab);
-  const tab = walletTab(asked);
+  const tab = walletTab(asked, { listed: v.rows.listed.length, deposit: v.rows.deposit.length });
   // An Auditor reads no uploaded custodian movements yet (B239), so the tab is not offered to one.
   const offchainOn = ctx.role !== "auditor", custodian = offchainOn && asked === "custodian";
   const offchain = offchainOn ? await offchainLinesInScope(ctx, OFFCHAIN_LIMIT) : [];
   const upload = custodian && can(ctx.role, "merchant_upload") && shell.entities.length > 0;
   const rows = v.rows[tab], manage = !custodian && admin === "open" && tab === "listed";
+  const titleCount = walletsTitleCount(v.rows.listed.length, v.rows.deposit.length);
   const depositLink = depositLinkWhenNoneListed(v.rows.listed.length, v.rows.deposit.length);
   return (
     <>
@@ -143,7 +144,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       {/* before the forms, so the confirmation shows here and not inside a closed form after the reload */}
       <FlashMessage flashKey={FLASH} />
       <div className={w.head}>
-        <h1 className={s.title}>Wallets <span className={m.titleCount} data-testid="wallets-count">{n(v.rows.listed.length)}</span></h1>
+        <h1 className={s.title}>Wallets <span className={m.titleCount} data-testid="wallets-count">{n(titleCount.count)}</span><span className={m.srOnly}> {titleCount.noun}</span></h1>
         <Link className={`${s.button} ${s.buttonSecondary} ${w.try}`} href={`${PATH}/try`} data-testid="try-wallet-link">Try a real wallet</Link>
         {!custodian && can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href={`/api/control/merchant/exports/wallets${tab === "listed" ? "" : `?tab=${tab}`}`} download data-testid="export-wallets-csv">Export CSV</a> : null}
         {custodian && can(ctx.role, "merchant_export") && offchain.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${w.export}`} href="/api/control/merchant/exports/wallets-custodian" download data-testid="export-offchain-csv">Export CSV</a> : null}
@@ -182,7 +183,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       <div className={w.tabsRow} data-testid="wallet-tabs-row">
       <nav aria-label="Wallets by kind" data-testid="wallet-tabs">
         <ul className={m.statusTabs}>
-          {WALLET_TABS.map((t) => <li key={t}><a href={t === "listed" ? PATH : `${PATH}?tab=${t}`} aria-current={t === tab && !custodian ? "page" : undefined} data-testid={`wallet-tab-${t}`}>{WALLET_TAB_LABEL[t]} <span className={m.statusTabCount}>{n(v.rows[t].length)}</span></a></li>)}
+          {WALLET_TABS.map((t) => <li key={t}><a href={`${PATH}?tab=${t}`} aria-current={t === tab && !custodian ? "page" : undefined} data-testid={`wallet-tab-${t}`}>{WALLET_TAB_LABEL[t]} <span className={m.statusTabCount}>{n(v.rows[t].length)}</span></a></li>)}
           {offchainOn ? <li><a href={`${PATH}?tab=custodian`} aria-current={custodian ? "page" : undefined} data-testid="wallet-tab-custodian">{OFFCHAIN_TAB_LABEL} <span className={m.statusTabCount}>{offchain.length >= OFFCHAIN_LIMIT ? `${n(OFFCHAIN_LIMIT)}+` : n(offchain.length)}</span></a></li> : null}
         </ul>
       </nav>
