@@ -57,8 +57,10 @@ describe("chain_reads partitioned by month", () => {
     const parts = await rows(`select c.relname, pg_get_expr(c.relpartbound, c.oid) as bound from pg_inherits i join pg_class c on c.oid = i.inhrelid
       where i.inhparent = 'chain_reads'::regclass order by c.relname`);
     expect(parts.length).toBeGreaterThanOrEqual(24); // January 2025 to 24 months ahead of the migration (0047, #169)
-    // v1 #169: every month from now to 24 months ahead has its partition
-    const want = Array.from({ length: 25 }, (_, k) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return `chain_reads_p${d.toISOString().slice(0, 7).replace("-", "")}`; });
+    // v1 #169: every month from now to 24 months ahead has its partition. The migration makes them when the suite
+    // starts (global setup), so a run that crosses into a new month (it did at 00:00 UTC on 1 Jan 2027) may lack the
+    // 24th month ahead of the new "now": check from this month to 23 months ahead, which holds for any run under a month.
+    const want = Array.from({ length: 24 }, (_, k) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return `chain_reads_p${d.toISOString().slice(0, 7).replace("-", "")}`; });
     expect(want.filter((p) => !parts.some((x) => x.relname === p))).toEqual([]);
     expect(parts.find((p) => p.relname === "chain_reads_p202611")!.bound).toMatch(/FROM \('2026-11-01 00:00:00\+00'\) TO \('2026-12-01 00:00:00\+00'\)/);
     expect(parts.some((p) => String(p.bound).includes("DEFAULT"))).toBe(false); // no catch-all partition
