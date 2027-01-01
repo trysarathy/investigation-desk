@@ -278,3 +278,24 @@ describe("Runs Export CSV (B144)", () => {
     expect([401, 403]).toContain(res.status);
   });
 });
+
+describe("Runs lists the newest 100 rule-change notices and says when there are more (B370)", () => {
+  it("cuts to the newest 100 with the flag set, and another merchant is not cut", async () => {
+    const fin = await ctx("finance@straits-demo.example", "sg");
+    expect((await listRuns(fin)).noticesCapped).toBe(false);
+    // 101 more notices, copied from a real one with new payment references (fictional), older than it
+    await ownerDb().execute(sql`insert into rule_change_notices (org_id, entity_id, order_id, run_id, rule_set_version, policy_revision, stored_decision, stored_rule_id, new_decision, new_rule_id, fingerprint, created_at)
+      select n.org_id, n.entity_id, 'B370-' || g, n.run_id, n.rule_set_version, n.policy_revision, n.stored_decision, n.stored_rule_id, n.new_decision, n.new_rule_id, 'b370-' || g, n.created_at - make_interval(secs => g)
+      from (select * from rule_change_notices where org_id = ${seed.orgs.sg} order by created_at desc limit 1) n, generate_series(1, 101) g`);
+    const v = await listRuns(fin);
+    expect(v.notices).toHaveLength(100);
+    expect(v.noticesCapped).toBe(true);
+    // newest first: the real notice leads, the oldest two copies are the ones left out
+    expect(v.notices[0].orderId).toBe("BK-24817");
+    expect(v.notices.map((x) => x.orderId)).not.toContain("B370-101");
+    expect(v.notices.map((x) => x.orderId)).toContain("B370-99");
+    const ae = await listRuns(await ctx("finance@dunehaven-demo.example", "ae"));
+    expect(ae.noticesCapped).toBe(false);
+    expect(ae.notices.map((x) => x.orderId)).not.toContain("B370-1");
+  });
+});
