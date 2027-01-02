@@ -5,7 +5,7 @@
  * Pure: no I/O, no clock. Every line says only what a stored record says; a step with no record is "not yet" and says
  * why, never a made-up value. The match band is the stated rule of explain.ts (BAND_RULE), not a probability.
  */
-import { fmtFiat, fmtToken } from "./amounts";
+import { fmtFiat, fmtToken, fmtTokenExact } from "./amounts";
 import { FIAT_DECIMALS } from "./config";
 import type { FiatCurrency } from "./types";
 import { BAND_RULE, type MatchBand } from "./explain";
@@ -57,6 +57,18 @@ export interface LineageInput {
   postingEnabled: boolean;
 }
 
+/**
+ * B392 (mockup 03 "TRC-20 Transfer"): the token standard whose `Transfer` event the chain step read. ERC-20 defines
+ * `event Transfer(address indexed _from, address indexed _to, uint256 _value)` (https://eips.ethereum.org/EIPS/eip-20);
+ * TRON's TRC-20 interface has the same event (https://developers.tron.network/docs/trc20-protocol-interface). Only the
+ * networks Clearline reads as such event logs are named; any other (Solana, TON) keeps the plain word, never a guess.
+ */
+const EVENT_STANDARD: Record<string, string> = { tron: "TRC-20", ethereum: "ERC-20", base: "ERC-20", polygon: "ERC-20", arbitrum_one: "ERC-20" };
+export const transferEventName = (network: string): string => {
+  const std = EVENT_STANDARD[network.replaceAll("-", "_")];
+  return std ? `${std} Transfer` : "Transfer";
+};
+
 const short = (h: string) => (h.length > 14 ? `${h.slice(0, 6)}…${h.slice(-4)}` : h);
 export const bandOf = (decision: string): MatchBand => (decision === "matched" ? "High" : decision === "matched_with_difference" ? "Medium" : "Low");
 const DECISION_WORDS: Record<string, string> = { matched: "Matched", matched_with_difference: "Matched with a difference", suggested_for_review: "Needs review", exception: "Exception" };
@@ -71,14 +83,14 @@ export function buildLineage(x: LineageInput): LineageStep[] {
   const t = x.transfer;
   const chain: LineageStep = t
     ? { key: "chain", title: "Chain event", state: t.finality?.state === "final" ? "done" : "waiting",
-        line: `${t.networkLabel} · block ${t.block.toLocaleString("en-US")} · Transfer · log ${t.logIndex}`,
+        line: `${t.networkLabel} · block ${t.block.toLocaleString("en-US")} · ${transferEventName(t.network)} · log ${t.logIndex}`,
         detail: [`${short(t.txHash)} · ${t.confirmations.toLocaleString("en-US")} confirmations${t.finality ? ` · ${t.finality.label}` : ""}`],
         ...(t.explorer ? { explorer: { ...t.explorer, hash: short(t.txHash) } } : {}) }
     : { key: "chain", title: "Chain event", state: x.pendingTransfers ? "waiting" : "not_started",
         line: x.pendingTransfers ? `${x.pendingTransfers} transfer${x.pendingTransfers === 1 ? "" : "s"} seen, not final yet` : "No on-chain transfer recorded for this invoice", detail: [] };
   const normalized: LineageStep = t
     ? { key: "normalized", title: "Normalized transfer", state: "done",
-        line: `${fmtToken(BigInt(t.amountBaseUnits), t.decimals, t.symbol)} → ${t.toLabel ?? short(t.to)}`,
+        line: `${fmtTokenExact(BigInt(t.amountBaseUnits), t.decimals, t.symbol)} → ${t.toLabel ?? short(t.to)}`,
         detail: [`raw ${t.amountBaseUnits} · decimals ${t.decimals} · contract ${short(t.tokenContract)}`],
         ...(t.issuerContract ? { badge: "Verified issuer contract" } : {}) }
     : { key: "normalized", title: "Normalized transfer", state: "not_started", line: "Nothing to normalize yet", detail: [] };
