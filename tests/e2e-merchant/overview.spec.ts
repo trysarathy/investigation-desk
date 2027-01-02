@@ -96,7 +96,7 @@ test("B222: each mockup page names where it sits, as the mockups do", async ({ p
   test.setTimeout(180_000);
   await signIn(page, "admin@straits-demo.example", info);
   for (const [path, crumb] of [["/control/merchant/overview", "Workspace"], ["/control/merchant/payments", "Workspace / Transactions"], ["/control/merchant/reconciliation", "Workspace / Reconciliation"],
-    ["/control/merchant/exceptions", "Workspace / Exceptions"], ["/control/merchant/wallets", "Setup / Wallets"], ["/control/merchant/developers", "Setup / Developers"]] as const) {
+    ["/control/merchant/exceptions", "Workspace / Exceptions"], ["/control/merchant/wallets", "Setup / Wallets"], ["/control/merchant/developers", "Setup / Developers"], ["/control/merchant/settings", "Setup / Settings"]] as const) {
     await page.goto(path);
     await settled(page);
     await expect(page.locator("main").getByText(crumb, { exact: true }).first(), path).toBeVisible();
