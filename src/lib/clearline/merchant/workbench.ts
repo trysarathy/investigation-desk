@@ -175,7 +175,9 @@ function partWords(orderId: string, part: WbPart, diff: bigint, cur: FiatCurrenc
   return part.final ? `Pays the rest of ${orderId} after ${earlier(part.n - 1)}.`
     : `Part ${part.n} of ${orderId} after ${earlier(part.n - 1)}; ${fmtFiat(-diff, cur)} stays open.`;
 }
-/** B305: a few words per piece of evidence, in the order `reason` gives it; nothing a full sentence does not say. */
+/** B305: a few words per piece of evidence; nothing a full sentence does not say. B393: what speaks against the match
+ * comes first (after a part's own words), so when a desktop row cuts the words with "…" to stay on one line, only
+ * agreeing evidence is lost from view, never the reason a person must review it. */
 const SHORT_FIELD: Record<FieldEvidence["field"], Partial<Record<FieldEvidence["outcome"], string>>> = {
   reference: { agree: "paid to its invoice address", disagree: "other reference" },
   wallet: { agree: "sender wallet on file", disagree: "wallet of another customer" },
@@ -185,7 +187,7 @@ const SHORT_FIELD: Record<FieldEvidence["field"], Partial<Record<FieldEvidence["
 };
 function shortWords(fields: readonly FieldEvidence[], part: WbPart | null, diff: bigint, cur: FiatCurrency): string {
   const agree = fields.filter((f) => f.outcome === "agree"), against = fields.filter((f) => f.outcome === "disagree" || f.outcome === "near");
-  const bits = [...(part ? [part.final ? "pays the rest" : `${fmtFiat(-diff, cur)} stays open`] : []), ...[...agree, ...against].map((f) => SHORT_FIELD[f.field][f.outcome]).filter((x): x is string => !!x)];
+  const bits = [...(part ? [part.final ? "pays the rest" : `${fmtFiat(-diff, cur)} stays open`] : []), ...[...against, ...agree].map((f) => SHORT_FIELD[f.field][f.outcome]).filter((x): x is string => !!x)];
   const text = bits.join(" · ");
   return text ? text[0].toUpperCase() + text.slice(1) : "";
 }
