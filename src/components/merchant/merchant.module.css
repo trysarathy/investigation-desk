@@ -256,6 +256,10 @@
 .titleRow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .titleRow > h1 { margin-bottom: 0; }
 .titleRow > h2 { margin-bottom: 8px; }
+/* B413 (mockups 01-05: a page's buttons sit at the right end of its title row): when a long title and count leave no
+   room and the buttons wrap under the title, they stay at the right edge instead of jumping to the left (Reconciliation
+   at 1440 px with "136 unmatched payments · 168 open invoices"). On one line nothing moves; on a phone they stay left. */
+@media (min-width: 861px) { .titleRow > :last-child:not(:first-child) { margin-left: auto; } }
 
 /* Three sources side by side (provider claim, bank, chain): three columns on a desktop, stacked on a phone. */
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
