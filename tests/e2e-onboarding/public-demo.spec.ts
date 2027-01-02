@@ -200,6 +200,11 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     for (const t of tagLook) expect(t, "exception tag as mockup 05").toEqual({ size: "11.5px", weight: "500", radius: "4px", pad: "2px 7px", dot: t.type, type: t.type });
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await shoot("demo-exceptions-all-fits");
+    // B397 (mockup 05, design source `td.mono`): the exception ID is 12 px monospace at normal weight, not bold, though
+    // it is the row's header cell
+    const exIdLook = await page.locator("main a[data-exception-id]").evaluateAll((els) => els.map((el) => `${getComputedStyle(el).fontWeight} ${getComputedStyle(el).fontSize}`));
+    expect(exIdLook.length, "exception IDs shown").toBeGreaterThan(0);
+    expect([...new Set(exIdLook)], "exception IDs as mockup 05").toEqual(["400 12px"]);
     // B388 (mockup 05-exceptions-dark: "Lumen Retail · INV-20481" in the table's ink): the queue's invoice number is the
     // link to its payment but not an underlined accent link, in dark and light; underlined on keyboard focus
     const exId = page.getByTestId("exception-invoice-link").first();
