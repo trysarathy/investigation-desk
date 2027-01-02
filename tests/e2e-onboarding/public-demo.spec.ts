@@ -631,6 +631,13 @@ test("Explore the demo workspace: the first record of each list opens, read only
     const inv = page.getByTestId("open-invoices");
     for (const h of ["Invoice", "Customer", "Open amount", "Due"]) await expect(inv.getByRole("columnheader", { name: h, exact: true })).toBeVisible();
     await expect(inv.getByTestId("wb-invoice").filter({ hasText: "(sample)" }).first()).toBeVisible();
+    // B404 (mockup 04 `.lbl{font-weight:500}`: "Lumen Retail"): an invoice's customer, and a payment's known counterparty,
+    // at weight 500; an unknown sender's address stays plain
+    const custWeights = await inv.getByTestId("wb-invoice").evaluateAll((rows) => rows.map((r) => r.querySelector("th + td span")).filter((x) => x && !x.className.includes("muted")).map((x) => getComputedStyle(x!).fontWeight));
+    expect(custWeights.length, "the demo's open invoices name a customer").toBeGreaterThan(0);
+    expect(new Set(custWeights), "every customer at weight 500").toEqual(new Set(["500"]));
+    const knownWeights = await pays.getByTestId("wb-payment").evaluateAll((rows) => rows.map((r) => r.querySelector("th > span[title*=' before']")).filter(Boolean).map((x) => getComputedStyle(x!).fontWeight));
+    for (const wgt of knownWeights) expect(wgt, "a known counterparty at weight 500").toBe("500");
     // B308 (mockup 04 "Lumen Retail", "Unknown · 0x5c1d…a903"): a payment's counterparty and an invoice's customer stay
     // on one line ("Quillharrow" / "(sample)" sat on two); a long name ends in "…" with the full name on hover, and
     // both cards still fit without sideways scroll
