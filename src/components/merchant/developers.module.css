@@ -8,7 +8,8 @@
 .actions { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-start; }
 .keys { margin-top: 18px; }
 .danger.danger > summary { color: var(--cl-st-exception-fg); }
-.hooks { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 14px; margin-top: 18px; align-items: start; }
+/* B414 (mockup 07-developers): Webhook endpoints and Recent deliveries end on the same line, the shorter card stretched */
+.hooks { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 14px; margin-top: 18px; align-items: stretch; }
 @media (max-width: 1100px) { .hooks { grid-template-columns: minmax(0, 1fr); } }
 .cardHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--cl-border); }
 .cardTitle { margin: 0; font-size: 13.5px; font-weight: 600; }
