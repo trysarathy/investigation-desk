@@ -62,6 +62,9 @@
    Counterparty and Customer columns take the room the other columns leave, and a name longer than that ends in "…" with
    the full name on hover, so Amount and Suggested stay in view at 1440 px */
 .customer, .sender { white-space: nowrap; }
+/* B404 (mockup 04-reconciliation-dark, design source `.lbl{font-weight:500}`: "Lumen Retail" in Unmatched payments and in
+   Open invoices): a known counterparty and an invoice's customer at weight 500; an unknown sender stays plain. */
+.customer { font-weight: 500; }
 .fill { width: 100%; max-width: 0; }
 .fill .customer { display: block; min-width: 10ch; overflow: hidden; text-overflow: ellipsis; }
 /* an unknown sender's address is never cut: only the word "Unknown ·" gives way first */
