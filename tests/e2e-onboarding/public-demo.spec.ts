@@ -285,6 +285,21 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     expect(lines.filter((l) => /: 1$/.test(l)).length, "source, type and depth cells with text").toBeGreaterThan(lines.length / 2);
     const conBox = page.getByRole("region", { name: "Connectors table, scrolls sideways" });
     expect(await conBox.evaluate((el) => el.scrollWidth - el.clientWidth), "the Connectors table needs no sideways scroll at 1440 px").toBeLessThanOrEqual(0);
+    // B401 (mockup 01 "USD equivalent per day · ■ Base ■ Ethereum ■ Tron ■ Solana"): the chart's legend sits on the
+    // card's title row, one swatch and name per chain, each exact total on hover; the totals stay in one quiet line
+    // under the bars, with no second set of swatches
+    const legend = page.getByTestId("received-legend");
+    const rbcTitle = (await page.locator("#rbc-h").boundingBox())!;
+    const items = legend.locator("[data-network]");
+    expect(await items.count(), "the demo month has chains in the legend").toBeGreaterThan(1);
+    for (const box of await items.evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, title: e.getAttribute("title") }; }))) {
+      expect(box.title, "each chain's exact total on hover").toMatch(/^[A-Za-z ]+: [\d,.]+.* · \d[\d,]* transfers?$/);
+      expect(Math.abs((box.top + box.bottom) / 2 - (rbcTitle.y + rbcTitle.height / 2)), "the legend is on the title row at 1440 px").toBeLessThan(6);
+    }
+    const totals = page.getByTestId("received-totals");
+    await expect(totals).toContainText(/\d transfers?/);
+    await expect(totals.locator('[class*="swatch"]')).toHaveCount(0);
+    await shoot("demo-overview-legend");
     // B307 (mockup 01 "Exceptions by type"): each type is one line in the card's ink ("Batch does not tie to the / bank"
     // wrapped, as an underlined link), the short name the Transactions chip uses, the full name in its title
     const ebt = page.getByTestId("overview-exceptions");
