@@ -91,7 +91,12 @@
 .table .right { text-align: right; font-variant-numeric: tabular-nums; }
 .sortButton { all: unset; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; border-radius: 3px; min-height: 24px; }
 .sortButton:focus-visible { outline: 2px solid var(--cl-focus); outline-offset: 2px; }
-.sortIcon { opacity: 0.55; }
+/* B407 (mockups 01-07 and the design source's plain `th`: no sort arrows on the headers): an unsorted column's arrow
+   keeps its room (no header moves) but shows only on hover or keyboard focus; the column the table is sorted by shows
+   its up or down arrow. The header stays a button with aria-sort, so screen readers and keyboards lose nothing. */
+.sortIcon { opacity: 0; transition: opacity var(--cl-dur-fast) var(--cl-ease); }
+.sortButton:hover .sortIcon, .sortButton:focus-visible .sortIcon { opacity: 0.55; }
+.sortIcon[data-sorted] { opacity: 0.85; }
 .row { transition: background-color var(--cl-dur-fast) var(--cl-ease); }
 .row:hover { background: var(--cl-sunk); }
 .rowActive, .rowActive:hover { background: var(--cl-tint); }

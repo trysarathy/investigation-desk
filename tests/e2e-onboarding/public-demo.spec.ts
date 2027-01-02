@@ -200,6 +200,22 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     for (const t of tagLook) expect(t, "exception tag as mockup 05").toEqual({ size: "11.5px", weight: "500", radius: "4px", pad: "2px 7px", dot: t.type, type: t.type });
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await shoot("demo-exceptions-all-fits");
+    // B407 (mockups 01-07, design source plain `th`: no sort arrows): an unsorted header shows its arrow only on hover
+    // or focus, the sorted column shows its arrow; the headers stay buttons with aria-sort
+    const arrows = page.locator("main thead th[aria-sort] span[class*='sortIcon']");
+    expect(await arrows.count(), "sortable headers").toBeGreaterThan(0);
+    const shown = () => arrows.evaluateAll((els) => els.filter((el) => Number(getComputedStyle(el).opacity) > 0).length);
+    await page.mouse.move(0, 0);
+    await expect.poll(shown, "no sort arrow shows on an unsorted table").toBe(0);
+    const amount = page.locator("main thead th[aria-sort]").filter({ hasText: /^Amount/ }).first().getByRole("button");
+    await amount.hover();
+    await expect.poll(shown, "hovering a header shows its arrow").toBe(1);
+    await amount.click();
+    await page.mouse.move(0, 0);
+    await expect(page.locator("main thead th[aria-sort='descending']").filter({ hasText: /^Amount/ })).toHaveCount(1);
+    await expect.poll(shown, "the sorted column keeps its arrow").toBe(1);
+    await page.reload();
+    await expect(page.locator("main a[data-exception-id]").first()).toBeVisible();
     // B397 (mockup 05, design source `td.mono`): the exception ID is 12 px monospace at normal weight, not bold, though
     // it is the row's header cell
     const exIdLook = await page.locator("main a[data-exception-id]").evaluateAll((els) => els.map((el) => `${getComputedStyle(el).fontWeight} ${getComputedStyle(el).fontSize}`));
