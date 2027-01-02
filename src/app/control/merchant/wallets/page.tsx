@@ -108,8 +108,9 @@ function staticRow(r: WalletRow, manage: boolean): StaticRow {
     tokens: <>{r.tokens.join(", ") || <span className={s.muted}>–</span>}{r.unlisted ? <span className={w.sub}>{n(r.unlisted)} of an unlisted token</span> : null}</>,
     amount: r.amounts30d.length ? <span className={m.received}>{r.amounts30d.map((a) => <span key={a.symbol} className={w.amount}><Mono>{a.amount}</Mono> {a.symbol}</span>)}</span> : <span className={s.muted}>–</span>,
     transfers: <Mono>{n(r.transfers30d)}</Mono>,
-    block: r.lastBlock === null ? <span className={s.muted}>–</span> : <Mono>{n(r.lastBlock)}</Mono>,
-    lag: r.lag === null ? <span className={s.muted}>–</span> : <Mono>{lagWords(r.lag)}</Mono>,
+    // B405 (mockup 06-wallets-dark): Last block and Lag are quiet text, so the label, address and amounts lead the row
+    block: r.lastBlock === null ? <span className={s.muted}>–</span> : <Mono className={s.muted}>{n(r.lastBlock)}</Mono>,
+    lag: r.lag === null ? <span className={s.muted}>–</span> : <Mono className={s.muted}>{lagWords(r.lag)}</Mono>,
     status: <span className={r.tone === "ok" ? o.stOk : r.tone === "warn" ? o.stW : o.stN}>{r.status}</span>,
     entity: r.entityId,
     all: <Mono>{n(r.transfersAll)}</Mono>,

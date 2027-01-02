@@ -78,6 +78,17 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     // B301: every "Final at" cell is one line of text, as mockup 06's "Final after"
     const tall = await depth.evaluate((el) => [...el.querySelectorAll("tbody td:nth-child(3)")].filter((td) => { const r = document.createRange(); r.selectNodeContents(td); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((td) => td.textContent));
     expect(tall, "no depth row wraps onto two lines at 1440 px").toEqual([]);
+    // B405 (mockup 06): every Last block number is quiet text, the same colour as the page's muted words
+    const blocks = await page.evaluate(() => {
+      const table = [...document.querySelectorAll("table")].find((t) => [...t.querySelectorAll("th")].some((th) => th.textContent?.trim().startsWith("Last block")))!;
+      const col = [...table.querySelectorAll("thead th")].findIndex((th) => th.textContent?.trim().startsWith("Last block"));
+      const probe = document.createElement("span"); probe.style.color = "var(--muted)"; table.appendChild(probe);
+      const muted = getComputedStyle(probe).color; probe.remove();
+      const cells = [...table.querySelectorAll("tbody tr")].map((tr) => tr.children[col]?.querySelector("span")).filter((x): x is HTMLElement => !!x);
+      return { count: cells.length, loud: cells.filter((c) => getComputedStyle(c).color !== muted).map((c) => c.textContent) };
+    });
+    expect(blocks.count, "the wallets list shows Last block").toBeGreaterThan(0);
+    expect(blocks.loud, "no Last block in full ink").toEqual([]);
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
     // B300: the page now has a button, whose colours ease over --cl-dur; axe must read them after that ends, not mid-way
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
@@ -880,6 +891,14 @@ test("Explore the demo workspace: a held payment's lineage says why in plain wor
   const first = (await step.locator("p").nth(2).textContent())!.trim();
   expect(first, "the first detail line is a plain reason, not a rule code").not.toMatch(/^Rule /);
   expect(first.length).toBeGreaterThan(20);
+  // B408 (mockup 03): in the Chain event and Normalized transfer lines only the hash, base units and contract are in the code font
+  const fonts = await page.getByTestId("tx-panel").evaluate((panel) => ["chain", "normalized"].map((k) => {
+    const p = panel.querySelector(`[data-testid="lineage-${k}"] p:nth-of-type(3)`)!;
+    return { line: /mono/i.test(getComputedStyle(p).fontFamily), mono: [...p.querySelectorAll("span")].filter((x) => /mono/i.test(getComputedStyle(x).fontFamily)).length };
+  }));
+  expect(fonts, "fact lines: text font, with the codes in the code font").toEqual([{ line: false, mono: 1 }, { line: false, mono: 2 }]);
+  // B408: the v4 shell has no --mono, so these styles fell back to the text font; the raw event is in the code font too
+  expect(await page.getByTestId("tx-raw-event-json").evaluate((x) => getComputedStyle(x).fontFamily), "raw event font").toMatch(/mono/i);
   // B311 (mockup 03 RAW EVENT): a long hash or address starts beside its key and wraps under it, never at the box's left edge
   const raw = page.getByTestId("tx-raw-event-json");
   expect(JSON.parse((await raw.textContent())!).event, "the raw event is still exactly the JSON").toBe("Transfer");
