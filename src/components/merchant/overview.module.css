@@ -108,6 +108,8 @@ td > a.rowBtn:focus-visible { text-decoration: underline; text-underline-offset:
 .after { margin-top: 24px; }
 /* B295 (mockup 01, Connectors): a source's name ("Provider export", "Bank statement") stays on one line, as in the mockup */
 .oneLine { white-space: nowrap; }
+/* B400 (mockup 01 Connectors): 10 px cell padding, so Type and Confirmation depth each fit on one line at 1440 px */
+.con th, .con td { padding-left: 10px; padding-right: 10px; }
 /* B307 (mockup 01 "Exceptions by type"): each type is one line of plain text in the card's ink, underlined only on hover
    or focus; a name longer than the column ends in … (its title has it whole); on a phone it may wrap so the card never scrolls sideways */
 .table td.typeCell a { color: var(--cl-text); text-decoration: none; }

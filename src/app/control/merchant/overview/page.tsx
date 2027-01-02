@@ -175,16 +175,17 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           <section className={`${o.card} ${o.wide}`} aria-labelledby="con-h">
             <div className={o.hd}><h2 className={o.hdT} id="con-h">Connectors</h2><span className={o.r}>Read-only · Clearline never holds keys or moves funds{can(ctx.role, "merchant_export") && picked && ov.connectors.length > 0 ? <> · <a href={`/api/control/merchant/exports/overview-connectors?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} download data-testid="export-overview-connectors-csv">Export CSV</a></> : null}</span></div>
             <div className={o.scroll} tabIndex={0} role="region" aria-label="Connectors table, scrolls sideways">
-              <table className={o.table} data-testid="overview-connectors">
+              <table className={`${o.table} ${o.con}`} data-testid="overview-connectors">
                 <thead><tr><th scope="col">Source</th><th scope="col">Type</th><th scope="col" className={o.num}>Wallets</th><th scope="col" className={o.num}>Last block / file</th><th scope="col" className={o.num}>Lag</th><th scope="col">Confirmation depth</th><th scope="col" className={o.num}>Events in {picked.month}</th><th scope="col">Status</th></tr></thead>
                 <tbody>{ov.connectors.map((r) => (
                   <tr key={r.key} data-testid={`connector-${r.key}`}>
                     {/* B221 (mockup 01): a chain's row starts with its round letter mark, as on Transactions; a file's row has none */}
-                    <td className={o.oneLine}>{isNetwork(r.key) ? <ChainBadge network={r.key} label={r.source} /> : r.source}</td><td className={o.muted}>{r.type}</td>
+                    <td className={o.oneLine}>{isNetwork(r.key) ? <ChainBadge network={r.key} label={r.source} /> : r.source}</td><td className={`${o.muted} ${o.oneLine}`}>{r.type}</td>
                     <td className={o.num}>{r.wallets == null && r.deposits ? <a href="/control/merchant/wallets?tab=deposit" data-testid={`connector-${r.key}-deposits`} title="No wallet listed on this chain: payments arrived on these deposit addresses">{depositWords(r.deposits)}</a> : <Mono>{r.wallets ?? "–"}</Mono>}</td>
                     <td className={o.num}><Mono>{r.lastBlock}</Mono></td>
                     <td className={o.num}><Mono>{r.lag}</Mono></td>
-                    <td className={o.muted}>{r.depth}</td>
+                    {/* B400 (mockup 01): type and depth each on one line ("finalized checkpoint + 12 blocks" wrapped at 1440 px) */}
+                    <td className={`${o.muted} ${o.oneLine}`}>{r.depth}</td>
                     <td className={o.num}><Mono>{r.events ?? "–"}</Mono></td>
                     <td><span className={r.tone === "ok" ? o.stOk : r.tone === "warn" ? o.stW : o.stN}>{r.status}</span></td>
                   </tr>
