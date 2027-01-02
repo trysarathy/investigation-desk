@@ -155,17 +155,18 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             </section>
             <section className={o.card} aria-labelledby="ebt-h">
               {/* B347 (mockup 01): the table starts right under the title row; "Export CSV" sits on that row, beside "View queue" */}
-              <div className={o.hd}><h2 className={o.hdT} id="ebt-h">Exceptions by type</h2><span className={o.r}><a href="/control/merchant/exceptions">View queue</a>{can(ctx.role, "merchant_export") && ov.cockpit.exceptionsByType.length > 0 ? <> · <a href={`/api/control/merchant/exports/close-types?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} download data-testid="export-overview-exceptions-csv">Export CSV</a></> : null}</span></div>
+              <div className={o.hd}><h2 className={o.hdT} id="ebt-h">Exceptions by type</h2><span className={o.r}><a href="/control/merchant/exceptions" data-testid="overview-view-queue">View queue<span aria-hidden="true"> →</span></a>{can(ctx.role, "merchant_export") && ov.cockpit.exceptionsByType.length > 0 ? <> · <a href={`/api/control/merchant/exports/close-types?entity=${encodeURIComponent(picked.entity.id)}&month=${picked.month}`} download data-testid="export-overview-exceptions-csv">Export CSV</a></> : null}</span></div>
               {ov.cockpit.exceptionsByType.length === 0 ? <p className={o.empty} data-testid="overview-no-exceptions">No open exceptions for {picked.month}.</p> : (
                 <table className={o.table} data-testid="overview-exceptions">
-                  <thead><tr><th scope="col">Type</th><th scope="col" className={o.num}>Open</th><th scope="col" className={o.num}>Value ({cur})</th><th scope="col" className={o.num}>Oldest</th></tr></thead>
+                  <thead><tr><th scope="col">Type</th><th scope="col" className={o.num}>Open</th><th scope="col" className={o.num}>Value ({cur})</th><th scope="col">Oldest</th></tr></thead>
                   <tbody>{ov.cockpit.exceptionsByType.map((g) => (
                     <tr key={g.type}>
                       {/* B307 (mockup 01): the type on one line in the card's ink, short as the Transactions chip; the full name on hover (a longer name ends in … rather than push the card wider) */}
                       <td className={o.typeCell}><a href={`/control/merchant/exceptions?type=${encodeURIComponent(g.type)}`} title={g.label}>{shortExceptionLabel(g.label)}</a></td>
                       <td className={o.num}><Mono>{g.count}</Mono></td>
                       <td className={o.num} data-testid="overview-exception-value">{((v) => <>{v.showAmount ? <Mono>{fmt(g.valueMinor).replace(`${cur} `, "")}</Mono> : <Mono>–</Mono>}{v.note ? <span className={o.muted}> {v.note}</span> : null}</>)(groupValueCell(g))}</td>
-                      <td className={o.num}><Mono>{ov.cockpit.oldestOpenedAt[g.type] ? `${ageDays(ov.cockpit.oldestOpenedAt[g.type], ref)} d` : "–"}</Mono></td>
+                      {/* B411 (mockup 01 "Exceptions by type": Oldest is a short left-aligned age in the secondary text, `.sub`, not a figure) */}
+                      <td className={o.age} data-testid="overview-exception-oldest">{ov.cockpit.oldestOpenedAt[g.type] ? `${ageDays(ov.cockpit.oldestOpenedAt[g.type], ref)} d` : "–"}</td>
                     </tr>
                   ))}</tbody>
                 </table>

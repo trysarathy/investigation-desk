@@ -120,3 +120,6 @@ td > a.rowBtn:focus-visible { text-decoration: underline; text-underline-offset:
 @media (min-width: 720px) {
   .table td.typeCell a { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 }
+
+/* B411 (mockup 01 "Exceptions by type" Oldest, design source `.sub`): secondary text, 12 px, left-aligned, one line */
+.age { color: var(--cl-muted); font-size: 12px; white-space: nowrap; }
