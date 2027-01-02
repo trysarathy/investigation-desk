@@ -52,8 +52,9 @@ const columns = (tab: WalletTab, manage: boolean): StaticColumn[] => [
   { id: "tokens", header: "Tokens", sortable: true },
   { id: "amount", header: tab === "counterparty" ? "Sent, 30 d" : "Received, 30 d", numeric: true },
   { id: "transfers", header: "Transfers, 30 d", numeric: true, sortable: true },
-  { id: "block", header: "Last block", numeric: true, sortable: true },
-  ...(tab === "listed" ? [{ id: "lag", header: "Lag", numeric: true, sortable: true }] : []),
+  // B416 (mockup 06-wallets, design source `<th>Last block</th><th>Lag</th>`): quiet reference columns, left-aligned
+  { id: "block", header: "Last block", sortable: true },
+  ...(tab === "listed" ? [{ id: "lag", header: "Lag", sortable: true }] : []),
   { id: "status", header: "Sync", sortable: true },
   { id: "entity", header: "Entity", sortable: true, defaultHidden: tab !== "listed" || manage },
   { id: "all", header: "Transfers, all time", numeric: true, sortable: true, defaultHidden: true },
@@ -106,7 +107,8 @@ function staticRow(r: WalletRow, manage: boolean): StaticRow {
     label: r.label ?? <span className={s.muted}>Not listed</span>,
     chain: <ChainBadge network={r.network} />,
     address: <WalletAddress value={r.address} network={r.network} />,
-    tokens: <>{r.tokens.join(", ") || <span className={s.muted}>–</span>}{r.unlisted ? <span className={w.sub}>{n(r.unlisted)} of an unlisted token</span> : null}</>,
+    // B416 (mockup 06: `<td class="sub">USDC</td>`): the token names are quiet text, as Last block and Lag (B405)
+    tokens: <>{r.tokens.length ? <span className={s.muted} data-testid="wallet-tokens">{r.tokens.join(", ")}</span> : <span className={s.muted}>–</span>}{r.unlisted ? <span className={w.sub}>{n(r.unlisted)} of an unlisted token</span> : null}</>,
     amount: r.amounts30d.length ? <span className={m.received}>{r.amounts30d.map((a) => <span key={a.symbol} className={w.amount}><Mono>{a.amount}</Mono> {a.symbol}</span>)}</span> : <span className={s.muted}>–</span>,
     transfers: <Mono>{n(r.transfers30d)}</Mono>,
     // B405 (mockup 06-wallets-dark): Last block and Lag are quiet text, so the label, address and amounts lead the row
