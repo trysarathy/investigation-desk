@@ -471,6 +471,13 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
 .txPanel a.txPanelIcon:hover { background: var(--cl-tint); color: var(--cl-text); }
 .txPanelTitle { margin: 4px 0 8px; font-size: 17px; font-weight: 600; }
 .txPanelChips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+/* B417 (mockup 03-transaction-detail-dark, design source `.st s-e` + `.sd` "• Underpaid −12.40" and `.st s-n` "INV-20481"):
+   the panel's chips are the same tinted tags as the Transactions Status (B395): 4 px corners, no outline, 11.5 px medium.
+   Only the first, the payment's decision, has the 6 px dot; the invoice and the other tags have none, as in the mockup.
+   The dot is drawn by CSS, so the words a screen reader hears are unchanged. */
+.txPanelChips > .chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; border-color: transparent; font-size: 11.5px; font-weight: 500; padding: 2px 7px; }
+.txPanelChips > .chip:first-child::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.txPanelChips > .chip:not(.chipOk, .chipWarn, .chipInfo, .chipAmber) { background: var(--cl-st-diff-bg); }
 .txPanelTabs { flex-wrap: nowrap; gap: 0 18px; overflow-x: auto; }
 .txPanelH { margin: 18px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cl-muted); }
 .txSteps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
