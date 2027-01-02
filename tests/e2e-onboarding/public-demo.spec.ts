@@ -263,7 +263,9 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await page.goto("/control/merchant/overview");
     const connectors = page.getByTestId("overview-connectors");
     await expect(connectors).toBeVisible();
-    const lines = await connectors.locator("tbody tr td:first-child").evaluateAll((tds) => tds.map((td) => {
+    // B400 (mockup 01: Type and Confirmation depth each on one line): "finalized checkpoint + 12 blocks" wrapped, and
+    // keeping it whole wrapped "Onchain · TRC-20 (TronGrid)" instead
+    const lines = await connectors.locator("tbody tr td:is(:first-child, :nth-child(2), :nth-child(6))").evaluateAll((tds) => tds.map((td) => {
       const tops = new Set<number>();
       const walk = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
       for (let t = walk.nextNode(); t; t = walk.nextNode()) {
@@ -274,7 +276,8 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
       return `${td.textContent?.trim()}: ${tops.size}`;
     }));
     expect(lines.length, "the Connectors table has rows").toBeGreaterThan(0);
-    for (const l of lines) expect(l, "a connector's source name is on one line").toMatch(/: 1$/);
+    for (const l of lines) expect(l, "a connector's source, type and confirmation depth are each on one line").toMatch(/: [01]$/);
+    expect(lines.filter((l) => /: 1$/.test(l)).length, "source, type and depth cells with text").toBeGreaterThan(lines.length / 2);
     const conBox = page.getByRole("region", { name: "Connectors table, scrolls sideways" });
     expect(await conBox.evaluate((el) => el.scrollWidth - el.clientWidth), "the Connectors table needs no sideways scroll at 1440 px").toBeLessThanOrEqual(0);
     // B307 (mockup 01 "Exceptions by type"): each type is one line in the card's ink ("Batch does not tie to the / bank"
@@ -436,6 +439,14 @@ test("Explore the demo workspace: the first record of each list opens, read only
       return tops.size > 1 ? [`${(el.textContent ?? "").trim()}: ${tops.size}`] : [];
     }));
     expect(await lines("main [class*='txStatus'] > *:not(.sr-only)"), "status chips on more than one line at 1440 px").toEqual([]);
+    // B395 (mockup 02, design source `.st` / `.sd`): a Status chip is a tinted tag with 4 px corners and no outline,
+    // its words after a 6 px dot in the text colour
+    const chipLook = await page.locator("main [class*='txStatus'] > [class*='chip']").evaluateAll((els) => els.map((el) => {
+      const c = getComputedStyle(el), d = getComputedStyle(el, "::before");
+      return { radius: c.borderTopLeftRadius, outline: c.borderTopColor === "rgba(0, 0, 0, 0)", dot: d.content !== "none" && d.width === "6px" && d.backgroundColor === c.color, tinted: c.backgroundColor !== "rgba(0, 0, 0, 0)" };
+    }));
+    expect(chipLook.length, "status chips shown").toBeGreaterThan(0);
+    for (const l of chipLook) expect(l, "status chip as mockup 02").toEqual({ radius: "4px", outline: true, dot: true, tinted: true });
     for (const id of ["payment-from-payer", "payment-to-label"]) {
       const names = page.getByTestId(id);
       // the demo names its customers; it keeps no wallet names (B202), so To shows addresses there
