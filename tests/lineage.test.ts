@@ -20,10 +20,21 @@ describe("buildLineage (v4 M3b transaction detail)", () => {
   });
   it("shows the raw base units and decimals next to the normalized amount, exactly (bigint)", () => {
     const n = buildLineage(base)[1];
-    expect(n.line).toBe("2,487.60 USDT → Treasury – Tron");
+    expect(n.line).toBe("2,487.600000 USDT → Treasury – Tron"); // B392: every decimal the token has, as mockup 03
     expect(n.detail[0]).toContain("raw 2487600000 · decimals 6");
     const big = buildLineage({ ...base, transfer: { ...base.transfer!, amountBaseUnits: "123456789012345678901234", decimals: 18, symbol: "X" } })[1];
-    expect(big.line.startsWith("123,456.78")).toBe(true);
+    expect(big.line.startsWith("123,456.789012345678901234 X")).toBe(true);
+    const whole = buildLineage({ ...base, transfer: { ...base.transfer!, amountBaseUnits: "5", decimals: 0, symbol: "Y" } })[1];
+    expect(whole.line.startsWith("5 Y →")).toBe(true);
+  });
+  it("names the token standard of the Transfer event on the networks read as event logs, and no other (B392)", () => {
+    expect(buildLineage(base)[0].line).toBe("Tron · block 68,220,388 · TRC-20 Transfer · log 3");
+    for (const network of ["ethereum", "base", "polygon", "arbitrum_one", "arbitrum-one"]) {
+      expect(buildLineage({ ...base, transfer: { ...base.transfer!, network } })[0].line).toContain("· ERC-20 Transfer · log 3");
+    }
+    for (const network of ["solana", "ton", "unknown"]) {
+      expect(buildLineage({ ...base, transfer: { ...base.transfer!, network } })[0].line).toContain("· Transfer · log 3");
+    }
   });
   it("tags the normalized transfer 'Verified issuer contract' only when its contract is on the issuer list (B228)", () => {
     expect(buildLineage({ ...base, transfer: { ...base.transfer!, issuerContract: true } })[1].badge).toBe("Verified issuer contract");

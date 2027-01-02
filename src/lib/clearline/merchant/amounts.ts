@@ -69,6 +69,8 @@ function grouped(units: bigint, decimals: number, minFrac: number): string {
 export const fmtFiat = (minor: bigint, currency: FiatCurrency): string => `${currency} ${grouped(minor, FIAT_DECIMALS[currency], FIAT_DECIMALS[currency])}`;
 /** "1,000.00 USDT" (trailing zeros beyond 2 places trimmed) */
 export const fmtToken = (baseUnits: bigint, decimals: number, symbol: string): string => `${grouped(baseUnits, decimals, 2)} ${symbol}`;
+/** B392 (mockup 03 "2,487.600000 USDT"): every decimal place the token has, so the normalized amount equals the raw base units exactly. */
+export const fmtTokenExact = (baseUnits: bigint, decimals: number, symbol: string): string => `${grouped(baseUnits, decimals, decimals)} ${symbol}`;
 /** part / whole as a percentage with one decimal, half-up: 240/2000 → "12.0%". */
 export function fmtPct(part: bigint, whole: bigint): string {
   const tenths = divRoundHalfUp(abs(part) * 1000n, whole);
