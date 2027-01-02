@@ -45,7 +45,16 @@ th.suggestCell.suggestCell.suggestCell, th.suggestCell.suggestCell.suggestCell *
 .keys { margin: 8px 0 0; color: var(--cl-muted); font-size: 13px; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 4px 0 28px; color: var(--cl-muted); font-size: 13px; }
 /* the selection bar above the table */
-.bulk { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-tint); color: var(--cl-text); font-size: 13px; }
+/* B398 (mockup 05: a navy strip "2 selected · Assign to … · Add comment", the keys at its right): the selection row is the brand
+   navy in both themes, in the on-brand tokens; the undo note and the preview keep the page's own colours below it. */
+.bulk { display: grid; gap: 8px; margin: 0 0 8px; color: var(--cl-text); font-size: 13px; }
+.bulkNote { margin: 0; padding: 8px 12px; border: 1px solid var(--cl-border); border-radius: 8px; background: var(--cl-tint); }
+.bulkBar { --cl-muted: var(--cl-on-brand-muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-radius: 8px; background: var(--cl-brand); color: var(--cl-on-brand); }
+.bulkBar > button, .bulkBar > button:hover { min-height: 32px; padding: 0 10px; font-size: 13px; color: var(--cl-on-brand); background: transparent; border-color: var(--cl-brand-accent); }
+.bulkBar > button:hover { background: color-mix(in srgb, var(--cl-brand) 80%, var(--cl-brand-accent)); }
+.bulkBar .bulkSelect { min-height: 32px; width: auto; max-width: min(280px, 100%); color-scheme: dark; border-color: var(--cl-brand-accent); background: var(--cl-brand); color: var(--cl-on-brand); }
+.bulkSep { color: var(--cl-on-brand-muted); }
+.bulkKeys { margin-left: auto; color: var(--cl-on-brand-muted); }
 .bulkRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .bulkComment { flex-basis: 100%; display: grid; gap: 6px; max-width: 640px; }
 .bulkComment p { margin: 0; }
