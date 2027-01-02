@@ -263,7 +263,9 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await page.goto("/control/merchant/overview");
     const connectors = page.getByTestId("overview-connectors");
     await expect(connectors).toBeVisible();
-    const lines = await connectors.locator("tbody tr td:first-child").evaluateAll((tds) => tds.map((td) => {
+    // B400 (mockup 01: Type and Confirmation depth each on one line): "finalized checkpoint + 12 blocks" wrapped, and
+    // keeping it whole wrapped "Onchain · TRC-20 (TronGrid)" instead
+    const lines = await connectors.locator("tbody tr td:is(:first-child, :nth-child(2), :nth-child(6))").evaluateAll((tds) => tds.map((td) => {
       const tops = new Set<number>();
       const walk = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
       for (let t = walk.nextNode(); t; t = walk.nextNode()) {
@@ -274,7 +276,8 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
       return `${td.textContent?.trim()}: ${tops.size}`;
     }));
     expect(lines.length, "the Connectors table has rows").toBeGreaterThan(0);
-    for (const l of lines) expect(l, "a connector's source name is on one line").toMatch(/: 1$/);
+    for (const l of lines) expect(l, "a connector's source, type and confirmation depth are each on one line").toMatch(/: [01]$/);
+    expect(lines.filter((l) => /: 1$/.test(l)).length, "source, type and depth cells with text").toBeGreaterThan(lines.length / 2);
     const conBox = page.getByRole("region", { name: "Connectors table, scrolls sideways" });
     expect(await conBox.evaluate((el) => el.scrollWidth - el.clientWidth), "the Connectors table needs no sideways scroll at 1440 px").toBeLessThanOrEqual(0);
     // B307 (mockup 01 "Exceptions by type"): each type is one line in the card's ink ("Batch does not tie to the / bank"
