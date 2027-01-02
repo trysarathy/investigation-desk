@@ -16,6 +16,7 @@ import { depositWords, matchedBar, matchedBarWords, overviewKpis, type ReceivedB
 import { groupValueCell } from "@/lib/clearline/merchant/close-cockpit";
 import { overviewView } from "@/server/overview";
 import { ChainBadge, isNetwork } from "@/components/merchant/chain-token";
+import { SyncChip } from "@/components/merchant/sync-chip";
 import { dayTicks, niceTicks, tickLabel } from "@/lib/clearline/merchant/chart-axis";
 import { xeroPostingEnabled } from "@/server/ledger-posting";
 import o from "@/components/merchant/overview.module.css";
@@ -188,7 +189,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                     {/* B400 (mockup 01): type and depth each on one line ("finalized checkpoint + 12 blocks" wrapped at 1440 px) */}
                     <td className={`${o.muted} ${o.oneLine}`}>{r.depth}</td>
                     <td className={o.num}><Mono>{r.events ?? "–"}</Mono></td>
-                    <td><span className={r.tone === "ok" ? o.stOk : r.tone === "warn" ? o.stW : o.stN}>{r.status}</span></td>
+                    {/* B415 (mockup 01 Status: "● Synced"): a dot and one short word; a read's time or a file's date stays in the title */}
+                    <td><SyncChip status={r.status} tone={r.tone} testId={`connector-${r.key}-status`} /></td>
                   </tr>
                 ))}</tbody>
               </table>

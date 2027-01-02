@@ -83,12 +83,15 @@ export function topBarSync(records: readonly SyncRecord[], now: number): TopBarS
 
 /**
  * B406 (mockup 06-wallets-dark, Sync column): the chip shows one short word with a dot; the rest of the status (the
- * time of a read, when a retry is due) stays in its title and for screen readers, so `short + rest` is always the
+ * time of a read, a file's date (B415, mockup 01 Connectors), when a retry is due) stays in its title and for screen readers, so `short + rest` is always the
  * whole status. Pure.
  */
 export function syncChipWords(status: string): { short: string; rest: string } {
   const read = /^Read (?=\d)/.exec(status);
   if (read) return { short: "Read", rest: status.slice(4) };
+  // B415 (mockup 01 Connectors): a file's date is already in "Last block / file", so the chip keeps only its words
+  const file = /^(Newest(?: upload)?)(?= \d{4}-\d{2}-\d{2})/.exec(status);
+  if (file) return { short: file[1], rest: status.slice(file[1].length) };
   const retry = status.indexOf(" · retrying");
   if (retry > 0) return { short: status.slice(0, retry), rest: status.slice(retry) };
   return { short: status, rest: "" };
