@@ -80,3 +80,16 @@ export function topBarSync(records: readonly SyncRecord[], now: number): TopBarS
   const mins = Math.max(0, Math.floor((now - last) / 60_000));
   return { text: `All wallets synced · ${mins === 0 ? "just now" : `${mins} min ago`}`, tone: "ok" };
 }
+
+/**
+ * B406 (mockup 06-wallets-dark, Sync column): the chip shows one short word with a dot; the rest of the status (the
+ * time of a read, when a retry is due) stays in its title and for screen readers, so `short + rest` is always the
+ * whole status. Pure.
+ */
+export function syncChipWords(status: string): { short: string; rest: string } {
+  const read = /^Read (?=\d)/.exec(status);
+  if (read) return { short: "Read", rest: status.slice(4) };
+  const retry = status.indexOf(" · retrying");
+  if (retry > 0) return { short: status.slice(0, retry), rest: status.slice(retry) };
+  return { short: status, rest: "" };
+}

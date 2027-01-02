@@ -1,7 +1,7 @@
 /** v4 M1: what the screens say about the continuous chain reader. Fictional data; pure. */
 import { describe, expect, it } from "vitest";
 import { connectorRows } from "@/lib/clearline/merchant/overview";
-import { STALE_MS, lagWords, networkSync, syncView, topBarSync, type SyncRecord } from "@/lib/clearline/merchant/sync-view";
+import { STALE_MS, lagWords, networkSync, syncChipWords, syncView, topBarSync, type SyncRecord } from "@/lib/clearline/merchant/sync-view";
 import { walletViews } from "@/lib/clearline/merchant/wallets-view";
 
 const NOW = Date.parse("2027-01-05T10:00:00Z"), MIN = 60_000;
@@ -88,5 +88,18 @@ describe("the top bar line (B110)", () => {
     const bad = [rec(1_990n, { error: "rate_limited" }), rec(1_990n, { id: "w2", error: "timed_out" }), rec(1_200n, { id: "w3", network: "ethereum" })];
     expect(topBarSync(bad, NOW)).toEqual({ text: "1 chain needs attention", tone: "warn" });
     expect(topBarSync([...bad, rec(1_990n, { id: "w4", network: "ethereum", at: NOW - STALE_MS - MIN, nextAt: NOW - STALE_MS - MIN })], NOW)).toEqual({ text: "2 chains need attention", tone: "warn" });
+  });
+});
+
+describe("syncChipWords (B406, mockup 06 Sync chip)", () => {
+  it("keeps one short word on the chip and the rest for the title, never losing a word", () => {
+    const all = ["Synced", "Read 2026-12-19 20:01 UTC", "Rate-limited · retrying at 10:02 UTC", "Source too slow · retrying now", "Catching up · 45%", "Not read since 2026-12-19 20:01 UTC", "Recorded, not live", "No transfers read yet", "Read"];
+    for (const st of all) { const w = syncChipWords(st); expect(w.short + w.rest).toBe(st); expect(w.short.length).toBeGreaterThan(0); }
+    expect(syncChipWords("Read 2026-12-19 20:01 UTC")).toEqual({ short: "Read", rest: " 2026-12-19 20:01 UTC" });
+    expect(syncChipWords("Rate-limited · retrying at 10:02 UTC").short).toBe("Rate-limited");
+    expect(syncChipWords("Synced")).toEqual({ short: "Synced", rest: "" });
+    // the progress and a stale warning's time stay on the chip: they are what the reader needs to act on
+    expect(syncChipWords("Catching up · 45%").rest).toBe("");
+    expect(syncChipWords("Not read since 2026-12-19 20:01 UTC").rest).toBe("");
   });
 });

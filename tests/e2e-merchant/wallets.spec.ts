@@ -58,10 +58,10 @@ test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", 
 
   await test.step("the columns a person hides stay hidden after a reload, per tab (B185)", async () => {
     await page.goto("/control/merchant/wallets?tab=deposit");
-    const read = page.getByRole("columnheader", { name: /^Read/ });
+    const read = page.getByRole("columnheader", { name: /^Sync/ });
     await expect(read).toBeVisible();
     await page.getByRole("button", { name: "Columns" }).click();
-    await page.getByRole("checkbox", { name: "Read" }).uncheck();
+    await page.getByRole("checkbox", { name: "Sync" }).uncheck();
     await page.keyboard.press("Escape");
     await page.reload();
     await page.getByTestId("wallet-row").first().waitFor();
@@ -71,7 +71,7 @@ test("Wallets: deposit addresses, add a wallet, remove it, confirmation depth", 
     await expect(read).toBeVisible(); // another tab keeps its own columns
     await page.goto("/control/merchant/wallets?tab=deposit");
     await page.getByRole("button", { name: "Columns" }).click();
-    await page.getByRole("checkbox", { name: "Read" }).check();
+    await page.getByRole("checkbox", { name: "Sync" }).check();
     await page.keyboard.press("Escape");
     await expect(read).toBeVisible();
   });
