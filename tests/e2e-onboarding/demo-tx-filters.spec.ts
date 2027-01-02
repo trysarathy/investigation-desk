@@ -63,6 +63,15 @@ test("demo Transactions: the filters are one row of one height, as mockup 02", a
   expect(await box.evaluate((el: HTMLInputElement) => { const c = document.createElement("canvas").getContext("2d")!; const st = getComputedStyle(el);
     c.font = `${st.fontSize} ${st.fontFamily}`; return c.measureText(el.placeholder).width <= el.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight); }),
   "the search hint is shown whole").toBe(true);
+  // B412 (mockup 02 "Token: Any ▾"): each pill reads "Label: choice ▾", no browser chevron; the accessible name is unchanged
+  const tokenSel = bar.getByLabel("Token", { exact: true });
+  const pill = await tokenSel.evaluate((el) => { const chip = el.parentElement!, label = chip.querySelector("label")!;
+    return { colon: getComputedStyle(label, "::after").content, arrow: getComputedStyle(chip, "::after").content, appearance: getComputedStyle(el).appearance }; });
+  expect(pill.colon, "the label ends with a colon").toContain(":");
+  expect(pill.arrow, "the pill ends with a small ▾").toContain("\u25BE");
+  expect(pill.appearance, "no browser chevron").toBe("none");
+  const tokenChip = tokenSel.locator("xpath=..");
+  const idle = await tokenChip.evaluate((el) => getComputedStyle(el).backgroundColor);
   const bg = await apply.evaluate((el) => getComputedStyle(el).backgroundColor);
   const accent = await page.evaluate(() => { const d = document.createElement("div"); d.style.background = "var(--cl-accent)"; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
   expect(bg, "Apply filters is not a solid accent button").not.toBe(accent);
@@ -72,6 +81,10 @@ test("demo Transactions: the filters are one row of one height, as mockup 02", a
     await expectNoOverflow(page, `demo transactions filters, ${theme}`);
     if (dir) await page.screenshot({ path: `${dir}/${size}-demo-tx-filters-${theme}.jpg`, type: "jpeg", quality: 80, fullPage: size !== 1440 });
   }
+  // B412: a pill set to something other than "Any" is tinted (mockup 02's active Chain pill), before and after Apply
+  await tokenSel.selectOption("USDC");
+  expect(await tokenChip.evaluate((el) => getComputedStyle(el).backgroundColor), "a set pill is tinted").not.toBe(idle);
+  await tokenSel.selectOption("");
   // still a real submit: a chosen chain applies and shows as a chip
   await bar.getByLabel("Chain").selectOption({ index: 1 });
   await apply.click();
