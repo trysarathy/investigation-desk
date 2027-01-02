@@ -185,9 +185,9 @@ describe("a short reason for the Reason cell (B305, mockup 04 \"Sender wallet on
     expect(x.reason).toMatch(/^Paid to the address issued for INV-1\./);
     expect(x.short.length).toBeLessThan(x.reason.length);
   });
-  it("names what speaks against it, and the part still open", () => {
-    expect(suggestMatches([pay({ creditedMinor: "98000" })], [inv()], policies)[0].short).toMatch(/ · outside tolerance$/);
-    expect(suggestMatches([pay({ network: "base" })], [inv()], policies)[0].short).toBe("Paid to its invoice address · within tolerance · in date window · other network");
+  it("names what speaks against it first (B393), and the part still open", () => {
+    expect(suggestMatches([pay({ creditedMinor: "98000" })], [inv()], policies)[0].short).toMatch(/^Outside tolerance · paid to its invoice address · /);
+    expect(suggestMatches([pay({ network: "base" })], [inv()], policies)[0].short).toBe("Other network · paid to its invoice address · within tolerance · in date window");
     const [p] = suggestMatches([pay({ creditedMinor: "40000" })], [inv({ amountMinor: "300000", openMinor: "100000", paidParts: 2 })], policies);
     expect(p.short).toMatch(/^SGD 600\.00 stays open · /);
   });

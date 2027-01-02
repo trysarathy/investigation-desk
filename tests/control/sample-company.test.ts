@@ -82,7 +82,10 @@ async function build(orgId: string) {
   throw new Error("sample company build did not finish");
 }
 
+/** The UTC day the live data was seeded: a run that crosses midnight UTC still finds that day pending (it failed at 00:00:56 UTC, 2 Jan 2027). */
+let seededDay = "";
 beforeAll(async () => {
+  seededDay = new Date().toISOString().slice(0, 10);
   useTestStorage(true);
   delete process.env.CLEARLINE_TRADE_FINANCE; // the trade screens are on for a sample company even with the flag off
   process.env.CLEARLINE_PLATFORM_CONSOLE = "1";
@@ -229,9 +232,12 @@ describe("isolation, both ways, for every table the sample company fills", () =>
 describe("integrity: never mixed into live roots, never signed", () => {
   it("the worker seals live days only; a daily root for a sample company is refused whoever writes it", async () => {
     const today = new Date().toISOString().slice(0, 10);
-    expect(await num(sql`select count(*) n from merkle_days_pending(${today}::date, ${today}::date) where org_id = ${first}`)).toBe(0);
-    expect(await num(sql`select count(*) n from merkle_days_pending_live(${today}::date, ${today}::date) where org_id = ${first}`)).toBe(0);
-    expect(await num(sql`select count(*) n from merkle_days_pending_live(${today}::date, ${today}::date) where org_id = ${s.orgs.a}`)).toBe(1);
+    expect(await num(sql`select count(*) n from merkle_days_pending(${seededDay}::date, ${today}::date) where org_id = ${first}`)).toBe(0);
+    expect(await num(sql`select count(*) n from merkle_days_pending_live(${seededDay}::date, ${today}::date) where org_id = ${first}`)).toBe(0);
+    // one day, or two when the seeding itself crossed midnight UTC
+    const liveDays = await num(sql`select count(*) n from merkle_days_pending_live(${seededDay}::date, ${today}::date) where org_id = ${s.orgs.a}`);
+    expect(liveDays).toBeGreaterThanOrEqual(1);
+    expect(liveDays).toBeLessThanOrEqual(2);
     const r = await sealPendingRoots(jobsDb(), new Date(Date.now() + 86_400_000));
     expect(r.sealed).toBeGreaterThan(0);
     expect(await num(sql`select count(*) n from daily_merkle_roots where org_id = ${s.orgs.a}`)).toBeGreaterThan(0);
