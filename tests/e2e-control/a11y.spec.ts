@@ -15,6 +15,18 @@ test("the sign-in page has no axe violations and no horizontal overflow", async 
   await expectNoAxeViolations(page, "/control/sign-in");
 });
 
+test("the sign-in panel ends with the legal line of mockup 08, without the draft Terms or Privacy (B399)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/control/sign-in");
+  const legal = page.getByTestId("auth-legal");
+  await expect(legal).toBeVisible();
+  await expect(legal).toHaveText(/^© \d{4} Clearline · Security$/);
+  await expect(legal.getByRole("link", { name: "Security" })).toHaveAttribute("href", "https://clearlineconnect.org/security");
+  await expect(legal.getByRole("link", { name: /Terms|Privacy/ })).toHaveCount(0); // drafts: LegalFooter's rule only
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(legal).toBeHidden(); // the phone band keeps only the name and the headline, like the facts above it
+});
+
 for (const who of ["ops@lumen.example", "approver@lumen.example", "viewer@lumen.example"]) {
   test(`every Control page as ${who}: 0 axe violations`, async ({ page }, info) => {
     await signIn(page, who, info);
