@@ -189,6 +189,15 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
       expect(await allBox.evaluate((el) => el.scrollWidth - el.clientWidth), `exceptions, All tab (${theme}) needs no sideways scroll at 1440 px`).toBeLessThanOrEqual(0);
     }
+    // B396 (mockup 05, design source `.st`): Type and Status are 11.5 px medium tags with 4 px corners; a Type has the
+    // 6 px dot, a Status has none
+    const tagLook = await page.locator("[data-testid='exception-type'], [data-testid='exception-queue-status']").evaluateAll((els) => els.map((el) => {
+      const c = getComputedStyle(el);
+      return { size: c.fontSize, weight: c.fontWeight, radius: c.borderTopLeftRadius, pad: `${c.paddingTop} ${c.paddingLeft}`, dot: el.querySelector("span[aria-hidden='true']") !== null, type: el.getAttribute("data-testid") === "exception-type" };
+    }));
+    expect(tagLook.filter((t) => t.type).length, "type tags shown").toBeGreaterThan(0);
+    expect(tagLook.filter((t) => !t.type).length, "status tags shown").toBeGreaterThan(0);
+    for (const t of tagLook) expect(t, "exception tag as mockup 05").toEqual({ size: "11.5px", weight: "500", radius: "4px", pad: "2px 7px", dot: t.type, type: t.type });
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await shoot("demo-exceptions-all-fits");
     // B388 (mockup 05-exceptions-dark: "Lumen Retail · INV-20481" in the table's ink): the queue's invoice number is the
