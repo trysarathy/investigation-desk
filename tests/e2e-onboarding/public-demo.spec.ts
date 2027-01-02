@@ -736,6 +736,10 @@ test("Explore the demo workspace: Developers shows the read-only example of mock
   await expect(page.getByTestId("public-demo-notice")).toBeVisible();
   await expect(page.getByTestId("developers-sample-label")).toContainText("not real");
   await expect(page.getByTestId("api-key-row")).toHaveCount(3);
+  // B391 (mockup 07: "12 Nov 2026 · AK"): Created on one line, the creator's full name kept for screen readers
+  await expect(page.getByTestId("api-key-created").first()).toHaveText(/^\d{4}-\d{2}-\d{2} · SA\s*Sample admin \(fictional\)$/);
+  const keyLines = await page.getByTestId("api-key-created").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || "18"))));
+  expect(keyLines, "Created on one line").toEqual([1, 1, 1]);
   // B390 (mockup 07): Name, Key, Scopes, Created, Last used, Expires; no Status column (every example key works)
   const keyHeads = await page.getByRole("region", { name: "API keys table" }).locator("thead th").allInnerTexts();
   expect(keyHeads.map((h) => h.trim()), "API keys columns as mockup 07").toEqual(["Name", "Key", "Scopes", "Created", "Last used", "Expires"]);
