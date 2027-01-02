@@ -89,7 +89,7 @@ function Aging({ rows, now, entities, columnsKey }: { rows: InvoiceRow[]; now: n
         cells: {
           // B316 (list style of mockup 02: "INV-20481" in plain monospace ink): an invoice with a payment links to it
           // without the accent and underline, so linked and unlinked numbers look the same (B312's `a.id` rule)
-          invoice: r.hasPayment ? <a className={`${s.mono} ${x.id}`} href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`}>{r.orderId}</a> : <span className={`${s.mono} ${x.id}`}>{r.orderId}</span>,
+          invoice: r.hasPayment ? <a className={`${s.mono} ${x.id} ${m.invNo}`} href={`/control/merchant/payments/${encodeURIComponent(r.orderId)}`}>{r.orderId}</a> : <span className={`${s.mono} ${x.id} ${m.invNo}`}>{r.orderId}</span>,
           entity: r.entityId, issued: <span className={`${s.mono} ${s.muted}`}>{localDay(r.issuedAt, offset.get(r.entityId) ?? 0)}</span>,
           due: from === "due" ? <span className={s.mono}>{r.dueOn}</span> : <span className={s.muted}>No due date</span>,
           days: days > 0 ? <span className={x.late}>{days}</span> : <span className={s.muted}>Not yet due</span>,

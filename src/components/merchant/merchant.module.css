@@ -511,3 +511,7 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
 }
 .phoneFold { position: relative; }
 .phoneFiltersCount { color: var(--cl-muted); font-weight: 400; }
+/* B403 (list style of mockup 02-transactions-dark, design source `td.mono`: "INV-20481" at normal weight): on Invoices and
+   Reports > Aging the invoice number is the row's header cell (a `th`, for screen readers), which made it bold. Linked and
+   unlinked numbers alike. */
+th .invNo { font-weight: 400; }
