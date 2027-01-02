@@ -51,6 +51,9 @@ test("Reconciliation workbench: pick a payment and an invoice, see the differenc
     await expect(page.getByTestId("selected-invoice")).toHaveText(/^\S+ · \D*[\d,]+\.\d\d\D*$/);
     await expect(page.getByTestId("unmatched-payments").getByRole("checkbox", { checked: true })).toHaveCount(1);
     await expect(page.getByTestId("open-invoices").getByRole("checkbox", { checked: true })).toHaveCount(1);
+    // from the top, as the first check: after the click the page may stop with an invoice row half under the sticky top
+    // bar, and axe's target-size rule then counts that row's "Suggested" button as obscured wherever the layout leaves it
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page, where("workbench, selected"));
     await expectNoOverflow(page, where("workbench, selected"));
   });
