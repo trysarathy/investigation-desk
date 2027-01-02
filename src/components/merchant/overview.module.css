@@ -59,8 +59,10 @@ a.r2 { font-weight: 400; font-size: 12px; color: var(--cl-accent); }
 .v2 { fill: var(--az-viz-2); background: var(--az-viz-2); }
 .v3 { fill: var(--az-viz-3); background: var(--az-viz-3); }
 .v4 { fill: var(--az-viz-4); background: var(--az-viz-4); }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: var(--cl-text); }
-.legendItem { display: inline-flex; align-items: center; gap: 6px; }
+/* B401 (mockup 01): the legend on the title row, after "token amounts per day · month", each chain a swatch and its name */
+.totals { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 12px; color: var(--cl-muted); }
+.total { white-space: nowrap; }
+.legendItem { display: inline-flex; align-items: center; gap: 5px; margin-left: 12px; white-space: nowrap; }
 .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .muted { color: var(--cl-muted); }
 .table { width: 100%; border-collapse: collapse; font-size: 13px; }
