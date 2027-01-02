@@ -354,6 +354,12 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     const notTied = typeCells.find((c) => c.text === "Batch not tied");
     if (notTied) expect(notTied.title).toBe("Batch does not tie to the bank");
     expect(await ebt.evaluate((el) => el.scrollWidth - (el.parentElement?.clientWidth ?? 0)), "the Exceptions by type table fits its card").toBeLessThanOrEqual(0);
+    // B411 (mockup 01): "View queue →", and Oldest a left-aligned age in the secondary text, not a right-aligned figure
+    await expect(page.getByTestId("overview-view-queue")).toHaveText("View queue →");
+    const oldest = await ebt.getByTestId("overview-exception-oldest").first().evaluate((td) => ({ align: getComputedStyle(td).textAlign, color: getComputedStyle(td).color, size: getComputedStyle(td).fontSize }));
+    expect(oldest.align === "left" || oldest.align === "start", "Oldest is left-aligned").toBe(true);
+    expect(oldest.size).toBe("12px");
+    expect(oldest.color, "Oldest is the secondary text, not the card's ink").not.toBe(cardInk);
     // B310 (mockup 01): "Reconciliation report" at the head's right is a bordered button in the page's ink, not an
     // underlined accent link
     const report = page.getByTestId("overview-report");
