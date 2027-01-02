@@ -18,6 +18,7 @@ import { StaticTable, type StaticColumn, type StaticRow } from "@/components/mer
 import { ApiKeysCard } from "@/components/merchant/ApiKeysCard";
 import { DeveloperTabs } from "@/components/merchant/developer-tabs";
 import { Mono } from "@/components/ui";
+import { initialsOf } from "@/lib/format";
 import { DataChip } from "@/components/merchant/ui";
 import { sampleDevelopers } from "@/lib/clearline/sample-developers";
 
@@ -45,7 +46,10 @@ function row(k: ApiKeyRow, readOnly = false): StaticRow {
     key: <Mono>{maskedKey(k.prefix, k.last4)}</Mono>,
     scopes: k.scopes.map((x) => <span key={x} className={d.scopeChip}>{x}</span>),
     status: <span className={k.status === "active" ? o.stOk : o.stN}>{API_KEY_STATUS[k.status]}</span>,
-    created: <>{day(k.createdAt)}<span className={w.sub}>{k.createdBy}</span></>,
+    // B391 (mockup 07: "12 Nov 2026 · AK"): Created on one line when the table has room; the person's full name is in the tooltip and for screen readers.
+    // Last used keeps its time over its day: the table sizes its columns to their content, and one long date-and-time line pushed Rotate off a 1440 px screen in CI
+    created: <span title={k.createdBy} data-testid="api-key-created">{day(k.createdAt)} · <span aria-hidden="true">{initialsOf(k.createdBy)}</span><span className={o.sr}>{k.createdBy}</span></span>,
+    // Last used may still wrap at its spaces when the table is tight, so the Change column stays on screen (developers.spec)
     used: k.lastUsedAt ? <><Mono>{k.lastUsedAt.slice(11, 16)} UTC</Mono><span className={w.sub}>{day(k.lastUsedAt)}</span></> : "Never",
     expires: k.status === "stopping" ? minute(k.expiresAt) : day(k.expiresAt),
     change: works ? (
