@@ -9,11 +9,11 @@ import x from "./screens.module.css";
 export const WEBSITE_URL = "https://clearlineconnect.org";
 
 /**
- * B399 (mockup 08-login: "© 2026 Clearline · Privacy · Terms · Security" under the panel's facts): the website's own
- * Privacy and Security pages (both answer 200 on clearlineconnect.org, checked 2 Jan 2027). There is no Terms page
- * yet, so no Terms link: a link to a missing page would be a dead end.
+ * B399 (mockup 08-login: "© 2026 Clearline · Privacy · Terms · Security" under the panel's facts): the panel ends with
+ * "© <year> Clearline · Security" (the website's Security page). Terms and Privacy are NOT linked here: they are
+ * drafts pending legal review, linked only by LegalFooter and only when legalLinksShown() (v1/self-serve part 4).
  */
-export const LEGAL_LINKS = [{ label: "Privacy", href: `${WEBSITE_URL}/privacy` }, { label: "Security", href: `${WEBSITE_URL}/security` }] as const;
+export const LEGAL_LINKS = [{ label: "Security", href: `${WEBSITE_URL}/security` }] as const;
 
 /**
  * v4 M3b (approved mockup 08-login): the frame of the signed-out screens (sign-in, sign-up, the second step, password
