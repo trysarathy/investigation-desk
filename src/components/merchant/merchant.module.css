@@ -339,6 +339,9 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
    The number is alone in its cell, so axe's link-in-text-block rule does not apply. */
 :is(td, th) a.inkId { color: var(--cl-text); text-decoration: none; }
 :is(td, th) a.inkId:hover, :is(td, th) a.inkId:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+/* B402 (mockup 02-transactions-dark: "INV-20481" in the Invoice column at normal weight, like the Time beside it): the
+   invoice number is the row's header cell (a `th`, for screen readers), which made it bold. Transactions only. */
+th a.inkId.txId { font-weight: 400; }
 /* B321 (Trade cases at 1440 px, mockup 02 shows every column whole): a long case title ends in "…"; the whole title is in its title */
 .caseTitle { display: block; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mark { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; line-height: 1; background: var(--cl-border); color: var(--cl-text); flex: none; }
