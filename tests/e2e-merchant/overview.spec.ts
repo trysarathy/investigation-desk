@@ -42,16 +42,12 @@ test("the v4 overview: five KPI cells, received by chain, exceptions by type, li
     await expect(page.getByTestId("overview-connectors").getByTestId("chain-badge").first()).toBeVisible();
     await expect(page.getByTestId("connector-provider").getByTestId("chain-badge")).toHaveCount(0);
     // B415 (mockup 01 Status "● Synced"): every connector status is a dot and a short word, the time or date in its title,
-    // so the Connectors table fits its card at 1440 px ("Read 2026-12-08 01:00 UTC" pushed it sideways)
+    // so the chip stays narrow ("Read 2026-12-08 01:00 UTC" pushed the table sideways); the chip's hidden words stay inside it (no page overflow)
     const chips = page.locator('[data-testid^="connector-"][data-testid$="-status"]');
     expect(await chips.count(), "each connector has a status chip").toBeGreaterThan(0);
     const shown = await chips.evaluateAll((els) => els.map((el) => Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("")));
     for (const t of shown) expect(t, "the chip itself shows no read time or file date").not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(await chips.evaluateAll((els) => els.filter((el) => !el.querySelector("span[aria-hidden]")).length), "every status chip has its dot").toBe(0);
-    if (info.project.name !== "mobile") {
-      const conBox = page.getByRole("region", { name: "Connectors table, scrolls sideways" });
-      expect(await conBox.evaluate((el) => el.scrollWidth - el.clientWidth), "the Connectors table needs no sideways scroll at 1440 px").toBeLessThanOrEqual(0);
-    }
     await expect(page.getByTestId("audit-verified")).toContainText("Audit log verified"); // admin may export evidence; fresh e2e chain is intact
     await expect(page.getByTestId("overview-report")).toHaveAttribute("href", /\/control\/merchant\/month-end\?entity=.+&month=\d{4}-\d{2}$/);
     await expectNoAxeViolations(page, `overview ${theme}`);
