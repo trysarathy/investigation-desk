@@ -49,6 +49,7 @@ export default async function IntegrationsPage() {
   const cards = connectCards((p) => can(ctx.role, p), { unscoped: ctx.entityScope === null, setup, offchain: ctx.role !== "auditor" });
   return (
     <>
+      <p className={o.crumb} data-testid="crumb">Accounting / Integrations</p>
       <div className={m.titleRow}><h1 className={s.title}>Integrations</h1></div>
       <p className={s.small}>Where Clearline&rsquo;s data comes from, and where your journals go. Clearline only reads: it never holds keys, signs a transaction or moves money.</p>
 

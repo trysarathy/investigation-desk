@@ -6,6 +6,7 @@ import { merchantMember } from "@/server/merchant-page";
 import { JOURNAL_STATUS_LABEL, accountName, filterJournal, inJournalTab, journalTab, journalTabs, journalTotals, type JournalEntry, type JournalStatus } from "@/lib/clearline/merchant/journal-view";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
+import o from "@/components/merchant/overview.module.css";
 import x from "@/components/merchant/exceptions-queue.module.css";
 import { StaticTable, type StaticColumn, type StaticRow } from "@/components/merchant/StaticTable";
 import { Empty, fiat, one, q } from "@/components/merchant/ui";
@@ -61,6 +62,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   const months = [...new Set(all.flatMap((e) => (e.date ? [e.date.slice(0, 7)] : [])))].sort().reverse();
   return (
     <>
+      <p className={o.crumb} data-testid="crumb">Accounting / Journal</p>
       <div className={m.titleRow}>
         <h1 className={s.title}>Journal <span className={m.titleCount} data-testid="journal-count">{all.length.toLocaleString("en-US")} {all.length === 1 ? "entry" : "entries"}</span></h1>
         {can(ctx.role, "merchant_export") && shown.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/journal-lines${q({ status, ...f })}`} download data-testid="export-journal-csv">Export CSV</a> : null}
