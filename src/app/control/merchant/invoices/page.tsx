@@ -57,7 +57,7 @@ function row(r: InvoiceRow, now: number, offsetMinutes: number): StaticRow {
     key: r.orderId, testId: "invoice-row",
     cells: {
       // B314 (mockup 02: "INV-20481" in plain monospace ink): the invoice number is the row's link without the accent and underline
-      invoice: r.hasPayment ? <a className={`${s.mono} ${m.inkId}`} href={`/control/merchant/payments/${id}`}>{r.orderId}</a> : <span className={s.mono}>{r.orderId}</span>,
+      invoice: r.hasPayment ? <a className={`${s.mono} ${m.inkId} ${m.invNo}`} href={`/control/merchant/payments/${id}`}>{r.orderId}</a> : <span className={`${s.mono} ${m.invNo}`}>{r.orderId}</span>,
       // B314 (mockup 02: "Lumen Retail" on one line): a customer stays on one line; a longer name ends in "…", whole on hover.
       // B335 (mockup 02 shows the customer whole): Invoices gives the name more room than Transactions, so the demo's names fit
       customer: r.customer ? <span className={`${m.txName} ${m.custName}`} title={r.customer} data-testid="invoice-customer">{r.customer}</span> : none,

@@ -273,6 +273,10 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
       return tops.size > 1 ? [`${(el.textContent ?? "").trim()}: ${tops.size}`] : [];
     }));
     expect(await page.getByTestId("invoice-customer").count(), "the demo's invoices name their customer").toBeGreaterThan(0);
+    // B403 (mockup 02 `td.mono`: "INV-20481" at normal weight): linked and unlinked invoice numbers alike, not bold
+    const invWeights = await page.locator("[data-testid='invoice-row'] th").evaluateAll((els) => els.map((th) => getComputedStyle(th.querySelector("a, span")!).fontWeight));
+    expect(invWeights.length, "the demo lists invoices").toBeGreaterThan(0);
+    expect(new Set(invWeights), "every invoice number at weight 400").toEqual(new Set(["400"]));
     expect(invLines, "Invoices customer or next step on more than one line at 1440 px").toEqual([]);
     expect(await page.getByTestId("invoice-customer").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth && el.getAttribute("title") !== el.textContent).length), "a cut customer keeps its full name on hover").toBe(0);
     await expectNoAxeViolations(page, "invoices one line a row (1440)");
@@ -345,6 +349,8 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     expect(agedLook.some((l) => l.link), "the demo has an open invoice with a payment").toBe(true);
     for (const l of agedLook) expect({ line: l.line, color: l.color }, "an open invoice number is plain ink").toEqual({ line: "none", color: l.ink });
     expect(new Set(agedLook.map((l) => l.size)).size, "linked and unlinked invoice numbers are the same size").toBe(1);
+    // B403 (mockup 02 `td.mono`: "INV-20481" at normal weight): the number is the row's header cell, but not bold
+    expect(new Set(await agedIds.evaluateAll((els) => els.map((el) => getComputedStyle(el).fontWeight))), "every aged invoice number at weight 400").toEqual(new Set(["400"]));
     const agedLink = page.getByTestId("aged-invoice").locator("a[href^='/control/merchant/payments/']").first();
     await agedLink.focus();
     await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
