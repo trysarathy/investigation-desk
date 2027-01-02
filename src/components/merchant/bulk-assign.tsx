@@ -70,14 +70,15 @@ export function BulkAssign({ rows, selected, owners, onClear, extra }: { /** Ano
   return (
     <div className={q.bulk} data-testid="bulk-assign" aria-label="Bulk actions" role="group">
       {undo ? (
-        <p className={s.small} role="status" data-testid="bulk-undo">
+        <p className={`${s.small} ${q.bulkNote}`} role="status" data-testid="bulk-undo">
           Last bulk change: {undo.changes.length} exception{undo.changes.length === 1 ? "" : "s"} re-assigned.{" "}
           <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={busy} onClick={() => void run(undo, true)}>Undo (⌘/Ctrl+Z)</button>{" "}
           <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={busy} onClick={() => { writeUndo(null); setUndo(null); }}>Keep</button>
         </p>
       ) : null}
-      {selected.length ? <div className={q.bulkRow}>
+      {selected.length ? <div className={q.bulkBar} data-testid="bulk-bar">
         <strong aria-live="polite">{selected.length} selected</strong>
+        <span className={q.bulkSep} aria-hidden="true">·</span>
         <label htmlFor={id}>Assign to</label>
         <select className={q.bulkSelect} id={id} value={owner} onChange={(e) => { setOwner(e.target.value); setPlan(null); }}>
           <option value="">Unassigned</option>
@@ -86,9 +87,11 @@ export function BulkAssign({ rows, selected, owners, onClear, extra }: { /** Ano
         <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={busy} onClick={() => { setMessage(null); setPlan(planBulkAssign(rows, selected, to)); }}>Preview</button>
         <button type="button" className={`${s.button} ${s.buttonSecondary}`} disabled={busy} onClick={() => { setPlan(null); onClear(); }}>Clear selection</button>
         {extra}
+        {/* the same keys as the sentence under the table, which screen readers get (the queue's aria-describedby) */}
+        <span className={q.bulkKeys} aria-hidden="true" data-testid="bulk-keys">J/K move · A assign · E add evidence · X select · ⌘Z undo</span>
       </div> : null}
       {plan && selected.length ? (
-        <div data-testid="bulk-preview">
+        <div className={q.bulkNote} data-testid="bulk-preview">
           <p>{plan.summary}</p>
           {plan.changes.length ? <ul>{plan.changes.map((c) => <li key={c.id}><span className={s.mono}>{c.id}</span>: {c.from.name ?? (c.from.userId ? "a former member" : "unassigned")} → {c.to.name ?? "unassigned"}</li>)}</ul> : null}
           {plan.skipped.length ? <ul className={s.small}>{plan.skipped.map((k) => <li key={k.id}><span className={s.mono}>{k.id}</span> unchanged: {k.why}</li>)}</ul> : null}
