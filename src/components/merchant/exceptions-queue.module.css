@@ -10,7 +10,7 @@
 .matched { color: var(--cl-st-matched-fg); background: var(--cl-st-matched-bg); }
 .neutral { color: var(--cl-st-awaiting-fg); background: var(--cl-st-awaiting-bg); }
 /* an unidentified receipt's id carries its whole transaction hash: cut on screen, whole in the title and for search */
-.id { display: inline-block; max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-family: var(--mono); font-size: 12.5px; }
+.id { display: inline-block; max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-family: var(--mono, var(--cl-font-mono)); font-size: 12.5px; }
 /* B312 (mockup 05-exceptions-dark: "EX-1042" is plain monospace in the table's ink): the Control layout's `.root a`
    (accent, underlined) outranked the one class, so every ID was an underlined blue link. Naming the element too keeps the
    ID in ink; it is still the row's link (underlined on hover and keyboard focus). The ID is alone in its cell, so axe's
@@ -20,10 +20,10 @@
    row's header cell (a `th`, for screen readers), which made it bold; the mockup's ID is plain text in a cell. Only the queue's own IDs: Reports > Aging borrows `.id` too */
 :is(td, th) a.id[data-exception-id] { font-weight: 400; font-size: 12px; }
 :is(td, th) a.id:hover, :is(td, th) a.id:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
-.amount { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amount { font-family: var(--mono, var(--cl-font-mono)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .unit { color: var(--cl-muted); font-size: 12px; }
 .avatar { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 10.5px; font-weight: 700; color: var(--cl-st-approved-fg); background: var(--cl-st-approved-bg); }
-.age, .late { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.age, .late { font-family: var(--mono, var(--cl-font-mono)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .age { color: var(--cl-muted); }
 .late { color: var(--cl-st-exception-fg); font-weight: 600; }
 .sub { display: block; font-family: var(--sans, inherit); font-size: 11.5px; font-weight: 400; color: var(--cl-muted); white-space: nowrap; }
