@@ -215,6 +215,22 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     for (const t of tagLook) expect(t, "exception tag as mockup 05").toEqual({ size: "11.5px", weight: "500", radius: "4px", pad: "2px 7px", dot: t.type, type: t.type });
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await shoot("demo-exceptions-all-fits");
+    // B407 (mockups 01-07, design source plain `th`: no sort arrows): an unsorted header shows its arrow only on hover
+    // or focus, the sorted column shows its arrow; the headers stay buttons with aria-sort
+    const arrows = page.locator("main thead th[aria-sort] span[class*='sortIcon']");
+    expect(await arrows.count(), "sortable headers").toBeGreaterThan(0);
+    const shown = () => arrows.evaluateAll((els) => els.filter((el) => Number(getComputedStyle(el).opacity) > 0).length);
+    await page.mouse.move(0, 0);
+    await expect.poll(shown, "no sort arrow shows on an unsorted table").toBe(0);
+    const amount = page.locator("main thead th[aria-sort]").filter({ hasText: /^Amount/ }).first().getByRole("button");
+    await amount.hover();
+    await expect.poll(shown, "hovering a header shows its arrow").toBe(1);
+    await amount.click();
+    await page.mouse.move(0, 0);
+    await expect(page.locator("main thead th[aria-sort='descending']").filter({ hasText: /^Amount/ })).toHaveCount(1);
+    await expect.poll(shown, "the sorted column keeps its arrow").toBe(1);
+    await page.reload();
+    await expect(page.locator("main a[data-exception-id]").first()).toBeVisible();
     // B397 (mockup 05, design source `td.mono`): the exception ID is 12 px monospace at normal weight, not bold, though
     // it is the row's header cell
     const exIdLook = await page.locator("main a[data-exception-id]").evaluateAll((els) => els.map((el) => `${getComputedStyle(el).fontWeight} ${getComputedStyle(el).fontSize}`));
@@ -646,6 +662,13 @@ test("Explore the demo workspace: the first record of each list opens, read only
     const inv = page.getByTestId("open-invoices");
     for (const h of ["Invoice", "Customer", "Open amount", "Due"]) await expect(inv.getByRole("columnheader", { name: h, exact: true })).toBeVisible();
     await expect(inv.getByTestId("wb-invoice").filter({ hasText: "(sample)" }).first()).toBeVisible();
+    // B404 (mockup 04 `.lbl{font-weight:500}`: "Lumen Retail"): an invoice's customer, and a payment's known counterparty,
+    // at weight 500; an unknown sender's address stays plain
+    const custWeights = await inv.getByTestId("wb-invoice").evaluateAll((rows) => rows.map((r) => r.querySelector("th + td span")).filter((x) => x && !x.className.includes("muted")).map((x) => getComputedStyle(x!).fontWeight));
+    expect(custWeights.length, "the demo's open invoices name a customer").toBeGreaterThan(0);
+    expect(new Set(custWeights), "every customer at weight 500").toEqual(new Set(["500"]));
+    const knownWeights = await pays.getByTestId("wb-payment").evaluateAll((rows) => rows.map((r) => r.querySelector("th > span[title*=' before']")).filter(Boolean).map((x) => getComputedStyle(x!).fontWeight));
+    for (const wgt of knownWeights) expect(wgt, "a known counterparty at weight 500").toBe("500");
     // B308 (mockup 04 "Lumen Retail", "Unknown · 0x5c1d…a903"): a payment's counterparty and an invoice's customer stay
     // on one line ("Quillharrow" / "(sample)" sat on two); a long name ends in "…" with the full name on hover, and
     // both cards still fit without sideways scroll

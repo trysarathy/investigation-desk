@@ -9,6 +9,13 @@ import x from "./screens.module.css";
 export const WEBSITE_URL = "https://clearlineconnect.org";
 
 /**
+ * B399 (mockup 08-login: "© 2026 Clearline · Privacy · Terms · Security" under the panel's facts): the panel ends with
+ * "© <year> Clearline · Security" (the website's Security page). Terms and Privacy are NOT linked here: they are
+ * drafts pending legal review, linked only by LegalFooter and only when legalLinksShown() (v1/self-serve part 4).
+ */
+export const LEGAL_LINKS = [{ label: "Security", href: `${WEBSITE_URL}/security` }] as const;
+
+/**
  * v4 M3b (approved mockup 08-login): the frame of the signed-out screens (sign-in, sign-up, the second step, password
  * reset, e-mail verification, invitation). A panel says what Clearline is; the form sits beside it. On a phone the
  * panel is a short band above the form. The environment notice (the pilot banner) stays above both, in the Control root
@@ -32,6 +39,9 @@ export function AuthFrame({ title, lede, children, foot, otp }: { title: string;
             <li><IconLog />Decisions, approvals and exports are kept in a tamper-evident audit log.</li>
             <li><IconChain />Reads USDC and USDT on Ethereum, and USDT on Tron.</li>
           </ul>
+          <p className={x.authLegal} data-testid="auth-legal">
+            © {new Date().getUTCFullYear()} Clearline{LEGAL_LINKS.map((l) => <span key={l.label}> · <a href={l.href}>{l.label}</a></span>)}
+          </p>
         </div>
       </aside>
       <main className={x.authMain} id="main">

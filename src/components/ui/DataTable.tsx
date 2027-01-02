@@ -215,7 +215,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 const dir = sort?.id === c.id ? sort.dir : null;
                 return (
                   <th key={c.id} scope="col" className={[c.numeric ? u.right : "", c.className ?? ""].filter(Boolean).join(" ")} aria-sort={c.sortValue ? (dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none") : undefined}>
-                    {c.sortValue ? <button type="button" className={u.sortButton} onClick={() => toggleSort(c)}>{c.header}<span className={u.sortIcon}><IconSort dir={dir ?? "none"} /></span></button> : c.header}
+                    {c.sortValue ? <button type="button" className={u.sortButton} onClick={() => toggleSort(c)}>{c.header}<span className={u.sortIcon} data-sorted={dir ? "" : undefined}><IconSort dir={dir ?? "none"} /></span></button> : c.header}
                   </th>
                 );
               })}

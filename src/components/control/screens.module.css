@@ -99,6 +99,10 @@ div:has(> .auth) { display: flex; flex-direction: column; }
 .authSub { margin: 16px 0 0; font-size: 14px; line-height: 1.6; max-width: 430px; color: var(--cl-site-muted); }
 .authFacts { list-style: none; margin: 28px 0 0; padding: 18px 0 0; border-top: 1px solid var(--cl-site-line); display: grid; gap: 10px; font-size: 13px; color: var(--cl-site-muted); }
 .authFacts li { display: flex; gap: 10px; align-items: flex-start; }
+/* B399 (mockup 08): the quiet legal line under the facts; links stay underlined so they read as links without colour */
+.authLegal { margin: 32px 0 0; font-size: 12px; color: var(--cl-site-muted); }
+.authPanel .authLegal a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.authPanel .authLegal a:hover { color: var(--cl-site-amber); }
 .authFacts svg { flex: none; margin-top: 2px; color: var(--cl-site-amber); }
 .authMain { position: relative; box-sizing: border-box; min-width: 0; display: grid; place-items: center; padding: 64px 24px; background: var(--cl-surface); }
 .authTheme { position: absolute; top: 16px; right: 20px; }
@@ -123,7 +127,7 @@ div:has(> .auth) { display: flex; flex-direction: column; }
   .authPanel { padding: 16px; border-right: 0; border-bottom: 1px solid var(--cl-site-line); gap: 8px; }
   .authHeadline { font-size: 22px; }
   .authPitch { position: static; }
-  .authSub, .authFacts { display: none; }
+  .authSub, .authFacts, .authLegal { display: none; }
   .authMain { padding: 56px 16px 32px; place-items: start center; }
   .authTheme { top: 10px; right: 12px; }
 }
