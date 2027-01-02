@@ -89,6 +89,10 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     });
     expect(blocks.count, "the wallets list shows Last block").toBeGreaterThan(0);
     expect(blocks.loud, "no Last block in full ink").toEqual([]);
+    // B406 (mockup 06): the Sync column is a short chip, a dot and one word on one line; the time stays in its title
+    const chips = await page.getByTestId("wallet-sync").evaluateAll((els) => els.map((el) => ({ dot: !!el.querySelector("[aria-hidden=true]"), h: Math.round(el.getBoundingClientRect().height), seen: [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("") })));
+    expect(chips.length, "the wallets list has Sync chips").toBeGreaterThan(0);
+    expect(chips.filter((c) => !c.dot || c.h > 24 || /\d{2}:\d{2}/.test(c.seen)), "every Sync chip is a dot and a short word, no time on it").toEqual([]);
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
     // B300: the page now has a button, whose colours ease over --cl-dur; axe must read them after that ends, not mid-way
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
