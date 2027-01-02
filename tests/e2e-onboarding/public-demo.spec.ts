@@ -237,6 +237,10 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await page.goto("/control/merchant/payments");
     const txId = page.getByTestId("payment-open").first();
     await expect(txId).toBeVisible();
+    // B402 (mockup 02): the invoice number is monospace at normal weight, like the Time beside it, though it is the
+    // row's header cell
+    const txWeights = await page.getByTestId("payment-open").evaluateAll((els) => els.map((el) => getComputedStyle(el).fontWeight));
+    expect([...new Set(txWeights)], "transaction invoice numbers at normal weight, as mockup 02").toEqual(["400"]);
     for (const theme of ["dark", "light"]) {
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
