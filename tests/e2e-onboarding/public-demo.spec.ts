@@ -200,6 +200,11 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     for (const t of tagLook) expect(t, "exception tag as mockup 05").toEqual({ size: "11.5px", weight: "500", radius: "4px", pad: "2px 7px", dot: t.type, type: t.type });
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await shoot("demo-exceptions-all-fits");
+    // B397 (mockup 05, design source `td.mono`): the exception ID is 12 px monospace at normal weight, not bold, though
+    // it is the row's header cell
+    const exIdLook = await page.locator("main a[data-exception-id]").evaluateAll((els) => els.map((el) => `${getComputedStyle(el).fontWeight} ${getComputedStyle(el).fontSize}`));
+    expect(exIdLook.length, "exception IDs shown").toBeGreaterThan(0);
+    expect([...new Set(exIdLook)], "exception IDs as mockup 05").toEqual(["400 12px"]);
     // B388 (mockup 05-exceptions-dark: "Lumen Retail · INV-20481" in the table's ink): the queue's invoice number is the
     // link to its payment but not an underlined accent link, in dark and light; underlined on keyboard focus
     const exId = page.getByTestId("exception-invoice-link").first();
@@ -221,6 +226,10 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     await page.goto("/control/merchant/payments");
     const txId = page.getByTestId("payment-open").first();
     await expect(txId).toBeVisible();
+    // B402 (mockup 02): the invoice number is monospace at normal weight, like the Time beside it, though it is the
+    // row's header cell
+    const txWeights = await page.getByTestId("payment-open").evaluateAll((els) => els.map((el) => getComputedStyle(el).fontWeight));
+    expect([...new Set(txWeights)], "transaction invoice numbers at normal weight, as mockup 02").toEqual(["400"]);
     for (const theme of ["dark", "light"]) {
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -280,6 +289,21 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     expect(lines.filter((l) => /: 1$/.test(l)).length, "source, type and depth cells with text").toBeGreaterThan(lines.length / 2);
     const conBox = page.getByRole("region", { name: "Connectors table, scrolls sideways" });
     expect(await conBox.evaluate((el) => el.scrollWidth - el.clientWidth), "the Connectors table needs no sideways scroll at 1440 px").toBeLessThanOrEqual(0);
+    // B401 (mockup 01 "USD equivalent per day · ■ Base ■ Ethereum ■ Tron ■ Solana"): the chart's legend sits on the
+    // card's title row, one swatch and name per chain, each exact total on hover; the totals stay in one quiet line
+    // under the bars, with no second set of swatches
+    const legend = page.getByTestId("received-legend");
+    const rbcTitle = (await page.locator("#rbc-h").boundingBox())!;
+    const items = legend.locator("[data-network]");
+    expect(await items.count(), "the demo month has chains in the legend").toBeGreaterThan(1);
+    for (const box of await items.evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, title: e.getAttribute("title") }; }))) {
+      expect(box.title, "each chain's exact total on hover").toMatch(/^[A-Za-z ]+: [\d,.]+.* · \d[\d,]* transfers?$/);
+      expect(Math.abs((box.top + box.bottom) / 2 - (rbcTitle.y + rbcTitle.height / 2)), "the legend is on the title row at 1440 px").toBeLessThan(6);
+    }
+    const totals = page.getByTestId("received-totals");
+    await expect(totals).toContainText(/\d transfers?/);
+    await expect(totals.locator('[class*="swatch"]')).toHaveCount(0);
+    await shoot("demo-overview-legend");
     // B307 (mockup 01 "Exceptions by type"): each type is one line in the card's ink ("Batch does not tie to the / bank"
     // wrapped, as an underlined link), the short name the Transactions chip uses, the full name in its title
     const ebt = page.getByTestId("overview-exceptions");

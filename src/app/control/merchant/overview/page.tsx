@@ -72,12 +72,32 @@ function ReceivedChart({ r }: { r: ReceivedByChain }) {
           <span key={t} style={{ top: `${(1 - (t / max) * ((H - 4) / H)) * 100}%` }}>{tickLabel(t)}</span>))}</div> : null}
         <div className={o.xAxis} aria-hidden="true" data-testid="received-days">{dayTicks(r.days).map((t) => <span key={t.index} style={{ left: at(t.index) }}>{t.label}</span>)}</div>
       </div>
-      <figcaption className={o.legend}>
-        {r.series.length ? r.series.map((s, k) => (
-          <span key={s.network} className={o.legendItem}><span className={`${o.swatch} ${o[`v${(k % 4) + 1}`]}`} aria-hidden="true" />{s.label} <Mono>{s.total}</Mono> <span className={o.muted}>· {s.transfers} {s.transfers === 1 ? "transfer" : "transfers"}</span></span>
-        )) : <span className={o.muted}>No on-chain transfers stored for this month yet.</span>}
+      {/* B401 (mockup 01): the swatches sit on the card's title row (ReceivedLegend); each chain's exact total stays
+          here in one quiet line, since the Received KPI points to it and a phone has no hover */}
+      <figcaption className={o.totals} data-testid="received-totals">
+        {r.series.length ? r.series.map((s) => (
+          <span key={s.network} className={o.total}>{s.label} <Mono>{s.total}</Mono> · {s.transfers} {s.transfers === 1 ? "transfer" : "transfers"}</span>
+        )) : <span>No on-chain transfers stored for this month yet.</span>}
       </figcaption>
     </figure>
+  );
+}
+
+/**
+ * B401 (mockup 01 "USD equivalent per day · ■ Base ■ Ethereum ■ Tron ■ Solana"): the chart's legend on the card's
+ * title row, one swatch and name per chain, so it fits the one row the mockup gives it. Each chain's exact total and
+ * transfer count stay in the line under the bars, on hover and in the chart's accessible title.
+ */
+function ReceivedLegend({ r }: { r: ReceivedByChain }) {
+  return (
+    <span className={o.r} data-testid="received-legend">
+      token amounts per day · {r.month}
+      {r.series.map((s, k) => (
+        <span key={s.network} className={o.legendItem} title={`${s.label}: ${s.total} · ${s.transfers} ${s.transfers === 1 ? "transfer" : "transfers"}`} data-network={s.network}>
+          <span className={`${o.swatch} ${o[`v${(k % 4) + 1}`]}`} aria-hidden="true" />{s.label}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -130,7 +150,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           </ul>
           <div className={o.grid2}>
             <section className={o.card} aria-labelledby="rbc-h">
-              <h2 className={o.hd} id="rbc-h">Received by chain <span className={o.r}>token amounts per day · {picked.month}</span></h2>
+              <div className={o.hd}><h2 className={o.hdT} id="rbc-h">Received by chain</h2><ReceivedLegend r={ov.received} /></div>
               <ReceivedChart r={ov.received} />
             </section>
             <section className={o.card} aria-labelledby="ebt-h">
