@@ -1,5 +1,8 @@
 /* v4 M3b (mockup 05-exceptions): type and status pills, owner initials, mono amounts and ages */
-.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+/* B396 (mockup 05-exceptions-dark, design source `.st`): the Type and Status tags are 11.5 px medium, 2 px 7 px padding,
+   a 5 px gap before the words, the same tag as the Transactions Status (B395); they were 12 px semibold, a size heavier.
+   Every page that borrows this pill (Invoices, Journal, Reports, Close) takes the same tag: every `.st` in the mockups is this size */
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 4px; font-size: 11.5px; font-weight: 500; line-height: 18px; white-space: nowrap; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .exception { color: var(--cl-st-exception-fg); background: var(--cl-st-exception-bg); }
 .review { color: var(--cl-st-review-fg); background: var(--cl-st-review-bg); }
