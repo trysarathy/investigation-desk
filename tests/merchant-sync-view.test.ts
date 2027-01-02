@@ -102,4 +102,10 @@ describe("syncChipWords (B406, mockup 06 Sync chip)", () => {
     expect(syncChipWords("Catching up · 45%").rest).toBe("");
     expect(syncChipWords("Not read since 2026-12-19 20:01 UTC").rest).toBe("");
   });
+  it("B415 (mockup 01 Connectors): a file's date leaves the chip, its words stay", () => {
+    for (const st of ["Newest 2026-12-08", "Newest upload 2026-11-25", "No file yet", "Sample data"]) { const w = syncChipWords(st); expect(w.short + w.rest).toBe(st); }
+    expect(syncChipWords("Newest 2026-12-08")).toEqual({ short: "Newest", rest: " 2026-12-08" });
+    expect(syncChipWords("Newest upload 2026-11-25")).toEqual({ short: "Newest upload", rest: " 2026-11-25" });
+    expect(syncChipWords("No file yet")).toEqual({ short: "No file yet", rest: "" });
+  });
 });
