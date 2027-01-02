@@ -78,6 +78,17 @@ test("Explore the demo workspace: no account, read only, every page", async ({ p
     // B301: every "Final at" cell is one line of text, as mockup 06's "Final after"
     const tall = await depth.evaluate((el) => [...el.querySelectorAll("tbody td:nth-child(3)")].filter((td) => { const r = document.createRange(); r.selectNodeContents(td); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((td) => td.textContent));
     expect(tall, "no depth row wraps onto two lines at 1440 px").toEqual([]);
+    // B405 (mockup 06): every Last block number is quiet text, the same colour as the page's muted words
+    const blocks = await page.evaluate(() => {
+      const table = [...document.querySelectorAll("table")].find((t) => [...t.querySelectorAll("th")].some((th) => th.textContent?.trim().startsWith("Last block")))!;
+      const col = [...table.querySelectorAll("thead th")].findIndex((th) => th.textContent?.trim().startsWith("Last block"));
+      const probe = document.createElement("span"); probe.style.color = "var(--muted)"; table.appendChild(probe);
+      const muted = getComputedStyle(probe).color; probe.remove();
+      const cells = [...table.querySelectorAll("tbody tr")].map((tr) => tr.children[col]?.querySelector("span")).filter((x): x is HTMLElement => !!x);
+      return { count: cells.length, loud: cells.filter((c) => getComputedStyle(c).color !== muted).map((c) => c.textContent) };
+    });
+    expect(blocks.count, "the wallets list shows Last block").toBeGreaterThan(0);
+    expect(blocks.loud, "no Last block in full ink").toEqual([]);
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
     // B300: the page now has a button, whose colours ease over --cl-dur; axe must read them after that ends, not mid-way
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
