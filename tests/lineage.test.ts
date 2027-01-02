@@ -53,7 +53,7 @@ describe("buildLineage (v4 M3b transaction detail)", () => {
   it("renders the explorer link between the hash and the confirmations, opening in a new tab (B229)", () => {
     const steps = buildLineage({ ...base, transfer: { ...base.transfer!, explorer: { href: "https://tronscan.org/#/transaction/9f3a", label: "Tronscan" } } });
     const html = renderToStaticMarkup(h(TxLineage, { steps }));
-    expect(html).toMatch(/9f3a7c…c21e <a [^>]*href="https:\/\/tronscan\.org\/#\/transaction\/9f3a"[^>]*>Tronscan ↗<\/a> · 41 confirmations · Final/);
+    expect(html).toMatch(/9f3a7c…c21e<\/span> <a [^>]*href="https:\/\/tronscan\.org\/#\/transaction\/9f3a"[^>]*>Tronscan ↗<\/a> · 41 confirmations · <b[^>]*>Final<\/b>/);
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
     expect(renderToStaticMarkup(h(TxLineage, { steps: buildLineage(base) }))).not.toContain("<a ");
@@ -120,5 +120,29 @@ describe("raw event under the lineage (B230, mockup 03 \"RAW EVENT\")", () => {
     expect(html).toContain(">Raw event</h3>");
     expect(html).toContain("&quot;tx_hash&quot;: &quot;9f3a7c0e00000000000000000000c21e&quot;");
     expect(html).not.toContain("<script>");
+  });
+});
+
+describe("TxLineage fact lines in the mockup's fonts (B408)", () => {
+  const html = (steps = buildLineage(base)) => renderToStaticMarkup(h(TxLineage, { steps }));
+  const text = (s: string) => s.replace(/<[^>]+>/g, "");
+  it("puts only the hash in the code font and the finality word in bold, the text unchanged", () => {
+    const out = html();
+    expect(out).toMatch(/<span class="[^"]*lineageMono[^"]*">9f3a7c…c21e<\/span> · 41 confirmations · <b class="[^"]*lineageFinal[^"]*">Final<\/b>/);
+    expect(text(out)).toContain("9f3a7c…c21e · 41 confirmations · Final");
+    expect(out).not.toMatch(/<p class="[^"]*lineageMono/);
+  });
+  it("keeps the explorer link between the code-font hash and the confirmations", () => {
+    const out = html(buildLineage({ ...base, transfer: { ...base.transfer!, explorer: { href: "https://tronscan.org/#/transaction/9f3a", label: "Tronscan" } } }));
+    expect(out).toMatch(/<span class="[^"]*lineageMono[^"]*">9f3a7c…c21e<\/span> <a [^>]*>Tronscan ↗<\/a> · 41 confirmations · <b/);
+  });
+  it("puts the base units and the contract in the code font, the words in the text font", () => {
+    const out = html();
+    expect(out).toMatch(/raw <span class="[^"]*lineageMono[^"]*">2487600000<\/span> · decimals 6 · contract <span class="[^"]*lineageMono[^"]*">TR7NHq…Lj6t<\/span>/);
+  });
+  it("shows a chain line without a finality as it is, hash still in the code font", () => {
+    const out = html(buildLineage({ ...base, transfer: { ...base.transfer!, finality: null } }));
+    expect(text(out)).toContain("9f3a7c…c21e · 41 confirmations");
+    expect(out).not.toContain("lineageFinal");
   });
 });

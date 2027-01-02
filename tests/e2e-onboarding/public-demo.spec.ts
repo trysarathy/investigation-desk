@@ -891,6 +891,14 @@ test("Explore the demo workspace: a held payment's lineage says why in plain wor
   const first = (await step.locator("p").nth(2).textContent())!.trim();
   expect(first, "the first detail line is a plain reason, not a rule code").not.toMatch(/^Rule /);
   expect(first.length).toBeGreaterThan(20);
+  // B408 (mockup 03): in the Chain event and Normalized transfer lines only the hash, base units and contract are in the code font
+  const fonts = await page.getByTestId("tx-panel").evaluate((panel) => ["chain", "normalized"].map((k) => {
+    const p = panel.querySelector(`[data-testid="lineage-${k}"] p:nth-of-type(3)`)!;
+    return { line: /mono/i.test(getComputedStyle(p).fontFamily), mono: [...p.querySelectorAll("span")].filter((x) => /mono/i.test(getComputedStyle(x).fontFamily)).length };
+  }));
+  expect(fonts, "fact lines: text font, with the codes in the code font").toEqual([{ line: false, mono: 1 }, { line: false, mono: 2 }]);
+  // B408: the v4 shell has no --mono, so these styles fell back to the text font; the raw event is in the code font too
+  expect(await page.getByTestId("tx-raw-event-json").evaluate((x) => getComputedStyle(x).fontFamily), "raw event font").toMatch(/mono/i);
   // B311 (mockup 03 RAW EVENT): a long hash or address starts beside its key and wraps under it, never at the box's left edge
   const raw = page.getByTestId("tx-raw-event-json");
   expect(JSON.parse((await raw.textContent())!).event, "the raw event is still exactly the JSON").toBe("Transfer");
