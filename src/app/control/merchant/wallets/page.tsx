@@ -8,7 +8,8 @@ import { walletAdmin, walletsView, type WalletAdmin } from "@/server/wallets";
 import { solanaWalletsOn } from "@/server/onboarding/wizard";
 import { walletAddressHint } from "@/lib/clearline/onboarding/wallets";
 import { WALLET_TABS, WALLET_TAB_LABEL, depositLinkWhenNoneListed, walletTab, walletsTitleCount, type WalletRow, type WalletTab } from "@/lib/clearline/merchant/wallets-view";
-import { lagWords, syncChipWords } from "@/lib/clearline/merchant/sync-view";
+import { lagWords } from "@/lib/clearline/merchant/sync-view";
+import { SyncChip } from "@/components/merchant/sync-chip";
 import s from "@/components/control/control.module.css";
 import m from "@/components/merchant/merchant.module.css";
 import o from "@/components/merchant/overview.module.css";
@@ -101,13 +102,6 @@ function offchainRow(r: OffchainLine): StaticRow {
     sort: { time: r.occurredAt, kind: r.kind, source: `${r.source} ${r.account}`, direction: r.direction, network: r.network ?? "", onchain: ON_CHAIN_WORDS[r.onChain], id: r.externalId, entity: r.entityId } };
 }
 
-// B406 (mockup 06): the Sync chip is a dot and one short word; the time or retry stays in the title and for screen readers
-function SyncChip({ status, tone }: { status: string; tone: WalletRow["tone"] }) {
-  const { short, rest } = syncChipWords(status);
-  return <span className={`${tone === "ok" ? o.stOk : tone === "warn" ? o.stW : o.stN} ${o.stDotted}`} title={rest ? status : undefined} data-testid="wallet-sync">
-    <span className={o.stDot} aria-hidden="true" />{short}{rest ? <span className={o.sr}>{rest}</span> : null}</span>;
-}
-
 function staticRow(r: WalletRow, manage: boolean): StaticRow {
   const cells: Record<string, ReactNode> = {
     label: r.label ?? <span className={s.muted}>Not listed</span>,
@@ -120,7 +114,7 @@ function staticRow(r: WalletRow, manage: boolean): StaticRow {
     // B405 (mockup 06-wallets-dark): Last block and Lag are quiet text, so the label, address and amounts lead the row
     block: r.lastBlock === null ? <span className={s.muted}>–</span> : <Mono className={s.muted}>{n(r.lastBlock)}</Mono>,
     lag: r.lag === null ? <span className={s.muted}>–</span> : <Mono className={s.muted}>{lagWords(r.lag)}</Mono>,
-    status: <SyncChip status={r.status} tone={r.tone} />,
+    status: <SyncChip status={r.status} tone={r.tone} testId="wallet-sync" />,
     entity: r.entityId,
     all: <Mono>{n(r.transfersAll)}</Mono>,
     ...(manage && r.id ? { remove: (
