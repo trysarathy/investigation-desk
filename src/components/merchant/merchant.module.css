@@ -436,6 +436,8 @@ button.txApply:hover { background: var(--cl-tint); border-color: var(--cl-accent
 .lineageStep { position: relative; display: grid; grid-template-columns: 24px 1fr; gap: 12px; padding-bottom: 18px; }
 .lineageStep:not(:last-child)::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; border-left: 2px solid var(--cl-accent); }
 .lineageStep[data-state="waiting"]:not(:last-child)::before, .lineageStep[data-state="not_started"]:not(:last-child)::before { border-left-style: dashed; border-left-color: var(--cl-border-strong); }
+/* B418 (mockup 03: the rail INTO a step that is not done is dashed, so "Journal entry" (done) → "Xero sync" (awaiting) is dashed too); drawn as a dashed border, as the palette lint allows no blends */
+.lineageStep:has(+ .lineageStep:not([data-state="done"]))::before { border-left-style: dashed; border-left-color: var(--cl-border-strong); }
 .lineageDot { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--on-brand); background: var(--cl-accent); border: 2px solid var(--cl-accent); }
 .lineageStep[data-state="waiting"] .lineageDot { background: transparent; border-color: var(--cl-st-review-line); }
 .lineageStep[data-state="not_started"] .lineageDot { background: transparent; border-color: var(--cl-border-strong); }
