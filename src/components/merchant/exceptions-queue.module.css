@@ -16,6 +16,9 @@
    ID in ink; it is still the row's link (underlined on hover and keyboard focus). The ID is alone in its cell, so axe's
    link-in-text-block rule does not apply; the invoice link beside a customer name keeps its underline for that reason. */
 :is(td, th) a.id { color: var(--cl-text); text-decoration: none; }
+/* B397 (mockup 05-exceptions-dark, design source `td.mono`: "EX-1042" 12 px monospace at normal weight): the ID is the
+   row's header cell (a `th`, for screen readers), which made it bold; the mockup's ID is plain text in a cell. Only the queue's own IDs: Reports > Aging borrows `.id` too */
+:is(td, th) a.id[data-exception-id] { font-weight: 400; font-size: 12px; }
 :is(td, th) a.id:hover, :is(td, th) a.id:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .amount { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .unit { color: var(--cl-muted); font-size: 12px; }
