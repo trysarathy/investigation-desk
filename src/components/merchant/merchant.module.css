@@ -372,6 +372,18 @@ th a.inkId.txId { font-weight: 400; }
    option, so the full search hint fits on the same row; browsers without field-sizing keep the old width */
 .txChip select { field-sizing: content; }
 .txChip:focus-within { outline: 2px solid var(--cl-focus); outline-offset: 1px; }
+/* B412 (mockup 02-transactions-dark "Token: Any ▾ · Wallet: Any ▾", as "View: Default ▾" beside them): each pill reads
+   as one phrase, the label with its colon, the choice, then a small ▾, not the browser's own chevron. The colon and ▾
+   are drawn by CSS with empty alternative text, so a screen reader still names the menu "Chain", and the ▾ lets a click
+   through to the menu under it. A pill whose menu has an "Any" choice and is set to something else is tinted, as the
+   mockup's active "Chain: Base, Tron… ×" pill */
+.txChip { position: relative; gap: 0; padding-right: 0; }
+.txChip label::after { content: ":" / ""; }
+.txChip select { appearance: none; -webkit-appearance: none; padding: 0 24px 0 5px; }
+.txChip::after { content: "\25BE" / ""; position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: 11px; line-height: 1; color: var(--cl-muted); pointer-events: none; }
+.txChip:has(option[value=""]):has(option:checked:not([value=""])) { background: var(--cl-tint); border-color: var(--cl-accent); }
+.txChip:has(option[value=""]):has(option:checked:not([value=""])) label,
+.txChip:has(option[value=""]):has(option:checked:not([value=""]))::after { color: var(--cl-text); }
 .txMore { position: static; }
 .txMore > summary { list-style: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px dashed var(--cl-border-strong); border-radius: var(--cl-radius); color: var(--cl-muted); font-size: 13px; cursor: pointer; }
 .txMore > summary::-webkit-details-marker { display: none; }
