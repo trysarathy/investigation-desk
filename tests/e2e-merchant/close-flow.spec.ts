@@ -409,6 +409,15 @@ test("Step 12: reconcile → Close cockpit → exception by type → payment exp
     await exRow.getByTestId("exception-select").check();
     const bar = page.getByTestId("bulk-assign");
     await expect(bar).toContainText("1 selected");
+    // B398 (mockup 05): the selection row is the navy strip with the keys at its right, in both themes
+    const strip = bar.getByTestId("bulk-bar");
+    expect(await strip.evaluate((e) => getComputedStyle(e).backgroundColor), "navy selection strip").toBe("rgb(10, 31, 68)");
+    await expect(strip.getByTestId("bulk-keys")).toHaveText("J/K move · A assign · E add evidence · X select · ⌘Z undo");
+    if (info.project.name !== "mobile") {
+      const [b, k] = await Promise.all([strip.boundingBox(), strip.getByTestId("bulk-keys").boundingBox()]);
+      expect(Math.round(b!.x + b!.width - (k!.x + k!.width)), "keys at the strip's right edge").toBeLessThanOrEqual(13);
+      expect(b!.height, "one line at 1440 px, as the mockup").toBeLessThan(56);
+    }
     await bar.getByLabel("Assign to").selectOption({ index: 1 });
     await bar.getByRole("button", { name: "Preview" }).click();
     await expect(page.getByTestId("bulk-preview")).toContainText(EXCEPTION);
