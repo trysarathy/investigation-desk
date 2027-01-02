@@ -68,7 +68,7 @@ test.use({ actionTimeout: 20_000 });
 test.beforeAll(ensureSampleCompany);
 
 test("a new company goes from sign-up to its first reconciliation, one step at a time", async ({ page }, info) => {
-  const p = info.project.name, admin = `admin-${p}@start.example`, finance = `finance-${p}@start.example`, approver = `approver-${p}@start.example`;
+  const p = info.project.name, admin = `admin-${p}@start.example`, finance = `finance-${p}@start.example`, approver = `approver-${p}@start.example`, auditor = `auditor-${p}@start.example`;
 
   await test.step("sign up", async () => {
     await fresh(page, info, "/control/sign-in/create-account");
@@ -131,8 +131,18 @@ test("a new company goes from sign-up to its first reconciliation, one step at a
     await expect(page).toHaveURL(/\/admin#invite-h$/);
     await invite(page, finance, "Finance");
     await invite(page, approver, "Approver");
+    // v4 B268 (drizzle/0148): the Admin can also invite an Auditor; the note says where months are given, and the
+    // accepted Auditor holds no grant, so sees no month until an Admin gives months on Evidence > Auditor access
+    await expect(page.getByLabel("Role", { exact: true }).locator("option", { hasText: "Auditor" })).toHaveCount(1);
+    await expect(page.getByRole("link", { name: "Evidence > Auditor access" })).toHaveAttribute("href", "/control/merchant/evidence#auditor-access");
+    await invite(page, auditor, "Auditor");
     await accept(page, info, finance, `Fin ${p} (fictional)`);
     await accept(page, info, approver, `App ${p} (fictional)`);
+    await accept(page, info, auditor, `Aud ${p} (fictional)`);
+    const aud = await owner<{ role: string; grants: number }>(
+      `select m.role, (select count(*)::int from auditor_grants g where g.user_id = m.user_id) as grants
+         from organization_memberships m join users u on u.id = m.user_id where u.email = $1 and m.revoked_at is null`, [auditor]);
+    expect(aud).toEqual([{ role: "auditor", grants: 0 }]);
     await signIn(page, info, admin);
     await atStep(page, "mfa", 3);
     await screen(page, info, "start-admin");
