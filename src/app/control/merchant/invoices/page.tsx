@@ -86,6 +86,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const offset = new Map(shell.entities.map((e) => [e.id, e.utcOffsetMinutes]));
   return (
     <>
+      <p className={o.crumb} data-testid="crumb">Workspace / Invoices</p>
       <div className={m.titleRow}>
         <h1 className={s.title}>Invoices <span className={m.titleCount} data-testid="invoices-count">{all.length.toLocaleString("en-US")}</span></h1>
         {can(ctx.role, "merchant_export") && rows.length > 0 ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={`/api/control/merchant/exports/invoices${q({ status, ...f })}`} download data-testid="export-invoices-csv">Export CSV</a> : null}

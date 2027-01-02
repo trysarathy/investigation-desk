@@ -133,6 +133,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const csvHref = !mayExport || !pick || tab === "files" ? null : `/api/control/merchant/exports/reports${q(tab === "aging" ? { report: tab, entity: scope.entity } : { report: tab, entity: pick.entity.id, month: pick.month })}`;
   return (
     <>
+      <p className={o.crumb} data-testid="crumb">Accounting / Reports</p>
       <div className={m.titleRow}>
         <h1 className={s.title}>Reports</h1>
         {csvHref ? <a className={`${s.button} ${s.buttonSecondary} ${m.exportLink}`} href={csvHref} download data-testid="export-report-csv">Export CSV</a> : null}

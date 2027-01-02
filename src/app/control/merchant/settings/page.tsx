@@ -341,7 +341,7 @@ export default async function MerchantSettingsPage({ searchParams }: { searchPar
   const before = Number(one(sp.before) ?? "");
   return (
     <>
-      <p className={o.crumb}>Setup</p>
+      <p className={o.crumb} data-testid="crumb">Setup / Settings</p>
       <h1 className={s.title}>Settings</h1>
       <nav aria-label="Settings sections" data-testid="settings-tabs">
         <ul className={`${m.statusTabs} ${w.wrapTabs}`}>
