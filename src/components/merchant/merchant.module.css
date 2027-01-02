@@ -310,6 +310,12 @@ table[data-windowed="true"] .clamp2 { display: -webkit-box; -webkit-box-orient: 
 /* B278: the app root lets text break anywhere (overflow-wrap: anywhere, inherited), which let the Status column shrink
    to one letter at 1440 px ("Matche / d"). A status chip may wrap between words, never inside one. */
 .txStatus, .txStatus > .chip { overflow-wrap: normal; word-break: normal; }
+/* B395 (mockup 02-transactions-dark, design source `.st` / `.sd`): the Status chip is a tinted tag with 4 px corners and
+   no outline, 11.5 px medium, a 6 px dot in the text colour before the words ("• Matched", "• Underpaid"). The dot is
+   drawn by CSS, so the words a screen reader hears are unchanged. A plain chip takes the mockup's neutral tint. */
+.txStatus > .chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; border-color: transparent; font-size: 11.5px; font-weight: 500; padding: 2px 7px; }
+.txStatus > .chip::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.txStatus > .chip:not(.chipOk, .chipWarn, .chipInfo, .chipAmber) { background: var(--cl-st-diff-bg); }
 /* B285: a name or a short sentence in a list (From, To, Customer, Payment / invoice, Suggested resolution, Next) may
    wrap between words, never inside one, so Transactions, Exceptions and Invoices fit a 1440 px screen with no column cut
    off at the card's edge (mockups 02 and 05 show every column whole) */
