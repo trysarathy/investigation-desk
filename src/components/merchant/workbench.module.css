@@ -81,6 +81,15 @@
 .tag[data-tone="good"] { background: var(--cl-st-matched-bg); color: var(--cl-st-matched-fg); }
 .tag[data-tone="review"] { background: var(--cl-st-review-bg); color: var(--cl-st-review-fg); }
 .reason { display: block; min-width: 260px; white-space: normal; color: var(--cl-muted); font-size: 12px; line-height: 1.4; }
+/* B393 (mockup 04 Suggested matches: every row one line at 1440 px): from 1200 px, where B339 keeps a payment on one line,
+   the Reason column takes the spare width (the Counterparty column's .fill pattern) and its words stay on one line,
+   ending in "…" only if they still do not fit; the full sentence is the cell's title and its screen-reader text */
+@media (min-width: 1200px) {
+  .reasonCol { width: 100%; max-width: 0; }
+  /* width 0 + min-width 100%: the one-line words add nothing to the table's own width, then fill the cell it gets;
+     relative, so the screen-reader sentence after them is clipped by the cell and adds no sideways scroll */
+  .reasonCol .reason { position: relative; width: 0; min-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
 .link { padding: 4px 6px; min-height: 24px; border: 0; background: none; color: var(--cl-accent); font: inherit; font-weight: 600; cursor: pointer; }
 .link:hover { text-decoration: underline; }
 .bandButton { padding: 0; min-height: 24px; border: 0; background: none; font: inherit; cursor: pointer; border-radius: 4px; }
